@@ -192,6 +192,10 @@ element helpers.
   badges and cells that are no links. A button of one row whose box was
   rounded ends in the half circles `` `` of its fill where the font has
   Nerd Font glyphs (`Outline::Cap`): 194 of 473 cached mails have one.
+  litehtml computes no styles of a word's own box, so its fill reads as
+  opaque black: a word counts as unfilled (`fill_of`), or a label of one
+  word, `Save`, stood in a filled box and kept its frame or slab. Counting
+  it so changed 53 of 572 cached mails, each a one-word button.
 - A filled box holding an `h1`, at most two lines of a 600 px mail (150
   cells), no link and no shown picture, in a colour no other box outside it
   fills, is a cover band its logo and pictures left: it loses its fill,

@@ -14,18 +14,18 @@ namespace
 // Two lines of a 600 px mail: the title and the line over or under it.
 const int TITLE_CELLS = 150;
 
-bool filled(const element::ptr& el) { return el->css().get_bg().m_color.alpha != 0; }
+bool any_fill(const element::ptr& el) { return fill_of(el).alpha != 0; }
 
 bool title(const element::ptr& el, const Holds& h)
 {
-    if(!filled(el) || tag_is(el, "body") || tag_is(el, "html")) return false;
+    if(!any_fill(el) || tag_is(el, "body") || tag_is(el, "html")) return false;
     return h.headed && !h.anchored && !h.labelled && h.length <= TITLE_CELLS;
 }
 
 void shown_fills(const element::ptr& el, std::vector<element::ptr>& out)
 {
     if(el->is_comment() || el->css().get_display() == display_none) return;
-    if(filled(el)) out.push_back(el);
+    if(any_fill(el)) out.push_back(el);
     for(auto& child : el->children()) shown_fills(child, out);
 }
 
