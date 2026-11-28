@@ -360,3 +360,28 @@ fn title_fallback_leading_nouns_case_duplicates_and_trackers() {
         "{rows}"
     );
 }
+
+// A picture's alt the next words say read twice when a fluid layout put
+// the words in another column's table: `lea… Learn more`.
+#[test]
+fn an_alt_the_next_words_say_is_dropped() {
+    let column = |width: u8, content: &str| {
+        format!(
+            "<div style=\"display:inline-block;width:{width}%;vertical-align:top\">\
+             <table width=\"100%\"><tr><td>{content}</td></tr></table></div>"
+        )
+    };
+
+    let body = html(&format!(
+        "<p>Ship faster with the new version.</p><div style=\"width:300px\">{}{}</div><p>End</p>",
+        column(
+            19,
+            "<a href=\"https://t.example/1\"><img src=\"https://cdn.example/arrow.png\" \
+             width=\"30\" alt=\"learn more\"></a>"
+        ),
+        column(81, "<a href=\"https://t.example/2\">Learn more</a>")
+    ));
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen).join("\n");
+    assert_eq!(rows.to_lowercase().matches("lea").count(), 1, "{rows}");
+}
