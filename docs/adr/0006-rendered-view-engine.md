@@ -411,7 +411,10 @@ nothing each. After the frames are drawn, a run of equal rows that show
 only the sides of the frames they cross becomes one (`src/render/rendered_view.rs`):
 one blank row sets two blocks apart as well as five. A row with a fill left
 on it stays, since those rows are a drawing. On 539 cached mails at 74
-columns this cut the rows from 41594 to 34668.
+columns this cut the rows from 41594 to 34668. A row that shows only fills
+8 cells wide or more and is the row above it again goes too: a band of
+colour over a heading, or the padding of a fill, reads as one row. This
+changed 5 of 572.
 
 A card pads its text with a blank row under the top of its frame and over
 the bottom. A row that shows only the sides of frames goes when the row

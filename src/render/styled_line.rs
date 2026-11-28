@@ -2,6 +2,9 @@ use std::sync::Arc;
 
 use crate::{render::frame_glyphs, render::marks::Marks, render::paint::Paint};
 
+/// A fill this wide with nothing on it is a band set across the mail.
+const BAR_CELLS: usize = 8;
+
 /// One line of a Preview body: its text, and the runs that cover it end to
 /// end, each with its marks, its colours and the URL of the link it is in.
 #[derive(PartialEq, Eq)]
@@ -107,6 +110,18 @@ impl StyledLine {
     pub fn spacer(&self) -> bool {
         let blank = |c| c == ' ' || c == '│';
         self.text.chars().all(blank) && self.runs.iter().all(|run| run.paint.bg.is_none())
+    }
+
+    /// Shows only fills at least `BAR_CELLS` wide, and the sides of frames:
+    /// a band of colour as a rule, not a bar of a chart.
+    pub fn bar(&self) -> bool {
+        let blank = |c| c == ' ' || c == '│';
+        self.text.chars().all(blank)
+            && self.runs.iter().any(|run| run.paint.bg.is_some())
+            && self
+                .runs
+                .iter()
+                .all(|run| run.paint.bg.is_none() || run.len >= BAR_CELLS)
     }
 
     /// Shows nothing but pieces of frames, one of `corners` among them: the
