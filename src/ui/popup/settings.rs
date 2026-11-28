@@ -17,7 +17,7 @@ use crate::{
     account::provider::Provider,
     account::secret_key,
     domain::address::Address,
-    ui::input::field::{self, Edit},
+    ui::input::field::{self, Stroke},
     ui::input::step::Live,
     ui::popup::settings_mode::{Field, Mode},
     ui::popup::settings_section::Section,
@@ -189,29 +189,7 @@ impl Settings {
 
         match std::mem::replace(&mut self.mode, Mode::Browsing) {
             Mode::Browsing => {}
-            Mode::Typing(typing, mut typed) => {
-                match field::edit(&mut typed, key) {
-                    Edit::Submit => {
-                        let text = Some(typed.trim().to_owned()).filter(|text| !text.is_empty());
-                        return match typing {
-                            Field::Name => self.apply(|settings| settings.rename(text)),
-                            Field::SendDelay => {
-                                self.apply(|settings| settings.set_send_delay(text.as_deref()))
-                            }
-                            Field::TerminalCommand => {
-                                let terminal =
-                                    text.map_or_else(Terminal::default, Terminal::Command);
-                                self.apply(|settings| settings.set_terminal(terminal))
-                            }
-                        };
-                    }
-                    Edit::Back => {}
-                    Edit::Cancel => return Step::Quit,
-                    Edit::Changed | Edit::Ignored => self.mode = Mode::Typing(typing, typed),
-                }
-
-                return Step::Stay;
-            }
+            Mode::Typing(typing, typed) => return self.type_into(typing, typed, key),
             Mode::Unlinking(email) => {
                 return match key.code {
                     KeyCode::Char('y' | 'Y') => Step::Unlink(email),
@@ -244,6 +222,36 @@ impl Settings {
                 };
             }
             _ => {}
+        }
+
+        Step::Stay
+    }
+
+    /// A key while `typing` is edited: Enter saves it, Esc leaves it as it was.
+    fn type_into(&mut self, typing: Field, mut typed: String, key: KeyEvent) -> Step {
+        match field::stroke(key) {
+            Some(Stroke::Submit) => {
+                let text = Some(typed.trim().to_owned()).filter(|text| !text.is_empty());
+                return match typing {
+                    Field::Name => self.apply(|settings| settings.rename(text)),
+                    Field::SendDelay => {
+                        self.apply(|settings| settings.set_send_delay(text.as_deref()))
+                    }
+                    Field::TerminalCommand => {
+                        let terminal = text.map_or_else(Terminal::default, Terminal::Command);
+                        self.apply(|settings| settings.set_terminal(terminal))
+                    }
+                };
+            }
+            Some(Stroke::Back) => {}
+            Some(Stroke::Cancel) => return Step::Quit,
+            stroke => {
+                if let Some(Stroke::Change(change)) = stroke {
+                    change.apply(&mut typed);
+                }
+
+                self.mode = Mode::Typing(typing, typed);
+            }
         }
 
         Step::Stay

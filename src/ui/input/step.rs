@@ -1,7 +1,5 @@
 use std::{path::PathBuf, sync::Arc};
 
-use crossterm::event::KeyEvent;
-
 use crate::{
     account::config::{AvatarChoice, ContactsChoice, IconChoice, NotifyChoice},
     compose::recipients::Recipients,
@@ -11,6 +9,7 @@ use crate::{
     domain::shown::Shown,
     domain::thread_id::ThreadId,
     ui::exit::Exit,
+    ui::input::field::Change,
     ui::input::keymap::Direction,
     ui::input::keymap::Outside,
     ui::input::wanted::{Purpose, Wanted},
@@ -44,8 +43,8 @@ pub enum Steer {
     Folders,
     Show(Shown),
     Search,
-    /// A key for the Query of the Search under way: typed, erased or cleared.
-    Edit(KeyEvent),
+    /// A change to the Query of the Search under way.
+    Edit(Change),
     /// The menu's next suggestion written into the Query, or its previous.
     Complete(Direction),
     /// The suggestion written in taken, for the menu to suggest anew.

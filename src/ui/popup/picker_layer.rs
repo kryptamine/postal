@@ -5,7 +5,7 @@ use crate::{
     domain::shown::Shown,
     ui::exit::Exit,
     ui::frame::theme::Theme,
-    ui::input::field::Edit,
+    ui::input::field::{self, Stroke},
     ui::input::keymap::{self, Hint},
     ui::input::step::Steer,
     ui::input::step::Step,
@@ -42,11 +42,12 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
         KeyCode::Char('p') if ctrl => picker.up(),
         KeyCode::Down => picker.down(),
         KeyCode::Up => picker.up(),
-        _ => match picker.edit(key) {
-            Edit::Submit => return choose(picker),
-            Edit::Back => return Act::Close(Step::Stay),
-            Edit::Cancel => return Act::Step(Step::Exit(Exit::Quit)),
-            Edit::Changed | Edit::Ignored => {}
+        _ => match field::stroke(key) {
+            Some(Stroke::Change(change)) => picker.edit(change),
+            Some(Stroke::Submit) => return choose(picker),
+            Some(Stroke::Back) => return Act::Close(Step::Stay),
+            Some(Stroke::Cancel) => return Act::Step(Step::Exit(Exit::Quit)),
+            None => {}
         },
     }
 
