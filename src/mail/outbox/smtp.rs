@@ -65,48 +65,43 @@ pub async fn send(
     envelope: &Envelope,
     message: &[u8],
 ) -> Result<(), Error> {
+    let handed = async {
+        let (secret, mechanisms) = match sign_in {
+            SignIn::OAuth(tokens) => {
+                let access = tokens.access().await?;
+                (access.expose().to_owned(), vec![Mechanism::Xoauth2])
+            }
+            SignIn::Password { password, smtp } => (
+                smtp.as_ref().unwrap_or(password).expose().to_owned(),
+                vec![Mechanism::Plain, Mechanism::Login],
+            ),
+        };
+
+        let server = &config.smtp;
+        let username = server.username.as_ref().or(config.imap.username.as_ref());
+        let username = username.unwrap_or(&config.email).clone();
+        // Plaintext is allowed only on loopback, by the config.
+        let tls = if !server.tls {
+            Tls::None
+        } else if server.starttls {
+            Tls::Required(TlsParameters::new(server.host.clone())?)
+        } else {
+            Tls::Wrapper(TlsParameters::new(server.host.clone())?)
+        };
+
+        AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&server.host)
+            .port(server.port)
+            .tls(tls)
+            .credentials(Credentials::new(username, secret))
+            .authentication(mechanisms)
+            .build()
+            .send_raw(envelope, message)
+            .await?;
+        Ok::<_, Error>(())
+    };
+
     let limit = limit(message.len());
-    tokio::time::timeout(limit, handed(config, sign_in, envelope, message))
+    tokio::time::timeout(limit, handed)
         .await
         .map_err(|_elapsed| Error::TimedOut(limit))?
-}
-
-async fn handed(
-    config: &Config,
-    sign_in: &SignIn,
-    envelope: &Envelope,
-    message: &[u8],
-) -> Result<(), Error> {
-    let (secret, mechanisms) = match sign_in {
-        SignIn::OAuth(tokens) => {
-            let access = tokens.access().await?;
-            (access.expose().to_owned(), vec![Mechanism::Xoauth2])
-        }
-        SignIn::Password { password, smtp } => (
-            smtp.as_ref().unwrap_or(password).expose().to_owned(),
-            vec![Mechanism::Plain, Mechanism::Login],
-        ),
-    };
-
-    let server = &config.smtp;
-    let username = server.username.as_ref().or(config.imap.username.as_ref());
-    let username = username.unwrap_or(&config.email).clone();
-    // Plaintext is allowed only on loopback, by the config.
-    let tls = if !server.tls {
-        Tls::None
-    } else if server.starttls {
-        Tls::Required(TlsParameters::new(server.host.clone())?)
-    } else {
-        Tls::Wrapper(TlsParameters::new(server.host.clone())?)
-    };
-
-    AsyncSmtpTransport::<Tokio1Executor>::builder_dangerous(&server.host)
-        .port(server.port)
-        .tls(tls)
-        .credentials(Credentials::new(username, secret))
-        .authentication(mechanisms)
-        .build()
-        .send_raw(envelope, message)
-        .await?;
-    Ok(())
 }
