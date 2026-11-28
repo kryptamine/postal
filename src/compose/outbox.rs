@@ -221,7 +221,7 @@ impl Queued {
     /// Marks the Message accepted by SMTP, so it is never sent again.
     pub fn mark_sent(&mut self) -> io::Result<()> {
         let sent = self.path.with_extension("sent");
-        std::fs::rename(&self.path, &sent)?;
+        atomic_file::rename(&self.path, &sent)?;
         (self.path, self.sent) = (sent, true);
         Ok(())
     }

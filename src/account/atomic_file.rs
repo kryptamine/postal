@@ -1,5 +1,5 @@
 use std::{
-    fs::OpenOptions,
+    fs::{File, OpenOptions},
     io::{self, Write},
     os::unix::fs::OpenOptionsExt,
     path::Path,
@@ -21,5 +21,12 @@ pub fn write(path: &Path, contents: &[u8], mode: u32) -> io::Result<()> {
         .open(&temporary)?;
     file.write_all(contents)?;
     file.sync_all()?;
-    std::fs::rename(&temporary, path)
+    rename(&temporary, path)
+}
+
+/// Renames `from` to `to` and syncs their directory, so a power loss
+/// cannot bring the old name back.
+pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
+    std::fs::rename(from, to)?;
+    File::open(to.parent().unwrap_or_else(|| Path::new(".")))?.sync_all()
 }
