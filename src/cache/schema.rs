@@ -4,6 +4,7 @@ use rusqlite::{Connection, OpenFlags};
 
 use super::{
     Error,
+    failure::Failure,
     migrations::{self, PRE_RELEASE, VERSION},
 };
 
@@ -24,11 +25,13 @@ enum Unusable {
     Missing,
     Newer(i64),
     Stale(String),
+    /// Kept, as it may be fine: it holds the changes not yet on the server.
+    Unopened(rusqlite::Error),
 }
 
-/// Opens the Cache in `dir`, migrated to this schema. A corrupt one, or one
-/// from before migrations, is deleted and rebuilt; a newer one is left
-/// untouched. Says whether it replaced one; `settle` ends the session.
+/// Opens the Cache in `dir`, migrated to this schema, saying whether it
+/// replaced one: a corrupt one or one from before migrations is rebuilt,
+/// any other that fails to open is kept. `settle` ends the session.
 pub fn open(dir: &Path) -> Result<(Connection, bool), Error> {
     let opened = open_unchecked(dir)?;
     debug_assert!(
@@ -65,6 +68,7 @@ fn open_unchecked(dir: &Path) -> Result<(Connection, bool), Error> {
             tracing::warn!("cache rebuilt: {reason}");
             true
         }
+        Err(Unusable::Unopened(error)) => return Err(error.into()),
     };
 
     remove(&path)?;
@@ -149,11 +153,14 @@ fn existing(path: &Path, unsettled: bool) -> Result<(Connection, i64), Unusable>
         return Err(Unusable::Missing);
     }
 
-    let stale = |error: rusqlite::Error| Unusable::Stale(error.to_string());
-    let connection = Connection::open(path).map_err(stale)?;
+    let unusable = |error: rusqlite::Error| match Failure::of(&error) {
+        Failure::Damaged => Unusable::Stale(error.to_string()),
+        Failure::Unwritable | Failure::Other => Unusable::Unopened(error),
+    };
+    let connection = Connection::open(path).map_err(unusable)?;
     let version: i64 = connection
         .pragma_query_value(None, "user_version", |row| row.get(0))
-        .map_err(stale)?;
+        .map_err(unusable)?;
     if version > VERSION {
         return Err(Unusable::Newer(version));
     }
@@ -164,7 +171,7 @@ fn existing(path: &Path, unsettled: bool) -> Result<(Connection, i64), Unusable>
         )));
     }
 
-    configure(&connection).map_err(stale)?;
+    configure(&connection).map_err(unusable)?;
     if !unsettled {
         return Ok((connection, version));
     }
@@ -172,7 +179,7 @@ fn existing(path: &Path, unsettled: bool) -> Result<(Connection, i64), Unusable>
     tracing::info!("checking the Cache: the last session did not end in order");
     let check: String = connection
         .pragma_query_value(None, "quick_check", |row| row.get(0))
-        .map_err(stale)?;
+        .map_err(unusable)?;
     if check != "ok" {
         return Err(Unusable::Stale(check));
     }

@@ -8,6 +8,7 @@ mod correspondence;
 mod correspondents;
 mod envelope_pass;
 mod error;
+mod failure;
 mod flags;
 mod folder_key;
 mod folders;
