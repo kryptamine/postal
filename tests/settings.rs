@@ -354,19 +354,30 @@ fn two(first: &FakeImap, second: &FakeImap) -> Home {
     home
 }
 
-// An unlinked Account leaves the config, its secret and the Cache, and the
-// TUI opens again with the others.
+/// Every address `postal correspondent list` answers.
+fn correspondents(home: &Home) -> String {
+    let output = home
+        .command(env!("CARGO_BIN_EXE_postal"))
+        .args(["correspondent", "list"])
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    String::from_utf8(output.stdout).unwrap()
+}
+
+// An unlinked Account leaves the config, its secret and the Cache, its
+// Correspondents too, and the TUI opens again with the others.
 #[test]
 fn unlinking_an_account_forgets_it() {
     let first = inbox();
-    let second = FakeImap::start(vec![FakeMessage::new(
-        "Bob",
-        "Bravo notes",
-        "2024-11-17T09:00:00Z",
-    )]);
+    let second = FakeImap::start(vec![FakeMessage {
+        from_address: "bob@example.com",
+        ..FakeMessage::new("Bob", "Bravo notes", "2024-11-17T09:00:00Z")
+    }]);
     let home = two(&first, &second);
     let mut t = postal(&home, false);
     t.wait_until(|s| s.contains("Bravo notes")).unwrap();
+    wait_for(|| correspondents(&home).contains("bob@example.com"));
     settings(&mut t);
     t.send(Key::Char('j')).unwrap();
     t.send(Key::Char('j')).unwrap();
@@ -390,6 +401,7 @@ fn unlinking_an_account_forgets_it() {
         )
         .unwrap();
     assert_eq!(left, 0);
+    assert!(!correspondents(&home).contains("bob@example.com"));
     quit(t);
 }
 
