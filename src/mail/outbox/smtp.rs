@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use lettre::{
     AsyncSmtpTransport, AsyncTransport, Tokio1Executor,
     address::Envelope,
@@ -18,6 +20,9 @@ pub enum Error {
     /// The connection failed, or the server refused: its answer, as it said it.
     #[error("SMTP: {0}")]
     Smtp(#[from] smtp::Error),
+    /// The Send outlasted its limit, the server gone silent.
+    #[error("SMTP: no answer within {} s", .0.as_secs())]
+    TimedOut(Duration),
 }
 
 impl Error {
@@ -35,10 +40,38 @@ impl Error {
     }
 }
 
+/// What a Send may take besides its bytes: connect, sign-in and replies.
+const PATIENCE: Duration = Duration::from_secs(60);
+/// The slowest upload a Send waits out: 25 MB in about six minutes.
+const RATE: u64 = 64 * 1024;
+
+/// How long a Send of `bytes` may take. lettre bounds only the connect, so
+/// this is all that ends a server gone silent. Tests set
+/// `POSTAL_SMTP_PATIENCE` in seconds, in place of `PATIENCE`.
+fn limit(bytes: usize) -> Duration {
+    let patience = std::env::var("POSTAL_SMTP_PATIENCE")
+        .ok()
+        .and_then(|secs| secs.parse().ok())
+        .map_or(PATIENCE, Duration::from_secs);
+    patience + Duration::from_secs(u64::try_from(bytes).unwrap_or(u64::MAX) / RATE)
+}
+
 /// Hands `message` to the `[smtp]` server for `envelope`, signed in as the
 /// Account: by `XOAUTH2`, or by its password and username, which is the
 /// full address unless the config names another.
 pub async fn send(
+    config: &Config,
+    sign_in: &SignIn,
+    envelope: &Envelope,
+    message: &[u8],
+) -> Result<(), Error> {
+    let limit = limit(message.len());
+    tokio::time::timeout(limit, handed(config, sign_in, envelope, message))
+        .await
+        .map_err(|_elapsed| Error::TimedOut(limit))?
+}
+
+async fn handed(
     config: &Config,
     sign_in: &SignIn,
     envelope: &Envelope,

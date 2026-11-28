@@ -4,7 +4,7 @@
 
 use crate::support;
 
-use std::{fs, process::Output};
+use std::{fs, process::Output, time::Duration};
 
 use serde_json::{Value, json};
 use support::{
@@ -117,8 +117,43 @@ fn a_sync_of_a_stale_cache_brings_what_came_since() {
 #[test]
 fn a_sync_sends_the_message_the_tui_left_in_the_outbox() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    smtp.down();
     let home = home(&imap, &smtp);
+    queue(&home, &smtp);
+
+    json(&home, &["folder", "sync"]);
+    let received = smtp.received();
+    assert_eq!(received.len(), 1);
+    assert!(
+        received[0].data.contains("Subject: Plans"),
+        "{}",
+        received[0].data
+    );
+    assert!(fs::read_dir(home.outbox_dir()).unwrap().next().is_none());
+}
+
+// Cut short past the sync's patience, the Send would leave the Message
+// claimed, and the next sync would send it again.
+#[test]
+fn a_sync_past_its_patience_lets_a_send_under_way_finish() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    queue(&home, &smtp);
+    smtp.stall(Duration::from_secs(3));
+
+    let output = home
+        .command(env!("CARGO_BIN_EXE_postal"))
+        .args(["folder", "sync", "--json"])
+        .env("POSTAL_SYNC_PATIENCE", "1")
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(smtp.received().len(), 1);
+    assert!(fs::read_dir(home.outbox_dir()).unwrap().next().is_none());
+}
+
+/// A Message the TUI queued while SMTP was down, left in the Outbox.
+fn queue(home: &Home, smtp: &FakeSmtp) {
+    smtp.down();
     let editor = tempfile::tempdir().unwrap();
     let written = editor.path().join("next");
     fs::write(&written, "To: bob@example.com\nSubject: Plans\n\nHi Bob\n").unwrap();
@@ -133,17 +168,7 @@ fn a_sync_sends_the_message_the_tui_left_in_the_outbox() {
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
     assert!(smtp.received().is_empty());
-
     smtp.up();
-    json(&home, &["folder", "sync"]);
-    let received = smtp.received();
-    assert_eq!(received.len(), 1);
-    assert!(
-        received[0].data.contains("Subject: Plans"),
-        "{}",
-        received[0].data
-    );
-    assert!(fs::read_dir(home.outbox_dir()).unwrap().next().is_none());
 }
 
 // Two processes sending one Outbox could send a Message twice.

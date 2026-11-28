@@ -13,6 +13,7 @@ use crate::{
     compose::outbox::Outbox,
     domain::per_account::{AccountId, PerAccount},
     mail::fetch_requests::FetchRequests,
+    mail::held,
     mail::routes::Routes,
     mail::status::Status,
     mail::steering::Ask,
@@ -43,7 +44,7 @@ use crate::{
     ui::state::screen::Screen,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
-    ui::takeover::leaving::Leaving,
+    ui::takeover::leaving,
     ui::terminal::tty::Tty,
     ui::world::World,
 };
@@ -133,10 +134,10 @@ pub async fn run(
     };
 
     let mut work = std::pin::pin!(background.work.fuse());
-    let (mut listening, mut leaving) = (true, Leaving::start());
+    let (mut listening, _serving) = (true, held::Serving::start());
     let mut frame_start = model.first_frame(background.link)?;
     loop {
-        if leaving.due() {
+        if leaving::due() {
             return Ok(Exit::Moved);
         }
 
@@ -145,7 +146,7 @@ pub async fn run(
         let change = next_change(&mut model.ui, model.previews, text);
         let woken = tokio::select! {
             () = tokio::time::sleep_until(change.unwrap_or_else(Instant::now)), if change.is_some() => Woken::Due,
-            () = leaving.woken() => Woken::Leaving,
+            () = held::woken() => Woken::Leaving,
             result = &mut work, if !work.is_terminated() => Woken::Finished(result),
             update = updates.next(), if listening => Woken::Update(update),
             event = model.tty.events.next() => Woken::Input(event),

@@ -242,6 +242,33 @@ fn a_wake_from_sleep_during_a_send_lets_it_finish_and_go_out_once() {
     assert_eq!(smtp.received().len(), 1);
 }
 
+// lettre bounds only the connect: a server that goes silent mid-Send
+// would hold the Message, and a takeover waiting on it, for good.
+#[test]
+fn a_send_to_a_silent_server_gives_up_and_waits_in_the_outbox() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    smtp.stall(Duration::from_secs(60));
+    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let t = home
+        .terminal()
+        .size(100, 30)
+        .env("EDITOR", editor.command())
+        .env("POSTAL_SEND_DELAY", "0")
+        .env("POSTAL_SMTP_PATIENCE", "1")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    let mut t = send(t);
+    t.wait_until(|s| listed(s) && s.contains("1 outbox"))
+        .unwrap();
+    wait_for(|| !smtp.received().is_empty());
+    wait_for(|| {
+        files(&home.outbox_dir())
+            .iter()
+            .any(|f| f.extension().is_some_and(|e| e == "eml"))
+    });
+    quit(t);
+}
+
 fn held(screen: &Screen) -> bool {
     screen.contains("u to undo")
 }

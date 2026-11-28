@@ -11,11 +11,9 @@ use crate::{
     ui::terminal::tty::Tty,
 };
 
-/// How long a TUI asked to move has to quit before force quit is offered.
+/// How long a TUI asked to move has to quit before force quit is offered,
+/// counted from the end of a Send under way there, which it waits out.
 const ANSWER: Duration = Duration::from_secs(5);
-/// In place of `ANSWER` while a Send is under way there: the 15 s the TUI
-/// waits on it, then `ANSWER`.
-const SEND: Duration = Duration::from_secs(20);
 const POLL: Duration = Duration::from_millis(100);
 
 /// The lock, from whatever holds it: a TUI in another terminal moves here
@@ -63,8 +61,7 @@ async fn moved(tty: &mut Tty<'_>, theme: &Theme, holder: &Holder) -> io::Result<
 
     // A holder gone since leaves the lock free.
     handover::ask(holder).ok();
-    let asked = Instant::now();
-    let mut deadline = Some(asked + ANSWER);
+    let mut deadline = Some(Instant::now() + ANSWER);
     loop {
         if let Some(lock) = SyncLock::try_take(Kind::Tui)? {
             handover::forget();
@@ -73,7 +70,7 @@ async fn moved(tty: &mut Tty<'_>, theme: &Theme, holder: &Holder) -> io::Result<
 
         let sending = sync_lock::holder()?.is_some_and(|now| now.busy.sending);
         if sending {
-            deadline = deadline.map(|_| asked + SEND);
+            deadline = deadline.map(|_| Instant::now() + ANSWER);
         }
 
         if deadline.is_some_and(|deadline| Instant::now() >= deadline) {

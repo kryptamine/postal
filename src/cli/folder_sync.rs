@@ -1,5 +1,7 @@
 use std::{borrow::Cow, error::Error, path::Path, time::Duration};
 
+use tokio::time::Instant;
+
 use serde::Serialize;
 
 use crate::{
@@ -18,6 +20,7 @@ use crate::{
     domain::modified_utf7,
     domain::per_account::{AccountId, PerAccount},
     mail::folder_sync,
+    mail::held,
     mail::outbox_flush::Sender,
     mail::sync_lock::{Kind, SyncLock},
 };
@@ -25,6 +28,8 @@ use crate::{
 /// How long one Account's sync may take before it counts as failed: no
 /// IMAP command times out on its own, and a TUI waits on the lock meanwhile.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
+/// How often a sync past `PATIENCE` looks whether its Send has ended.
+const POLL: Duration = Duration::from_millis(100);
 
 /// How one Account's sync ended.
 enum Outcome {
@@ -206,11 +211,40 @@ impl Syncing<'_> {
         };
 
         let synced = folder_sync::sync(&self.caches[account], sender, &folder);
-        match tokio::time::timeout(PATIENCE, synced).await {
-            Ok(Ok(new)) => Outcome::Synced { folder, new },
-            Ok(Err(error)) if error.signed_out() => Outcome::SignedOut,
-            Ok(Err(error)) => Outcome::Failed(error.to_string()),
-            Err(_elapsed) => Outcome::Failed(format!("timed out after {} s", PATIENCE.as_secs())),
+        let patience = patience();
+        match patiently(patience, synced).await {
+            Some(Ok(new)) => Outcome::Synced { folder, new },
+            Some(Err(error)) if error.signed_out() => Outcome::SignedOut,
+            Some(Err(error)) => Outcome::Failed(error.to_string()),
+            None => Outcome::Failed(format!("timed out after {} s", patience.as_secs())),
+        }
+    }
+}
+
+/// Tests set `POSTAL_SYNC_PATIENCE` in seconds, to wait less than `PATIENCE`.
+fn patience() -> Duration {
+    std::env::var("POSTAL_SYNC_PATIENCE")
+        .ok()
+        .and_then(|secs| secs.parse().ok())
+        .map_or(PATIENCE, Duration::from_secs)
+}
+
+/// What `work` ends with, or `None` once it took `patience`. A Send under
+/// way then is waited out, as one cut short goes out again; SMTP's own
+/// limit ends it.
+async fn patiently<T>(patience: Duration, work: impl Future<Output = T>) -> Option<T> {
+    let mut work = std::pin::pin!(work);
+    let mut deadline = Instant::now() + patience;
+    loop {
+        tokio::select! {
+            done = &mut work => return Some(done),
+            () = tokio::time::sleep_until(deadline) => {
+                if !held::sending() {
+                    return None;
+                }
+
+                deadline = Instant::now() + POLL;
+            }
         }
     }
 }
