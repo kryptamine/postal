@@ -108,20 +108,22 @@ impl StyledLine {
     /// Shows nothing but the sides of the frames it crosses: no word, and
     /// no fill, which would make the row part of a drawing.
     pub fn spacer(&self) -> bool {
-        let blank = |c| c == ' ' || c == '│';
-        self.text.chars().all(blank) && self.runs.iter().all(|run| run.paint.bg.is_none())
+        self.wordless() && self.runs.iter().all(|run| run.paint.bg.is_none())
     }
 
     /// Shows only fills at least `BAR_CELLS` wide, and the sides of frames:
     /// a band of colour as a rule, not a bar of a chart.
     pub fn bar(&self) -> bool {
-        let blank = |c| c == ' ' || c == '│';
-        self.text.chars().all(blank)
-            && self.runs.iter().any(|run| run.paint.bg.is_some())
-            && self
-                .runs
-                .iter()
-                .all(|run| run.paint.bg.is_none() || run.len >= BAR_CELLS)
+        let widths: Vec<usize> = self
+            .segments()
+            .filter(|seg| seg.paint.bg.is_some())
+            .map(|seg| seg.text.chars().count())
+            .collect();
+        self.wordless() && !widths.is_empty() && widths.iter().all(|&w| w >= BAR_CELLS)
+    }
+
+    fn wordless(&self) -> bool {
+        self.text.chars().all(|c| c == ' ' || c == '│')
     }
 
     /// Shows nothing but pieces of frames, one of `corners` among them: the
