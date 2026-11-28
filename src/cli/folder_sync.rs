@@ -1,7 +1,5 @@
 use std::{borrow::Cow, error::Error, path::Path, time::Duration};
 
-use tokio::time::Instant;
-
 use serde::Serialize;
 
 use crate::{
@@ -28,8 +26,6 @@ use crate::{
 /// How long one Account's sync may take before it counts as failed: no
 /// IMAP command times out on its own, and a TUI waits on the lock meanwhile.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
-/// How often a sync past `PATIENCE` looks whether its Send has ended.
-const POLL: Duration = Duration::from_millis(100);
 
 /// How one Account's sync ended.
 enum Outcome {
@@ -230,21 +226,20 @@ fn patience() -> Duration {
 }
 
 /// What `work` ends with, or `None` once it took `patience`. A Send under
-/// way then is waited out, as one cut short goes out again; SMTP's own
-/// limit ends it.
+/// way then, of any Account, is waited out, as one cut short goes out
+/// again; SMTP's own limit ends it.
 async fn patiently<T>(patience: Duration, work: impl Future<Output = T>) -> Option<T> {
     let mut work = std::pin::pin!(work);
-    let mut deadline = Instant::now() + patience;
-    loop {
+    if let Ok(done) = tokio::time::timeout(patience, &mut work).await {
+        return Some(done);
+    }
+
+    while held::sending() {
         tokio::select! {
             done = &mut work => return Some(done),
-            () = tokio::time::sleep_until(deadline) => {
-                if !held::sending() {
-                    return None;
-                }
-
-                deadline = Instant::now() + POLL;
-            }
+            () = held::woken() => {}
         }
     }
+
+    None
 }
