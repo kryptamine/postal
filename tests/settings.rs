@@ -262,6 +262,38 @@ fn a_change_keeps_the_comments() {
     quit(t);
 }
 
+// Dotfiles keep `config.toml` as a link, and a mode set by hand is the
+// user's: a change replaced the link with a file readable by everyone.
+#[test]
+fn a_change_writes_through_a_link_and_keeps_the_mode() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let dotfiles = tempfile::tempdir().unwrap();
+    let target = dotfiles.path().join("config.toml");
+    fs::write(&target, config(&home)).unwrap();
+    fs::set_permissions(&target, fs::Permissions::from_mode(0o600)).unwrap();
+    fs::remove_file(home.config_path()).unwrap();
+    std::os::unix::fs::symlink(&target, home.config_path()).unwrap();
+
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    t.send(Key::Tab).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Enter).unwrap();
+    wait_for(|| {
+        fs::read_to_string(&target)
+            .unwrap()
+            .contains("icons = \"nerd\"")
+    });
+    quit(t);
+
+    assert!(home.config_path().is_symlink());
+    let mode = fs::metadata(&target).unwrap().permissions().mode();
+    assert_eq!(mode & 0o777, 0o600);
+    let left: Vec<_> = fs::read_dir(dotfiles.path()).unwrap().collect();
+    assert_eq!(left.len(), 1, "{left:?}");
+}
+
 // A store that refuses the secrets leaves every secret where it was.
 #[test]
 fn a_refused_store_switch_changes_nothing() {
