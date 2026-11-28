@@ -269,3 +269,21 @@ fn translucent_borders_blend_with_their_background() {
         screen.text()
     );
 }
+
+// A band of colour over a heading, `height: 30px`, stood as two rows of
+// fill: rows of nothing set it apart no more than one.
+#[test]
+fn a_band_of_fill_with_nothing_on_it_is_one_row() {
+    let body = html(
+        "<p>Above</p><table width=\"300\"><tr><td style=\"background:#8282ff;height:30px;\
+         font-size:30px;line-height:30px\">&shy;</td></tr><tr><td><h2>Below</h2></td></tr>\
+         </table><p>End</p>",
+    );
+    let screen = preview(body, &DEFAULT, "End");
+    let (above, col) = at(&screen, "Above");
+    let (below, _) = at(&screen, "Below");
+    let filled = (above + 1..below)
+        .filter(|&r| matches!(bg(&screen, r, col + 2), Color::Rgb(..)))
+        .count();
+    assert_eq!(filled, 1, "{}", screen.text());
+}
