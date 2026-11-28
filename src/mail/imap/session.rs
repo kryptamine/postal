@@ -236,6 +236,11 @@ impl ImapSession {
         self.gmail
     }
 
+    /// The UIDVALIDITY of the Folder open last.
+    pub const fn uid_validity(&self) -> u32 {
+        self.uid_validity
+    }
+
     /// Every Folder the server lists that can be opened.
     pub async fn folders(&mut self) -> Result<Vec<Folder<()>>, Error> {
         let names = self.session.list(Some(""), Some("*")).await?;

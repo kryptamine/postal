@@ -7,16 +7,14 @@ use crate::{
 };
 
 /// Stores every flag change the Cache holds for the server, selecting each
-/// Folder it is in. A refused change is dropped and only logged.
+/// Folder it is in. A refused change is dropped and only logged, as are
+/// those of a Folder gone or with new UIDs.
 pub async fn send(server: &mut ImapSession, cache: &Cache) -> Result<(), Error> {
     for (folder, changes) in cache.pending_flags()? {
-        match sync::open(server, &folder, Mode::Select).await {
-            Err(Error::Gone(error)) => {
-                tracing::warn!("{folder} is gone, its flag changes with it: {error}");
-                cache.flags_sent(&folder, &changes)?;
-                continue;
-            }
-            result => result?,
+        if !sync::open_queued(server, cache, &folder, Mode::Select).await? {
+            tracing::warn!("{} flag changes in {folder} dropped", changes.len());
+            cache.flags_sent(&folder, &changes)?;
+            continue;
         }
 
         for flag in [Flag::Seen, Flag::Answered] {

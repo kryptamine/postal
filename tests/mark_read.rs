@@ -300,6 +300,45 @@ fn a_mark_made_offline_reaches_the_server_on_the_next_run() {
     assert_eq!(card(&screen, "Carol"), Some(false), "{screen}");
 }
 
+// An Inbox made anew while offline gives the mark's UID to another
+// Message: storing it would mark mail the user never saw.
+#[test]
+fn a_mark_made_offline_is_dropped_once_the_folder_has_new_uids() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z"),
+    ]);
+    let home = Home::for_server(&server);
+    quit(ready(&server, &home, "Newest"));
+    server.fail(Outage::Offline);
+
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    t.send(Key::Char('U')).unwrap();
+    t.wait_until(|s| card(s, "Carol") == Some(true)).unwrap();
+    quit(t);
+
+    // The marked UID goes to the oldest Message, which no Dwell reaches.
+    let mut renumbered: Vec<_> = (1..=FIRST_UID)
+        .map(|n| message("Zed", &format!("Mail {n}"), "2024-04-01T09:00:00Z"))
+        .collect();
+    renumbered.push(message("Yan", "Stranger", "2020-01-01T09:00:00Z"));
+    server.renumber(renumbered);
+    server.recover();
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains(&format!("Mail {FIRST_UID}")))
+        .unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    quit(t);
+    let marked = format!("UID STORE {} ", FIRST_UID + 1);
+    assert!(
+        !stores(&server).iter().any(|c| c.starts_with(&marked)),
+        "{:#?}",
+        stores(&server)
+    );
+    assert!(server.seen(INBOX, FIRST_UID + 1));
+}
+
 /// Shows the Folder the picker finds for `query`, until its title reads
 /// `title` and the Preview `body`.
 fn show(t: &mut Terminal, query: &str, title: &str, body: &str) {

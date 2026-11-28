@@ -42,6 +42,32 @@ pub async fn open(server: &mut ImapSession, folder: &FolderName, mode: Mode) -> 
     server.open(folder, mode).await.map_err(gone)
 }
 
+/// Opens `folder` as `mode` for UIDs the Cache queued; false once the server
+/// no longer has it, or its UIDVALIDITY is no longer the Cache's, as the
+/// UIDs name other Messages then.
+pub async fn open_queued(
+    server: &mut ImapSession,
+    cache: &Cache,
+    folder: &FolderName,
+    mode: Mode,
+) -> Result<bool, Error> {
+    match open(server, folder, mode).await {
+        Err(Error::Gone(error)) => {
+            tracing::warn!("{folder} is gone: {error}");
+            return Ok(false);
+        }
+        result => result?,
+    }
+
+    let known = cache.state(folder)?;
+    let held = known.is_none_or(|known| known.uid_validity == server.uid_validity());
+    if !held {
+        tracing::warn!("{folder} has a new UIDVALIDITY");
+    }
+
+    Ok(held)
+}
+
 /// Opens `folder` as `mode` and returns what it saw; `Gone` when refused.
 pub async fn reopen(
     server: &mut ImapSession,
