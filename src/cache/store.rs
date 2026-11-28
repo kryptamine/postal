@@ -10,7 +10,7 @@ use rusqlite::{
     backup::{Backup, StepResult},
 };
 
-use super::{Error, moves, schema};
+use super::{Error, failure::Failure, moves, schema};
 use crate::domain::per_account::{AccountId, PerAccount};
 
 /// One Account's rows of the Cache, which every Account shares; each row
@@ -76,9 +76,9 @@ impl Cache {
         &self.email
     }
 
-    /// Runs `write` on disk; when that fails, copies what the disk holds
-    /// into memory and runs it there. `write` must leave nothing behind
-    /// when it fails, as a transaction does.
+    /// Runs `write` on disk; when the disk refuses it, copies what the disk
+    /// holds into memory and runs it there. A busy or bad write fails alone.
+    /// `write` must leave nothing behind when it fails, as a transaction does.
     pub(super) fn write<T>(
         &self,
         write: impl Fn(&Connection) -> rusqlite::Result<T>,
@@ -87,6 +87,9 @@ impl Cache {
         let error = match write(&shared.connection.borrow()) {
             Ok(done) => return Ok(done),
             Err(error) if shared.in_memory.get() => return Err(error.into()),
+            Err(error) if matches!(Failure::of(&error), Failure::Other) => {
+                return Err(error.into());
+            }
             Err(error) => error,
         };
 

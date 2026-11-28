@@ -392,35 +392,44 @@ fn toast_is_red(screen: &Screen, text: &str) -> bool {
 }
 
 // A write the disk refuses moves the Cache into memory: the session goes on
-// with new mail and bodies, and the failure is told once, not on every write.
+// with new mail, and the failure is told once, not on every write.
 #[test]
 fn a_failed_cache_write_keeps_the_session_in_memory_and_is_toasted_once() {
     let server = FakeImap::start(four_messages());
     let home = Home::for_server(&server);
-    let mut t = postal(&home);
-    t.wait_until(|s| s.contains("Newest")).unwrap();
-    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
-    // The body fetch and the Dwell write too; one the lock caught would wait
-    // out SQLite's busy timeout and leave too little of the timeout below.
-    t.wait_until(|s| card(s, "Carol") == Some(false) && !preview(s).contains("Loading…"))
-        .unwrap();
-    wait_for(|| server.commands().iter().any(|c| c.contains("STORE")));
+    first_run(&home, &server);
 
-    // Another writer holding the lock makes every write of Postal's fail.
-    let lock = rusqlite::Connection::open(home.cache_path()).unwrap();
-    lock.execute_batch("BEGIN EXCLUSIVE").unwrap();
-    server.deliver(
-        FakeMessage::new("Erin", "Brand new", "2024-06-01T00:00:00Z")
-            .body(FakeBody::plain("Fresh body")),
-    );
+    // No file may outgrow the Cache as it is; SQLite reads EFBIG as a full disk.
+    let blocks = fs::metadata(home.cache_path()).unwrap().len() / 512 + 1;
+    let mut t = home
+        .terminal()
+        .size(80, 38)
+        .args([
+            "-c",
+            &format!("trap '' XFSZ; ulimit -f {blocks}; exec \"$0\""),
+        ])
+        .arg(env!("CARGO_BIN_EXE_postal"))
+        .spawn("/bin/sh")
+        .unwrap();
+    t.wait_until(|s| s.contains(" · 1/")).unwrap();
+    let in_memory = || {
+        fs::read_to_string(home.log_path())
+            .is_ok_and(|log| log.contains("keeping the Cache in memory"))
+    };
+    // The newest scroll off the top, so the count says each one arrived.
+    let mut listed = 4;
+    while !in_memory() {
+        assert!(listed < 200, "no write was refused");
+        server.deliver(FakeMessage::new("Erin", "More", "2024-06-01T00:00:00Z"));
+        listed += 1;
+        t.wait_until(|s| s.contains(&format!("/{listed} ")))
+            .unwrap();
+    }
+
     let screen = t
-        .snapshot_after(|s| s.contains("Brand new") && hint_line(s).ends_with("cache write failed"))
+        .snapshot_after(|s| hint_line(s).ends_with("cache write failed"))
         .unwrap();
     assert!(toast_is_red(&screen, "cache write failed"), "{screen}");
-
-    t.send(Key::Char('k')).unwrap();
-    t.wait_until(|s| s.contains(" 1/5 ") && preview(s).contains("Fresh body"))
-        .unwrap();
     t.wait_until(|s| !hint_line(s).contains("cache write failed"))
         .unwrap();
     server.deliver(FakeMessage::new(
@@ -428,7 +437,8 @@ fn a_failed_cache_write_keeps_the_session_in_memory_and_is_toasted_once() {
         "Newer still",
         "2024-07-01T00:00:00Z",
     ));
-    t.wait_until(|s| s.contains("Newer still")).unwrap();
+    t.wait_until(|s| s.contains(&format!("/{} ", listed + 1)))
+        .unwrap();
     let screen = t.wait_stable(Duration::from_millis(300)).unwrap();
     assert!(
         !hint_line(&screen).contains("cache write failed"),
@@ -436,17 +446,77 @@ fn a_failed_cache_write_keeps_the_session_in_memory_and_is_toasted_once() {
     );
     quit(t);
 
-    lock.execute_batch("ROLLBACK").unwrap();
     let log = fs::read_to_string(home.log_path()).unwrap();
-    assert!(
-        log.lines()
-            .any(|l| l.contains("ERROR") && l.contains("cache write failed")),
-        "{log}"
-    );
+    let failures = log.lines().filter(|l| l.contains("cache write failed"));
+    assert_eq!(failures.count(), 1, "{log}");
+}
+
+// Moved into memory by a writer that held the lock a while, the session
+// would lose at its end every Delete, Undo and flag change it made.
+#[test]
+fn a_cache_write_another_writer_blocks_fails_alone_and_the_session_stays_on_disk() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let mut t = settled(&home, &server);
+
+    let lock = rusqlite::Connection::open(home.cache_path()).unwrap();
+    lock.execute_batch("BEGIN EXCLUSIVE").unwrap();
+    server.deliver(FakeMessage::new(
+        "Erin",
+        "Brand new",
+        "2024-06-01T00:00:00Z",
+    ));
+    wait_for(|| {
+        fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains("database is locked"))
+    });
+    lock.execute_batch("ROLLBACK").unwrap();
+    t.wait_until(|s| s.contains("Brand new")).unwrap();
+    server.deliver(FakeMessage::new(
+        "Finn",
+        "Newer still",
+        "2024-07-01T00:00:00Z",
+    ));
+    t.wait_until(|s| s.contains("Newer still")).unwrap();
+    quit(t);
+
     let on_disk: i64 = lock
         .query_row("SELECT count(*) FROM message", [], |row| row.get(0))
         .unwrap();
-    assert_eq!(on_disk, 4);
+    assert_eq!(on_disk, 6);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(!log.contains("keeping the Cache in memory"), "{log}");
+}
+
+/// Postal on a synced Inbox, done writing for now.
+fn settled(home: &Home, server: &FakeImap) -> Terminal {
+    let mut t = postal(home);
+    t.wait_until(|s| s.contains("Newest")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    // The body fetch and the Dwell write too; one a test's lock caught would
+    // wait out SQLite's busy timeout.
+    t.wait_until(|s| card(s, "Carol") == Some(false) && !preview(s).contains("Loading…"))
+        .unwrap();
+    wait_for(|| server.commands().iter().any(|c| c.contains("STORE")));
+    t
+}
+
+// A Cache that fails to open for a reason not its own holds the moves and
+// flag changes the server has not had yet: deleting it would lose them.
+#[test]
+fn a_cache_that_fails_to_open_for_its_mode_is_left_alone() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+    let before = fs::read(home.cache_path()).unwrap();
+
+    set_mode(&home.cache_path(), 0o000);
+    let output = home.command(env!("CARGO_BIN_EXE_postal")).output().unwrap();
+    set_mode(&home.cache_path(), 0o644);
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("cache: "), "{stderr}");
+    assert_eq!(fs::read(home.cache_path()).unwrap(), before);
 }
 
 // A read the Cache fails in answer to a key must not end Postal: the error
