@@ -449,6 +449,21 @@ more are set in, as legal lines can outnumber the body's
   mail's own, is a heading and takes the style of Postal's own titles. This
   changed 241 of 473 cached mails.
 
+### Every fix is a rule for all mail
+
+Mail comes from any sender, in any markup, so the engine knows no sender.
+A fix starts from the mail that showed the breakage, cut down to the least
+HTML that still shows it, and changes the general rule that broke: a
+property, a box, a pass of the container. No rule names a sender, a domain,
+a class name or a phrase of one mail. The footer's words are no
+exception: every footer says them.
+
+`make rendered-diff` lays out every cached mail at 40, 74 and 120 columns
+with the binary of `main` and with the working tree, and lists the mails
+whose grids differ. A change is kept when each of those reads better and no
+mail that fitted the pane stops fitting it; the counts it moved go in
+this ADR.
+
 ## Measurements
 
 Release build, Apple M2 Max, 76 columns, median of 10, spawn included (about
