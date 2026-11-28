@@ -1,5 +1,6 @@
 use std::{cmp::Ordering, sync::Arc};
 
+use crossterm::event::KeyEvent;
 use nucleo_matcher::{
     Config, Matcher, Utf32String,
     pattern::{AtomKind, CaseMatching, Normalization, Pattern},
@@ -10,6 +11,7 @@ use crate::{
     domain::folder::{Folder, Role},
     domain::per_account::{AccountId, PerAccount},
     domain::shown::Shown,
+    ui::input::field::{self, Edit},
 };
 
 /// What the Folder picked is for.
@@ -144,17 +146,15 @@ impl FolderPicker {
         &self.query
     }
 
-    pub fn push(&mut self, c: char) {
-        self.query.push(c);
-        self.rematch();
-        self.selected = 0;
-    }
-
-    pub fn pop(&mut self) {
-        if self.query.pop().is_some() {
+    /// Applies `key` to the Query, matching the Folders anew when it changed.
+    pub fn edit(&mut self, key: KeyEvent) -> Edit {
+        let edit = field::edit(&mut self.query, key);
+        if matches!(edit, Edit::Changed) {
             self.rematch();
             self.selected = 0;
         }
+
+        edit
     }
 
     pub fn down(&mut self) {

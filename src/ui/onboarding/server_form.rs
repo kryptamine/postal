@@ -7,6 +7,7 @@ use crate::{
     account::provider::Provider,
     mail::discover::Found,
     mail::login::Servers,
+    ui::input::field::{self, Edit},
 };
 
 /// How a connection is encrypted. `None` is offered for a loopback host
@@ -208,41 +209,36 @@ impl ServerForm {
         let ctrl = event.modifiers.contains(KeyModifiers::CONTROL);
         let slot = SLOTS[self.focus];
         let choice = matches!(slot, Slot::ImapSecurity | Slot::SmtpSecurity);
+        let port = matches!(slot, Slot::ImapPort | Slot::SmtpPort);
+        let full = self.text_mut(slot).is_some_and(|text| text.len() >= 5);
         match event.code {
-            KeyCode::Char('c') if ctrl => return Keyed::Cancel,
-            KeyCode::Char('u') if ctrl => {
-                if let Some(text) = self.text_mut(slot) {
-                    text.clear();
-                }
-            }
-            _ if ctrl => {}
+            _ if ctrl => return self.edit(slot, event),
             KeyCode::Tab | KeyCode::Down => self.focus = (self.focus + 1) % SLOTS.len(),
             KeyCode::BackTab | KeyCode::Up => {
                 self.focus = (self.focus + SLOTS.len() - 1) % SLOTS.len();
             }
             KeyCode::Right | KeyCode::Char(' ') if choice => self.cycle(slot, true),
             KeyCode::Left if choice => self.cycle(slot, false),
-            KeyCode::Char(c) => {
-                let port = matches!(slot, Slot::ImapPort | Slot::SmtpPort);
-                if let Some(text) = self.text_mut(slot)
-                    && (!port || (c.is_ascii_digit() && text.len() < 5))
-                {
-                    text.push(c);
-                }
-            }
-            KeyCode::Backspace => {
-                if let Some(text) = self.text_mut(slot) {
-                    text.pop();
-                }
-            }
-            KeyCode::Enter => {
+            KeyCode::Char(c) if port && (!c.is_ascii_digit() || full) => {}
+            _ => return self.edit(slot, event),
+        }
+
+        Keyed::Stay
+    }
+
+    fn edit(&mut self, slot: Slot, event: KeyEvent) -> Keyed {
+        // A choice takes no text: what is typed on one goes nowhere.
+        let mut nowhere = String::new();
+        match field::edit(self.text_mut(slot).unwrap_or(&mut nowhere), event) {
+            Edit::Submit => {
                 self.problem = self.servers().err();
                 if self.problem.is_none() {
                     return Keyed::Submit;
                 }
             }
-            KeyCode::Esc => return Keyed::Back,
-            _ => {}
+            Edit::Back => return Keyed::Back,
+            Edit::Cancel => return Keyed::Cancel,
+            Edit::Changed | Edit::Ignored => {}
         }
 
         Keyed::Stay

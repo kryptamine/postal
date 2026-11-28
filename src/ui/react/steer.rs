@@ -7,7 +7,6 @@ use crate::{
     ui::list::folder_show::{accept, complete, folders, start_search, switch, type_query},
     ui::list::marking::{mark_read, mark_unread},
     ui::list::moving,
-    ui::list::search::Search,
     ui::popup::folder_picker::FolderPicker,
     ui::react::undoing,
     ui::state::ui::Ui,
@@ -59,8 +58,7 @@ pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
             refresh::ask();
         }
         Steer::Search => start_search(ui, caches, world.contacts)?,
-        Steer::Type(c) => type_query(ui, caches, |search| search.push(c))?,
-        Steer::Erase => type_query(ui, caches, Search::pop)?,
+        Steer::Edit(key) => type_query(ui, caches, |search| search.edit(key))?,
         Steer::Complete(direction) => complete(ui, caches, matches!(direction, Direction::Down))?,
         Steer::Accept => accept(ui, caches)?,
     }

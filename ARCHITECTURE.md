@@ -46,7 +46,8 @@ Lowest first:
   from another terminal waits on and sends).
 - `ui/`: the TUI. At its root the event loop (`run`) and what it hands
   each reaction (`World`); then `state/` (the Screen, what the panes show,
-  the Mode, Toasts, Undo), `input/` (the keymap, a key's `Step`), `react/`
+  the Mode, Toasts, Undo), `input/` (the keymap, a key's `Step`, the
+  text field every typed line shares), `react/`
   (what a `Step`, a `Steer`, an `Update` or a timer does), `frame/` (the
   draw, the layout, the Theme), `terminal/` (the backend, input, the tty),
   `list/` (the Message List, Search, marking, and moving Messages out
