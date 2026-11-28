@@ -1,3 +1,5 @@
+use std::{io, path::Path};
+
 use crate::{
     domain::inline_image::InlineImage,
     domain::message::Message,
@@ -13,6 +15,7 @@ use crate::{
     render::original_page::Original,
     ui::input::wanted::{Purpose, Wanted},
     ui::outside::attachment_file,
+    ui::outside::openers::Openers,
     ui::state::toast::Toast,
 };
 
@@ -60,13 +63,19 @@ impl WantedParts {
 
     /// Opens `message`, whose cached body is `raw`, in the browser, or asks
     /// for its inline images first; offline, it opens without them.
-    pub fn original(&mut self, message: &Message, raw: &[u8], fetch: &FetchRequests) -> Toast {
+    pub fn original(
+        &mut self,
+        message: &Message,
+        raw: &[u8],
+        fetch: &FetchRequests,
+        openers: &Openers,
+    ) -> Toast {
         let original = Original::parse(raw);
         let name = format!("{}.html", message.body_key);
         let ids = original.inline_ids();
         let account = message.account;
         let Some(on_server) = message.on_server().filter(|_| !ids.is_empty()) else {
-            return opened(&name, &original, &[], None);
+            return opened(&name, &original, &[], None, openers);
         };
 
         let request = InlineRequest {
@@ -75,7 +84,7 @@ impl WantedParts {
         };
 
         if !fetch.send_if_live(account, OneShot::Inline(request)) {
-            return opened(&name, &original, &[], None);
+            return opened(&name, &original, &[], None, openers);
         }
 
         self.waiting.push(Waiting::Original(WantedOriginal {
@@ -88,15 +97,25 @@ impl WantedParts {
     }
 
     /// The Toast to show when `update` of `account` brings a part asked for.
-    pub fn notice(&mut self, account: AccountId, update: &Update) -> Option<Toast> {
+    pub fn notice(
+        &mut self,
+        account: AccountId,
+        update: &Update,
+        openers: &Openers,
+    ) -> Option<Toast> {
         match update {
-            Update::Attachment(fetched) => self.attachment(account, fetched),
-            Update::Inline(fetched) => self.images(account, fetched),
+            Update::Attachment(fetched) => self.attachment(account, fetched, openers),
+            Update::Inline(fetched) => self.images(account, fetched, openers),
             _ => None,
         }
     }
 
-    fn attachment(&mut self, account: AccountId, fetched: &AttachmentFetched) -> Option<Toast> {
+    fn attachment(
+        &mut self,
+        account: AccountId,
+        fetched: &AttachmentFetched,
+        openers: &Openers,
+    ) -> Option<Toast> {
         let at = self.waiting.iter().position(|w| {
             matches!(w, Waiting::Attachment(w) if w.account == account
                 && w.message == fetched.message
@@ -113,21 +132,24 @@ impl WantedParts {
         };
 
         let name = &wanted.name;
-        let done = match wanted.purpose {
-            Purpose::Save => attachment_file::save(name, bytes)
-                .map(|path| Toast::new(format!("saved to {}", path.display()))),
-            Purpose::Open => {
-                attachment_file::open(name, bytes).map(|()| Toast::new(format!("opened {name}")))
-            }
-        };
-
-        Some(done.unwrap_or_else(|error| {
-            tracing::error!("writing the attachment {name} failed: {error}");
-            Toast::error(format!("couldn't write {name}: {error}"))
-        }))
+        Some(match wanted.purpose {
+            Purpose::Save => match attachment_file::save(name, bytes) {
+                Ok(path) => Toast::new(format!("saved to {}", path.display())),
+                Err(error) => unwritten(name, &error),
+            },
+            Purpose::Open => match attachment_file::write_to_open(name, bytes) {
+                Ok(path) => open_attachment(name, &path, openers),
+                Err(error) => unwritten(name, &error),
+            },
+        })
     }
 
-    fn images(&mut self, account: AccountId, fetched: &InlineFetched) -> Option<Toast> {
+    fn images(
+        &mut self,
+        account: AccountId,
+        fetched: &InlineFetched,
+        openers: &Openers,
+    ) -> Option<Toast> {
         let at = self.waiting.iter().position(|w| {
             matches!(w, Waiting::Original(w) if w.account == account && w.message == fetched.message)
         })?;
@@ -144,22 +166,62 @@ impl WantedParts {
             &wanted.name,
             &wanted.original,
             images,
-            missing.as_deref(),
+            missing,
+            openers,
         ))
+    }
+}
+
+fn unwritten(name: &str, error: &io::Error) -> Toast {
+    tracing::error!("writing {name} failed: {error}");
+    Toast::error(format!("couldn't write {name}: {error}"))
+}
+
+/// The opener may stay until the viewer it started closes, so success is
+/// said once it starts; a failure comes as it exits.
+fn open_attachment(name: &str, path: &Path, openers: &Openers) -> Toast {
+    let shown = name.to_owned();
+    let exited = move |outcome: io::Result<()>| {
+        let error = outcome.err()?;
+        Some(Toast::error(format!("{shown}: {error} · s to save")))
+    };
+
+    match openers.open(path, exited) {
+        Ok(()) => Toast::new(format!("handed {name} to its app")),
+        Err(error) => {
+            tracing::error!("opening {name} failed: {error}");
+            Toast::error(format!("couldn't open {name}: {error} · s to save"))
+        }
     }
 }
 
 /// Writes the page and hands it to the browser; `missing` says why its
 /// inline images are not in it.
-fn opened(name: &str, original: &Original, images: &[InlineImage], missing: Option<&str>) -> Toast {
-    match attachment_file::open(name, original.page(images).as_bytes()) {
+fn opened(
+    name: &str,
+    original: &Original,
+    images: &[InlineImage],
+    missing: Option<String>,
+    openers: &Openers,
+) -> Toast {
+    let path = match attachment_file::write_to_open(name, original.page(images).as_bytes()) {
+        Ok(path) => path,
+        Err(error) => return unwritten(name, &error),
+    };
+
+    let exited = |outcome: io::Result<()>| {
+        let error = outcome.err()?;
+        Some(Toast::error(format!("the browser did not open: {error}")))
+    };
+
+    match openers.open(&path, exited) {
         Ok(()) => missing.map_or_else(
             || Toast::new("opened in the browser"),
             |reason| Toast::error(format!("opened without its images: {reason}")),
         ),
         Err(error) => {
-            tracing::error!("writing {name} failed: {error}");
-            Toast::error(format!("couldn't write {name}: {error}"))
+            tracing::error!("opening {name} failed: {error}");
+            Toast::error(format!("couldn't open the browser: {error}"))
         }
     }
 }

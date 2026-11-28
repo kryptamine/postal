@@ -146,3 +146,25 @@ fn an_inline_image_in_flight_when_the_connection_drops_opens_without_it() {
     assert!(t.wait_exit().unwrap().success());
     assert!(fs::read_to_string(&path).unwrap().contains("cid:logo"));
 }
+
+// The page handed to an opener that then fails is not left said to be open.
+#[test]
+fn an_opener_that_fails_on_the_page_is_toasted() {
+    let message = FakeMessage::new("Ada Lovelace", "Weekly notes", "2024-11-18T09:00:00Z")
+        .body(FakeBody::text("html", "7bit", "<p>Hi</p>"));
+    let server = FakeImap::start(vec![message]);
+    let home = Home::for_server(&server);
+    let browser = Browser::exiting(3);
+    let mut t = home
+        .terminal()
+        .env("PATH", browser.path())
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(main_screen).unwrap();
+    wait_for(|| home.cached_bodies() == 1);
+    t.send(Key::Char('B')).unwrap();
+    t.wait_until(|s| s.contains("the browser did not open: open exited with exit status: 3"))
+        .unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}

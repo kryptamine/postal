@@ -17,9 +17,15 @@ pub struct Browser {
 
 impl Browser {
     pub fn new() -> Self {
+        Self::exiting(0)
+    }
+
+    /// One whose opener records the target, then exits with `code`, as
+    /// `xdg-open` does with no handler for it.
+    pub fn exiting(code: u8) -> Self {
         let dir = tempfile::tempdir().unwrap();
         let script = format!(
-            "#!/bin/sh\nprintf '%s\\n' \"$1\" >> '{}'\n",
+            "#!/bin/sh\nprintf '%s\\n' \"$1\" >> '{}'\nexit {code}\n",
             dir.path().join("opened").display()
         );
         for name in ["open", "xdg-open"] {

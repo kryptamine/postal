@@ -5,6 +5,7 @@ mod delivery;
 mod message_file;
 pub mod notifier;
 pub mod open_outside;
+pub mod openers;
 mod pager;
 mod pager_text;
 pub mod wanted_parts;
