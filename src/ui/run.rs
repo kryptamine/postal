@@ -44,7 +44,6 @@ use crate::{
     ui::state::screen::Screen,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
-    ui::takeover::leaving,
     ui::terminal::tty::Tty,
     ui::world::World,
 };
@@ -134,10 +133,11 @@ pub async fn run(
     };
 
     let mut work = std::pin::pin!(background.work.fuse());
-    let (mut listening, _serving) = (true, held::Serving::start());
+    let _serving = held::Serving::start();
+    let mut listening = true;
     let mut frame_start = model.first_frame(background.link)?;
     loop {
-        if leaving::due() {
+        if held::should_leave() {
             return Ok(Exit::Moved);
         }
 

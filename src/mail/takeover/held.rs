@@ -48,6 +48,13 @@ pub fn sending() -> bool {
     SENDING.load(Ordering::SeqCst) > 0
 }
 
+/// Whether the TUI's event loop ends, for another terminal: once asked and
+/// no Send is under way. A Send ends within SMTP's own limit; cut short, it
+/// would go out again from the other TUI.
+pub fn should_leave() -> bool {
+    released() || (leaving() && !sending())
+}
+
 pub fn outside() -> bool {
     OUTSIDE.load(Ordering::SeqCst)
 }
