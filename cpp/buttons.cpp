@@ -23,14 +23,6 @@ bool label(const element::ptr& el, const Holds& h)
     return tag_is(el, "a") || link_of(el) || h.linked;
 }
 
-// The innermost filled box round a label is a button; the sections round
-// it are not. A page-light fill gives way to the terminal's.
-bool filled(const element::ptr& el)
-{
-    const web_color& bg = el->css().get_bg().m_color;
-    return bg.alpha && !page_light(rgb(bg));
-}
-
 int cells_in(const element::ptr& el)
 {
     int count = el->css().get_display() == display_table_cell;
@@ -86,6 +78,8 @@ void collapse_shell(const element::ptr& button, const Contents& contents)
     }
 }
 
+// The innermost filled box round a label is a button; the sections round
+// it are not. A page-light fill gives way to the terminal's.
 void flatten(const element::ptr& el, const Contents& contents, std::vector<element::ptr>& out)
 {
     // A word has no box of its own, and litehtml leaves its styles unset.
@@ -107,10 +101,10 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<eleme
 // button carries the fill on: that would be a section it lies in.
 bool fill_only(Grid& grid, const Box& button, int r, int c, uint32_t fill)
 {
-    auto filled = [&](int row) {
+    auto carries = [&](int row) {
         return row >= 0 && row < grid.rows() && (grid.at(row, c)->bg & ~CG_BG_PANEL) == fill;
     };
-    return fill && filled(r) && grid.at(r, c)->flags == 0 && !filled(button.r0 - 1) && !filled(button.r1 + 1);
+    return fill && carries(r) && grid.at(r, c)->flags == 0 && !carries(button.r0 - 1) && !carries(button.r1 + 1);
 }
 
 // The cells the words of `button` stand in: an inline one has no box of

@@ -1,5 +1,6 @@
 #include "dom.h"
 
+#include "colour.h"
 #include "hidden.h"
 
 #include <cstring>
@@ -25,6 +26,12 @@ void shown_text(const element::ptr& el, std::string& out)
 web_color fill_of(const element::ptr& el)
 {
     return el->is_text() ? web_color::transparent : el->css().get_bg().m_color;
+}
+
+bool filled(const element::ptr& el)
+{
+    web_color fill = fill_of(el);
+    return fill.alpha && !page_light(rgb(fill));
 }
 
 bool shown(const css_border& b)
