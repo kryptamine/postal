@@ -18,6 +18,7 @@ use crate::{
     account::oauth::Endpoints,
     account::provider::Provider,
     account::signature::Signature,
+    domain::address::{Address, Invalid as AddressError},
 };
 
 /// `config.toml` as login reads it. The top level names the first Account
@@ -26,7 +27,7 @@ use crate::{
 pub struct PartialConfig {
     /// Where `config.toml` is, which a relative `signature-file` is beside.
     dir: PathBuf,
-    accounts: Vec<RawAccount>,
+    accounts: Vec<Written>,
     /// The display name of `From` every Account shares, unless it sets its own.
     pub name: Option<String>,
     imap: RawImap,
@@ -48,7 +49,7 @@ pub struct PartialConfig {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawConfig {
-    email: Option<String>,
+    email: Option<Spanned<String>>,
     #[serde(default)]
     provider: Provider,
     name: Option<String>,
@@ -88,7 +89,7 @@ struct RawConfig {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawAccount {
-    email: String,
+    email: Spanned<String>,
     #[serde(default)]
     provider: Provider,
     name: Option<String>,
@@ -101,6 +102,12 @@ struct RawAccount {
     imap: RawImap,
     #[serde(default)]
     smtp: RawSmtp,
+}
+
+/// An Account as written, its address checked.
+struct Written {
+    address: Address,
+    raw: RawAccount,
 }
 
 #[derive(Deserialize, Default)]
@@ -260,7 +267,7 @@ impl PartialConfig {
 
         Ok(Self {
             dir: dir.to_owned(),
-            accounts: first.into_iter().chain(raw.account).collect(),
+            accounts: checked(first.into_iter().chain(raw.account), invalid)?,
             name: raw.name,
             imap: raw.imap,
             smtp: raw.smtp,
@@ -285,15 +292,18 @@ impl PartialConfig {
     pub fn configs(&self) -> Vec<Config> {
         self.accounts
             .iter()
-            .map(|account| self.config(account, account.email.clone(), account.provider))
+            .map(|written| {
+                let address = written.address.clone();
+                self.config(&written.raw, address, written.raw.provider)
+            })
             .collect()
     }
 
     /// The Config of this Account at `provider`, with what the file sets
     /// for this address, if anything.
-    pub fn account(&self, email: String, provider: Provider) -> Config {
+    pub fn account(&self, email: Address, provider: Provider) -> Config {
         let fallback = RawAccount {
-            email: String::new(),
+            email: Spanned::new(0..0, email.to_string()),
             provider,
             name: None,
             signature: None,
@@ -303,25 +313,27 @@ impl PartialConfig {
             smtp: RawSmtp::default(),
         };
 
-        let written = self.find(&email).map_or(&fallback, |at| &self.accounts[at]);
+        let written = self
+            .find(&email)
+            .map_or(&fallback, |at| &self.accounts[at].raw);
         self.config(written, email, provider)
     }
 
     /// The Provider this address is written with, if it is.
-    pub fn provider_of(&self, email: &str) -> Option<Provider> {
-        self.find(email).map(|at| self.accounts[at].provider)
+    pub fn provider_of(&self, email: &Address) -> Option<Provider> {
+        self.find(email).map(|at| self.accounts[at].raw.provider)
     }
 
     /// Every Account named, in the order written.
-    pub fn accounts(&self) -> impl Iterator<Item = (&str, Provider)> {
+    pub fn accounts(&self) -> impl Iterator<Item = (&Address, Provider)> {
         self.accounts
             .iter()
-            .map(|account| (account.email.as_str(), account.provider))
+            .map(|written| (&written.address, written.raw.provider))
     }
 
     /// The signature of the Account at this address, if it is given one.
-    pub fn signature_of(&self, email: &str) -> Option<Signature> {
-        self.signature(&self.accounts[self.find(email)?])
+    pub fn signature_of(&self, email: &Address) -> Option<Signature> {
+        self.signature(&self.accounts[self.find(email)?].raw)
     }
 
     fn signature(&self, account: &RawAccount) -> Option<Signature> {
@@ -330,16 +342,17 @@ impl PartialConfig {
         file.or_else(|| account.signature.clone().map(Signature::Text))
     }
 
-    fn find(&self, email: &str) -> Option<usize> {
+    fn find(&self, email: &Address) -> Option<usize> {
         self.accounts
             .iter()
-            .position(|account| account.email.eq_ignore_ascii_case(email))
+            .position(|written| written.address == *email)
     }
 
-    fn config(&self, account: &RawAccount, email: String, provider: Provider) -> Config {
+    fn config(&self, account: &RawAccount, email: Address, provider: Provider) -> Config {
         Config {
             imap: account.imap.at(&self.imap, provider, &email),
             smtp: account.smtp.at(&self.smtp, provider, &email),
+            spelled: account.email.get_ref().clone(),
             email,
             provider,
             name: account.name.clone().or_else(|| self.name.clone()),
@@ -349,6 +362,29 @@ impl PartialConfig {
             oauth: self.oauth.clone(),
         }
     }
+}
+
+/// Each Account with its address checked, none named twice.
+fn checked(
+    raws: impl Iterator<Item = RawAccount>,
+    invalid: impl Fn(Range<usize>, &str) -> Error,
+) -> Result<Vec<Written>, Error> {
+    let mut accounts: Vec<Written> = Vec::new();
+    for raw in raws {
+        let address: Address = raw
+            .email
+            .get_ref()
+            .parse()
+            .map_err(|bad: AddressError| invalid(raw.email.span(), &bad.to_string()))?;
+        if accounts.iter().any(|written| written.address == address) {
+            let message = format!("{address} is named twice");
+            return Err(invalid(raw.email.span(), &message));
+        }
+
+        accounts.push(Written { address, raw });
+    }
+
+    Ok(accounts)
 }
 
 /// Where a table sets its signature a second time, as a file.

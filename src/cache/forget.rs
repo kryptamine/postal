@@ -1,5 +1,7 @@
 use std::path::Path;
 
+use crate::domain::address::Address;
+
 use super::{Error, schema};
 
 /// Every table that names an Account in `account`. The passes go with the
@@ -17,12 +19,14 @@ const TABLES: [&str; 9] = [
 ];
 
 /// Deletes every row of the Account `email` from the Cache in `dir`.
-pub fn forget(dir: &Path, email: &str) -> Result<(), Error> {
+pub fn forget(dir: &Path, email: &Address) -> Result<(), Error> {
     let (mut connection, _) = schema::open(dir)?;
     let transaction = connection.transaction()?;
-    let email = email.to_lowercase();
     for table in TABLES {
-        transaction.execute(&format!("DELETE FROM {table} WHERE account = ?1"), [&email])?;
+        transaction.execute(
+            &format!("DELETE FROM {table} WHERE account = ?1"),
+            [email.as_str()],
+        )?;
     }
 
     transaction.commit()?;

@@ -21,6 +21,7 @@ use super::{
 use crate::{
     account::config::Config,
     account::sign_in::SignIn,
+    domain::address::Address,
     domain::correspondence::Correspondence,
     domain::counts::Counts,
     domain::flag,
@@ -73,7 +74,7 @@ pub struct ImapSession {
     /// taken by `pushed`.
     pending: Vec<Pushed>,
     /// The Account's, to tell its own Messages.
-    email: String,
+    email: Address,
     listed: Listed,
     gmail: bool,
 }

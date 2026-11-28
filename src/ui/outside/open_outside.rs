@@ -59,7 +59,7 @@ pub fn open(
                 },
                 body,
                 look: theme.mail_look(),
-                own: Arc::from(world.accounts.email(message.account)),
+                own: Arc::from(world.accounts.email(message.account).as_str()),
             };
 
             let text = pager_text::ansi(message, &preview_render::paged(&job), theme);

@@ -8,7 +8,8 @@ use std::{
 
 use crate::{
     account::atomic_file, account::xdg, compose::draft_notes::DraftNotes, compose::notes::Notes,
-    compose::unique_id::unique_id, domain::folder_name::FolderName, domain::uid::Uid,
+    compose::unique_id::unique_id, domain::address::Address, domain::folder_name::FolderName,
+    domain::uid::Uid,
 };
 
 /// The headers a Compose leaves to fill in, then the body.
@@ -109,7 +110,7 @@ pub fn note(path: &Path, notes: &DraftNotes) -> io::Result<()> {
 /// Account `account`, if any; notes that do not read are skipped.
 pub fn answering(
     drafts: &Path,
-    account: &str,
+    account: &Address,
     folder: &FolderName,
     uid: Uid,
 ) -> io::Result<Option<PathBuf>> {
@@ -122,10 +123,7 @@ pub fn answering(
             continue;
         };
 
-        let theirs = notes
-            .account
-            .as_deref()
-            .is_none_or(|a| a.eq_ignore_ascii_case(account));
+        let theirs = notes.account.as_deref().is_none_or(|a| account.is(a));
         let original = notes.answering.and_then(|answering| answering.original);
         if theirs && original.is_some_and(|o| o.folder == *folder && o.uid == uid) {
             return Ok(Some(path));

@@ -16,6 +16,7 @@ use crate::{
         SEND_DELAY, SecretStore, Smtp, Terminal,
     },
     account::provider::Provider,
+    domain::address::Address,
 };
 
 /// `config.toml` as it is written, changed key by key: the comments and
@@ -59,7 +60,7 @@ impl ConfigFile {
     /// Adds the Account, or replaces its Provider. The first goes at the top
     /// level, whose tables are every Account's; the others, and any with
     /// servers of its own, in an `[[account]]`.
-    pub fn set_account(&mut self, email: &str, provider: Provider) {
+    pub fn set_account(&mut self, email: &Address, provider: Provider) {
         let root = self.document.as_table_mut();
         tabled(root);
         if names(root, email) && provider == Provider::Other {
@@ -85,7 +86,7 @@ impl ConfigFile {
             || root.contains_key("account")
         {
             let mut account = Table::new();
-            account.insert("email", value(email));
+            account.insert("email", value(email.as_str()));
             set_provider(&mut account, provider);
             account.decor_mut().set_prefix("\n");
             if let Some(accounts) = accounts_mut(root) {
@@ -96,7 +97,7 @@ impl ConfigFile {
                 space_tables(root);
             }
 
-            root.insert("email", value(email));
+            root.insert("email", value(email.as_str()));
             set_provider(root, provider);
             // The address leads the file, ahead of what was written before it.
             root.sort_values_by(|a, _, b, _| rank(a.get()).cmp(&rank(b.get())));
@@ -105,7 +106,7 @@ impl ConfigFile {
 
     /// Writes the servers into the `[[account]]` of `email`, each as an inline
     /// table with every key but an unset username; nothing without one.
-    pub fn set_servers(&mut self, email: &str, imap: &Imap, smtp: &Smtp) {
+    pub fn set_servers(&mut self, email: &Address, imap: &Imap, smtp: &Smtp) {
         let root = self.document.as_table_mut();
         tabled(root);
         let Some(account) = account_mut(root, email) else {
@@ -133,7 +134,7 @@ impl ConfigFile {
         set(account, "smtp", Value::InlineTable(table));
     }
 
-    pub fn remove_account(&mut self, email: &str) {
+    pub fn remove_account(&mut self, email: &Address) {
         let root = self.document.as_table_mut();
         tabled(root);
         if names(root, email) {
@@ -170,7 +171,7 @@ impl ConfigFile {
 
     /// The signature of the Account `email` as text, where the Account is
     /// written; `None` writes none.
-    pub fn set_signature(&mut self, email: &str, signature: Option<&str>) {
+    pub fn set_signature(&mut self, email: &Address, signature: Option<&str>) {
         let root = self.document.as_table_mut();
         tabled(root);
         let account = if names(root, email) {
@@ -295,9 +296,9 @@ fn rank(key: &str) -> u8 {
     }
 }
 
-fn names(account: &Table, email: &str) -> bool {
+fn names(account: &Table, email: &Address) -> bool {
     let written = account.get("email").and_then(Item::as_str);
-    written.is_some_and(|written| written.eq_ignore_ascii_case(email))
+    written.is_some_and(|written| email.is(written))
 }
 
 /// Accounts written as an inline array become `[[account]]` tables,
@@ -330,7 +331,7 @@ fn accounts_mut(root: &mut Table) -> Option<&mut ArrayOfTables> {
         .as_array_of_tables_mut()
 }
 
-fn account_mut<'a>(root: &'a mut Table, email: &str) -> Option<&'a mut Table> {
+fn account_mut<'a>(root: &'a mut Table, email: &Address) -> Option<&'a mut Table> {
     let mut accounts = root
         .get_mut("account")?
         .as_array_of_tables_mut()?

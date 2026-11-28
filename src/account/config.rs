@@ -12,12 +12,15 @@ use serde::{
 pub use crate::account::secret_store::SecretStore;
 use crate::{
     account::oauth::Endpoints, account::partial_config::PartialConfig, account::provider::Provider,
-    account::signature::Signature, account::written::written,
+    account::signature::Signature, account::written::written, domain::address::Address,
 };
 
 /// One Account's settings from `config.toml`, with those every Account shares.
 pub struct Config {
-    pub email: String,
+    pub email: Address,
+    /// `email` as `config.toml` spells it, the keychain's key before
+    /// addresses were lowercased.
+    pub spelled: String,
     pub provider: Provider,
     /// The display name of `From`; without it, the bare address.
     pub name: Option<String>,

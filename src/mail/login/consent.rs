@@ -13,6 +13,7 @@ use crate::{
     account::partial_config::PartialConfig,
     account::provider::Provider,
     account::sign_in::SignIn,
+    domain::address::Address,
 };
 
 /// Google's consent page, opened in the browser: the Account is whoever
@@ -79,8 +80,9 @@ impl Consent {
             return Err(Error::NoMailScope.into());
         }
 
-        let writes = writes(&self.partial, &grant.email, Provider::Google);
-        let config = self.partial.account(grant.email, Provider::Google);
+        let email: Address = grant.email.parse()?;
+        let writes = writes(&self.partial, &email, Provider::Google);
+        let config = self.partial.account(email, Provider::Google);
         let sign_in = SignIn::OAuth(Tokens::new(grant.refresh, token_url, grant.access));
         verify(&config, &sign_in).await?;
         Ok(Granted {

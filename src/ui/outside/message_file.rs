@@ -48,7 +48,7 @@ impl MessageFile {
         let dir = xdg::cache_dir()
             .map_err(io::Error::other)?
             .join("messages")
-            .join(account.to_lowercase());
+            .join(account);
         fs::create_dir_all(&dir)?;
         let path = dir.join(format!("{}.eml", message.body_key));
         // One left by a run that crashed is read-only, so it cannot be

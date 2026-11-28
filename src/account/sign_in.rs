@@ -19,14 +19,15 @@ pub enum SignIn {
 impl SignIn {
     /// How `config` signs in, from its secret; `None` once that is lost.
     pub fn stored(config: &Config, dir: &Path) -> Result<Option<Self>, Box<dyn Error>> {
-        let Some(secret) = config.secrets.read(dir, &config.email)? else {
+        let (store, spelled) = (config.secrets, &config.spelled);
+        let Some(secret) = store.read_moving(dir, &config.email, spelled)? else {
             return Ok(None);
         };
 
         Ok(Some(match config.provider {
             Provider::ICloud | Provider::Other => Self::Password {
                 password: secret,
-                smtp: config.secrets.read(dir, &smtp_key(&config.email))?,
+                smtp: store.read_moving(dir, &smtp_key(&config.email), &smtp_key(spelled))?,
             },
             Provider::Google => Self::OAuth(Tokens::stored(secret, config.oauth.token_url.clone())),
         }))

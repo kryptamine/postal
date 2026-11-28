@@ -7,6 +7,7 @@ use crate::{
     account::partial_config::PartialConfig,
     account::provider::Provider,
     account::sign_in::SignIn,
+    domain::address::Address,
 };
 
 /// The servers typed for a generic Provider, and an SMTP password when it
@@ -27,6 +28,7 @@ pub async fn check_password(
     servers: Option<Servers>,
 ) -> Result<Granted, Box<dyn std::error::Error>> {
     let partial = PartialConfig::load(&dir.join("config.toml"))?;
+    let email: Address = email.parse()?;
     let writes = writes(&partial, &email, provider);
     let mut config = partial.account(email, provider);
     let smtp = match servers {

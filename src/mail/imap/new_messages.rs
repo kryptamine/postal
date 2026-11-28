@@ -8,6 +8,7 @@ use super::{
     Error, Pushed, attachments, attributes, connect::Transport, origin::Origin, tagged, text_part,
 };
 use crate::{
+    domain::address,
     domain::body_key::BodyKey,
     domain::correspondence::{self, Correspondence, Person},
     domain::message::Message,
@@ -182,13 +183,13 @@ fn person(address: &Address<'_>) -> Option<Person> {
     Some(Person::new(&email, name))
 }
 
-/// Whether the first `From` address is `email`; addresses compare without case.
-fn from(envelope: &Envelope<'_>, email: &str) -> bool {
+/// Whether the first `From` address is `email`.
+fn from(envelope: &Envelope<'_>, email: &address::Address) -> bool {
     envelope
         .from
         .as_ref()
         .and_then(|from| parts(from.first()?))
-        .is_some_and(|(address, _)| address.eq_ignore_ascii_case(email))
+        .is_some_and(|(address, _)| email.is(&address))
 }
 
 fn envelope<'a>(attributes: &'a [AttributeValue<'_>]) -> Option<&'a Envelope<'a>> {

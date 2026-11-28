@@ -1,3 +1,4 @@
+use crate::domain::address::Address;
 use crate::domain::per_account::AccountId;
 
 /// How the TUI ended.
@@ -9,7 +10,7 @@ pub enum Exit {
     /// Settings asked for the Onboarding from the Provider list.
     AddAccount,
     /// Settings asked to unlink the Account of this address.
-    Unlink(String),
+    Unlink(Address),
     /// Settings changed what the Accounts read at start.
     Reload,
     /// A TUI in another terminal took the session over.

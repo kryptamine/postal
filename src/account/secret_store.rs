@@ -23,6 +23,31 @@ impl SecretStore {
         })
     }
 
+    /// The secret of `email`, else the one kept under `old`, moved to `email`.
+    pub fn read_moving(
+        self,
+        dir: &Path,
+        email: &str,
+        old: &str,
+    ) -> Result<Option<Credential>, Box<dyn Error>> {
+        if let Some(secret) = self.read(dir, email)? {
+            return Ok(Some(secret));
+        }
+
+        let Some(secret) = (old != email)
+            .then(|| self.read(dir, old))
+            .transpose()?
+            .flatten()
+        else {
+            return Ok(None);
+        };
+
+        self.write(dir, email, &secret)?;
+        self.delete(dir, old)?;
+        tracing::info!("moved the secret of {old} to {email}");
+        Ok(Some(secret))
+    }
+
     /// Replaces any secret of `email`.
     pub fn write(self, dir: &Path, email: &str, secret: &Credential) -> Result<(), Box<dyn Error>> {
         match self {

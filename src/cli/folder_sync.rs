@@ -123,7 +123,7 @@ impl FolderSync {
             .into_iter()
             .collect();
         // Every Account's handle, as the TUI opens it, though only some sync.
-        let caches = Cache::open(&dir, &configs.map(|config| config.email.as_str()))?;
+        let caches = Cache::open(&dir, &configs.map(|config| &config.email))?;
         let places = self.places(&dir, &configs, &wanted)?;
         // It sends what the TUI held, and holds nothing itself.
         let outbox = Outbox::new(xdg::data_dir().ok(), Duration::ZERO);
@@ -135,7 +135,7 @@ impl FolderSync {
         };
 
         let work = (places.into_iter()).map(|(account, folder)| async move {
-            let email = syncing.configs[account].email.to_lowercase();
+            let email = syncing.configs[account].email.to_string();
             (email, syncing.account(account, folder).await)
         });
         let runtime = tokio::runtime::Builder::new_current_thread()
@@ -161,7 +161,7 @@ impl FolderSync {
 
         let mut places = Vec::new();
         for (account, config) in configs.iter() {
-            let email = config.email.to_lowercase();
+            let email = config.email.to_string();
             if !wanted.contains(&email) {
                 continue;
             }
