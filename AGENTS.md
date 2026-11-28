@@ -113,6 +113,15 @@ paragraph goes in `docs/adr/`, with one line in the code pointing at it.
 Before writing or editing a comment, read
 [.claude/rules/comments.md](.claude/rules/comments.md).
 
+## Rendering rule (mandatory)
+
+**A fix to the rendered View holds for every mail.** A mail a report names is
+an example of a class of breakage: reduce it to a minimal HTML repro, fix the
+cause in the engine or the container in `cpp/`, and never match the sender,
+markup or text of that one mail. `make rendered-diff` lays out the whole cache
+before and after; every mail it changes must read better, and the count of
+mails that do not fit must not grow. See `docs/adr/0006-rendered-view-engine.md`.
+
 ## Spacing rule (mandatory)
 
 **A statement that spans several lines and ends in a brace (`if`, `match`,
