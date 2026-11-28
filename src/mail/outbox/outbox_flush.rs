@@ -69,8 +69,14 @@ pub async fn flush(
     for mut queued in queued.into_iter().filter(|queued| sender.sends(queued)) {
         if !queued.sent {
             // A failure that is not a refusal would fail the rest the same way.
-            // A TUI moving to another terminal leaves the rest to the next.
-            if unreachable || held::leaving() {
+            if unreachable {
+                continue;
+            }
+
+            // Started before `leaving` is read, so a takeover either sees this
+            // Send and waits for it, or is seen here and gets the rest.
+            let _sending = held::Sending::start();
+            if held::leaving() {
                 continue;
             }
 
@@ -128,8 +134,6 @@ async fn submit(
             return Ok(Submitted::Unread);
         }
     };
-
-    let _sending = held::Sending::start();
 
     let text = notes.draft.clone().unwrap_or_default();
     let parsed =
