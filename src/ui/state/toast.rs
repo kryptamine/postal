@@ -65,10 +65,13 @@ impl Toast {
         text
     }
 
+    pub const fn is_held(&self) -> bool {
+        matches!(self.text, Text::Held)
+    }
+
     /// When a countdown next shows a second less.
     pub fn ticks_at(&self, now: Instant) -> Option<Instant> {
         let left = seconds_left(self.until, now);
-        let held = matches!(self.text, Text::Held);
-        (held && left > 1).then(|| self.until - Duration::from_secs(left - 1))
+        (self.is_held() && left > 1).then(|| self.until - Duration::from_secs(left - 1))
     }
 }

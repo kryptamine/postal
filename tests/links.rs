@@ -211,6 +211,23 @@ fn hint_mode_ends_when_the_selected_message_goes() {
     quit(t);
 }
 
+// With no handler for the URL, `xdg-open` exits 3: the screen says so
+// rather than staying silent.
+#[test]
+fn an_opener_that_fails_on_a_link_is_toasted() {
+    let server = FakeImap::start(vec![html("Two links", 18, &two_links())]);
+    let home = Home::for_server(&server);
+    let browser = Browser::exiting(3);
+    let mut t = postal(&home, &browser);
+    t.wait_until(|s| s.contains("│ Read the notes")).unwrap();
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(|s| s.contains("athe notes")).unwrap();
+    t.send(Key::Char('a')).unwrap();
+    t.wait_until(|s| s.contains("open exited with exit status: 3"))
+        .unwrap();
+    quit(t);
+}
+
 #[test]
 fn no_visible_links_toasts_no_links() {
     let (_server, home, browser) = start(vec![html("Plain", 18, "<p>Nothing to see</p>")]);

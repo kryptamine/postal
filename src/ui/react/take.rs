@@ -32,7 +32,7 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
                 .open_or_toast(hints.ok_or_else(|| Toast::new("no links")));
         }
         Step::Steer(to) => steer(to, ui, world)?,
-        Step::Browse(url) => ui.screen.toast = browse(&url),
+        Step::Browse(url) => ui.screen.toast = browse(&url, &model.openers),
         Step::Attachments(purpose) => {
             if let Some(message) = ui.view.at_cursor(ui.screen.showing.cursor()) {
                 ui.screen
@@ -48,7 +48,10 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
         }
         Step::Original => {
             ui.screen.toast = match open_outside::shown(world, ui)? {
-                Ok((message, body)) => Some(model.parts.original(message, &body, &model.fetch)),
+                Ok((message, body)) => {
+                    let (fetch, openers) = (&model.fetch, &model.openers);
+                    Some(model.parts.original(message, &body, fetch, openers))
+                }
                 Err(toast) => toast,
             };
         }

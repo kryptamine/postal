@@ -34,6 +34,7 @@ use crate::{
     ui::list::message_list,
     ui::list::older_pages::OlderPages,
     ui::outside::notifier::Notifier,
+    ui::outside::openers::Openers,
     ui::outside::wanted_parts::WantedParts,
     ui::preview::preview_pane,
     ui::preview::previews::{Previews, Sources},
@@ -77,6 +78,8 @@ enum Woken {
     Leaving,
     Finished(Result<(), sync::Error>),
     Update(Option<(AccountId, Update)>),
+    /// A desktop opener exited, with the Toast that says how.
+    Opened(Toast),
     Input(Option<io::Result<Event>>),
 }
 
@@ -91,7 +94,10 @@ pub struct Model<'a> {
     pub fetch: FetchRequests,
     older: OlderPages,
     pub parts: WantedParts,
+    pub openers: Openers,
     pub notifier: Notifier,
+    /// Until the background work's updates end.
+    listening: bool,
 }
 
 /// The one event loop: input, and each `Update` from the background work,
@@ -129,12 +135,13 @@ pub async fn run(
         fetch: background.fetch,
         older: OlderPages::default(),
         parts: WantedParts::default(),
+        openers: Openers::default(),
         notifier: Notifier::new(background.notify),
+        listening: true,
     };
 
     let mut work = std::pin::pin!(background.work.fuse());
     let _serving = held::Serving::start();
-    let mut listening = true;
     let mut frame_start = model.first_frame(background.link)?;
     loop {
         if held::should_leave() {
@@ -148,22 +155,13 @@ pub async fn run(
             () = tokio::time::sleep_until(change.unwrap_or_else(Instant::now)), if change.is_some() => Woken::Due,
             () = held::woken() => Woken::Leaving,
             result = &mut work, if !work.is_terminated() => Woken::Finished(result),
-            update = updates.next(), if listening => Woken::Update(update),
+            update = updates.next(), if model.listening => Woken::Update(update),
+            toast = model.openers.exited() => Woken::Opened(toast),
             event = model.tty.events.next() => Woken::Input(event),
         };
 
         frame_start = alloc_count::count();
-        let step = match woken {
-            Woken::Due => expire(&mut model.ui, world).map(|()| None),
-            Woken::Leaving => Ok(None),
-            Woken::Finished(result) => finished(result).map(|()| None),
-            Woken::Update(Some((account, update))) => model.arrive(account, update).map(|()| None),
-            Woken::Update(None) => {
-                listening = false;
-                Ok(None)
-            }
-            Woken::Input(event) => model.input(event, text),
-        };
+        let step = model.woke(woken, text);
 
         if let Some(exit) = survive(step, &mut model.ui.screen)? {
             return Ok(exit);
@@ -172,6 +170,25 @@ pub async fn run(
 }
 
 impl Model<'_> {
+    /// Does what `woken` brings; the `Exit` when it ends the TUI.
+    fn woke(&mut self, woken: Woken, text: Option<Rect>) -> Result<Option<Exit>, Error> {
+        match woken {
+            Woken::Due => expire(&mut self.ui, self.world).map(|()| None),
+            Woken::Leaving => Ok(None),
+            Woken::Update(None) => {
+                self.listening = false;
+                Ok(None)
+            }
+            Woken::Finished(result) => finished(result).map(|()| None),
+            Woken::Update(Some((account, update))) => self.arrive(account, update).map(|()| None),
+            Woken::Opened(toast) => {
+                self.ui.screen.toast_unless_held(toast);
+                Ok(None)
+            }
+            Woken::Input(event) => self.input(event, text),
+        }
+    }
+
     /// Draws the first frame from the rows it read, reads the rest of the
     /// list, then composes `link`'s Draft. A frame's allocations count from
     /// what triggered it to the end of its draw; the next counts from here.
@@ -236,7 +253,7 @@ impl Model<'_> {
         self.fetch.notice(account, &update);
         let screen = &mut self.ui.screen;
         let awaited = screen.awaited.notice(account, &update);
-        if let Some(toast) = self.parts.notice(account, &update) {
+        if let Some(toast) = self.parts.notice(account, &update, &self.openers) {
             screen.toast = Some(toast);
         }
 

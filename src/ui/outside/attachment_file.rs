@@ -1,6 +1,6 @@
 use std::{fs, io, path::PathBuf};
 
-use crate::{account::browser, account::named_file, account::xdg};
+use crate::{account::named_file, account::xdg};
 
 /// What a file opened or saved may be read by: the umask decides.
 const MODE: u32 = 0o666;
@@ -34,8 +34,8 @@ pub fn save(name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
     named_file::write_new(&dir, name, bytes, MODE)
 }
 
-/// Writes `bytes` as `name` and hands the file to the desktop's opener.
-pub fn open(name: &str, bytes: &[u8]) -> io::Result<()> {
-    let path = named_file::write_new(&opened_dir()?, name, bytes, MODE)?;
-    browser::open(&path)
+/// Writes `bytes` as `name` where the files handed to the desktop's opener
+/// go; returns where.
+pub fn write_to_open(name: &str, bytes: &[u8]) -> io::Result<PathBuf> {
+    named_file::write_new(&opened_dir()?, name, bytes, MODE)
 }

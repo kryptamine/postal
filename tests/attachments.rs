@@ -11,6 +11,7 @@ use std::{
 };
 
 use support::{
+    browser::Browser,
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Outage, Stall},
     home::Home,
@@ -346,7 +347,8 @@ fn open_hands_the_attachment_at_the_cursor_to_the_opener() {
     t.send(Key::Char('a')).unwrap();
     t.wait_until(|s| s.contains("a report.pdf")).unwrap();
     t.send(Key::Char('a')).unwrap();
-    t.wait_until(|s| s.contains("opened report.pdf")).unwrap();
+    t.wait_until(|s| s.contains("handed report.pdf to its app"))
+        .unwrap();
     wait_for(|| record.exists());
     quit(t);
 
@@ -354,6 +356,30 @@ fn open_hands_the_attachment_at_the_cursor_to_the_opener() {
     assert_eq!(handed, opened.join("report.pdf"));
     // A thousand lines of `A`s, 57 zero octets each.
     assert_eq!(fs::read(&handed).unwrap(), vec![0; 57_000]);
+}
+
+// An opener that fails opens nothing: the Toast names its status and
+// offers to save the file instead, never that it was opened.
+#[test]
+fn an_attachment_the_opener_fails_on_offers_to_save_it() {
+    let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
+    let home = Home::for_server(&server);
+    let browser = Browser::exiting(3);
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("PATH", browser.path())
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Char('a')).unwrap();
+    t.wait_until(|s| s.contains("a report.pdf")).unwrap();
+    t.send(Key::Char('a')).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("report.pdf: open exited with exit status: 3 · s to save"))
+        .unwrap();
+    assert!(!screen.contains("handed report.pdf"), "{}", screen.text());
+    quit(t);
 }
 
 // Offline, an attachment cannot come: it says so at once.

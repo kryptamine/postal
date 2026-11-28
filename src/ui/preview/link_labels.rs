@@ -1,9 +1,11 @@
+use std::io;
+
 use ratatui::layout::Rect;
 
 use crate::{
-    account::browser,
     render::body::Body,
     ui::list::inbox_view::InboxView,
+    ui::outside::openers::Openers,
     ui::preview::link_hints::LinkHints,
     ui::preview::message_header,
     ui::preview::preview_pane,
@@ -53,9 +55,11 @@ fn stack_links(
     LinkHints::find(bodies)
 }
 
-/// Opens `url`; returns the Toast to show when that fails.
-pub fn browse(url: &str) -> Option<Toast> {
-    let error = browser::open(url).err()?;
+/// Opens `url`; returns the Toast when the opener cannot start. One that
+/// starts and then fails is toasted as it exits.
+pub fn browse(url: &str, openers: &Openers) -> Option<Toast> {
+    let exited = |outcome: io::Result<()>| outcome.err().map(|e| Toast::error(e.to_string()));
+    let error = openers.open(url, exited).err()?;
     tracing::error!("opening a link failed: {error}");
-    Some(Toast::new("could not open the link"))
+    Some(Toast::error(format!("could not open the link: {error}")))
 }

@@ -158,6 +158,14 @@ impl Screen {
         .min()
     }
 
+    /// Shows `toast`, unless a held Send's countdown is up: the only way to
+    /// see that `u` still takes it back.
+    pub fn toast_unless_held(&mut self, toast: Toast) {
+        if !self.toast.as_ref().is_some_and(Toast::is_held) {
+            self.toast = Some(toast);
+        }
+    }
+
     pub fn expire(&mut self, now: Instant) {
         if self.toast.as_ref().is_some_and(|toast| toast.until <= now) {
             self.toast = None;

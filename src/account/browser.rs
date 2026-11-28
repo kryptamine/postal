@@ -12,9 +12,13 @@ const OPENER: &str = if cfg!(target_os = "macos") {
 };
 
 /// Hands `target`, a URL or a file, to the desktop's opener and returns at
-/// once; a thread waits for it. Its output would draw over the screen, so it
-/// has none, and its own process group keeps it out of the terminal's.
-pub fn open(target: impl AsRef<OsStr>) -> io::Result<()> {
+/// once; a thread waits for it and hands `exited` how it went. Its output
+/// would draw over the screen, so it has none, and its own process group
+/// keeps it out of the terminal's.
+pub fn open(
+    target: impl AsRef<OsStr>,
+    exited: impl FnOnce(io::Result<()>) + Send + 'static,
+) -> io::Result<()> {
     let mut child = Command::new(OPENER)
         .arg(target)
         .process_group(0)
@@ -22,10 +26,19 @@ pub fn open(target: impl AsRef<OsStr>) -> io::Result<()> {
         .stdout(Stdio::null())
         .stderr(Stdio::null())
         .spawn()?;
-    std::thread::spawn(move || match child.wait() {
-        Ok(status) if !status.success() => tracing::warn!("`{OPENER}` exited with {status}"),
-        Ok(_) => {}
-        Err(error) => tracing::warn!("waiting on `{OPENER}` failed: {error}"),
+    std::thread::spawn(move || {
+        let outcome = match child.wait() {
+            Ok(status) if status.success() => Ok(()),
+            Ok(status) => Err(io::Error::other(format!("{OPENER} exited with {status}"))),
+            Err(error) => Err(io::Error::other(format!(
+                "waiting on {OPENER} failed: {error}"
+            ))),
+        };
+        if let Err(error) = &outcome {
+            tracing::warn!("{error}");
+        }
+
+        exited(outcome);
     });
 
     Ok(())

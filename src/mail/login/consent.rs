@@ -41,7 +41,8 @@ impl Consent {
         let state = pkce::random()?;
         let loopback = Loopback::bind().await.map_err(Error::Loopback)?;
         let url = consent::url(&endpoints, &loopback.redirect_uri, &pkce, &state, hint);
-        if let Err(error) = browser::open(&url) {
+        // The URL is printed whatever the opener does.
+        if let Err(error) = browser::open(&url, drop) {
             tracing::warn!("cannot open the browser: {error}");
         }
 
