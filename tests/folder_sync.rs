@@ -146,7 +146,11 @@ fn a_sync_past_its_patience_lets_a_send_under_way_finish() {
         .env("POSTAL_SYNC_PATIENCE", "1")
         .output()
         .unwrap();
-    assert!(output.status.success(), "{output:?}");
+    assert_eq!(smtp.received().len(), 1, "{output:?}");
+
+    // Cut after SMTP took it, the sync leaves it marked sent, never to go again.
+    smtp.stall(Duration::ZERO);
+    json(&home, &["folder", "sync"]);
     assert_eq!(smtp.received().len(), 1);
     assert!(fs::read_dir(home.outbox_dir()).unwrap().next().is_none());
 }
