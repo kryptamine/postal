@@ -370,6 +370,35 @@ fn a_delete_made_offline_reaches_the_server_on_the_next_run() {
     assert!(!list(&screen).contains("Newest"), "{screen}");
 }
 
+// An Inbox made anew while offline gives the Delete's UID to another
+// Message: moving it would trash mail the user never saw.
+#[test]
+fn a_delete_made_offline_is_taken_back_once_the_folder_has_new_uids() {
+    let server = server();
+    let home = Home::for_server(&server);
+    quit(ready(&server, &home, "Newest"));
+    server.fail(Outage::Offline);
+
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| !list(s).contains("Newest")).unwrap();
+    quit(t);
+
+    // Newest had the last UID; another Message has it now.
+    let renumbered = (0..=FIRST_UID + 2)
+        .map(|n| message("Zed", &format!("Mail {n}"), "2024-04-01T09:00:00Z"))
+        .collect();
+    server.renumber(renumbered);
+    server.recover();
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Mail 103")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    quit(t);
+    assert_eq!(moves(&server), Vec::<String>::new());
+    assert_eq!(server.subjects(TRASH), Vec::<String>::new());
+}
+
 // Undone before the server saw it, a Delete never reaches the server.
 #[test]
 fn an_undo_while_offline_takes_the_delete_back_unsent() {

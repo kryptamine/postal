@@ -43,13 +43,10 @@ pub async fn send(
             continue;
         }
 
-        match sync::open(server, &first.from, Mode::Select).await {
-            Err(Error::Gone(error)) => {
-                tracing::warn!("{} is gone, its moves with it: {error}", first.from);
-                refused(cache, group, send)?;
-                continue;
-            }
-            result => result?,
+        if !sync::open_queued(server, cache, &first.from, Mode::Select).await? {
+            tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
+            refused(cache, group, send)?;
+            continue;
         }
 
         let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
