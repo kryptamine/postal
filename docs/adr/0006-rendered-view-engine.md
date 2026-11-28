@@ -201,7 +201,10 @@ element helpers.
   litehtml computes no styles of a word's own box, so its fill reads as
   opaque black: a word counts as unfilled (`fill_of`), or a label of one
   word, `Save`, stood in a filled box and kept its frame or slab. Counting
-  it so changed 53 of 572 cached mails, each a one-word button.
+  it so changed 53 of 572 cached mails, each a one-word button. A row or
+  block inside a button that shows nothing, a space even, goes: a table
+  built as a button pads its label with rows of `&nbsp;` in the label's
+  font, each a row of fill. This changed 3 of 572 cached mails.
 - A filled box at most 48 px wide holding a mark of up to three cells and
   no link, as the 1, 2, 3 of a mail's steps, is a badge: it loses its fill,
   which read as a block of colour three cells by two, and a mark set in a

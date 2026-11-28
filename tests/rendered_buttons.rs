@@ -216,3 +216,22 @@ fn a_one_word_button_has_the_shape_of_any_other() {
         assert_eq!(bg(&screen, r, col), Color::Default, "row {r}");
     }
 }
+
+// A button built as a table pads its label with rows of `&nbsp;` in the
+// label's font: each stood as a row of fill over and under it.
+#[test]
+fn a_spacer_row_inside_a_button_takes_no_row() {
+    let spacer = "<tr><td colspan=\"3\" style=\"font-size:17px;height:8px\">&nbsp;</td></tr>";
+    let body = html(&format!(
+        "<p>x</p><table bgcolor=\"#81c645\" style=\"background:#81c645\">{spacer}<tr>\
+         <td width=\"25\">&nbsp;</td><td><a href=\"https://vpn.example/get\" \
+         style=\"color:#fff;display:block\">Get the app</a></td><td width=\"25\">&nbsp;</td>\
+         </tr>{spacer}</table><p>y</p>"
+    ));
+    let screen = preview(body, &DEFAULT, "Get the app");
+    let (row, col) = at(&screen, "Get the app");
+    assert!(matches!(bg(&screen, row, col), Color::Rgb(..)));
+    for r in [row - 1, row + 1] {
+        assert_eq!(bg(&screen, r, col), Color::Default, "{}", screen.text());
+    }
+}
