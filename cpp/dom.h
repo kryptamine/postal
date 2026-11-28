@@ -18,6 +18,8 @@ void shown_text(const litehtml::element::ptr& el, std::string& out);
 // The fill of `el`, transparent for a word: litehtml computes no styles of
 // a word's box, so its own reads as opaque black.
 litehtml::web_color fill_of(const litehtml::element::ptr& el);
+// A fill that shows on the page: neither transparent nor page-light.
+bool filled(const litehtml::element::ptr& el);
 // A border of some width in a style that draws, before layout and after.
 bool shown(const litehtml::css_border& b);
 bool shown(const litehtml::border& b);
