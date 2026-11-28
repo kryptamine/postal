@@ -2,8 +2,8 @@
 //! derived from the Cache's keys, never stored (ADR 0030).
 
 use crate::{
-    domain::body_key::BodyKey, domain::root_id::RootId, domain::thread::Key,
-    domain::thread_id::ThreadId,
+    domain::address::Address, domain::body_key::BodyKey, domain::root_id::RootId,
+    domain::thread::Key, domain::thread_id::ThreadId,
 };
 
 /// Crockford's base32, lowercased: no `i`, `l`, `o` or `u` to misread.
@@ -37,7 +37,7 @@ pub fn thread(key: &Key<String>) -> String {
 }
 
 /// The Account of `accounts` and the key a Message ID names.
-pub fn parse_message<'a>(id: &str, accounts: &'a [String]) -> Result<(&'a str, BodyKey), String> {
+pub fn parse_message<'a>(id: &str, accounts: &'a [Address]) -> Result<(&'a str, BodyKey), String> {
     let rest = id
         .strip_prefix('m')
         .ok_or_else(|| format!("{id} is no Message ID"))?;
@@ -46,7 +46,7 @@ pub fn parse_message<'a>(id: &str, accounts: &'a [String]) -> Result<(&'a str, B
 }
 
 /// The Thread a Thread ID names, in one of `accounts`.
-pub fn parse_thread(id: &str, accounts: &[String]) -> Result<Key<String>, String> {
+pub fn parse_thread(id: &str, accounts: &[Address]) -> Result<Key<String>, String> {
     let wrong = || format!("{id} is no Thread ID");
     let rest = id.strip_prefix('t').ok_or_else(wrong)?;
     let mut chars = rest.chars();
@@ -62,7 +62,7 @@ pub fn parse_thread(id: &str, accounts: &[String]) -> Result<Key<String>, String
 }
 
 /// The tag and the key after an ID's kind, the tag as the Account it names.
-fn parts<'a>(id: &str, rest: &str, accounts: &'a [String]) -> Result<(&'a str, u64), String> {
+fn parts<'a>(id: &str, rest: &str, accounts: &'a [Address]) -> Result<(&'a str, u64), String> {
     let wrong = || format!("{id} is no Postal ID");
     if rest.len() != TAG + KEY {
         return Err(wrong());
@@ -73,7 +73,7 @@ fn parts<'a>(id: &str, rest: &str, accounts: &'a [String]) -> Result<(&'a str, u
     let bits = decode(key).ok_or_else(wrong)?;
     let mut named = accounts
         .iter()
-        .filter(|account| u64::from(tag(account)) == tagged);
+        .filter(|account| u64::from(tag(account.as_str())) == tagged);
     let account = named
         .next()
         .ok_or_else(|| format!("{id} names no Account set up"))?;
@@ -81,12 +81,12 @@ fn parts<'a>(id: &str, rest: &str, accounts: &'a [String]) -> Result<(&'a str, u
         return Err(format!("{id} names more than one Account"));
     }
 
-    Ok((account, bits))
+    Ok((account.as_str(), bits))
 }
 
-/// 20 bits of the lowercased address, hashed as a `RootId` is.
+/// 20 bits of the address, hashed as a `RootId` is.
 fn tag(account: &str) -> u32 {
-    let hash = RootId::of(account.to_lowercase().as_bytes()).get();
+    let hash = RootId::of(account.as_bytes()).get();
     // Keeps the low 20 bits, which fit in a `u32`.
     u32::try_from(hash & 0xf_ffff).unwrap_or_default()
 }

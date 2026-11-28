@@ -13,6 +13,7 @@ use crate::{
     cli::args::CorrespondentList,
     cli::correspondent::{self, Correspondent},
     compose::notes::Notes,
+    domain::address::Address,
 };
 
 /// One Correspondent of `--json`, whose fields only grow (ADR 0017).
@@ -32,9 +33,9 @@ impl Answers for CorrespondentList {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let config = PartialConfig::load(&xdg::config_dir()?.join("config.toml"))?;
         let configs = config.configs();
-        let emails: Vec<&str> = configs.iter().map(|c| c.email.as_str()).collect();
+        let emails: Vec<Address> = configs.into_iter().map(|c| c.email).collect();
         let seen = Reader::open(&xdg::cache_dir()?)?.correspondence()?;
-        let first = first_account(self)?.or_else(|| emails.first().map(|&e| e.to_owned()));
+        let first = first_account(self)?.or_else(|| emails.first().map(Address::to_string));
         let first = first.unwrap_or_default();
         let contacts = contacts::read_or_log(config.contacts);
         let ranked = correspondent::ranked(seen, contacts, &emails, &first, Utc::now());

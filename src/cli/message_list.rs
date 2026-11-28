@@ -20,8 +20,9 @@ impl Answers for MessageList {
         let folders = reader.folders()?;
         let mut places = Vec::new();
         for account in &wanted {
-            let name = (self.folder.as_ref())
-                .map_or(Some(INBOX), |folder| named(&folders, account, folder));
+            let name = (self.folder.as_ref()).map_or(Some(INBOX), |folder| {
+                named(&folders, account.as_str(), folder)
+            });
             places.extend(name.map(|name| (account.as_str(), name)));
         }
 

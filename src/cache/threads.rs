@@ -19,9 +19,9 @@ impl Cache {
     ) -> Result<(), Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            bodies::store(&transaction, self.email(), bodies)?;
+            bodies::store(&transaction, self.email().as_str(), bodies)?;
             for seen in learnt {
-                correspondence::record(&transaction, self.email(), seen)?;
+                correspondence::record(&transaction, self.email().as_str(), seen)?;
             }
 
             transaction.execute(

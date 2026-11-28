@@ -39,7 +39,7 @@ impl Completion {
         accounts: PerAccount<Arc<str>>,
         contacts: ContactsChoice,
     ) -> Self {
-        let own: Vec<String> = accounts.values().map(|a| a.to_lowercase()).collect();
+        let own: Vec<String> = accounts.values().map(ToString::to_string).collect();
         let also = move || {
             let contacts = contacts::read_or_log(contacts).into_iter();
             let others = contacts.filter(|contact| !own.contains(&contact.address));

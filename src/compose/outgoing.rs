@@ -1,6 +1,6 @@
 use std::io;
 
-use lettre::{Address, address::Envelope, message::Mailbox};
+use lettre::{address::Envelope, message::Mailbox};
 
 use crate::{
     account::config::Config, compose::draft::Draft, compose::unique_id::unique_id,
@@ -15,8 +15,9 @@ pub struct Outgoing<'a> {
 
 impl Outgoing<'_> {
     /// `From` as Postal adds it: `name <email>`, or the bare address.
-    pub fn from(self) -> Result<Mailbox, String> {
-        Ok(Mailbox::new(self.config.name.clone(), self.address()?))
+    pub fn from(self) -> Mailbox {
+        let address = self.config.email.smtp().clone();
+        Mailbox::new(self.config.name.clone(), address)
     }
 
     /// The signature under its separator, as a new Draft
@@ -35,7 +36,7 @@ impl Outgoing<'_> {
     /// and `Message-ID` fixed now.
     pub fn build(self, draft: &Draft, answering: Option<&Answering>) -> Result<Vec<u8>, String> {
         let format = self.config.compose_format;
-        let message = draft.message(self.from()?, self.message_id(), answering, format)?;
+        let message = draft.message(self.from(), self.message_id(), answering, format)?;
         Ok(message.formatted())
     }
 
@@ -43,14 +44,8 @@ impl Outgoing<'_> {
     pub fn envelope(self, draft: &Draft) -> Result<Envelope, String> {
         let to = draft.to.iter().chain(draft.cc.iter());
         let to = to.map(|mailbox| mailbox.email.clone()).collect();
-        Envelope::new(Some(self.address()?), to).map_err(|error| error.to_string())
-    }
-
-    fn address(self) -> Result<Address, String> {
-        let email = &self.config.email;
-        email
-            .parse()
-            .map_err(|_bad| format!("the Account's address is not one: {email}"))
+        let from = self.config.email.smtp().clone();
+        Envelope::new(Some(from), to).map_err(|error| error.to_string())
     }
 
     fn message_id(self) -> String {

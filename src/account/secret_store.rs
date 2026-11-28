@@ -1,7 +1,8 @@
 use std::{error::Error, path::Path};
 
 use crate::{
-    account::credential::Credential, account::keychain, account::secret, account::written::written,
+    account::credential::Credential, account::keychain, account::secret,
+    account::secret_key::SecretKey, account::written::written,
 };
 
 written! {
@@ -23,29 +24,35 @@ impl SecretStore {
         })
     }
 
-    /// The secret of `email`, else the one kept under `old`, moved to `email`.
+    /// The secret under `key`, moved there from where it was kept before.
     pub fn read_moving(
         self,
         dir: &Path,
-        email: &str,
-        old: &str,
+        key: &SecretKey,
     ) -> Result<Option<Credential>, Box<dyn Error>> {
-        if let Some(secret) = self.read(dir, email)? {
+        let SecretKey { now, before } = key;
+        if let Some(secret) = self.read(dir, now)? {
             return Ok(Some(secret));
         }
 
-        let Some(secret) = (old != email)
-            .then(|| self.read(dir, old))
-            .transpose()?
-            .flatten()
-        else {
+        if before == now {
+            return Ok(None);
+        }
+
+        let Some(secret) = self.read(dir, before)? else {
             return Ok(None);
         };
 
-        self.write(dir, email, &secret)?;
-        self.delete(dir, old)?;
-        tracing::info!("moved the secret of {old} to {email}");
+        self.write(dir, now, &secret)?;
+        self.delete(dir, before)?;
+        tracing::info!("moved the secret of {before} to {now}");
         Ok(Some(secret))
+    }
+
+    /// Deletes the secret under `key` and under where it was kept before.
+    pub fn forget(self, dir: &Path, key: &SecretKey) -> Result<(), Box<dyn Error>> {
+        self.delete(dir, &key.now)?;
+        self.delete(dir, &key.before)
     }
 
     /// Replaces any secret of `email`.

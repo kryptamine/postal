@@ -34,7 +34,7 @@ impl Cache {
     /// `goal`; a move to Trash or Spam takes Gmail's copies under other
     /// labels too. Returns the move for an Undo; `None` when no row moved.
     pub fn move_to(&self, messages: &[MessageRef], goal: &Goal) -> Result<Option<i64>, Error> {
-        let account = self.email();
+        let account = self.email().as_str();
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let batch: i64 = transaction.query_row(
@@ -61,7 +61,7 @@ impl Cache {
     /// those Folders; none when the server never named the UIDs it gave
     /// them where they went.
     pub fn undo(&self, batch: i64) -> Result<Vec<FolderName>, Error> {
-        let account = self.email();
+        let account = self.email().as_str();
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             // Unreachable: away under a UID the server never named.

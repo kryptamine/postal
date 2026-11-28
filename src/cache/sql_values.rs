@@ -3,8 +3,8 @@
 use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
 
 use crate::{
-    domain::body_key::BodyKey, domain::folder_name::FolderName, domain::root_id::RootId,
-    domain::thread_id::ThreadId, domain::uid::Uid,
+    domain::address::Address, domain::body_key::BodyKey, domain::folder_name::FolderName,
+    domain::root_id::RootId, domain::thread_id::ThreadId, domain::uid::Uid,
 };
 
 impl ToSql for Uid {
@@ -66,5 +66,11 @@ impl ToSql for FolderName {
 impl FromSql for FolderName {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         String::column_result(value).map(Self::from)
+    }
+}
+
+impl ToSql for Address {
+    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
+        Ok(self.as_str().into())
     }
 }

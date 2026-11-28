@@ -34,7 +34,7 @@ impl Answers for FolderList {
         let rows: Vec<Row<'_>> = folders
             .iter()
             // An Account unlinked may leave Folders until its rows are forgotten.
-            .filter(|folder| emails.contains(&folder.account))
+            .filter(|folder| emails.iter().any(|email| email.as_str() == folder.account))
             .map(|folder| Row {
                 account: &folder.account,
                 name: &folder.path,

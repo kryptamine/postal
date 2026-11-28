@@ -123,7 +123,7 @@ pub fn candidates(
 
         let email = text(row, 0)?;
         let Some((account, folders)) =
-            (scope.accounts.iter()).find(|(account, _)| caches[*account].email() == email)
+            (scope.accounts.iter()).find(|(account, _)| caches[*account].email().as_str() == email)
         else {
             return Ok(ControlFlow::Continue(()));
         };

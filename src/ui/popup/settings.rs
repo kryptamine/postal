@@ -15,7 +15,7 @@ use crate::{
     account::mailto_handler::{self, CHOOSES_TERMINAL},
     account::partial_config::PartialConfig,
     account::provider::Provider,
-    account::sign_in::smtp_key,
+    account::secret_key,
     domain::address::Address,
     ui::input::step::Live,
     ui::onboarding::field::{self, Edit},
@@ -411,7 +411,7 @@ impl Settings {
         let keys: Vec<_> = self
             .accounts
             .iter()
-            .flat_map(|(email, _)| [email.to_string(), smtp_key(email)])
+            .flat_map(|(email, _)| secret_key::keys(email, email.as_str()).map(|key| key.now))
             .collect();
         let copied = keys.iter().try_for_each(|key| {
             from.read(dir, key)?

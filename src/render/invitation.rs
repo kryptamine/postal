@@ -6,6 +6,7 @@ use jiff::{
 };
 use mail_parser::{Message, MimeHeaders, PartType};
 
+use crate::domain::address::Address;
 use crate::render::{event_zone, meeting_link, recurrence::Rule};
 
 /// The meeting a Message's `text/calendar` part carries, as its card shows it.
@@ -54,7 +55,7 @@ pub enum Answer {
 impl Invitation {
     /// The invitation `message` carries, for the Account `own`; `None` when
     /// it has no `VEVENT`, or its `METHOD` is one no card shows.
-    pub fn find(message: &Message<'_>, own: &str) -> Option<Self> {
+    pub fn find(message: &Message<'_>, own: &Address) -> Option<Self> {
         let text = calendar_text(message)?;
         let unfolded = parser::unfold(&text);
         let calendar = parser::read_calendar(&unfolded).ok()?;
@@ -72,7 +73,6 @@ impl Invitation {
             .or_else(|| events().next())?;
 
         let kind = kind(method.as_deref()?, event)?;
-        let own = own.to_lowercase();
         let text = |name: &str| {
             let value = event.find_prop(name)?.val.as_str().trim().to_owned();
             (!value.is_empty()).then_some(value)
@@ -97,9 +97,7 @@ impl Invitation {
                 param(organizer, "CN")
                     .map_or_else(|| address.to_owned(), |cn| format!("{cn} <{address}>"))
             }),
-            answer: attendees(event)
-                .find(|a| address(a).to_lowercase() == own)
-                .map(answer),
+            answer: attendees(event).find(|a| own.is(address(a))).map(answer),
         })
     }
 }

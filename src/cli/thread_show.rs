@@ -11,6 +11,7 @@ use crate::{
     cli::ids,
     cli::plain_body::{self, MISSING},
     compose::notes::Notes,
+    domain::address::Address,
     domain::answering::Answering,
     domain::body_key::BodyKey,
     domain::thread::Key,
@@ -41,12 +42,13 @@ impl Answers for ThreadShow {
             (None, Some(draft), None) => {
                 let notes = Notes::read(draft)?.unwrap_or_default();
                 let account = match notes.account {
-                    Some(account) => account.to_lowercase(),
+                    Some(account) => account.parse::<Address>()?,
                     None => accounts::emails()?
                         .into_iter()
                         .next()
                         .ok_or("no Account is set up")?,
                 };
+                let account = account.to_string();
 
                 let thread = match notes.answering {
                     Some(answering) => answered(&account, &answering)?,
@@ -104,8 +106,9 @@ fn opened(path: &Path) -> Result<(String, Vec<ThreadMessage>), Box<dyn Error>> {
         .ok_or_else(wrong)?;
     let account = accounts::emails()?
         .into_iter()
-        .find(|email| email.eq_ignore_ascii_case(named))
-        .ok_or_else(|| format!("{named} is no Account set up"))?;
+        .find(|email| email.is(named))
+        .ok_or_else(|| format!("{named} is no Account set up"))?
+        .to_string();
     let reader = Reader::open(&xdg::cache_dir()?)?;
     let kept = reader
         .message(&account, key)?

@@ -30,6 +30,7 @@ pub mod provider;
 mod removed;
 pub mod run;
 mod secret;
+pub mod secret_key;
 mod secret_store;
 pub mod sign_in;
 pub mod signature;

@@ -110,6 +110,12 @@ struct Written {
     raw: RawAccount,
 }
 
+impl Written {
+    fn spelled(&self) -> &str {
+        self.raw.email.get_ref()
+    }
+}
+
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields)]
 struct Secrets {
@@ -292,36 +298,43 @@ impl PartialConfig {
     pub fn configs(&self) -> Vec<Config> {
         self.accounts
             .iter()
-            .map(|written| {
-                let address = written.address.clone();
-                self.config(&written.raw, address, written.raw.provider)
-            })
+            .map(|written| self.config(written, written.raw.provider))
             .collect()
     }
 
     /// The Config of this Account at `provider`, with what the file sets
     /// for this address, if anything.
     pub fn account(&self, email: Address, provider: Provider) -> Config {
-        let fallback = RawAccount {
-            email: Spanned::new(0..0, email.to_string()),
-            provider,
-            name: None,
-            signature: None,
-            signature_file: None,
-            compose_format: None,
-            imap: RawImap::default(),
-            smtp: RawSmtp::default(),
+        if let Some(written) = self.find(&email) {
+            return self.config(written, provider);
+        }
+
+        // Not written yet: no older spelling keys its secret.
+        let written = Written {
+            raw: RawAccount {
+                email: Spanned::new(0..0, email.to_string()),
+                provider,
+                name: None,
+                signature: None,
+                signature_file: None,
+                compose_format: None,
+                imap: RawImap::default(),
+                smtp: RawSmtp::default(),
+            },
+            address: email,
         };
 
-        let written = self
-            .find(&email)
-            .map_or(&fallback, |at| &self.accounts[at].raw);
-        self.config(written, email, provider)
+        self.config(&written, provider)
     }
 
     /// The Provider this address is written with, if it is.
     pub fn provider_of(&self, email: &Address) -> Option<Provider> {
-        self.find(email).map(|at| self.accounts[at].raw.provider)
+        self.find(email).map(|written| written.raw.provider)
+    }
+
+    /// The address as `config.toml` spells it, if it is written.
+    pub fn spelled_of(&self, email: &Address) -> Option<&str> {
+        self.find(email).map(Written::spelled)
     }
 
     /// Every Account named, in the order written.
@@ -333,7 +346,7 @@ impl PartialConfig {
 
     /// The signature of the Account at this address, if it is given one.
     pub fn signature_of(&self, email: &Address) -> Option<Signature> {
-        self.signature(&self.accounts[self.find(email)?].raw)
+        self.signature(&self.find(email)?.raw)
     }
 
     fn signature(&self, account: &RawAccount) -> Option<Signature> {
@@ -342,18 +355,19 @@ impl PartialConfig {
         file.or_else(|| account.signature.clone().map(Signature::Text))
     }
 
-    fn find(&self, email: &Address) -> Option<usize> {
+    fn find(&self, email: &Address) -> Option<&Written> {
         self.accounts
             .iter()
-            .position(|written| written.address == *email)
+            .find(|written| written.address == *email)
     }
 
-    fn config(&self, account: &RawAccount, email: Address, provider: Provider) -> Config {
+    fn config(&self, written: &Written, provider: Provider) -> Config {
+        let (account, email) = (&written.raw, written.address.as_str());
         Config {
-            imap: account.imap.at(&self.imap, provider, &email),
-            smtp: account.smtp.at(&self.smtp, provider, &email),
-            spelled: account.email.get_ref().clone(),
-            email,
+            imap: account.imap.at(&self.imap, provider, email),
+            smtp: account.smtp.at(&self.smtp, provider, email),
+            email: written.address.clone(),
+            spelled: written.spelled().to_owned(),
             provider,
             name: account.name.clone().or_else(|| self.name.clone()),
             signature: self.signature(account),

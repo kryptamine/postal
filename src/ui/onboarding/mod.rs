@@ -331,7 +331,11 @@ pub async fn run(
     // Kept across tries, so a refused password need not be typed with them again.
     let mut address = hint.unwrap_or_default().to_owned();
     let mut form = match start {
-        Start::Again(config) => Some(ServerForm::of(&config.email, &config.imap, &config.smtp)),
+        Start::Again(config) => Some(ServerForm::of(
+            config.email.as_str(),
+            &config.imap,
+            &config.smtp,
+        )),
         Start::Choose => None,
     };
 
@@ -541,7 +545,7 @@ where
         }
     }
 
-    let email = granted.email().to_owned();
+    let email = granted.email().to_string();
     Ok(match granted.save(dir) {
         Ok(()) => Attempt::SignedIn(email),
         Err(error) => Attempt::Failed(error),
