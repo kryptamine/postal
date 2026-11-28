@@ -97,6 +97,7 @@ const providers = [
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(app)} />
   <section class="hero wrap">
     <div class="pitch">
+      <p class="stage">Early alpha</p>
       <!-- The eyebrow sits in the h1, so the heading names what Postal is. -->
       <h1>
         <span class="eyebrow">A mail client for the terminal</span>
@@ -424,6 +425,17 @@ const providers = [
     display: grid;
     gap: var(--space-3);
     max-width: 46rem;
+  }
+
+  .stage {
+    justify-self: start;
+    padding: 0 var(--space-2);
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-control);
+    color: var(--color-primary);
+    font-size: var(--text-caption);
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
   }
 
   .hero h1 {
