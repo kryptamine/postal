@@ -9,6 +9,7 @@ use crate::support;
 use std::{
     fs,
     path::{Path, PathBuf},
+    time::Duration,
 };
 
 use mail_parser::MessageParser;
@@ -66,6 +67,17 @@ fn holding(home: &Home, editor: &Editor, delay: &str) -> Terminal {
         .size(100, 30)
         .env("EDITOR", editor.command())
         .env("POSTAL_SEND_DELAY", delay)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap()
+}
+
+/// Postal waking from sleep every `secs` seconds of a connection.
+fn waking(home: &Home, editor: &Editor, secs: &str) -> Terminal {
+    home.terminal()
+        .size(100, 30)
+        .env("EDITOR", editor.command())
+        .env("POSTAL_SEND_DELAY", "0")
+        .env("POSTAL_WAKE", secs)
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap()
 }
@@ -212,6 +224,22 @@ fn a_message_smtp_accepted_is_never_sent_again_after_its_copy_fails() {
     assert_eq!(appended.len(), 1);
     assert_eq!(appended[0].0, "Sent");
     assert_eq!(message_id(&appended[0].1), message_id(&received[0].data));
+}
+
+// A wake drops the connection to start a fresh one. Dropped while SMTP
+// had the Message, it would leave it claimed, and the next connection
+// sends it again.
+#[test]
+fn a_wake_from_sleep_during_a_send_lets_it_finish_and_go_out_once() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    // Longer than between wakes, so every Send overlaps one.
+    smtp.stall(Duration::from_secs(4));
+    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let t = send(waking(&home, &editor, "2"));
+    wait_for(|| smtp.received().len() == 1 && files(&home.outbox_dir()).is_empty());
+    quit(t);
+
+    assert_eq!(smtp.received().len(), 1);
 }
 
 fn held(screen: &Screen) -> bool {
