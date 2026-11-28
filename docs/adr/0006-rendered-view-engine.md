@@ -196,6 +196,11 @@ element helpers.
   opaque black: a word counts as unfilled (`fill_of`), or a label of one
   word, `Save`, stood in a filled box and kept its frame or slab. Counting
   it so changed 53 of 572 cached mails, each a one-word button.
+- A filled box at most 48 px wide holding a mark of up to three cells and
+  no link, as the 1, 2, 3 of a mail's steps, is a badge: it loses its fill,
+  which read as a block of colour three cells by two, and a mark set in a
+  page-light colour takes the fill's. On 563 cached mails 5 had one, every
+  one a step number or a tick.
 - A filled box holding an `h1`, at most two lines of a 600 px mail (150
   cells), no link and no shown picture, in a colour no other box outside it
   fills, is a cover band its logo and pictures left: it loses its fill,
