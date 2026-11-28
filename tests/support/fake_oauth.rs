@@ -1,5 +1,5 @@
-//! Google's token endpoint inside the test process, over plain HTTP on
-//! `127.0.0.1:0`.
+//! A Provider's token endpoint inside the test process, over plain HTTP on
+//! `127.0.0.1:0`: Google's by default.
 
 use std::{
     io::{BufRead, BufReader, Read, Write},
@@ -18,6 +18,8 @@ use super::{
 /// The authorization code the consent hands back.
 pub const CODE: &str = "4/0AfakeAuthorizationCode";
 pub const REFRESH_TOKEN: &str = "1//fakeRefreshToken";
+/// The refresh token a rotating refresh hands back in place of the old one.
+pub const ROTATED_TOKEN: &str = "M.fakeRotatedRefreshToken";
 const MAIL_SCOPE: &str = "https://mail.google.com/";
 
 struct Grants {
@@ -26,6 +28,10 @@ struct Grants {
     expires_in: u64,
     /// The refresh token is refused with `invalid_grant`.
     revoked: bool,
+    /// Each refresh hands back `ROTATED_TOKEN`, as Microsoft does.
+    rotating: bool,
+    /// The payload of the ID token.
+    claims: String,
     requests: Vec<Form>,
 }
 
@@ -48,6 +54,8 @@ impl FakeOAuth {
             scope: format!("{MAIL_SCOPE} openid https://www.googleapis.com/auth/userinfo.email"),
             expires_in: 3599,
             revoked: false,
+            rotating: false,
+            claims: format!(r#"{{"email":"{EMAIL}","email_verified":true}}"#),
             requests: Vec::new(),
         }));
         let served = Arc::clone(&grants);
@@ -81,6 +89,15 @@ impl FakeOAuth {
 
     pub fn expire_in(&self, seconds: u64) {
         self.grants.lock().unwrap().expires_in = seconds;
+    }
+
+    pub fn rotate(&self) {
+        self.grants.lock().unwrap().rotating = true;
+    }
+
+    /// The ID token's payload, as JSON.
+    pub fn claims(&self, json: &str) {
+        json.clone_into(&mut self.grants.lock().unwrap().claims);
     }
 
     pub fn revoke(&self) {
@@ -127,15 +144,21 @@ fn answer(stream: TcpStream, grants: &Mutex<Grants>) {
 }
 
 fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
-    let (scope, expires_in, revoked) = {
+    let (scope, expires_in, revoked, rotating, claims) = {
         let grants = grants.lock().unwrap();
-        (grants.scope.clone(), grants.expires_in, grants.revoked)
+        (
+            grants.scope.clone(),
+            grants.expires_in,
+            grants.revoked,
+            grants.rotating,
+            grants.claims.clone(),
+        )
     };
 
     let field = |name: &str| form.get(name).map(String::as_str);
     match field("grant_type") {
         Some("authorization_code") if field("code") == Some(CODE) => {
-            let id_token = id_token(EMAIL);
+            let id_token = id_token(&claims);
             (
                 "200 OK",
                 format!(
@@ -143,12 +166,22 @@ fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
                 ),
             )
         }
-        Some("refresh_token") if !revoked && field("refresh_token") == Some(REFRESH_TOKEN) => (
-            "200 OK",
-            format!(
-                r#"{{"access_token":"{ACCESS_TOKEN}","expires_in":{expires_in},"scope":"{scope}","token_type":"Bearer"}}"#
-            ),
-        ),
+        Some("refresh_token")
+            if !revoked
+                && matches!(field("refresh_token"), Some(REFRESH_TOKEN | ROTATED_TOKEN)) =>
+        {
+            let rotated = if rotating {
+                format!(r#","refresh_token":"{ROTATED_TOKEN}""#)
+            } else {
+                String::new()
+            };
+            (
+                "200 OK",
+                format!(
+                    r#"{{"access_token":"{ACCESS_TOKEN}","expires_in":{expires_in},"scope":"{scope}","token_type":"Bearer"{rotated}}}"#
+                ),
+            )
+        }
         _ => (
             "400 Bad Request",
             r#"{"error":"invalid_grant","error_description":"Bad Request"}"#.to_owned(),
@@ -158,12 +191,12 @@ fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
 
 /// An unsigned JWT: Postal takes it straight from the token endpoint over
 /// TLS, so it reads the claims without checking a signature.
-fn id_token(email: &str) -> String {
+fn id_token(claims: &str) -> String {
     let part = |json: &str| URL_SAFE_NO_PAD.encode(json);
     format!(
         "{}.{}.{}",
         part(r#"{"alg":"RS256","typ":"JWT"}"#),
-        part(&format!(r#"{{"email":"{email}","email_verified":true}}"#)),
+        part(claims),
         part("signature")
     )
 }

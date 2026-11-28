@@ -1,7 +1,9 @@
 use std::{error::Error, path::Path};
 
 use crate::{
-    account::config::Config, account::credential::Credential, account::oauth::Tokens,
+    account::config::Config,
+    account::credential::Credential,
+    account::oauth::{Keep, Tokens},
     account::secret_key,
 };
 
@@ -26,7 +28,15 @@ impl SignIn {
         };
 
         Ok(Some(match &config.oauth {
-            Some(endpoints) => Self::OAuth(Tokens::stored(secret, endpoints.clone())),
+            Some(endpoints) => {
+                let keep = Keep {
+                    store,
+                    dir: dir.to_owned(),
+                    key: own.now,
+                };
+
+                Self::OAuth(Tokens::stored(secret, endpoints.clone(), keep))
+            }
             None => Self::Password {
                 password: secret,
                 smtp: store.read_moving(dir, &smtp)?,

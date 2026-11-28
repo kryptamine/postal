@@ -6,6 +6,7 @@ written! {
     pub enum Provider {
         #[default]
         Google = "google",
+        Microsoft = "microsoft",
         ICloud = "icloud",
         /// Any IMAP/SMTP server, its hosts written in the Account's tables.
         Other = "other",
@@ -13,11 +14,12 @@ written! {
 }
 
 impl Provider {
-    pub const ALL: [Self; 3] = [Self::Google, Self::ICloud, Self::Other];
+    pub const ALL: [Self; 4] = [Self::Google, Self::Microsoft, Self::ICloud, Self::Other];
 
     pub const fn label(self) -> &'static str {
         match self {
             Self::Google => "Google (Gmail)",
+            Self::Microsoft => "Microsoft (Outlook, Microsoft 365)",
             Self::ICloud => "iCloud",
             Self::Other => "Other (IMAP)",
         }
@@ -27,6 +29,7 @@ impl Provider {
     pub const fn service(self) -> &'static str {
         match self {
             Self::Google => "Google",
+            Self::Microsoft => "Microsoft",
             Self::ICloud => "iCloud",
             Self::Other => "IMAP",
         }
@@ -35,6 +38,7 @@ impl Provider {
     pub const fn method(self) -> Method {
         match self {
             Self::Google => Method::OAuth(&client::GOOGLE),
+            Self::Microsoft => Method::OAuth(&client::MICROSOFT),
             Self::ICloud => Method::AppPassword,
             Self::Other => Method::Servers,
         }

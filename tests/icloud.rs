@@ -66,10 +66,11 @@ fn spawn(home: &Home, browser: &Browser, editor: &SendingEditor, args: &[&str]) 
         .unwrap()
 }
 
-/// Picks iCloud, second on the Provider list.
+/// Picks iCloud, third on the Provider list.
 fn choose_icloud(t: &mut Terminal) {
     t.wait_until(|s| s.contains("Google (Gmail)") && s.contains("iCloud"))
         .unwrap();
+    t.send(Key::Down).unwrap();
     t.send(Key::Down).unwrap();
     t.send(Key::Enter).unwrap();
 }

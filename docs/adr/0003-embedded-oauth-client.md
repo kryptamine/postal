@@ -46,6 +46,26 @@ unauthenticated over UDP and could name another host (RFC 6186, section 6), so
 the form shows what was found to be checked, and may be edited, before the
 password is typed. A truncated DNS answer is not asked again over TCP.
 
+## Amendment: Microsoft as a public client
+
+Microsoft turned off password sign-in to IMAP and SMTP, so a Microsoft
+Account signs in through OAuth too, with a client registered in Microsoft
+Entra for work, school and personal accounts alike (the `common`
+authority). It is a public client: it ships no secret, and Microsoft
+refuses a token request that sends one. It asks for
+`https://outlook.office.com/IMAP.AccessAsUser.All` and `SMTP.Send`, with
+`offline_access` for a refresh token; IMAP is `outlook.office365.com` on
+993 and SMTP `smtp.office365.com` on 587 with STARTTLS.
+
+Microsoft hands back a new refresh token on every refresh. Postal writes
+it to the secret store at once, so the next start never begins from one
+that has run out. The address comes from the ID token's `email`, else
+`preferred_username`, which a work account may give alone.
+
+Without a verified publisher, a work or school tenant may refuse its users
+consent to the client; publisher verification is its own piece of work.
+Personal accounts are not held back by it.
+
 ## Considered options
 
 - **App password only.** No Google project to run, but the user must enable

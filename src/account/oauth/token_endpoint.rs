@@ -36,6 +36,13 @@ impl Grant {
     }
 }
 
+/// What a refresh buys. Microsoft rotates the refresh token on every
+/// refresh; Google keeps the old one and sends none.
+pub struct Refreshed {
+    pub access: AccessToken,
+    pub refresh: Option<Credential>,
+}
+
 #[derive(Deserialize)]
 struct Answer {
     access_token: String,
@@ -89,15 +96,18 @@ pub fn exchange(
 }
 
 /// Blocks on the network.
-pub fn refresh(endpoints: &Endpoints, refresh: &Credential) -> Result<AccessToken, Error> {
-    let answer = post(
-        endpoints,
-        &[
-            ("grant_type", "refresh_token"),
-            ("refresh_token", refresh.expose()),
-        ],
-    )?;
-    Ok(AccessToken::new(answer.access_token, answer.expires_in))
+pub fn refresh(endpoints: &Endpoints, refresh: &Credential) -> Result<Refreshed, Error> {
+    let client = endpoints.client;
+    let mut form = vec![
+        ("grant_type", "refresh_token"),
+        ("refresh_token", refresh.expose()),
+    ];
+    form.extend(client.scope_on_refresh.then_some(("scope", client.scope)));
+    let answer = post(endpoints, &form)?;
+    Ok(Refreshed {
+        access: AccessToken::new(answer.access_token, answer.expires_in),
+        refresh: answer.refresh_token.map(Credential::new),
+    })
 }
 
 fn post(endpoints: &Endpoints, form: &[(&str, &str)]) -> Result<Answer, Error> {
