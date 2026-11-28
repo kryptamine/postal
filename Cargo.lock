@@ -2688,7 +2688,7 @@ dependencies = [
 
 [[package]]
 name = "postalmail"
-version = "0.12.1"
+version = "0.13.0"
 dependencies = [
  "async-imap",
  "base64 0.23.1",
