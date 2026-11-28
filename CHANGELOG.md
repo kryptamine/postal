@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.13.0](https://github.com/kryptamine/postal/compare/v0.12.1...v0.13.0) (2026-11-28)
+
+
+### Features
+
+* **account:** sign in to microsoft through oauth ([966e806](https://github.com/kryptamine/postal/commit/966e806afd3a091057c588108f8b148922299942)), closes [#281](https://github.com/kryptamine/postal/issues/281)
+* **login:** say where to open imap when outlook keeps it closed ([33807be](https://github.com/kryptamine/postal/commit/33807be24481143618432ef0ad770b8129cc43e5)), closes [#281](https://github.com/kryptamine/postal/issues/281)
+
+
+### Bug Fixes
+
+* **account:** save to the download directory user-dirs.dirs names ([6d1c0a0](https://github.com/kryptamine/postal/commit/6d1c0a004f6f1f95a3c92c7abfbc3da4f7f3f70d)), closes [#284](https://github.com/kryptamine/postal/issues/284)
+* **login:** keep the token when the keychain refuses it at sign-in ([25ff192](https://github.com/kryptamine/postal/commit/25ff19236fe3e5aa6a6908664aaeeca12b32ed59)), closes [#286](https://github.com/kryptamine/postal/issues/286)
+* **outside:** tell the user when the desktop opener fails ([258ef01](https://github.com/kryptamine/postal/commit/258ef016225f48ccde845fe4dd242853aebfd999)), closes [#285](https://github.com/kryptamine/postal/issues/285)
+
 ## [0.12.1](https://github.com/kryptamine/postal/compare/v0.12.0...v0.12.1) (2026-11-28)
 
 
