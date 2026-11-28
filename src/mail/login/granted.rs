@@ -2,8 +2,9 @@ use std::path::Path;
 
 use super::Writes;
 use crate::{
-    account::config::Config, account::config_file::ConfigFile, account::provider::Provider,
-    account::secret_key, account::sign_in::SignIn, account::xdg, cache, domain::address::Address,
+    account::config::Config, account::config_file::ConfigFile, account::method::Method,
+    account::provider::Provider, account::secret_key, account::sign_in::SignIn, account::xdg,
+    cache, domain::address::Address,
 };
 
 /// A sign-in the IMAP server accepted, not yet written.
@@ -38,10 +39,11 @@ impl Granted {
         // The secret goes first, so a config never names an Account without one.
         let secrets = config.secrets;
         let [own, smtp] = secret_key::keys(&config.email, &config.spelled);
-        secrets.write(dir, &own.now, self.sign_in.secret())?;
+        let (secret, smtp_secret) = self.sign_in.into_secrets();
+        secrets.write(dir, &own.now, &secret)?;
         // A blank SMTP password keeps the one stored, while SMTP has a username.
-        match self.sign_in.smtp_secret() {
-            Some(secret) => secrets.write(dir, &smtp.now, secret)?,
+        match smtp_secret {
+            Some(secret) => secrets.write(dir, &smtp.now, &secret)?,
             None if config.smtp.username.is_none() => secrets.delete(dir, &smtp.now)?,
             None => {}
         }
@@ -52,7 +54,7 @@ impl Granted {
         }
 
         // The servers of a generic Provider may have been typed anew.
-        let own_servers = config.provider == Provider::Other;
+        let own_servers = matches!(config.provider.method(), Method::Servers);
         if own_servers || !matches!(self.writes, Writes::SecretOnly) {
             let mut file = ConfigFile::load(&config_path)?;
             file.set_account(&config.email, config.provider);

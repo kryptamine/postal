@@ -11,6 +11,7 @@ pub use self::{
 };
 use crate::{
     account::config::Config,
+    account::method::Method,
     account::partial_config::PartialConfig,
     account::provider::Provider,
     account::sign_in::SignIn,
@@ -30,26 +31,26 @@ pub enum Error {
     Timeout,
     #[error(transparent)]
     Imap(#[from] imap::Error),
-    /// Google's consent page sent back this `error` code.
-    #[error("Google refused the sign-in: {0}")]
-    Denied(String),
+    /// The consent page sent back this `error` code.
+    #[error("{} refused the sign-in: {code}", .provider.service())]
+    Denied { provider: Provider, code: String },
     /// The browser did not come back in time.
     #[error("the browser did not come back within {}s", .0.as_secs())]
     NoRedirect(Duration),
     #[error("the sign-in listener on 127.0.0.1 failed: {0}")]
     Loopback(io::Error),
-    /// The user unticked the Gmail permission on the consent screen.
-    #[error("Google did not grant access to Gmail; leave the Gmail permission ticked")]
-    NoMailScope,
+    /// The user unticked the mail permission on the consent screen.
+    #[error("{} did not grant access to mail; leave the mail permission ticked", .0.service())]
+    NoMailScope(Provider),
     /// The IMAP server refused the address or the password.
     #[error("{}", refused(*.0))]
     PasswordRefused(Provider),
 }
 
 fn refused(provider: Provider) -> String {
-    match provider {
-        Provider::Other => "the mail server refused the address or the password".to_owned(),
-        Provider::Google | Provider::ICloud => format!(
+    match provider.method() {
+        Method::Servers => "the mail server refused the address or the password".to_owned(),
+        Method::AppPassword | Method::OAuth(_) => format!(
             "{} refused the address or the app-specific password",
             provider.service()
         ),

@@ -2,7 +2,7 @@ use std::{error::Error, path::Path};
 
 use crate::{
     account::config::Config, account::credential::Credential, account::oauth::Tokens,
-    account::provider::Provider, account::secret_key,
+    account::secret_key,
 };
 
 /// How the Account signs in to its servers, as its Provider decides.
@@ -25,30 +25,21 @@ impl SignIn {
             return Ok(None);
         };
 
-        Ok(Some(match config.provider {
-            Provider::ICloud | Provider::Other => Self::Password {
+        Ok(Some(match &config.oauth {
+            Some(endpoints) => Self::OAuth(Tokens::stored(secret, endpoints.clone())),
+            None => Self::Password {
                 password: secret,
                 smtp: store.read_moving(dir, &smtp)?,
             },
-            Provider::Google => Self::OAuth(Tokens::stored(secret, config.oauth.token_url.clone())),
         }))
     }
 
-    /// What the secret store keeps: the refresh token, or the password.
-    pub const fn secret(&self) -> &Credential {
+    /// What the secret store keeps: the refresh token or the password, and
+    /// the SMTP password kept apart from it, if any.
+    pub fn into_secrets(self) -> (Credential, Option<Credential>) {
         match self {
-            Self::OAuth(tokens) => tokens.refresh_token(),
-            Self::Password { password, .. } => password,
-        }
-    }
-
-    /// The SMTP password the secret store keeps apart from its own secret, if any.
-    pub const fn smtp_secret(&self) -> Option<&Credential> {
-        match self {
-            Self::Password {
-                smtp: Some(smtp), ..
-            } => Some(smtp),
-            Self::OAuth(_) | Self::Password { smtp: None, .. } => None,
+            Self::OAuth(tokens) => (tokens.into_refresh(), None),
+            Self::Password { password, smtp } => (password, smtp),
         }
     }
 }

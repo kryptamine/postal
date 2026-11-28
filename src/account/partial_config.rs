@@ -15,7 +15,8 @@ use crate::{
         AvatarChoice, ComposeFormat, Config, ContactsChoice, Error, IconChoice, Imap, NotifyChoice,
         SEND_DELAY, SecretStore, Smtp, Terminal,
     },
-    account::oauth::Endpoints,
+    account::method::Method,
+    account::oauth::Overrides,
     account::provider::Provider,
     account::signature::Signature,
     domain::address::{Address, Invalid as AddressError},
@@ -33,7 +34,7 @@ pub struct PartialConfig {
     imap: RawImap,
     smtp: RawSmtp,
     pub secrets: SecretStore,
-    pub oauth: Endpoints,
+    pub oauth: Overrides,
     pub autoconfig: Autoconfig,
     pub icons: IconChoice,
     pub avatars: AvatarChoice,
@@ -63,7 +64,7 @@ struct RawConfig {
     #[serde(default)]
     secrets: Secrets,
     #[serde(default)]
-    oauth: RawOAuth,
+    oauth: Overrides,
     #[serde(default)]
     autoconfig: Autoconfig,
     #[serde(default)]
@@ -178,27 +179,6 @@ impl RawSmtp {
     }
 }
 
-/// Undocumented: only a test points Postal at a fake Google.
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields, default, rename_all = "kebab-case")]
-struct RawOAuth {
-    authorization_url: String,
-    token_url: String,
-    /// Seconds.
-    redirect_timeout: u64,
-}
-
-impl Default for RawOAuth {
-    fn default() -> Self {
-        let google = Endpoints::google();
-        Self {
-            authorization_url: google.authorization_url,
-            token_url: google.token_url,
-            redirect_timeout: google.redirect_timeout.as_secs(),
-        }
-    }
-}
-
 impl PartialConfig {
     pub fn load(path: &Path) -> Result<Self, Error> {
         match std::fs::read_to_string(path) {
@@ -210,7 +190,7 @@ impl PartialConfig {
                 imap: RawImap::default(),
                 smtp: RawSmtp::default(),
                 secrets: SecretStore::default(),
-                oauth: Endpoints::google(),
+                oauth: Overrides::default(),
                 autoconfig: Autoconfig::default(),
                 icons: IconChoice::default(),
                 avatars: AvatarChoice::default(),
@@ -278,11 +258,7 @@ impl PartialConfig {
             imap: raw.imap,
             smtp: raw.smtp,
             secrets: raw.secrets.store,
-            oauth: Endpoints {
-                authorization_url: raw.oauth.authorization_url,
-                token_url: raw.oauth.token_url,
-                redirect_timeout: Duration::from_secs(raw.oauth.redirect_timeout),
-            },
+            oauth: raw.oauth,
             autoconfig: raw.autoconfig,
             icons: raw.icons,
             avatars: raw.avatars,
@@ -373,7 +349,10 @@ impl PartialConfig {
             signature: self.signature(account),
             compose_format: account.compose_format.unwrap_or(self.compose_format),
             secrets: self.secrets,
-            oauth: self.oauth.clone(),
+            oauth: match provider.method() {
+                Method::OAuth(client) => Some(self.oauth.endpoints(client)),
+                Method::AppPassword | Method::Servers => None,
+            },
         }
     }
 }

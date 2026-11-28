@@ -1,3 +1,6 @@
+use std::fs;
+
+use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
 
 use crate::support::picker::picked;
@@ -6,6 +9,23 @@ use crate::support::picker::picked;
 /// does; the `:` takes the path Postal appends.
 pub fn sending(command: &str) -> String {
     format!("{command} \"$1\"; exit \"$POSTAL_SEND_STATUS\"; :")
+}
+
+/// `$EDITOR`, copying the text it was made with over the Draft and sending it.
+pub struct SendingEditor {
+    dir: TempDir,
+}
+
+impl SendingEditor {
+    pub fn new(written: &str) -> Self {
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join("next"), written).unwrap();
+        Self { dir }
+    }
+
+    pub fn command(&self) -> String {
+        sending(&format!("cp '{}'", self.dir.path().join("next").display()))
+    }
 }
 
 pub fn saved(screen: &Screen) -> bool {

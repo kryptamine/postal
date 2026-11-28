@@ -20,6 +20,8 @@ use crate::{
     account::autoconfig::Autoconfig,
     account::config::Config,
     account::credential::Credential,
+    account::method::Method,
+    account::oauth::Client,
     account::partial_config::PartialConfig,
     account::provider::Provider,
     mail::discover::{self, Found},
@@ -360,10 +362,10 @@ pub async fn run(
             again
         };
 
-        let attempt = match provider {
-            Provider::Google => browser(&mut screen, dir, hint, choosing).await?,
-            Provider::ICloud => password(&mut screen, dir, &mut address, choosing).await?,
-            Provider::Other => other(&mut screen, dir, &mut address, &mut form, choosing).await?,
+        let attempt = match provider.method() {
+            Method::OAuth(client) => browser(&mut screen, dir, client, hint, choosing).await?,
+            Method::AppPassword => password(&mut screen, dir, &mut address, choosing).await?,
+            Method::Servers => other(&mut screen, dir, &mut address, &mut form, choosing).await?,
         };
 
         match attempt {
@@ -378,20 +380,21 @@ pub async fn run(
     }
 }
 
-/// One sign-in at Google in the browser, offering the Account `hint`;
-/// `back` when `Esc` returns to the Provider list.
+/// One sign-in in the browser through `client`, offering the Account
+/// `hint`; `back` when `Esc` returns to the Provider list.
 async fn browser(
     screen: &mut Screen<'_>,
     dir: &Path,
+    client: &'static Client,
     hint: Option<&str>,
     back: bool,
 ) -> io::Result<Attempt> {
-    let consent = match Consent::open(dir, hint).await {
+    let consent = match Consent::open(dir, client, hint).await {
         Ok(consent) => consent,
         Err(error) => return Ok(Attempt::Failed(error)),
     };
 
-    let code = match screen.code(&consent, Provider::Google, back).await? {
+    let code = match screen.code(&consent, client.provider, back).await? {
         Ok(code) => code,
         Err(left) => return Ok(left),
     };

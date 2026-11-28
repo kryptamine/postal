@@ -69,12 +69,6 @@ fn grant(consent: &Form) -> String {
     follow_redirect(&consent["redirect_uri"], &granted)
 }
 
-/// The secret file without its line break.
-fn secret(home: &Home) -> Option<String> {
-    let text = fs::read_to_string(home.secret_path()).ok()?;
-    Some(text.trim_end().to_owned())
-}
-
 /// Asserts the login failed with `message` and left the seeded config alone.
 /// Quits the failure Postal shows, then checks it exits with `message`.
 fn assert_failed_writing_nothing(t: &mut Terminal, home: &Home, seed: &str, message: &str) {
@@ -83,7 +77,7 @@ fn assert_failed_writing_nothing(t: &mut Terminal, home: &Home, seed: &str, mess
     let screen = t.snapshot_after(|s| s.contains("postal:")).unwrap();
     assert!(!t.wait_exit().unwrap().success(), "{screen:?}");
     assert!(screen.logical_text().contains(message), "{screen:?}");
-    assert_eq!(secret(home), None);
+    assert_eq!(home.secret(), None);
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
 }
 
@@ -194,7 +188,7 @@ fn a_revoked_refresh_token_at_start_shows_signed_out_and_l_signs_in_again() {
         .unwrap();
     t.send(Key::Char('q')).unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
 }
 
 #[test]
@@ -264,7 +258,7 @@ fn a_granted_consent_writes_config_and_refresh_token() {
     let digest = ring::digest::digest(&ring::digest::SHA256, exchange["code_verifier"].as_bytes());
     assert_eq!(URL_SAFE_NO_PAD.encode(digest), consent["code_challenge"]);
 
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
     let mode = fs::metadata(home.secret_path())
         .unwrap()
         .permissions()
@@ -334,7 +328,7 @@ fn a_consent_without_the_gmail_scope_fails_clearly() {
     choose_google(&mut t);
     grant(&query::of_url(&consent_url(&browser)));
 
-    assert_failed_writing_nothing(&mut t, &home, &seed, "did not grant access to Gmail");
+    assert_failed_writing_nothing(&mut t, &home, &seed, "did not grant access to mail");
     assert!(server.commands().is_empty(), "{:?}", server.commands());
 }
 
@@ -477,7 +471,7 @@ fn a_login_with_the_same_email_replaces_only_the_secret() {
 
     t.wait_until(|s| s.contains("Signed in")).unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), config);
 }
 
@@ -507,7 +501,7 @@ fn a_login_as_another_address_adds_an_account() {
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
     let old = fs::read_to_string(home.secret_path_of("old@example.com")).unwrap();
     assert_eq!(old.trim_end(), REFRESH_TOKEN);
     let config = fs::read_to_string(home.config_path()).unwrap();
@@ -581,7 +575,7 @@ fn a_login_at_another_provider_replaces_the_account_and_deletes_the_cache() {
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
     let config = fs::read_to_string(home.config_path()).unwrap();
     assert!(config.contains(&format!("email = \"{EMAIL}\"")), "{config}");
     assert!(!config.contains("icloud"), "{config}");
@@ -601,7 +595,7 @@ fn a_declined_replacement_writes_nothing() {
 
     t.wait_until(|s| s.contains("login cancelled")).unwrap();
     assert!(!t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some("1//old"));
+    assert_eq!(home.secret().as_deref(), Some("1//old"));
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), config);
     assert!(home.cache_path().exists());
 }
@@ -629,7 +623,7 @@ fn a_locked_keychain_hints_at_the_file_store_and_writes_no_config() {
     t.wait_until(|s| s.logical_text().contains("store = \"file\""))
         .unwrap();
     assert!(!t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home), None);
+    assert_eq!(home.secret(), None);
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
 }
 
@@ -669,7 +663,7 @@ fn esc_on_the_browser_step_returns_to_the_provider_list() {
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
 }
 
 #[test]
@@ -685,7 +679,7 @@ fn a_failed_sign_in_is_shown_and_tried_again() {
     follow_redirect(&consent["redirect_uri"], &denied);
     t.wait_until(|s| s.contains("Sign-in failed") && s.contains("access_denied"))
         .unwrap();
-    assert_eq!(secret(&home), None);
+    assert_eq!(home.secret(), None);
 
     t.send(Key::Enter).unwrap();
     choose_google(&mut t);
@@ -693,5 +687,5 @@ fn a_failed_sign_in_is_shown_and_tried_again() {
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(REFRESH_TOKEN));
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
 }
