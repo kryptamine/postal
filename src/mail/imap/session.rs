@@ -90,20 +90,27 @@ struct Listed {
 impl ImapSession {
     pub async fn connect(config: &Config, sign_in: &SignIn) -> Result<Self, Error> {
         tracing::info!("connecting to {}:{}", config.imap.host, config.imap.port);
-        let mut transport = super::connect::connect(&config.imap).await?;
-        if wire_trace::enabled() {
-            transport = Box::new(Traced::new(transport));
-        }
+        let greeted = async {
+            let mut transport = super::connect::connect(&config.imap).await?;
+            if wire_trace::enabled() {
+                transport = Box::new(Traced::new(transport));
+            }
 
-        let mut client = Client::new(transport);
-        let greeting = client
-            .read_response()
+            let mut client = Client::new(transport);
+            let greeting = client
+                .read_response()
+                .await
+                .map_err(|e| Error::Imap(e.into()))?
+                .ok_or(Error::Closed)?;
+            if let Some(text) = bye(greeting.parsed()) {
+                return Err(Error::Bye(text));
+            }
+
+            Ok(client)
+        };
+        let client = tokio::time::timeout(super::connect::patience(), greeted)
             .await
-            .map_err(|e| Error::Imap(e.into()))?
-            .ok_or(Error::Closed)?;
-        if let Some(text) = bye(greeting.parsed()) {
-            return Err(Error::Bye(text));
-        }
+            .map_err(|elapsed| super::connect::timed_out(&config.imap, elapsed))??;
 
         let mut session = login::sign_in(client, config, sign_in).await?;
 

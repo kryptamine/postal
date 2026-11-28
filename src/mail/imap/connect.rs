@@ -1,8 +1,10 @@
-use std::{fmt::Debug, io, sync::Arc};
+use std::{fmt::Debug, io, sync::Arc, time::Duration};
 
+use socket2::{SockRef, TcpKeepalive};
 use tokio::{
     io::{AsyncRead, AsyncWrite},
     net::TcpStream,
+    time::error::Elapsed,
 };
 use tokio_rustls::{
     TlsConnector,
@@ -11,6 +13,17 @@ use tokio_rustls::{
 
 use super::Error;
 use crate::account::config::Imap;
+
+/// How long a server may take to accept, finish TLS and greet: a silent
+/// one would otherwise hold the Account at `Connecting` for good.
+const PATIENCE: Duration = Duration::from_secs(20);
+
+/// A connection idle this long is probed every `PROBE_EVERY`, and dropped
+/// after `PROBES` go unanswered: a half-open socket fails in about a minute
+/// rather than at the end of IDLE.
+const IDLE_BEFORE_PROBE: Duration = Duration::from_secs(30);
+const PROBE_EVERY: Duration = Duration::from_secs(10);
+const PROBES: u32 = 3;
 
 pub trait Transport: AsyncRead + AsyncWrite + Unpin + Send + Debug {}
 
@@ -30,6 +43,13 @@ pub async fn connect(imap: &Imap) -> Result<Box<dyn Transport>, Error> {
     // Nagle holds a small write until the last one is ACKed, and Linux
     // delays that ACK 40ms: every IMAP round trip would pay it.
     tcp.set_nodelay(true).map_err(connect_error)?;
+    let keepalive = TcpKeepalive::new()
+        .with_time(IDLE_BEFORE_PROBE)
+        .with_interval(PROBE_EVERY)
+        .with_retries(PROBES);
+    SockRef::from(&tcp)
+        .set_tcp_keepalive(&keepalive)
+        .map_err(connect_error)?;
     if !imap.tls {
         return Ok(Box::new(tcp));
     }
@@ -48,4 +68,19 @@ pub async fn connect(imap: &Imap) -> Result<Box<dyn Transport>, Error> {
         .await
         .map_err(connect_error)?;
     Ok(Box::new(tls))
+}
+
+/// Tests set `POSTAL_IMAP_PATIENCE` in seconds, to wait less than `PATIENCE`.
+pub fn patience() -> Duration {
+    std::env::var("POSTAL_IMAP_PATIENCE")
+        .ok()
+        .and_then(|secs| secs.parse().ok())
+        .map_or(PATIENCE, Duration::from_secs)
+}
+
+pub fn timed_out(imap: &Imap, elapsed: Elapsed) -> Error {
+    Error::Connect {
+        address: format!("{}:{}", imap.host, imap.port),
+        source: io::Error::new(io::ErrorKind::TimedOut, elapsed),
+    }
 }

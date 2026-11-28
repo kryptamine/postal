@@ -5,12 +5,20 @@ use crate::support;
 
 use std::{
     fs,
+    io::Read,
+    net::{Ipv4Addr, TcpListener},
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    thread,
     time::{Duration, Instant},
 };
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage, Outage, Refusal, Stall},
+    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage, Refusal, Stall},
+    fake_oauth,
     home::Home,
     quit, wait_for,
 };
@@ -288,4 +296,43 @@ fn ctrl_r_while_offline_reconnects_at_once() {
     let waited = pressed.elapsed();
     quit(t);
     assert!(waited < Duration::from_secs(2), "{waited:?}");
+}
+
+/// A server that takes connections and never says a word: the port, and
+/// how many connections Postal has hung up on.
+fn silent() -> (u16, Arc<AtomicUsize>) {
+    let listener = TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let dropped = Arc::new(AtomicUsize::new(0));
+    let counted = Arc::clone(&dropped);
+    thread::spawn(move || {
+        for mut stream in listener.incoming().map_while(Result::ok) {
+            let counted = Arc::clone(&counted);
+            thread::spawn(move || {
+                while stream.read(&mut [0; 64]).is_ok_and(|read| read > 0) {}
+                counted.fetch_add(1, Ordering::SeqCst);
+            });
+        }
+    });
+
+    (port, dropped)
+}
+
+// A server that accepts and never greets would hold the Account at
+// Connecting for good: the connection is given up and tried again.
+#[test]
+fn a_server_that_never_greets_is_given_up_on_and_retried() {
+    let (port, dropped) = silent();
+    let home = Home::new(&format!(
+        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {port}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
+        fake_oauth::shared().config()
+    ));
+    let t = home
+        .terminal()
+        .size(100, 20)
+        .env("POSTAL_IMAP_PATIENCE", "1")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    wait_for(|| dropped.load(Ordering::SeqCst) > 0);
+    quit(t);
 }
