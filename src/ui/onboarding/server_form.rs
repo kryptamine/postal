@@ -7,7 +7,7 @@ use crate::{
     account::provider::Provider,
     mail::discover::Found,
     mail::login::Servers,
-    ui::input::field::{self, Edit},
+    ui::input::field::{self, Stroke},
 };
 
 /// How a connection is encrypted. `None` is offered for a loopback host
@@ -211,34 +211,43 @@ impl ServerForm {
         let choice = matches!(slot, Slot::ImapSecurity | Slot::SmtpSecurity);
         let port = matches!(slot, Slot::ImapPort | Slot::SmtpPort);
         let full = self.text_mut(slot).is_some_and(|text| text.len() >= 5);
-        match event.code {
-            _ if ctrl => return self.edit(slot, event),
-            KeyCode::Tab | KeyCode::Down => self.focus = (self.focus + 1) % SLOTS.len(),
+        let stroke = match event.code {
+            _ if ctrl => field::stroke(event),
+            KeyCode::Tab | KeyCode::Down => {
+                self.focus = (self.focus + 1) % SLOTS.len();
+                None
+            }
             KeyCode::BackTab | KeyCode::Up => {
                 self.focus = (self.focus + SLOTS.len() - 1) % SLOTS.len();
+                None
             }
-            KeyCode::Right | KeyCode::Char(' ') if choice => self.cycle(slot, true),
-            KeyCode::Left if choice => self.cycle(slot, false),
-            KeyCode::Char(c) if port && (!c.is_ascii_digit() || full) => {}
-            _ => return self.edit(slot, event),
-        }
+            KeyCode::Right | KeyCode::Char(' ') if choice => {
+                self.cycle(slot, true);
+                None
+            }
+            KeyCode::Left if choice => {
+                self.cycle(slot, false);
+                None
+            }
+            KeyCode::Char(c) if port && (!c.is_ascii_digit() || full) => None,
+            _ => field::stroke(event),
+        };
 
-        Keyed::Stay
-    }
-
-    fn edit(&mut self, slot: Slot, event: KeyEvent) -> Keyed {
-        // A choice takes no text: what is typed on one goes nowhere.
-        let mut nowhere = String::new();
-        match field::edit(self.text_mut(slot).unwrap_or(&mut nowhere), event) {
-            Edit::Submit => {
+        match stroke {
+            Some(Stroke::Change(change)) => {
+                if let Some(text) = self.text_mut(slot) {
+                    change.apply(text);
+                }
+            }
+            Some(Stroke::Submit) => {
                 self.problem = self.servers().err();
                 if self.problem.is_none() {
                     return Keyed::Submit;
                 }
             }
-            Edit::Back => return Keyed::Back,
-            Edit::Cancel => return Keyed::Cancel,
-            Edit::Changed | Edit::Ignored => {}
+            Some(Stroke::Back) => return Keyed::Back,
+            Some(Stroke::Cancel) => return Keyed::Cancel,
+            None => {}
         }
 
         Keyed::Stay

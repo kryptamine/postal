@@ -8,7 +8,6 @@ use std::{
 };
 
 use chrono::Local;
-use crossterm::event::KeyEvent;
 use nucleo_matcher::{
     Config, Matcher, Utf32Str, Utf32String, chars,
     pattern::{AtomKind, CaseMatching, Normalization, Pattern},
@@ -23,7 +22,7 @@ use crate::{
     domain::query::Query,
     domain::shown::Shown,
     domain::thread::{self as threads, Key, Thread},
-    ui::input::field::{self, Edit},
+    ui::input::field::Change,
     ui::list::completion::Completion,
     ui::list::folder_list,
     ui::list::matched::Matched,
@@ -133,9 +132,9 @@ impl Search {
         &self.completion
     }
 
-    /// Applies `key` to the Query; whether it changed.
-    pub fn edit(&mut self, key: KeyEvent) -> bool {
-        matches!(field::edit(&mut self.query, key), Edit::Changed)
+    /// Changes the Query; whether it is not what it was.
+    pub fn edit(&mut self, change: Change) -> bool {
+        change.apply(&mut self.query)
     }
 
     /// Writes the menu's next suggestion into the Query, or with `forward`

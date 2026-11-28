@@ -2,7 +2,7 @@ use crossterm::event::KeyEvent;
 
 use crate::{
     compose::recipients::Recipients,
-    ui::input::field,
+    ui::input::field::{self, Change, Stroke},
     ui::input::keymap::Outside,
     ui::input::keymap::{Action, Binding, By, Direction, Hint, Key, Move, Scroll, pressed},
     ui::input::wanted::Purpose,
@@ -697,17 +697,18 @@ pub fn action(key: KeyEvent, mode: Mode) -> Option<Action> {
         return None;
     }
 
-    if mode.typing() && field::clears(key) {
-        return Some(Action::Edit(key));
+    let change = match field::stroke(key) {
+        Some(Stroke::Change(change)) if mode.typing() => Some(change),
+        _ => None,
+    };
+    // Clearing the Query wins over `^u` scrolling the Preview.
+    if matches!(change, Some(Change::Clear)) {
+        return Some(Action::Edit(Change::Clear));
     }
 
-    let bound = PANES
+    PANES
         .iter()
         .filter(|keys| keys.acts.contains(&mode))
-        .find_map(|keys| keys.action(key));
-    if bound.is_some() || !mode.typing() {
-        return bound;
-    }
-
-    field::writes(key).then_some(Action::Edit(key))
+        .find_map(|keys| keys.action(key))
+        .or_else(|| change.map(Action::Edit))
 }

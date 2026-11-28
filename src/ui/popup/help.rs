@@ -1,7 +1,7 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Position;
 
-use crate::ui::input::field::{self, Edit};
+use crate::ui::input::field::{self, Stroke};
 
 /// The `?` popup's filter and scroll position.
 #[derive(Default)]
@@ -22,9 +22,12 @@ pub struct Help {
 impl Help {
     /// Takes one pressed key; false when it closes the popup.
     pub fn key(&mut self, key: KeyEvent) -> bool {
+        if self.filtering && self.filter(key) {
+            return true;
+        }
+
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
-                _ if self.filtering && field::clears(key) => self.filter(key),
                 KeyCode::Char('d') => self.by(self.half()),
                 KeyCode::Char('u') => self.by(-self.half()),
                 KeyCode::Char('j') => self.by(1),
@@ -36,13 +39,10 @@ impl Help {
         }
 
         match key.code {
-            KeyCode::Down => self.by(1),
-            KeyCode::Up => self.by(-1),
+            KeyCode::Down | KeyCode::Char('j') => self.by(1),
+            KeyCode::Up | KeyCode::Char('k') => self.by(-1),
             KeyCode::PageDown => self.by(self.half()),
             KeyCode::PageUp => self.by(-self.half()),
-            _ if self.filtering => self.filter(key),
-            KeyCode::Char('j') => self.by(1),
-            KeyCode::Char('k') => self.by(-1),
             KeyCode::Char('g') | KeyCode::Home => self.scroll = 0,
             KeyCode::Char('G') | KeyCode::End => self.scroll = self.bottom,
             KeyCode::Char('/') => {
@@ -56,19 +56,22 @@ impl Help {
         true
     }
 
-    /// A key while the filter is typed.
-    fn filter(&mut self, key: KeyEvent) {
-        match field::edit(&mut self.query, key) {
-            Edit::Changed => {}
-            Edit::Submit => self.filtering = false,
-            Edit::Back => {
+    /// A key while the filter is typed; false for one it leaves to scroll.
+    fn filter(&mut self, key: KeyEvent) -> bool {
+        match field::stroke(key) {
+            Some(Stroke::Change(change)) => {
+                change.apply(&mut self.query);
+            }
+            Some(Stroke::Submit) => self.filtering = false,
+            Some(Stroke::Back) => {
                 self.query.clear();
                 self.filtering = false;
             }
-            Edit::Cancel | Edit::Ignored => return,
+            Some(Stroke::Cancel) | None => return false,
         }
 
         self.scroll = 0;
+        true
     }
 
     fn half(&self) -> isize {

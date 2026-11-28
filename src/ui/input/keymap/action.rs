@@ -1,6 +1,6 @@
-use crossterm::event::KeyEvent;
-
-use crate::{compose::recipients::Recipients, ui::input::wanted::Purpose};
+use crate::{
+    compose::recipients::Recipients, ui::input::field::Change, ui::input::wanted::Purpose,
+};
 
 /// Where a Message opens outside the TUI.
 #[derive(Clone, Copy)]
@@ -63,8 +63,7 @@ pub enum Action {
     Help,
     /// Types the Query in the hint line: a new Search, or the one under way.
     Search,
-    /// A key for the Query's text: typed, erased or cleared.
-    Edit(KeyEvent),
+    Edit(Change),
     /// The menu's next or previous suggestion written into the Query.
     Complete(Direction),
     /// The suggestion written in taken, and the menu suggesting anew.

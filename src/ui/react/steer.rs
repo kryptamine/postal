@@ -58,7 +58,7 @@ pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
             refresh::ask();
         }
         Steer::Search => start_search(ui, caches, world.contacts)?,
-        Steer::Edit(key) => type_query(ui, caches, |search| search.edit(key))?,
+        Steer::Edit(change) => type_query(ui, caches, |search| search.edit(change))?,
         Steer::Complete(direction) => complete(ui, caches, matches!(direction, Direction::Down))?,
         Steer::Accept => accept(ui, caches)?,
     }

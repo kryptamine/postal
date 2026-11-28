@@ -25,7 +25,7 @@ use crate::{
     mail::discover::{self, Found},
     mail::login::{self, Consent, Granted},
     ui::frame::theme::Theme,
-    ui::input::field::{self, Edit},
+    ui::input::field::{self, Stroke},
     ui::outside::clipboard,
     ui::terminal::input::Input,
     ui::terminal::terminal_backend::TerminalBackend,
@@ -229,11 +229,14 @@ impl Screen<'_> {
     async fn field(&mut self, value: &mut String, field: Field<'_>) -> io::Result<Typed> {
         loop {
             let event = self.event(&field.step(value)).await?;
-            match field::edit(value, event) {
-                Edit::Submit if field.accepts(value.trim()) => return Ok(Typed::Entered),
-                Edit::Back => return Ok(Typed::Back),
-                Edit::Cancel => return Ok(Typed::Cancelled),
-                Edit::Submit | Edit::Changed | Edit::Ignored => {}
+            match field::stroke(event) {
+                Some(Stroke::Change(change)) => {
+                    change.apply(value);
+                }
+                Some(Stroke::Submit) if field.accepts(value.trim()) => return Ok(Typed::Entered),
+                Some(Stroke::Back) => return Ok(Typed::Back),
+                Some(Stroke::Cancel) => return Ok(Typed::Cancelled),
+                Some(Stroke::Submit) | None => {}
             }
         }
     }
