@@ -44,6 +44,7 @@ const BOUNDARIES: &[(&str, Allowed)] = &[
     ("crossterm", Allowed::Only(&["ui"])),
     ("async_imap", Allowed::Only(&["mail"])),
     ("tokio_rustls", Allowed::Only(&["mail"])),
+    ("socket2", Allowed::Only(&["mail"])),
     ("lettre::transport", Allowed::Only(&["mail"])),
     ("lettre::Transport", Allowed::Only(&["mail"])),
     ("lettre::AsyncTransport", Allowed::Only(&["mail"])),
