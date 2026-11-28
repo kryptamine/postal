@@ -8,7 +8,6 @@
 #include "said_already.h"
 #include "shared_prefix.h"
 #include "text.h"
-#include "words_around.h"
 
 #include <algorithm>
 #include <array>
@@ -160,9 +159,7 @@ void ImageLabels::label(const element::ptr& root, int cols)
 {
     label_widths = LabelWidths(cols);
     redundant = redundant_links(root);
-    shown_text(root, mail_text);
-    mail_text = folded(mail_text);
-    around.scan(root);
+    mail_words = MailWords(root);
     std::map<const element*, std::vector<std::string>> names;
     icon_names(root, names);
     for(auto& [table, in_table] : names)
@@ -203,7 +200,7 @@ std::string ImageLabels::text_for(const element::ptr& el, bool icon, const eleme
     if(alt.empty() && sole) alt = name_of(link);
     bool banner = alt.empty() && px_or(el->css().get_width(), 0) >= BANNER_PX;
     bool logo = logos.count(el.get()) && !banner && words(alt) <= NAME_WORDS;
-    if(invisible(el) || logo || said_already(el, alt, mail_text) || around.say(el.get(), folded(alt))) return "";
+    if(invisible(el) || logo || said_already(el, alt, mail_words)) return "";
     std::string shown = shown_alt(alt, sole, icon);
     if(!shown.empty() || !sole || icon) return named(el, shown, icon);
     if(labelled_links.count(link.get()) || redundant.count(link.get()) || !leads_out(link)) return "";

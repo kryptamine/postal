@@ -64,7 +64,7 @@ void drop_spacers(const element::ptr& el, const Contents& contents)
     {
         style_display display = child->css().get_display();
         bool box = display == display_table_row || display == display_block;
-        if(box && !child->is_text() && contents.of(child.get()).shows_nothing()) child->css().set_display(display_none);
+        if(box && contents.of(child.get()).shows_nothing()) child->css().set_display(display_none);
         else drop_spacers(child, contents);
     }
 }

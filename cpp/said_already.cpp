@@ -3,8 +3,6 @@
 #include "dom.h"
 #include "text.h"
 
-#include <algorithm>
-
 using namespace litehtml;
 
 namespace cg
@@ -37,48 +35,17 @@ bool repeats_nearby(const element::ptr& el, const std::string& alt)
     return false;
 }
 
-// The first words among the siblings of `at`, after it or before it;
-// empty when they show none.
-std::string words_beside(const element::ptr& at, bool after)
-{
-    const auto& around = at->parent()->children();
-    auto self = std::find(around.begin(), around.end(), at);
-    std::string text;
-    if(after)
-        for(auto next = std::next(self); next != around.end() && squeezed(text).empty(); ++next)
-            shown_text(*next, text);
-    else
-        for(auto before = self; before != around.begin() && squeezed(text).empty();) shown_text(*--before, text);
-    return folded(text);
-}
-
-// The words beside `el`, after it or else before it, at the nearest level
-// up to its table that has any, are `alt` and nothing more: a caption in
-// the next row of a card.
-bool captioned(const element::ptr& el, const std::string& alt)
-{
-    element::ptr at = el;
-    for(int depth = 0; at->parent() && depth < NEARBY && !tag_is(at, "table"); depth++, at = at->parent())
-    {
-        std::string beside = words_beside(at, true);
-        if(beside.empty()) beside = words_beside(at, false);
-        if(!beside.empty()) return beside == alt;
-    }
-
-    return false;
-}
-
 // A title the mail shows as text is a card's picture beside its caption,
 // however far the markup puts it; a name is looked for nearby only.
-bool titles(const std::string& alt, const std::string& mail_text)
+bool titles(const std::string& alt, const MailWords& words)
 {
-    return cells(alt.c_str()) >= TITLE_CELLS && mail_text.find(alt) != std::string::npos;
+    return cells(alt.c_str()) >= TITLE_CELLS && words.show(alt);
 }
 } // namespace
 
-bool said_already(const element::ptr& img, const std::string& alt, const std::string& mail_text)
+bool said_already(const element::ptr& img, const std::string& alt, const MailWords& words)
 {
     std::string said = folded(alt);
-    return !said.empty() && (repeats_nearby(img, said) || captioned(img, said) || titles(said, mail_text));
+    return !said.empty() && (repeats_nearby(img, said) || words.beside(img.get(), said) || titles(said, words));
 }
 } // namespace cg
