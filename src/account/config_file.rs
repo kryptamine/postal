@@ -1,5 +1,6 @@
 use std::{
     io,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -48,8 +49,11 @@ impl ConfigFile {
         })
     }
 
+    /// Keeps the mode the user gave the file.
     pub fn save(&self) -> io::Result<()> {
-        atomic_file::write(&self.path, self.document.to_string().as_bytes(), 0o644)
+        let mode = std::fs::metadata(&self.path)
+            .map_or(0o644, |metadata| metadata.permissions().mode() & 0o7777);
+        atomic_file::write(&self.path, self.document.to_string().as_bytes(), mode)
     }
 
     /// Adds the Account, or replaces its Provider. The first goes at the top
