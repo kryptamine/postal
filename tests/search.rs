@@ -134,10 +134,9 @@ fn a_query_matching_nothing_says_so_and_leaves_the_preview_empty() {
     assert!(!screen.contains("From "), "{screen}");
     assert!(!screen.contains("Loading"), "{screen}");
 
-    // An empty Query is the whole list again, newest first.
-    for _ in 0..3 {
-        t.send(Key::Backspace).unwrap();
-    }
+    // `^u` empties the Query, over its binding to scroll the Preview: the
+    // whole list again, newest first.
+    t.send(Key::Ctrl('u')).unwrap();
 
     let screen = wait_selected(&mut t, "Quarterly report");
     assert!(

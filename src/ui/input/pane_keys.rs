@@ -56,8 +56,7 @@ pub fn act(
             Step::Stay
         }
         Some(Action::Search) => Step::Steer(Steer::Search),
-        Some(Action::Type(c)) => Step::Steer(Steer::Type(c)),
-        Some(Action::Erase) => Step::Steer(Steer::Erase),
+        Some(Action::Edit(key)) => Step::Steer(Steer::Edit(key)),
         Some(Action::Complete(direction)) => Step::Steer(Steer::Complete(direction)),
         Some(Action::Accept) => Step::Steer(Steer::Accept),
         Some(Action::EndSearch) => {

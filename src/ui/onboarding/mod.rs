@@ -2,7 +2,6 @@
 //! browser or by a password, at the servers typed for a generic Provider,
 //! checked on the IMAP server before anything is written.
 
-pub mod field;
 mod page;
 mod server_form;
 mod step;
@@ -13,7 +12,6 @@ use crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 use ratatui::Terminal;
 
 use self::{
-    field::Edit,
     page::Page,
     server_form::{Keyed, ServerForm},
     step::Step,
@@ -27,6 +25,7 @@ use crate::{
     mail::discover::{self, Found},
     mail::login::{self, Consent, Granted},
     ui::frame::theme::Theme,
+    ui::input::field::{self, Edit},
     ui::outside::clipboard,
     ui::terminal::input::Input,
     ui::terminal::terminal_backend::TerminalBackend,

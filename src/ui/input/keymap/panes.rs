@@ -1,7 +1,8 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 
 use crate::{
     compose::recipients::Recipients,
+    ui::input::field,
     ui::input::keymap::Outside,
     ui::input::keymap::{Action, Binding, By, Direction, Hint, Key, Move, Scroll, pressed},
     ui::input::wanted::Purpose,
@@ -690,10 +691,14 @@ pub fn pane_bindings() -> impl Iterator<Item = &'static Binding> + Clone {
 }
 
 /// The first row acting in `mode` that binds `key`; while the Query is
-/// typed, any other character goes into it.
+/// typed, any other character goes into it, and `Ctrl-U` clears it.
 pub fn action(key: KeyEvent, mode: Mode) -> Option<Action> {
     if !pressed(key) {
         return None;
+    }
+
+    if mode.typing() && field::clears(key) {
+        return Some(Action::Edit(key));
     }
 
     let bound = PANES
@@ -704,10 +709,5 @@ pub fn action(key: KeyEvent, mode: Mode) -> Option<Action> {
         return bound;
     }
 
-    match key.code {
-        _ if key.modifiers.contains(KeyModifiers::CONTROL) => None,
-        KeyCode::Backspace => Some(Action::Erase),
-        KeyCode::Char(c) => Some(Action::Type(c)),
-        _ => None,
-    }
+    field::writes(key).then_some(Action::Edit(key))
 }

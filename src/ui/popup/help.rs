@@ -1,6 +1,8 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::layout::Position;
 
+use crate::ui::input::field::{self, Edit};
+
 /// The `?` popup's filter and scroll position.
 #[derive(Default)]
 pub struct Help {
@@ -22,6 +24,7 @@ impl Help {
     pub fn key(&mut self, key: KeyEvent) -> bool {
         if key.modifiers.contains(KeyModifiers::CONTROL) {
             match key.code {
+                _ if self.filtering && field::clears(key) => self.filter(key),
                 KeyCode::Char('d') => self.by(self.half()),
                 KeyCode::Char('u') => self.by(-self.half()),
                 KeyCode::Char('j') => self.by(1),
@@ -37,7 +40,7 @@ impl Help {
             KeyCode::Up => self.by(-1),
             KeyCode::PageDown => self.by(self.half()),
             KeyCode::PageUp => self.by(-self.half()),
-            _ if self.filtering => self.filter(key.code),
+            _ if self.filtering => self.filter(key),
             KeyCode::Char('j') => self.by(1),
             KeyCode::Char('k') => self.by(-1),
             KeyCode::Char('g') | KeyCode::Home => self.scroll = 0,
@@ -54,18 +57,15 @@ impl Help {
     }
 
     /// A key while the filter is typed.
-    fn filter(&mut self, code: KeyCode) {
-        match code {
-            KeyCode::Char(c) => self.query.push(c),
-            KeyCode::Backspace => {
-                self.query.pop();
-            }
-            KeyCode::Enter => self.filtering = false,
-            KeyCode::Esc => {
+    fn filter(&mut self, key: KeyEvent) {
+        match field::edit(&mut self.query, key) {
+            Edit::Changed => {}
+            Edit::Submit => self.filtering = false,
+            Edit::Back => {
                 self.query.clear();
                 self.filtering = false;
             }
-            _ => return,
+            Edit::Cancel | Edit::Ignored => return,
         }
 
         self.scroll = 0;

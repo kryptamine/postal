@@ -223,6 +223,9 @@ fn a_query_narrows_the_picker_and_enter_shows_the_folder_live() {
     let mut t = ready(&server, &home);
 
     t.send(Key::Char('f')).unwrap();
+    // `^u` empties the Query, or `zzwrk` would match nothing.
+    t.send_str("zz").unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
     t.send_str("wrk").unwrap();
     let screen = t
         .snapshot_after(|s| picked(s) == ["Work 2 / 2", "Work/Clients 1 / 1"])

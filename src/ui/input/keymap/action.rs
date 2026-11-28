@@ -1,3 +1,5 @@
+use crossterm::event::KeyEvent;
+
 use crate::{compose::recipients::Recipients, ui::input::wanted::Purpose};
 
 /// Where a Message opens outside the TUI.
@@ -61,9 +63,8 @@ pub enum Action {
     Help,
     /// Types the Query in the hint line: a new Search, or the one under way.
     Search,
-    Type(char),
-    /// The Query's last character deleted.
-    Erase,
+    /// A key for the Query's text: typed, erased or cleared.
+    Edit(KeyEvent),
     /// The menu's next or previous suggestion written into the Query.
     Complete(Direction),
     /// The suggestion written in taken, and the menu suggesting anew.
