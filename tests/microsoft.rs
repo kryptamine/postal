@@ -9,7 +9,7 @@ use std::fs;
 use support::{
     browser::{Browser, follow_redirect},
     editor::SendingEditor,
-    fake_imap::{EMAIL, FakeImap, FakeMessage, xoauth2},
+    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage, xoauth2},
     fake_oauth::{CODE, FakeOAuth, REFRESH_TOKEN, ROTATED_TOKEN},
     fake_smtp::FakeSmtp,
     home::Home,
@@ -188,4 +188,19 @@ fn a_message_goes_out_over_xoauth2() {
     wait_for(|| smtp.received().len() == 1);
     quit(t);
     assert_eq!(smtp.logins(), [("XOAUTH2".to_owned(), xoauth2())]);
+}
+
+// Outlook keeps IMAP closed on a new account; its own words name no fix.
+#[test]
+fn a_mailbox_with_imap_closed_says_where_to_open_it() {
+    let (server, oauth) = (hello(), microsoft());
+    server.fail(Outage::Unconnected);
+    let home = seeded(&server, &oauth);
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
+    let mut t = spawn(&home, &browser, &editor, &["login"]);
+    grant(&choose_microsoft(&mut t, &browser));
+
+    t.wait_until(|s| s.contains("Sign-in failed") && s.contains("keeps IMAP closed"))
+        .unwrap();
+    assert_eq!(home.secret(), None);
 }

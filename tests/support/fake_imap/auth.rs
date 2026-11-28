@@ -46,6 +46,9 @@ pub(super) fn finish_authenticate(
             Some(code("AUTHENTICATIONFAILED")),
             "Invalid credentials",
         ),
+        Some(Outage::Unconnected) => {
+            Status::no(tag, None, "User is authenticated but not connected.")
+        }
         _ if ok => Status::ok(tag, None, "AUTHENTICATE completed"),
         _ => Status::no(
             tag,
