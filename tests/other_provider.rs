@@ -89,6 +89,7 @@ fn pick_other(t: &mut Terminal) {
     t.wait_until(|s| s.contains("Other (IMAP)")).unwrap();
     t.send(Key::Down).unwrap();
     t.send(Key::Down).unwrap();
+    t.send(Key::Down).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.contains("Your address:")).unwrap();
 }

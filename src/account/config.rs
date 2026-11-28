@@ -50,6 +50,7 @@ impl Imap {
     pub fn of(provider: Provider, email: &str) -> Self {
         let host = match provider {
             Provider::Google => "imap.gmail.com".to_owned(),
+            Provider::Microsoft => "outlook.office365.com".to_owned(),
             Provider::ICloud => "imap.mail.me.com".to_owned(),
             Provider::Other => format!("imap.{}", domain(email)),
         };
@@ -76,10 +77,12 @@ pub struct Smtp {
 }
 
 impl Smtp {
-    /// iCloud's SMTP takes STARTTLS on 587 alone (support.apple.com/102525).
+    /// iCloud's SMTP takes STARTTLS on 587 alone (support.apple.com/102525),
+    /// and so does Microsoft's.
     pub fn of(provider: Provider, email: &str) -> Self {
         let (host, port, starttls) = match provider {
             Provider::Google => ("smtp.gmail.com".to_owned(), 465, false),
+            Provider::Microsoft => ("smtp.office365.com".to_owned(), 587, true),
             Provider::ICloud => ("smtp.mail.me.com".to_owned(), 587, true),
             Provider::Other => (format!("smtp.{}", domain(email)), 465, false),
         };

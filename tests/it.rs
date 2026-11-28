@@ -45,6 +45,7 @@ mod mailto;
 mod mark_read;
 mod markdown;
 mod mcp;
+mod microsoft;
 mod migrations;
 mod r#move;
 mod notify;
