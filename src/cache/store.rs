@@ -72,11 +72,7 @@ impl Cache {
         self.account
     }
 
-    pub(super) fn email(&self) -> &str {
-        self.email.as_str()
-    }
-
-    pub(super) const fn address(&self) -> &Address {
+    pub(super) const fn email(&self) -> &Address {
         &self.email
     }
 

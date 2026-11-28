@@ -23,10 +23,7 @@ pub fn forget(dir: &Path, email: &Address) -> Result<(), Error> {
     let (mut connection, _) = schema::open(dir)?;
     let transaction = connection.transaction()?;
     for table in TABLES {
-        transaction.execute(
-            &format!("DELETE FROM {table} WHERE account = ?1"),
-            [email.as_str()],
-        )?;
+        transaction.execute(&format!("DELETE FROM {table} WHERE account = ?1"), [email])?;
     }
 
     transaction.commit()?;

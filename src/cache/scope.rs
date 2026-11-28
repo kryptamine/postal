@@ -31,7 +31,7 @@ impl Scope {
         self.accounts.clear();
         for (account, cache) in caches.iter() {
             let mut folders = cache.folders()?;
-            folders.retain(|f| query.reads(cache.email(), f));
+            folders.retain(|f| query.reads(cache.email().as_str(), f));
             folders.sort_by_key(|f| Some(&f.name) != shown.of(account));
             let names = folders.into_iter().map(|f| f.name).collect();
             self.accounts.push((account, names));
@@ -43,7 +43,7 @@ impl Scope {
     /// Each Folder read, by its Account's address and its name.
     pub(super) fn places<'a>(&'a self, caches: &'a PerAccount<Cache>) -> Vec<(&'a str, &'a str)> {
         let each = |(account, folders): &'a (AccountId, Vec<FolderName>)| {
-            let email = caches[*account].email();
+            let email = caches[*account].email().as_str();
             folders.iter().map(move |folder| (email, folder.as_str()))
         };
         self.accounts.iter().flat_map(each).collect()

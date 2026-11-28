@@ -15,7 +15,7 @@ pub async fn sign_in(
         SignIn::OAuth(tokens) => {
             let token = tokens.access().await?;
             let xoauth2 = XOAuth2 {
-                email: &config.email,
+                email: config.email.as_str(),
                 token: token.expose(),
                 sent: false,
             };

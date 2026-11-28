@@ -157,12 +157,7 @@ pub fn draw(
     let outgoing = accounts
         .place(preview.account.as_deref())
         .map(|account| accounts.outgoing(account));
-    let from = outgoing.map(|outgoing| {
-        let email = || outgoing.config.email.to_string();
-        outgoing
-            .from()
-            .map_or_else(|_bad| email(), |from| from.to_string())
-    });
+    let from = outgoing.map(|outgoing| outgoing.from().to_string());
 
     let format = accounts.format(preview.account.as_deref());
     let pane = DraftPane {

@@ -40,7 +40,7 @@ impl Cache {
         pass: &EnvelopePass,
         mut read: Vec<(Uid, Correspondence)>,
     ) -> Result<(), Error> {
-        let own = |seen: &Correspondence| seen.from.iter().any(|p| self.address().is(&p.address));
+        let own = |seen: &Correspondence| seen.from.iter().any(|p| self.email().is(&p.address));
 
         for (_, seen) in read.iter_mut().filter(|(_, seen)| own(seen)) {
             seen.sent = true;
@@ -50,7 +50,7 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             for (_, seen) in &read {
-                correspondence::record(&transaction, self.email(), seen)?;
+                correspondence::record(&transaction, self.email().as_str(), seen)?;
             }
 
             transaction.execute(

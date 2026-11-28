@@ -1,13 +1,11 @@
-use std::{
-    collections::{HashMap, HashSet},
-    sync::Arc,
-};
+use std::collections::{HashMap, HashSet};
 
 use futures::channel::mpsc::UnboundedSender;
 
 use crate::{
     account::config::Config,
     cache::{self, Cache},
+    domain::address::Address,
     domain::folder_name,
     domain::folder_name::FolderName,
     domain::message::Message,
@@ -57,7 +55,7 @@ pub struct Previews {
     /// The placeholder of each body the server refused, until a reconnect.
     refused: HashMap<Uid, String>,
     /// Each Account's address, for the invitations its Previews show.
-    emails: PerAccount<Arc<str>>,
+    emails: PerAccount<Address>,
     look: MailLook,
     queue: RenderQueue,
 }
@@ -78,7 +76,7 @@ impl Previews {
             asked: None,
             offline: HashSet::new(),
             refused: HashMap::new(),
-            emails: accounts.map(|config| Arc::from(config.email.as_str())),
+            emails: accounts.map(|config| config.email.clone()),
             look,
             queue: RenderQueue::start(updates),
         }
@@ -292,7 +290,7 @@ impl Previews {
             key,
             body,
             look: self.look,
-            own: Arc::clone(&self.emails[key.account]),
+            own: self.emails[key.account].clone(),
         };
 
         self.queue.render(job);

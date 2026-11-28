@@ -1,5 +1,3 @@
-use std::sync::Arc;
-
 use crate::{
     compose::editor,
     domain::message::Message,
@@ -59,18 +57,21 @@ pub fn open(
                 },
                 body,
                 look: theme.mail_look(),
-                own: Arc::from(world.accounts.email(message.account).as_str()),
+                own: world.accounts.email(message.account).clone(),
             };
 
             let text = pager_text::ansi(message, &preview_render::paged(&job), theme);
             tty.outside(|| pager::page(&text))?;
         }
         Outside::Editor => {
-            let file =
-                match MessageFile::write(world.accounts.email(message.account), message, &body) {
-                    Ok(file) => file,
-                    Err(error) => return Ok(Some(Toast::error(error.to_string()))),
-                };
+            let file = match MessageFile::write(
+                world.accounts.email(message.account).as_str(),
+                message,
+                &body,
+            ) {
+                Ok(file) => file,
+                Err(error) => return Ok(Some(Toast::error(error.to_string()))),
+            };
 
             tty.outside(|| editor::edit(file.path()))?;
         }

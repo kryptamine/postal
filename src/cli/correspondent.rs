@@ -3,7 +3,7 @@ use std::{cmp::Ordering, collections::HashMap};
 use chrono::{DateTime, Utc};
 use lettre::message::Mailbox;
 
-use crate::{account::contacts::Contact, cache::Seen};
+use crate::{account::contacts::Contact, cache::Seen, domain::address::Address};
 
 /// Days over which one Message's weight in a rank halves.
 const HALF_LIFE_DAYS: f64 = 90.0;
@@ -67,7 +67,7 @@ struct Tally {
 pub fn ranked(
     seen: Vec<Seen>,
     contacts: Vec<Contact>,
-    accounts: &[&str],
+    accounts: &[Address],
     first: &str,
     now: DateTime<Utc>,
 ) -> Vec<Correspondent> {
@@ -98,7 +98,7 @@ pub fn ranked(
     let mut ranked: Vec<_> = tallies
         .into_iter()
         .filter(|(address, tally)| {
-            let own = accounts.iter().any(|a| a.eq_ignore_ascii_case(address));
+            let own = accounts.iter().any(|a| a.is(address));
             !own && (tally.written || !no_reply(address))
         })
         .map(|(address, tally)| correspondent(address, tally, &first))
@@ -112,10 +112,7 @@ pub fn ranked(
     for contact in contacts {
         if let Some(&at) = at.get(&contact.address) {
             ranked[at].name = contact.name.or_else(|| ranked[at].name.take());
-        } else if !accounts
-            .iter()
-            .any(|a| a.eq_ignore_ascii_case(&contact.address))
-        {
+        } else if !accounts.iter().any(|a| a.is(&contact.address)) {
             ranked.push(Correspondent {
                 address: contact.address,
                 name: contact.name,

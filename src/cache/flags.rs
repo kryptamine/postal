@@ -29,7 +29,7 @@ impl Cache {
     /// Sets `\Answered` on `uid` of `folder` and on Gmail's copies of it,
     /// and queues it for the server.
     pub fn answer(&self, folder: &FolderName, uid: Uid) -> Result<(), Error> {
-        let account = self.email();
+        let account = self.email().as_str();
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let key: Option<BodyKey> = transaction

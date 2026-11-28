@@ -18,7 +18,7 @@ impl Cache {
     pub fn sent(&self, sent: &Correspondence) -> Result<(), Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            record(&transaction, self.email(), sent)?;
+            record(&transaction, self.email().as_str(), sent)?;
             transaction.commit()
         })
     }
@@ -50,7 +50,7 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             for (_, correspondence) in read {
-                record(&transaction, self.email(), correspondence)?;
+                record(&transaction, self.email().as_str(), correspondence)?;
             }
 
             transaction.execute(

@@ -2,12 +2,8 @@ use std::path::Path;
 
 use super::Writes;
 use crate::{
-    account::config::Config,
-    account::config_file::ConfigFile,
-    account::provider::Provider,
-    account::sign_in::{SignIn, smtp_key},
-    account::xdg,
-    cache,
+    account::config::Config, account::config_file::ConfigFile, account::provider::Provider,
+    account::secret_key, account::sign_in::SignIn, account::xdg, cache, domain::address::Address,
 };
 
 /// A sign-in the IMAP server accepted, not yet written.
@@ -27,7 +23,7 @@ impl Granted {
         }
     }
 
-    pub fn email(&self) -> &str {
+    pub const fn email(&self) -> &Address {
         &self.config.email
     }
 
@@ -41,12 +37,12 @@ impl Granted {
         let config = &self.config;
         // The secret goes first, so a config never names an Account without one.
         let secrets = config.secrets;
-        secrets.write(dir, &config.email, self.sign_in.secret())?;
-        let smtp = smtp_key(&config.email);
+        let [own, smtp] = secret_key::keys(&config.email, &config.spelled);
+        secrets.write(dir, &own.now, self.sign_in.secret())?;
         // A blank SMTP password keeps the one stored, while SMTP has a username.
         match self.sign_in.smtp_secret() {
-            Some(secret) => secrets.write(dir, &smtp, secret)?,
-            None if config.smtp.username.is_none() => secrets.delete(dir, &smtp)?,
+            Some(secret) => secrets.write(dir, &smtp.now, secret)?,
+            None if config.smtp.username.is_none() => secrets.delete(dir, &smtp.now)?,
             None => {}
         }
 

@@ -13,6 +13,7 @@ use crate::{
     cli::named_folder::named,
     compose::outbox::Outbox,
     compose::outgoing::Outgoing,
+    domain::address::Address,
     domain::folder_name::FolderName,
     domain::folder_name::INBOX,
     domain::modified_utf7,
@@ -115,7 +116,10 @@ impl FolderSync {
         let wanted = accounts::named(self.account.as_deref())?;
         let dir = xdg::cache_dir()?;
         let Some(_lock) = SyncLock::try_take(Kind::Sync)? else {
-            return Ok(wanted.into_iter().map(|a| (a, Outcome::Open)).collect());
+            return Ok(wanted
+                .into_iter()
+                .map(|a| (a.to_string(), Outcome::Open))
+                .collect());
         };
 
         let config_dir = xdg::config_dir()?;
@@ -152,7 +156,7 @@ impl FolderSync {
         &self,
         dir: &Path,
         configs: &PerAccount<Config>,
-        wanted: &[String],
+        wanted: &[Address],
     ) -> Result<Vec<(AccountId, FolderName)>, Box<dyn Error>> {
         let folders = match &self.folder {
             Some(_) => Reader::open(dir)?.folders()?,
@@ -161,13 +165,13 @@ impl FolderSync {
 
         let mut places = Vec::new();
         for (account, config) in configs.iter() {
-            let email = config.email.to_string();
-            if !wanted.contains(&email) {
+            if !wanted.contains(&config.email) {
                 continue;
             }
 
-            let name = (self.folder.as_ref())
-                .map_or(Some(INBOX), |folder| named(&folders, &email, folder));
+            let email = config.email.as_str();
+            let name =
+                (self.folder.as_ref()).map_or(Some(INBOX), |folder| named(&folders, email, folder));
             places.extend(name.map(|name| (account, FolderName::from(name))));
         }
 

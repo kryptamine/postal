@@ -1,8 +1,7 @@
-use std::sync::Arc;
-
 use mail_parser::{HeaderValue, Message, MessageParser, PartType};
 
 use crate::{
+    domain::address::Address,
     render::html_preview::{self, Links},
     render::invitation::Invitation,
     render::invitation_card,
@@ -31,7 +30,7 @@ pub struct Job {
     pub body: Vec<u8>,
     pub look: MailLook,
     /// The Account's address, which an invitation's attendees are matched to.
-    pub own: Arc<str>,
+    pub own: Address,
 }
 
 /// The Preview of `job` at the width in its key.
