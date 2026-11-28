@@ -50,6 +50,13 @@ impl Error {
             if text.to_ascii_lowercase().contains("[authenticationfailed]"))
     }
 
+    /// Outlook took the access token but keeps IMAP closed for the mailbox:
+    /// switched off in its settings, or on an account too new for it.
+    pub fn unconnected(&self) -> bool {
+        matches!(self, Self::Imap(async_imap::error::Error::No(text))
+            if text.contains("User is authenticated but not connected"))
+    }
+
     /// Gmail spent the day's download allowance, as RFC 5530's `OVERQUOTA`
     /// says; async-imap leaves the code in the text.
     pub fn over_quota(&self) -> bool {

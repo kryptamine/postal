@@ -76,6 +76,9 @@ pub enum Outage {
     /// Every sign-in is answered `NO [AUTHENTICATIONFAILED]`, as for a
     /// revoked access token.
     Revoked,
+    /// Every sign-in is answered as Outlook does for a mailbox whose IMAP is
+    /// closed: the token accepted, the session refused.
+    Unconnected,
 }
 
 /// Which commands `FakeImap::refuse` answers with a plain `NO`.

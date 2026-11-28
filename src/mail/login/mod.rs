@@ -42,6 +42,13 @@ pub enum Error {
     /// The user unticked the mail permission on the consent screen.
     #[error("{} did not grant access to mail; leave the mail permission ticked", .0.service())]
     NoMailScope(Provider),
+    /// Outlook accepted the sign-in but keeps IMAP closed for the mailbox.
+    #[error(
+        "Microsoft accepted the sign-in but keeps IMAP closed for this mailbox: \
+         turn on IMAP in Outlook (Settings, Mail, Forwarding and IMAP); \
+         a new account may take a day or more before IMAP opens"
+    )]
+    ImapClosed,
     /// The IMAP server refused the address or the password.
     #[error("{}", refused(*.0))]
     PasswordRefused(Provider),
@@ -84,7 +91,9 @@ async fn verify(config: &Config, sign_in: &SignIn) -> Result<(), Error> {
         Ok::<(), Error>(())
     };
 
-    tokio::time::timeout(VERIFY_TIMEOUT, verified)
-        .await
-        .map_err(|_elapsed| Error::Timeout)?
+    match tokio::time::timeout(VERIFY_TIMEOUT, verified).await {
+        Err(_elapsed) => Err(Error::Timeout),
+        Ok(Err(Error::Imap(error))) if error.unconnected() => Err(Error::ImapClosed),
+        Ok(verified) => verified,
+    }
 }
