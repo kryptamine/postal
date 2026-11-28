@@ -22,6 +22,11 @@ void shown_text(const element::ptr& el, std::string& out)
     for(auto& child : el->children()) shown_text(child, out);
 }
 
+web_color fill_of(const element::ptr& el)
+{
+    return el->is_text() ? web_color::transparent : el->css().get_bg().m_color;
+}
+
 bool shown(const css_border& b)
 {
     return b.width.val() > 0 && b.style != border_style_none && b.style != border_style_hidden;

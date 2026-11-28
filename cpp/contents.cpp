@@ -85,7 +85,7 @@ Holds Contents::gather(const element::ptr& el)
         if(!h.over && !words.empty() && inner.words() == words)
         {
             h.linked = tag_is(child, "a") || inner.linked;
-            h.filled = child->css().get_bg().m_color.alpha || inner.filled;
+            h.filled = fill_of(child).alpha || inner.filled;
             break;
         }
     return holds[el.get()] = h;

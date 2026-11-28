@@ -158,3 +158,25 @@ fn a_rounded_button_has_round_ends_in_a_nerd_font() {
     let plain = preview(body(), &DEFAULT, "Launch App");
     assert!(!plain.contains("\u{e0b6}"), "{}", plain.text());
 }
+
+// litehtml reads a word's own fill as opaque black, so a label of one word
+// stood in a filled box and was no button: a frame or a slab of padding.
+#[test]
+fn a_one_word_button_has_the_shape_of_any_other() {
+    let body = html(
+        "<p>x</p><p><a href=\"https://shop.example/save\" style=\"display:block;\
+         border:1px solid #0b57d0;border-radius:8px;padding:12px;text-align:center\">\
+         Save</a></p>",
+    );
+    let screen = preview(body, &DEFAULT, "Save");
+    let (row, col) = at(&screen, "Save");
+    assert_eq!(frames(&screen), 0, "{}", screen.text());
+    assert!(
+        matches!(bg(&screen, row, col), Color::Rgb(..)),
+        "{}",
+        screen.text()
+    );
+    for r in [row - 1, row + 1] {
+        assert_eq!(bg(&screen, r, col), Color::Default, "row {r}");
+    }
+}
