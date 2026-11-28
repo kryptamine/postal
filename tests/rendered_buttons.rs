@@ -1,5 +1,5 @@
-//! Buttons in the rendered View of HTML mail: one shape, whatever markup
-//! made them.
+//! Buttons and badges in the rendered View of HTML mail: one shape for
+//! each, whatever markup made them.
 
 use crate::support;
 
@@ -157,6 +157,42 @@ fn a_rounded_button_has_round_ends_in_a_nerd_font() {
     );
     let plain = preview(body(), &DEFAULT, "Launch App");
     assert!(!plain.contains("\u{e0b6}"), "{}", plain.text());
+}
+
+// The 1, 2, 3 of a mail's steps sat on squares of fill that read as
+// blocks; the mark alone reads as a number, in ink and not in white.
+#[test]
+fn a_badge_loses_its_fill_to_its_mark() {
+    let step = |n: u8, words: &str| {
+        format!(
+            "<table><tr><td><div style=\"background:#0b57d0;width:24px;height:24px;\
+             border-radius:100px;color:#fff\">{n}</div></td><td>{words}</td></tr></table>"
+        )
+    };
+
+    let body = html(&format!(
+        "<p>x</p>{}{}",
+        step(1, "Check your top pages"),
+        step(2, "See which queries")
+    ));
+    let screen = preview(body, &DEFAULT, "See which queries");
+    for (mark, words) in [('1', "Check your top pages"), ('2', "See which queries")] {
+        let (row, col) = at(&screen, words);
+        let line: Vec<char> = screen.row_text(row).chars().collect();
+        let at_mark = (44..col).find(|&c| line[usize::from(c)] == mark);
+        let at_mark = at_mark.unwrap_or_else(|| panic!("no {mark} in\n{}", screen.text()));
+        assert_eq!(
+            bg(&screen, row, at_mark),
+            Color::Default,
+            "{}",
+            screen.text()
+        );
+        assert_ne!(
+            fg(&screen, row, at_mark),
+            Color::Rgb(255, 255, 255),
+            "{mark}"
+        );
+    }
 }
 
 // litehtml reads a word's own fill as opaque black, so a label of one word

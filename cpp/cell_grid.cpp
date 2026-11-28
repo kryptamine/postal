@@ -4,6 +4,7 @@
 #include "cell_grid.h"
 
 #include "alignment.h"
+#include "badges.h"
 #include "borders.h"
 #include "buttons.h"
 #include "cell_gaps.h"
@@ -463,6 +464,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     {
         Contents contents(doc->root());
         fit_picture_boxes(container.images.pictures(), contents);
+        unfill_badges(doc->root(), contents);
         buttons = flatten_buttons(doc->root(), contents);
         unframe_titles(doc->root(), contents);
     }
