@@ -278,13 +278,17 @@ fn the_preview_fetches_the_text_and_never_the_attachments() {
 const PHOTO: [u8; 6] = [0, 1, 2, 3, 4, 5];
 
 // Save writes the picked part decoded, and never over a file the download
-// directory has: the taken name gets a number.
+// directory has: the taken name gets a number. `$XDG_DOWNLOAD_DIR` wins
+// over the directory `user-dirs.dirs` names.
 #[test]
 fn save_writes_the_picked_attachment_beside_a_file_of_its_name() {
     let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
     let home = Home::for_server(&server);
     let downloads = tempfile::tempdir().unwrap();
     fs::write(downloads.path().join("photo.jpg"), "older").unwrap();
+    let named = tempfile::tempdir().unwrap();
+    let line = format!("XDG_DOWNLOAD_DIR=\"{}\"\n", named.path().display());
+    fs::write(home.xdg_config_home().join("user-dirs.dirs"), line).unwrap();
     let mut t = home
         .terminal()
         .size(120, 30)
@@ -304,11 +308,63 @@ fn save_writes_the_picked_attachment_beside_a_file_of_its_name() {
     assert_eq!(saved, PHOTO);
     let older = fs::read_to_string(downloads.path().join("photo.jpg")).unwrap();
     assert_eq!(older, "older");
+    assert_eq!(fs::read_dir(named.path()).unwrap().count(), 0);
     let commands = server.commands();
     assert!(
         commands.iter().any(|c| c.ends_with("(UID BODY.PEEK[3])")),
         "{commands:#?}"
     );
+}
+
+fn save_photo_on_desktop(home_dir: &Path, user_dirs: &str) {
+    let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
+    let home = Home::for_server(&server);
+    fs::write(home.xdg_config_home().join("user-dirs.dirs"), user_dirs).unwrap();
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("HOME", home_dir)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("s photo.jpg")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("saved to")).unwrap();
+    quit(t);
+}
+
+// A desktop names its download directory in `user-dirs.dirs`, localised,
+// and exports no variable: Save goes there, not to a `~/Downloads` of its own.
+#[test]
+fn save_goes_to_the_download_directory_user_dirs_names() {
+    let home_dir = tempfile::tempdir().unwrap();
+    fs::create_dir(home_dir.path().join("Загрузки")).unwrap();
+    save_photo_on_desktop(
+        home_dir.path(),
+        "# written by xdg-user-dirs-update\nXDG_DESKTOP_DIR=\"$HOME/Рабочий стол\"\nXDG_DOWNLOAD_DIR=\"$HOME/Загрузки\"\n",
+    );
+
+    let saved = fs::read(home_dir.path().join("Загрузки/photo.jpg")).unwrap();
+    assert_eq!(saved, PHOTO);
+    assert!(!home_dir.path().join("Downloads").exists());
+}
+
+// The format allows an absolute path too, its specials escaped.
+#[test]
+fn save_goes_to_an_absolute_download_directory_user_dirs_names() {
+    let home_dir = tempfile::tempdir().unwrap();
+    let downloads = tempfile::tempdir().unwrap();
+    let named = downloads.path().join("a \"b\"");
+    fs::create_dir(&named).unwrap();
+    let line = format!(
+        "XDG_DOWNLOAD_DIR=\"{}/a \\\"b\\\"\"\n",
+        downloads.path().display()
+    );
+    save_photo_on_desktop(home_dir.path(), &line);
+
+    assert_eq!(fs::read(named.join("photo.jpg")).unwrap(), PHOTO);
+    assert!(!home_dir.path().join("Downloads").exists());
 }
 
 // Open writes the part where the cache keeps opened ones and hands it to
