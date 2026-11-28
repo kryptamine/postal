@@ -40,11 +40,7 @@ impl Cache {
         pass: &EnvelopePass,
         mut read: Vec<(Uid, Correspondence)>,
     ) -> Result<(), Error> {
-        let own = |seen: &Correspondence| {
-            seen.from
-                .iter()
-                .any(|p| p.address.eq_ignore_ascii_case(self.email()))
-        };
+        let own = |seen: &Correspondence| seen.from.iter().any(|p| self.address().is(&p.address));
 
         for (_, seen) in read.iter_mut().filter(|(_, seen)| own(seen)) {
             seen.sent = true;

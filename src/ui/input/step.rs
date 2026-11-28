@@ -3,6 +3,7 @@ use std::{path::PathBuf, sync::Arc};
 use crate::{
     account::config::{AvatarChoice, ContactsChoice, IconChoice, NotifyChoice},
     compose::recipients::Recipients,
+    domain::address::Address,
     domain::folder::Folder,
     domain::per_account::AccountId,
     domain::shown::Shown,
@@ -30,7 +31,7 @@ pub enum Step {
     LocalDrafts,
     Settings,
     /// The editor on the signature of the Account at this address.
-    Signature(String),
+    Signature(Address),
     Live(Live),
     Exit(Exit),
 }

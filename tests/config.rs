@@ -47,6 +47,28 @@ fn an_unknown_field_names_the_path_and_line() {
     assert!(stderr.contains("colour"), "{stderr}");
 }
 
+// A bad address used to load and sync, failing only at the first Send.
+#[test]
+fn an_address_smtp_refuses_names_the_path_and_line() {
+    let home = Home::new("email = \"me at example.com\"\n[secrets]\nstore = \"file\"\n");
+    let stderr = failure(&home);
+    let at = format!("{}:1:9:", home.config_path().display());
+    assert!(stderr.contains(&at), "{stderr}");
+    assert!(stderr.contains("not an email address"), "{stderr}");
+}
+
+// Addresses differing only in case are one Account, keyed alike everywhere.
+#[test]
+fn an_address_named_twice_in_another_case_names_the_path_and_line() {
+    let home = Home::new(&format!(
+        "{VALID_HEAD}[secrets]\nstore = \"file\"\n\n[[account]]\nemail = \"Me@Example.com\"\n"
+    ));
+    let stderr = failure(&home);
+    let at = format!("{}:6:9:", home.config_path().display());
+    assert!(stderr.contains(&at), "{stderr}");
+    assert!(stderr.contains("named twice"), "{stderr}");
+}
+
 #[test]
 fn plaintext_is_refused_for_a_remote_host() {
     let home = Home::new(&format!(

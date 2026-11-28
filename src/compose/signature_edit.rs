@@ -3,6 +3,7 @@ use std::{error::Error, io, path::Path};
 use crate::{
     account::atomic_file, account::config_file::ConfigFile, account::partial_config::PartialConfig,
     account::signature::Signature, account::xdg, compose::editor, compose::unique_id::unique_id,
+    domain::address::Address,
 };
 
 /// Only the user may read their own writing.
@@ -11,7 +12,7 @@ const MODE: u32 = 0o600;
 /// The editor on the signature of the Account `email`, as `config.toml` in
 /// `dir` gives it, in `$XDG_CACHE_HOME/postal/signatures`, where the plugin
 /// knows it. `true` when `config.toml` changed: a signature file takes it.
-pub fn edit(dir: &Path, email: &str) -> Result<bool, Box<dyn Error>> {
+pub fn edit(dir: &Path, email: &Address) -> Result<bool, Box<dyn Error>> {
     let config = dir.join("config.toml");
     let written = PartialConfig::load(&config)?.signature_of(email);
     let before = match written.as_ref().map(Signature::text) {

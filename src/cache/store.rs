@@ -2,7 +2,6 @@ use std::{
     cell::{Cell, Ref, RefCell},
     path::Path,
     rc::Rc,
-    sync::Arc,
 };
 
 use rusqlite::{
@@ -11,6 +10,7 @@ use rusqlite::{
 };
 
 use super::{Error, failure::Failure, moves, schema};
+use crate::domain::address::Address;
 use crate::domain::per_account::{AccountId, PerAccount};
 
 /// One Account's rows of the Cache, which every Account shares; each row
@@ -19,7 +19,7 @@ use crate::domain::per_account::{AccountId, PerAccount};
 pub struct Cache {
     shared: Rc<Shared>,
     account: AccountId,
-    email: Arc<str>,
+    email: Address,
 }
 
 /// Once a write to disk fails, the Cache moves into memory for the rest of
@@ -33,7 +33,7 @@ struct Shared {
 
 impl Cache {
     /// The Cache in `dir`, one handle per address of `accounts`, in order.
-    pub fn open(dir: &Path, accounts: &PerAccount<&str>) -> Result<PerAccount<Self>, Error> {
+    pub fn open(dir: &Path, accounts: &PerAccount<&Address>) -> Result<PerAccount<Self>, Error> {
         let (connection, rebuilt) = schema::open(dir)?;
         moves::forget_settled(&connection)?;
         let shared = Rc::new(Shared {
@@ -48,7 +48,7 @@ impl Cache {
             .map(|(account, email)| Self {
                 shared: Rc::clone(&shared),
                 account,
-                email: email.to_lowercase().into(),
+                email: (*email).clone(),
             })
             .collect())
     }
@@ -73,6 +73,10 @@ impl Cache {
     }
 
     pub(super) fn email(&self) -> &str {
+        self.email.as_str()
+    }
+
+    pub(super) const fn address(&self) -> &Address {
         &self.email
     }
 

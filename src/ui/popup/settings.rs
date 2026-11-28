@@ -16,6 +16,7 @@ use crate::{
     account::partial_config::PartialConfig,
     account::provider::Provider,
     account::sign_in::smtp_key,
+    domain::address::Address,
     ui::input::step::Live,
     ui::onboarding::field::{self, Edit},
     ui::popup::settings_mode::{Field, Mode},
@@ -61,9 +62,9 @@ pub enum Step {
     },
     Help,
     AddAccount,
-    Unlink(String),
+    Unlink(Address),
     /// The editor on the signature of the Account at this address.
-    Signature(String),
+    Signature(Address),
     Live(Live),
     Quit,
 }
@@ -71,7 +72,7 @@ pub enum Step {
 /// The settings of `config.toml`, each change written at once.
 pub struct Settings {
     dir: PathBuf,
-    pub accounts: Vec<(String, Provider)>,
+    pub accounts: Vec<(Address, Provider)>,
     /// The first line of each Account's signature, where it reads.
     pub signatures: Vec<Option<String>>,
     pub icons: IconChoice,
@@ -103,7 +104,7 @@ impl Settings {
             signatures: signatures(&config),
             accounts: config
                 .accounts()
-                .map(|(email, provider)| (email.to_owned(), provider))
+                .map(|(email, provider)| (email.clone(), provider))
                 .collect(),
             icons: config.icons,
             avatars: config.avatars,
@@ -410,7 +411,7 @@ impl Settings {
         let keys: Vec<_> = self
             .accounts
             .iter()
-            .flat_map(|(email, _)| [email.clone(), smtp_key(email)])
+            .flat_map(|(email, _)| [email.to_string(), smtp_key(email)])
             .collect();
         let copied = keys.iter().try_for_each(|key| {
             from.read(dir, key)?

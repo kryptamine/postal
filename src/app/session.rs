@@ -43,7 +43,7 @@ pub async fn session(
     sign_ins: &PerAccount<Option<SignIn>>,
     opening: Opening,
 ) -> Result<Exit, Box<dyn Error>> {
-    let emails = configs.map(|config| config.email.as_str());
+    let emails = configs.map(|config| &config.email);
     let caches = Cache::open(&xdg::cache_dir()?, &emails)?;
     // Without one, Compose says so when it is used.
     let shared = PartialConfig::load(&dir.join("config.toml"))?;

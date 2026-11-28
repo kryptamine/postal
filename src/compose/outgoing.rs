@@ -54,10 +54,6 @@ impl Outgoing<'_> {
     }
 
     fn message_id(self) -> String {
-        let email = &self.config.email;
-        let domain = email
-            .rsplit_once('@')
-            .map_or("localhost", |(_, domain)| domain);
-        format!("<{}@{domain}>", unique_id())
+        format!("<{}@{}>", unique_id(), self.config.email.domain())
     }
 }

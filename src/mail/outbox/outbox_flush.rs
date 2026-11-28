@@ -42,7 +42,7 @@ impl Sender<'_> {
             .as_ref()
             .and_then(|notes| notes.account.as_ref());
         let email = &self.outgoing.config.email;
-        account.map_or(self.first, |account| account.eq_ignore_ascii_case(email))
+        account.map_or(self.first, |account| email.is(account))
     }
 }
 

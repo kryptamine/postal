@@ -14,6 +14,7 @@ use crate::{
     account::partial_config::PartialConfig,
     account::provider::Provider,
     account::sign_in::SignIn,
+    domain::address::Address,
     domain::folder_name::FolderName,
     mail::imap::{self, ImapSession, Mode},
 };
@@ -67,7 +68,7 @@ enum Writes {
 }
 
 /// The same address at another Provider is another Account, with another Cache.
-fn writes(partial: &PartialConfig, email: &str, provider: Provider) -> Writes {
+fn writes(partial: &PartialConfig, email: &Address, provider: Provider) -> Writes {
     match partial.provider_of(email) {
         Some(written) if written == provider => Writes::SecretOnly,
         Some(written) => Writes::Moved(written),

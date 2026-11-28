@@ -92,7 +92,7 @@ fn hint_line<'a>(
         theme,
         toast: screen.toast.as_ref(),
         status,
-        account: account.map(|account| accounts.email(account)),
+        account: account.map(|account| accounts.email(account).as_str()),
         outbox: screen.outbox(),
         hints: hints(screen, keys),
         query: view

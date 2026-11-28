@@ -2,8 +2,8 @@ use lettre::message::Mailbox;
 use mail_parser::{Address, MessageParser};
 
 use crate::{
-    compose::recipients::Recipients, domain::answering::Answering, domain::message::Message,
-    render::body_text, render::header_date, render::html_preview::Links,
+    compose::recipients::Recipients, domain::address, domain::answering::Answering,
+    domain::message::Message, render::body_text, render::header_date, render::html_preview::Links,
 };
 
 /// Columns HTML is laid out in before it is quoted, so that with `> ` a
@@ -16,7 +16,7 @@ const QUOTE_WIDTH: usize = 76;
 pub fn reply(
     raw: &[u8],
     original: &Message,
-    account: &str,
+    account: &address::Address,
     recipients: Recipients,
     signature: Option<&str>,
 ) -> (String, Answering) {
@@ -46,8 +46,7 @@ pub fn reply(
     {
         let address = mailbox.email.to_string();
         let taken = |m: &Mailbox| m.email.to_string().eq_ignore_ascii_case(&address);
-        if !address.eq_ignore_ascii_case(account) && !to.iter().any(taken) && !cc.iter().any(taken)
-        {
+        if !account.is(&address) && !to.iter().any(taken) && !cc.iter().any(taken) {
             cc.push(mailbox);
         }
     }

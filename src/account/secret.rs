@@ -46,8 +46,7 @@ pub fn read(path: &Path) -> Result<Option<Credential>, Error> {
 
 /// Where the file secret store under `dir` keeps the credential of `email`.
 pub fn path(dir: &Path, email: &str) -> PathBuf {
-    dir.join("secrets")
-        .join(email.to_lowercase().replace('/', "%2F"))
+    dir.join("secrets").join(email.replace('/', "%2F"))
 }
 
 /// Stores the credential in the file secret store, readable by the owner only.

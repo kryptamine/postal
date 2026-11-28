@@ -79,7 +79,7 @@ pub async fn send(
 
         let server = &config.smtp;
         let username = server.username.as_ref().or(config.imap.username.as_ref());
-        let username = username.unwrap_or(&config.email).clone();
+        let username = username.map_or_else(|| config.email.to_string(), Clone::clone);
         // Plaintext is allowed only on loopback, by the config.
         let tls = if !server.tls {
             Tls::None
