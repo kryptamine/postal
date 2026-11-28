@@ -1,5 +1,28 @@
 # Changelog
 
+## [0.12.1](https://github.com/kryptamine/postal/compare/v0.12.0...v0.12.1) (2026-11-28)
+
+
+### Bug Fixes
+
+* **account:** check and lowercase an account's address once ([abca679](https://github.com/kryptamine/postal/commit/abca67974fbacbaaad528218e934c1b5d207e2ee))
+* **cache:** forget an unlinked account's correspondents ([fbdbcb0](https://github.com/kryptamine/postal/commit/fbdbcb0dd17cd458db26cac24733ccfc92072abe))
+* **cache:** keep the cache on a failure that is not the disk's ([b1a0902](https://github.com/kryptamine/postal/commit/b1a0902485438b0d09d4b875ea94c4d9cf608bef))
+* **config:** write through a link and keep the file's mode ([1b1a549](https://github.com/kryptamine/postal/commit/1b1a549e9667288595ab2d78f3eac76646e1bc8d))
+* **imap:** give up on a server that goes silent ([a2b1214](https://github.com/kryptamine/postal/commit/a2b1214c7a886f71f58892747188512acea46ead))
+* **outbox:** bound a send and wait it out on every exit ([e6cb5ea](https://github.com/kryptamine/postal/commit/e6cb5eab01eccb20e4dd19eb0e50566580a9e877))
+* **outbox:** start the send before reading a takeover ([6880a05](https://github.com/kryptamine/postal/commit/6880a0554af83bcab1c76a7071cca932d97b27f3))
+* **outbox:** sync the directory after marking a message sent ([dcaf3ad](https://github.com/kryptamine/postal/commit/dcaf3ad821f3fbb5f8de351409f9903e8f178133))
+* **render:** count a word as unfilled so a one-word label is a button ([643619f](https://github.com/kryptamine/postal/commit/643619f128e4b353e5bc8d424e7d250b90f06f29))
+* **render:** draw a band of fill with nothing on it as one row ([da86b4f](https://github.com/kryptamine/postal/commit/da86b4fb375170b8520f652399bce27fb656e4d8))
+* **render:** drop an alt the words beside it say ([0b5e562](https://github.com/kryptamine/postal/commit/0b5e5621f6a620943771844543dc3947ddd9de60))
+* **render:** drop the fill of a badge and keep its mark ([8544e18](https://github.com/kryptamine/postal/commit/8544e18a9d543d2362dcf42426189816df50d28b))
+* **render:** drop the spacer rows inside a button ([c3739ac](https://github.com/kryptamine/postal/commit/c3739ac596597b8b068c3e1d342990baf4821ea2))
+* **render:** measure a band of fill in cells, not bytes ([007a6c4](https://github.com/kryptamine/postal/commit/007a6c47ba6d918f5cc9c77af262f7b64a50a042))
+* **sync:** drop queued changes once a folder has new uids ([ced9746](https://github.com/kryptamine/postal/commit/ced97469514903d99f85cf813ae099a37d52a743))
+* **sync:** let a send finish before a wake drops the connection ([4a82d69](https://github.com/kryptamine/postal/commit/4a82d693601b97082abd8f21ac044cabfc1daafd))
+* **ui:** edit every typed line through one text field ([78dc3b1](https://github.com/kryptamine/postal/commit/78dc3b10e23fe490d966b7f5ba01f1e63eccc56a))
+
 ## [0.12.0](https://github.com/kryptamine/postal/compare/v0.11.0...v0.12.0) (2026-11-28)
 
 
