@@ -2,15 +2,18 @@ use std::path::Path;
 
 use super::{Error, schema};
 
-/// The tables of an Account's Folders, Messages and moves, each naming it
-/// in `account`.
-const TABLES: [&str; 6] = [
+/// Every table that names an Account in `account`. The passes go with the
+/// Correspondents they learnt, so a relinked Account reads them again.
+const TABLES: [&str; 9] = [
     "mailbox",
     "message",
     "thread_message",
     "body",
     "flag_change",
     "moved",
+    "correspondence",
+    "sent_pass",
+    "envelope_pass",
 ];
 
 /// Deletes every row of the Account `email` from the Cache in `dir`.
