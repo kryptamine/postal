@@ -19,8 +19,8 @@ floated cell in its row, `regrouped_cells.cpp` sets a cell shown as a
 table group as a block, `row_heights.cpp` makes a row as high as its
 cells ask and `alignment.cpp` sets text left,
 `image_labels.cpp` decides each image, `said_already.cpp` finds an alt the
-mail says in words, `words_around.cpp` reads the words beside each
-picture, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
+mail says in words, `mail_words.cpp` holds the mail's words in reading
+order, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
 link, `shared_prefix.cpp` finds the words a row of icons
 share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `buttons.cpp` and `titles.cpp` collapse
@@ -142,7 +142,7 @@ element helpers.
   - the words just before it in reading order end with its `alt`, or the
     words just after start with it, whatever boxes hold them: a fluid
     layout put an arrow's `learn more` and its link `Learn more` in two
-    columns, and they read `lea… Learn more` (`words_around.cpp`). This
+    columns, and they read `lea… Learn more` (`mail_words.cpp`). This
     changed 8 of 572 cached mails;
   - its `alt` is one lowercase word and a link shows more than it: `dots`,
     `car`, `flag` are the names of files, stray words beside the text;

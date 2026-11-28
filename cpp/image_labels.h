@@ -5,7 +5,7 @@
 #define CG_IMAGE_LABELS_H
 
 #include "label_widths.h"
-#include "words_around.h"
+#include "mail_words.h"
 
 #include <litehtml.h>
 
@@ -36,9 +36,7 @@ class ImageLabels
 
     std::map<std::string, std::string> labels;
     LabelWidths label_widths;
-    // All the text the mail shows, squeezed.
-    std::string mail_text;
-    WordsAround around;
+    MailWords mail_words;
     std::set<const litehtml::element*> redundant;
     std::vector<litehtml::element::ptr> pictured;
     // The words the icons of a table all start their names with.
