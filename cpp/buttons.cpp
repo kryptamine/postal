@@ -56,6 +56,19 @@ void fill_from_border(const element::ptr& el)
     css.set_bg(bg);
 }
 
+// A row or block in a button that shows nothing, a space even, pads it:
+// a row of `&nbsp;` in the label's font stood as a row of fill.
+void drop_spacers(const element::ptr& el, const Contents& contents)
+{
+    for(auto& child : el->children())
+    {
+        style_display display = child->css().get_display();
+        bool box = display == display_table_row || display == display_block;
+        if(box && !child->is_text() && contents.of(child.get()).shows_nothing()) child->css().set_display(display_none);
+        else drop_spacers(child, contents);
+    }
+}
+
 // The boxes round `button` in its own fill that show nothing else are its
 // shape too: a cell or table of `height: 50px` stood as a slab round the label.
 void collapse_shell(const element::ptr& button, const Contents& contents)
@@ -90,6 +103,7 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<eleme
         // A slab three rows high reads as no button, and a border a cell
         // thick only adds a row to the fill that is its shape.
         collapse(el);
+        drop_spacers(el, contents);
         collapse_shell(el, contents);
         out.push_back(el);
         return;
