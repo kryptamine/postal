@@ -39,6 +39,12 @@ pub enum Step<'a> {
     Replace {
         question: &'a str,
     },
+    /// Signed in, but the keychain refused the secret; `file` when the
+    /// file store is offered instead.
+    Unstored {
+        reason: &'a str,
+        file: bool,
+    },
     Failed {
         error: &'a str,
     },

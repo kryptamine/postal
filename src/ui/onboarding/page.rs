@@ -24,6 +24,9 @@ const DOT: &str = "•";
 const PASSWORD_HELP: &str = "iCloud takes an app-specific password, not your Apple Account one: \
      make one at account.apple.com, under Sign-In and Security.";
 
+const FILE_HELP: &str = "Unlock the keychain and try again, or keep the secret in a file in \
+     secrets/ beside config.toml, readable by your user alone.";
+
 /// The Onboarding screen: one bordered box centred over the terminal.
 pub struct Page<'a> {
     pub theme: &'a Theme,
@@ -267,6 +270,34 @@ fn server_rows<'a>(theme: &Theme, heading: &'a str, form: &'a ServerForm) -> Vec
     rows
 }
 
+/// The keychain refused the secret just signed in for; it is kept to store again.
+fn unstored_rows<'a>(theme: &Theme, reason: &'a str, file: bool) -> Vec<Row<'a>> {
+    let mut rows = vec![
+        Row::Text(
+            "Signed in, but the keychain refused the secret",
+            theme.error.add_modifier(Modifier::BOLD),
+        ),
+        Row::Blank,
+        Row::Text(reason, Style::new()),
+        Row::Blank,
+    ];
+    if file {
+        rows.extend([
+            Row::Text(FILE_HELP, theme.muted),
+            Row::Blank,
+            Row::Hints(&[
+                ("Enter", "try again"),
+                ("f", "keep in a file"),
+                ("q", "quit"),
+            ]),
+        ]);
+    } else {
+        rows.push(Row::Hints(&[("Enter", "try again"), ("q", "quit")]));
+    }
+
+    rows
+}
+
 /// Columns of a form row's label, before its value.
 const LABEL: u16 = 16;
 
@@ -375,6 +406,7 @@ fn rows<'a>(theme: &Theme, step: &'a Step<'a>) -> Vec<Row<'a>> {
             Row::Blank,
             Row::Hints(&[("y", "replace"), ("n", "keep it")]),
         ],
+        Step::Unstored { reason, file } => unstored_rows(theme, reason, file),
         Step::Failed { error } => vec![
             Row::Text("Sign-in failed", theme.error.add_modifier(Modifier::BOLD)),
             Row::Blank,

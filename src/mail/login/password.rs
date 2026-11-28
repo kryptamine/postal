@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Error, Granted, verify, writes};
+use super::{Error, Granted, verify};
 use crate::{
     account::config::{Imap, Smtp},
     account::credential::Credential,
@@ -29,7 +29,6 @@ pub async fn check_password(
 ) -> Result<Granted, Box<dyn std::error::Error>> {
     let partial = PartialConfig::load(&dir.join("config.toml"))?;
     let email: Address = email.parse()?;
-    let writes = writes(&partial, &email, provider);
     let mut config = partial.account(email, provider);
     let smtp = match servers {
         Some(servers) => {
@@ -49,9 +48,5 @@ pub async fn check_password(
         Err(error) => return Err(error.into()),
     }
 
-    Ok(Granted {
-        config,
-        sign_in,
-        writes,
-    })
+    Ok(Granted::of(&partial, config, sign_in))
 }

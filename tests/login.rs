@@ -600,13 +600,15 @@ fn a_declined_replacement_writes_nothing() {
     assert!(home.cache_path().exists());
 }
 
-// The keychain is never swapped for the file without the user choosing it.
-#[test]
-fn a_locked_keychain_hints_at_the_file_store_and_writes_no_config() {
-    let server = FakeImap::start(Vec::new());
-    let oauth = FakeOAuth::start();
+/// A config of `head` and the keychain store; `postal login` signs in to
+/// Google once against a keychain that refuses every secret.
+fn refused_by_the_keychain(
+    server: &FakeImap,
+    oauth: &FakeOAuth,
+    head: &str,
+) -> (Home, String, Browser, Terminal) {
     let seed = format!(
-        "[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n{}",
+        "{head}[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n{}",
         server.port,
         oauth.config()
     );
@@ -617,13 +619,62 @@ fn a_locked_keychain_hints_at_the_file_store_and_writes_no_config() {
     let mut t = spawn_with(&home, &browser, &["login"], &locked);
     choose_google(&mut t);
     grant(&query::of_url(&consent_url(&browser)));
+    t.wait_until(|s| s.contains("the test locked the keychain"))
+        .unwrap();
+    (home, seed, browser, t)
+}
 
-    t.wait_until(|s| s.contains("Sign-in failed")).unwrap();
+// The token the browser gave is kept, not traded for a second sign-in.
+#[test]
+fn a_locked_keychain_keeps_the_token_in_a_file_when_asked() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let (home, _, browser, mut t) = refused_by_the_keychain(&server, &oauth, "");
+    t.send(Key::Char('f')).unwrap();
+
+    t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
+        .unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert_eq!(browser.opened().len(), 1);
+    assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
+    let config = fs::read_to_string(home.config_path()).unwrap();
+    assert!(config.contains(&format!("email = \"{EMAIL}\"")), "{config}");
+    assert!(config.contains("[secrets]\nstore = \"file\""), "{config}");
+}
+
+// Enter stores the same token again; the keychain is never swapped for
+// the file without the user choosing it.
+#[test]
+fn a_locked_keychain_retries_the_store_and_writes_no_config() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let (home, seed, browser, mut t) = refused_by_the_keychain(&server, &oauth, "");
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Tried 2 times")).unwrap();
+    assert_eq!(browser.opened().len(), 1);
+
     t.send(Key::Char('q')).unwrap();
     t.wait_until(|s| s.logical_text().contains("store = \"file\""))
         .unwrap();
     assert!(!t.wait_exit().unwrap().success());
     assert_eq!(home.secret(), None);
+    assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
+}
+
+// The other Account's secret stays in the keychain, out of the file store's reach.
+#[test]
+fn a_locked_keychain_offers_no_file_beside_another_account() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let head = "email = \"other@example.com\"\n\n";
+    let (home, seed, _, mut t) = refused_by_the_keychain(&server, &oauth, head);
+    t.send(Key::Char('f')).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t.snapshot_after(|s| s.contains("Tried 2 times")).unwrap();
+    assert!(!screen.contains("keep in a file"), "{screen:?}");
+
+    t.send(Key::Char('q')).unwrap();
+    assert!(!t.wait_exit().unwrap().success());
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
 }
 

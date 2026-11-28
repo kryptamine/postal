@@ -20,6 +20,7 @@ use crate::{
     account::autoconfig::Autoconfig,
     account::config::Config,
     account::credential::Credential,
+    account::keychain,
     account::method::Method,
     account::oauth::Client,
     account::partial_config::PartialConfig,
@@ -52,6 +53,15 @@ enum Attempt {
     Back,
     Cancelled,
     Failed(Box<dyn Error>),
+    /// The user left after this failure, with no try again.
+    Left(Box<dyn Error>),
+}
+
+/// What to do with a secret the keychain refused.
+enum Unstored {
+    Retry,
+    File,
+    Quit,
 }
 
 #[derive(Clone, Copy)]
@@ -300,6 +310,19 @@ impl Screen<'_> {
         }
     }
 
+    /// What to do with the secret the keychain refused for `reason`;
+    /// `f` keeps it in a file, when `file` allows it.
+    async fn unstored(&mut self, reason: &str, file: bool) -> io::Result<Unstored> {
+        loop {
+            match self.key(&Step::Unstored { reason, file }).await? {
+                Key::Enter => return Ok(Unstored::Retry),
+                Key::Char('f') if file => return Ok(Unstored::File),
+                Key::Esc | Key::Quit | Key::Cancel => return Ok(Unstored::Quit),
+                Key::Up | Key::Down | Key::Char(_) | Key::Other => {}
+            }
+        }
+    }
+
     /// Whether the user tries again after `error`.
     async fn retries(&mut self, error: &str) -> io::Result<bool> {
         loop {
@@ -372,6 +395,7 @@ pub async fn run(
             Attempt::SignedIn(email) => return Ok(Outcome::SignedIn(email)),
             Attempt::Back if choosing => {}
             Attempt::Back | Attempt::Cancelled => return Ok(Outcome::Quit(None)),
+            Attempt::Left(error) => return Ok(Outcome::Quit(Some(error))),
             Attempt::Failed(error) => {
                 tracing::warn!("sign-in failed: {error}");
                 failure = Some(error);
@@ -518,7 +542,8 @@ async fn other(
 }
 
 /// Waits for `granting` to sign in to the IMAP server, asks before it
-/// replaces another Account, then writes it.
+/// replaces another Account, then writes it; a secret the keychain
+/// refuses is kept to store again, there or in a file.
 async fn settle<F>(
     screen: &mut Screen<'_>,
     dir: &Path,
@@ -550,9 +575,29 @@ where
         }
     }
 
-    let email = granted.email().to_string();
-    Ok(match granted.save(dir) {
-        Ok(()) => Attempt::SignedIn(email),
-        Err(error) => Attempt::Failed(error),
-    })
+    let mut granted = granted;
+    let mut tries = 0_usize;
+    loop {
+        let error = match granted.save(dir) {
+            Ok(()) => return Ok(Attempt::SignedIn(granted.email().to_string())),
+            Err(error) => error,
+        };
+
+        let Some(keychain::Error::Unavailable { source, .. }) = error.downcast_ref() else {
+            return Ok(Attempt::Failed(error));
+        };
+
+        tracing::warn!("the keychain refused the secret: {source}");
+        tries += 1;
+        let reason = match tries {
+            1 => source.to_string(),
+            _ => format!("{source}. Tried {tries} times."),
+        };
+
+        match screen.unstored(&reason, granted.may_keep_in_file()).await? {
+            Unstored::Retry => {}
+            Unstored::File => granted.keep_in_file(),
+            Unstored::Quit => return Ok(Attempt::Left(error)),
+        }
+    }
 }

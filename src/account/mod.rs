@@ -21,7 +21,7 @@ mod handler_app;
     expect(dead_code, reason = "compiled everywhere, so every system lints it")
 )]
 mod handler_desktop;
-mod keychain;
+pub mod keychain;
 pub mod mailto_handler;
 pub mod method;
 pub mod named_file;

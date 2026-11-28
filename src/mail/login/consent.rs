@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use super::{Error, Granted, verify, writes};
+use super::{Error, Granted, verify};
 use crate::{
     account::browser,
     account::credential::Credential,
@@ -85,14 +85,9 @@ impl Consent {
         }
 
         let email: Address = grant.email.parse()?;
-        let writes = writes(&self.partial, &email, client.provider);
         let config = self.partial.account(email, client.provider);
         let sign_in = SignIn::OAuth(Tokens::new(grant.refresh, self.endpoints, grant.access));
         verify(&config, &sign_in).await?;
-        Ok(Granted {
-            config,
-            sign_in,
-            writes,
-        })
+        Ok(Granted::of(&self.partial, config, sign_in))
     }
 }
