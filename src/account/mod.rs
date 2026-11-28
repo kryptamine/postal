@@ -23,6 +23,7 @@ mod handler_app;
 mod handler_desktop;
 mod keychain;
 pub mod mailto_handler;
+pub mod method;
 pub mod named_file;
 pub mod oauth;
 pub mod partial_config;

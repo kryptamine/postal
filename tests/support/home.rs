@@ -124,6 +124,12 @@ impl Home {
         self.secret_path_of(EMAIL)
     }
 
+    /// The file store's secret, without its line break.
+    pub fn secret(&self) -> Option<String> {
+        let text = fs::read_to_string(self.secret_path()).ok()?;
+        Some(text.trim_end().to_owned())
+    }
+
     /// The file store's secret of the Account `email`.
     pub fn secret_path_of(&self, email: &str) -> PathBuf {
         self.postal_dir().join("secrets").join(email.to_lowercase())

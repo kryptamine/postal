@@ -29,7 +29,8 @@ pub struct Config {
     pub imap: Imap,
     pub smtp: Smtp,
     pub secrets: SecretStore,
-    pub oauth: Endpoints,
+    /// `None` where the Provider takes a password.
+    pub oauth: Option<Endpoints>,
 }
 
 /// `send-delay` when `config.toml` sets none.

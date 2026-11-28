@@ -4,7 +4,7 @@ use futures::lock::Mutex;
 use tokio::time::Instant;
 
 use super::{
-    Error,
+    Endpoints, Error,
     token_endpoint::{self, AccessToken},
 };
 use crate::account::credential::Credential;
@@ -15,11 +15,16 @@ const MARGIN: Duration = Duration::from_secs(60);
 
 /// The refresh token and the access token it last bought, kept in memory only.
 pub struct Tokens {
+    endpoints: Endpoints,
+    /// Locked through a refresh, so connections opening together buy one
+    /// access token between them.
+    held: Mutex<Held>,
+}
+
+struct Held {
     refresh: Credential,
-    token_url: String,
-    /// `None` until a refresh succeeds. Locked through a refresh, so
-    /// connections opening together buy one access token between them.
-    access: Mutex<Option<Access>>,
+    /// `None` until a refresh succeeds.
+    access: Option<Access>,
 }
 
 struct Access {
@@ -28,26 +33,30 @@ struct Access {
 }
 
 impl Tokens {
-    pub fn new(refresh: Credential, token_url: String, access: AccessToken) -> Self {
+    pub fn new(refresh: Credential, endpoints: Endpoints, access: AccessToken) -> Self {
         Self {
-            refresh,
-            token_url,
-            access: Mutex::new(Some(Access::from(access))),
+            endpoints,
+            held: Mutex::new(Held {
+                refresh,
+                access: Some(Access::from(access)),
+            }),
         }
     }
 
     /// The refresh token the secret store kept: the first connection buys
     /// the access token, so starting waits on no network.
-    pub const fn stored(refresh: Credential, token_url: String) -> Self {
+    pub const fn stored(refresh: Credential, endpoints: Endpoints) -> Self {
         Self {
-            refresh,
-            token_url,
-            access: Mutex::new(None),
+            endpoints,
+            held: Mutex::new(Held {
+                refresh,
+                access: None,
+            }),
         }
     }
 
-    pub const fn refresh_token(&self) -> &Credential {
-        &self.refresh
+    pub fn into_refresh(self) -> Credential {
+        self.held.into_inner().refresh
     }
 
     /// The access token, refreshed first once it nears its expiry.
@@ -56,23 +65,23 @@ impl Tokens {
         reason = "the lock is held through the refresh, so a second connection waits for its token"
     )]
     pub async fn access(&self) -> Result<Rc<Credential>, Error> {
-        let mut access = self.access.lock().await;
-        if let Some(access) = access.as_ref()
+        let mut held = self.held.lock().await;
+        if let Some(access) = held.access.as_ref()
             && Instant::now() + MARGIN < access.expires
         {
             return Ok(Rc::clone(&access.token));
         }
 
         tracing::info!("refreshing the OAuth access token");
-        let token_url = self.token_url.clone();
-        let refresh = Credential::new(self.refresh.expose().to_owned());
+        let endpoints = self.endpoints.clone();
+        let refresh = Credential::new(held.refresh.expose().to_owned());
         let fresh =
-            tokio::task::spawn_blocking(move || token_endpoint::refresh(&token_url, &refresh))
+            tokio::task::spawn_blocking(move || token_endpoint::refresh(&endpoints, &refresh))
                 .await
                 .unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()))?;
-        let fresh = Access::from(fresh);
-        let token = Rc::clone(&fresh.token);
-        *access = Some(fresh);
+        let access = Access::from(fresh);
+        let token = Rc::clone(&access.token);
+        held.access = Some(access);
         Ok(token)
     }
 }

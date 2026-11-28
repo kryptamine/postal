@@ -1,4 +1,4 @@
-use crate::account::written::written;
+use crate::account::{method::Method, oauth::client, written::written};
 
 written! {
     /// Where an Account's mail lives, and so how it signs in.
@@ -29,6 +29,14 @@ impl Provider {
             Self::Google => "Google",
             Self::ICloud => "iCloud",
             Self::Other => "IMAP",
+        }
+    }
+
+    pub const fn method(self) -> Method {
+        match self {
+            Self::Google => Method::OAuth(&client::GOOGLE),
+            Self::ICloud => Method::AppPassword,
+            Self::Other => Method::Servers,
         }
     }
 }

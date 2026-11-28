@@ -5,21 +5,21 @@ use crate::{
     account::browser,
     account::credential::Credential,
     account::oauth::{
-        Tokens, consent,
+        Client, Endpoints, Tokens, consent,
         loopback::{Loopback, Outcome},
         pkce::{self, Pkce},
         token_endpoint,
     },
     account::partial_config::PartialConfig,
-    account::provider::Provider,
     account::sign_in::SignIn,
     domain::address::Address,
 };
 
-/// Google's consent page, opened in the browser: the Account is whoever
+/// A Provider's consent page, opened in the browser: the Account is whoever
 /// signs in there. Nothing is written before the IMAP server accepts it.
 pub struct Consent {
     partial: PartialConfig,
+    endpoints: Endpoints,
     loopback: Loopback,
     pkce: Pkce,
     state: String,
@@ -28,25 +28,26 @@ pub struct Consent {
 }
 
 impl Consent {
-    /// Opens the page, which offers the Account `hint` first.
-    pub async fn open(dir: &Path, hint: Option<&str>) -> Result<Self, Box<dyn std::error::Error>> {
+    /// Opens the page of `client`, which offers the Account `hint` first.
+    pub async fn open(
+        dir: &Path,
+        client: &'static Client,
+        hint: Option<&str>,
+    ) -> Result<Self, Box<dyn std::error::Error>> {
         let partial = PartialConfig::load(&dir.join("config.toml"))?;
+        let endpoints = partial.oauth.endpoints(client);
+
         let pkce = Pkce::new()?;
         let state = pkce::random()?;
         let loopback = Loopback::bind().await.map_err(Error::Loopback)?;
-        let url = consent::url(
-            &partial.oauth.authorization_url,
-            &loopback.redirect_uri,
-            &pkce,
-            &state,
-            hint,
-        );
+        let url = consent::url(&endpoints, &loopback.redirect_uri, &pkce, &state, hint);
         if let Err(error) = browser::open(&url) {
             tracing::warn!("cannot open the browser: {error}");
         }
 
         Ok(Self {
             partial,
+            endpoints,
             loopback,
             pkce,
             state,
@@ -56,34 +57,37 @@ impl Consent {
 
     /// The code the browser came back with.
     pub async fn code(&self) -> Result<Credential, Error> {
-        let waited = self.partial.oauth.redirect_timeout;
+        let waited = self.endpoints.redirect_timeout();
         let outcome = tokio::time::timeout(waited, self.loopback.outcome(&self.state))
             .await
             .map_err(|_elapsed| Error::NoRedirect(waited))?
             .map_err(Error::Loopback)?;
         match outcome {
             Outcome::Code(code) => Ok(code),
-            Outcome::Refused(code) => Err(Error::Denied(code)),
+            Outcome::Refused(code) => Err(Error::Denied {
+                provider: self.endpoints.client.provider,
+                code,
+            }),
         }
     }
 
     /// Trades `code` for tokens and signs in to the IMAP server with them.
     pub async fn grant(self, code: &Credential) -> Result<Granted, Box<dyn std::error::Error>> {
-        let token_url = self.partial.oauth.token_url.clone();
+        let client = self.endpoints.client;
         let grant = token_endpoint::exchange(
-            &token_url,
+            &self.endpoints,
             code,
             &self.pkce.verifier,
             &self.loopback.redirect_uri,
         )?;
-        if !grant.includes_mail() {
-            return Err(Error::NoMailScope.into());
+        if !grant.includes(client.mail_scope) {
+            return Err(Error::NoMailScope(client.provider).into());
         }
 
         let email: Address = grant.email.parse()?;
-        let writes = writes(&self.partial, &email, Provider::Google);
-        let config = self.partial.account(email, Provider::Google);
-        let sign_in = SignIn::OAuth(Tokens::new(grant.refresh, token_url, grant.access));
+        let writes = writes(&self.partial, &email, client.provider);
+        let config = self.partial.account(email, client.provider);
+        let sign_in = SignIn::OAuth(Tokens::new(grant.refresh, self.endpoints, grant.access));
         verify(&config, &sign_in).await?;
         Ok(Granted {
             config,

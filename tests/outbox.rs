@@ -14,39 +14,18 @@ use std::{
 
 use mail_parser::MessageParser;
 use support::{
-    editor::sending,
+    editor::SendingEditor,
     fake_imap::{EMAIL, FakeImap, FakeMessage},
     fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
     quit, wait_for,
 };
-use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
 
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Plans\n\nHi Bob\n";
 
 const REFUSAL: &str = "554 5.7.1 Message rejected by policy";
-
-/// `$EDITOR`, copying `WRITTEN` over the Draft and asking for its Send.
-struct Editor {
-    dir: TempDir,
-}
-
-impl Editor {
-    fn new() -> Self {
-        let editor = Self {
-            dir: tempfile::tempdir().unwrap(),
-        };
-
-        fs::write(editor.dir.path().join("next"), WRITTEN).unwrap();
-        editor
-    }
-
-    fn command(&self) -> String {
-        sending(&format!("cp '{}'", self.dir.path().join("next").display()))
-    }
-}
 
 fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
     Home::new(&format!(
@@ -57,12 +36,12 @@ fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
     ))
 }
 
-fn postal(home: &Home, editor: &Editor) -> Terminal {
+fn postal(home: &Home, editor: &SendingEditor) -> Terminal {
     holding(home, editor, "0")
 }
 
 /// Postal with its Sends held for `delay` seconds.
-fn holding(home: &Home, editor: &Editor, delay: &str) -> Terminal {
+fn holding(home: &Home, editor: &SendingEditor, delay: &str) -> Terminal {
     home.terminal()
         .size(100, 30)
         .env("EDITOR", editor.command())
@@ -72,7 +51,7 @@ fn holding(home: &Home, editor: &Editor, delay: &str) -> Terminal {
 }
 
 /// Postal waking from sleep every `secs` seconds of a connection.
-fn waking(home: &Home, editor: &Editor, secs: &str) -> Terminal {
+fn waking(home: &Home, editor: &SendingEditor, secs: &str) -> Terminal {
     home.terminal()
         .size(100, 30)
         .env("EDITOR", editor.command())
@@ -95,7 +74,7 @@ fn listed(screen: &Screen) -> bool {
 }
 
 /// Started on the Message List, a Draft written and sent from the editor.
-fn sent(home: &Home, editor: &Editor) -> Terminal {
+fn sent(home: &Home, editor: &SendingEditor) -> Terminal {
     send(postal(home, editor))
 }
 
@@ -138,7 +117,7 @@ fn waiting(home: &Home) -> String {
 fn a_message_sent_while_smtp_is_down_waits_in_the_outbox_until_it_is_back() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.down();
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = sent(&home, &editor);
     t.wait_until(|s| listed(s) && s.contains("1 outbox"))
         .unwrap();
@@ -162,7 +141,7 @@ fn a_message_sent_while_smtp_is_down_waits_in_the_outbox_until_it_is_back() {
 fn a_message_left_in_the_outbox_is_sent_after_a_restart() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.down();
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = sent(&home, &editor);
     t.wait_until(|s| listed(s) && s.contains("1 outbox"))
         .unwrap();
@@ -185,7 +164,7 @@ fn a_message_left_in_the_outbox_is_sent_after_a_restart() {
 fn a_refused_message_goes_back_to_the_drafts_with_the_server_answer() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.refuse(REFUSAL);
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = sent(&home, &editor);
     t.wait_until(|s| listed(s) && s.contains("refused · back in Drafts"))
         .unwrap();
@@ -209,7 +188,7 @@ fn a_message_smtp_accepted_is_never_sent_again_after_its_copy_fails() {
     imap.without_gmail();
     imap.add_folder("Sent", &["\\Sent"], Vec::new());
     imap.cut_appends(true);
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let t = sent(&home, &editor);
     wait_for(|| imap.commands().iter().any(|c| c.starts_with("APPEND ")));
     assert_eq!(smtp.received().len(), 1);
@@ -234,7 +213,7 @@ fn a_wake_from_sleep_during_a_send_lets_it_finish_and_go_out_once() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     // Longer than between wakes, so every Send overlaps one.
     smtp.stall(Duration::from_secs(4));
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let t = send(waking(&home, &editor, "2"));
     wait_for(|| smtp.received().len() == 1 && files(&home.outbox_dir()).is_empty());
     quit(t);
@@ -248,7 +227,7 @@ fn a_wake_from_sleep_during_a_send_lets_it_finish_and_go_out_once() {
 fn a_send_to_a_silent_server_gives_up_and_waits_in_the_outbox() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.stall(Duration::from_secs(60));
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let t = home
         .terminal()
         .size(100, 30)
@@ -276,7 +255,7 @@ fn held(screen: &Screen) -> bool {
 #[test]
 fn a_held_message_reaches_smtp_once_its_window_is_over() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = send(holding(&home, &editor, "1.5"));
     t.wait_until(|s| held(s) && s.contains("sent in ")).unwrap();
     assert!(smtp.received().is_empty(), "sent inside the window");
@@ -290,7 +269,7 @@ fn a_held_message_reaches_smtp_once_its_window_is_over() {
 #[test]
 fn u_inside_the_window_gives_the_draft_back_and_nothing_is_sent() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = send(holding(&home, &editor, "2"));
     t.wait_until(held).unwrap();
     // Sent from the editor, it comes back to a preview all the same.
@@ -316,7 +295,7 @@ fn u_inside_the_window_gives_the_draft_back_and_nothing_is_sent() {
 #[test]
 fn u_after_the_send_leaves_the_outbox_alone() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = send(holding(&home, &editor, "0.3"));
     t.wait_until(|s| s.contains("Sent") && !held(s)).unwrap();
     t.send(Key::Char('u')).unwrap();
@@ -331,7 +310,7 @@ fn u_after_the_send_leaves_the_outbox_alone() {
 #[test]
 fn a_held_message_survives_a_restart_and_is_sent_once() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = send(holding(&home, &editor, "2"));
     t.wait_until(held).unwrap();
     t.send(Key::Ctrl('c')).unwrap();
@@ -353,7 +332,7 @@ fn a_held_message_survives_a_restart_and_is_sent_once() {
 #[test]
 fn local_drafts_shows_how_long_a_held_send_has_left() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let (home, editor) = (home(&imap, &smtp), Editor::new());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
     let mut t = send(holding(&home, &editor, "8"));
     t.wait_until(held).unwrap();
     t.send(Key::Char('f')).unwrap();

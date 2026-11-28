@@ -15,6 +15,7 @@ use crate::{
         AvatarChoice, ComposeFormat, ContactsChoice, Error, IconChoice, Imap, NotifyChoice,
         SEND_DELAY, SecretStore, Smtp, Terminal,
     },
+    account::method::Method,
     account::provider::Provider,
     domain::address::Address,
 };
@@ -63,7 +64,7 @@ impl ConfigFile {
     pub fn set_account(&mut self, email: &Address, provider: Provider) {
         let root = self.document.as_table_mut();
         tabled(root);
-        if names(root, email) && provider == Provider::Other {
+        if names(root, email) && matches!(provider.method(), Method::Servers) {
             let mut account = Table::new();
             for key in ["email", "signature", "signature-file"] {
                 if let Some(item) = root.remove(key) {
@@ -81,7 +82,7 @@ impl ConfigFile {
             set_provider(root, provider);
         } else if let Some(account) = account_mut(root, email) {
             set_provider(account, provider);
-        } else if provider == Provider::Other
+        } else if matches!(provider.method(), Method::Servers)
             || root.contains_key("email")
             || root.contains_key("account")
         {

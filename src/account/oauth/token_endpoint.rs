@@ -2,7 +2,7 @@ use std::time::Duration;
 
 use serde::Deserialize;
 
-use super::{CLIENT_ID, CLIENT_SECRET, Error, MAIL_SCOPE, id_token};
+use super::{Endpoints, Error, error::Kind, id_token};
 use crate::account::credential::Credential;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -31,8 +31,8 @@ pub struct Grant {
 }
 
 impl Grant {
-    pub fn includes_mail(&self) -> bool {
-        self.scope.split(' ').any(|scope| scope == MAIL_SCOPE)
+    pub fn includes(&self, wanted: &str) -> bool {
+        self.scope.split(' ').any(|scope| scope == wanted)
     }
 }
 
@@ -54,13 +54,13 @@ struct Refusal {
 
 /// Blocks on the network.
 pub fn exchange(
-    token_url: &str,
+    endpoints: &Endpoints,
     code: &Credential,
     verifier: &str,
     redirect_uri: &str,
 ) -> Result<Grant, Error> {
     let answer = post(
-        token_url,
+        endpoints,
         &[
             ("grant_type", "authorization_code"),
             ("code", code.expose()),
@@ -68,7 +68,10 @@ pub fn exchange(
             ("redirect_uri", redirect_uri),
         ],
     )?;
-    let missing = |field| Error::Invalid(format!("no `{field}`"));
+    let missing = |field| Error {
+        provider: endpoints.client.provider,
+        kind: Kind::Invalid(format!("no `{field}`")),
+    };
     let refresh = answer
         .refresh_token
         .ok_or_else(|| missing("refresh_token"))?;
@@ -86,9 +89,9 @@ pub fn exchange(
 }
 
 /// Blocks on the network.
-pub fn refresh(token_url: &str, refresh: &Credential) -> Result<AccessToken, Error> {
+pub fn refresh(endpoints: &Endpoints, refresh: &Credential) -> Result<AccessToken, Error> {
     let answer = post(
-        token_url,
+        endpoints,
         &[
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.expose()),
@@ -97,28 +100,34 @@ pub fn refresh(token_url: &str, refresh: &Credential) -> Result<AccessToken, Err
     Ok(AccessToken::new(answer.access_token, answer.expires_in))
 }
 
-fn post(token_url: &str, form: &[(&str, &str)]) -> Result<Answer, Error> {
+fn post(endpoints: &Endpoints, form: &[(&str, &str)]) -> Result<Answer, Error> {
+    let client = endpoints.client;
+    let error = |kind| Error {
+        provider: endpoints.client.provider,
+        kind,
+    };
     let agent: ureq::Agent = ureq::Agent::config_builder()
         .timeout_global(Some(TIMEOUT))
         .http_status_as_error(false)
         .build()
         .into();
-    let http = |e: ureq::Error| Error::Http(e.to_string());
-    let client = [("client_id", CLIENT_ID), ("client_secret", CLIENT_SECRET)];
+    let http = |e: ureq::Error| error(Kind::Http(e.to_string()));
+    let secret = client.secret.map(|secret| ("client_secret", secret));
+    let identity = std::iter::once(("client_id", client.id)).chain(secret);
     let mut response = agent
-        .post(token_url)
-        .send_form(client.iter().chain(form).copied())
+        .post(endpoints.token_url())
+        .send_form(identity.chain(form.iter().copied()))
         .map_err(http)?;
     let success = response.status().is_success();
     let body = response.body_mut().read_to_string().map_err(http)?;
     if success {
-        return serde_json::from_str(&body).map_err(|e| Error::Invalid(e.to_string()));
+        return serde_json::from_str(&body).map_err(|e| error(Kind::Invalid(e.to_string())));
     }
 
     let refusal: Refusal = serde_json::from_str(&body)
-        .map_err(|_unparsed| Error::Invalid(format!("HTTP {}", response.status())))?;
-    Err(Error::Refused {
+        .map_err(|_unparsed| error(Kind::Invalid(format!("HTTP {}", response.status()))))?;
+    Err(error(Kind::Refused {
         error: refusal.error,
         description: refusal.error_description,
-    })
+    }))
 }

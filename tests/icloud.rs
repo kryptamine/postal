@@ -8,13 +8,12 @@ use std::fs;
 
 use support::{
     browser::Browser,
-    editor::sending,
+    editor::SendingEditor,
     fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage, LOGIN_USER},
     fake_smtp::FakeSmtp,
     home::Home,
     quit, wait_for,
 };
-use tempfile::TempDir;
 use termlens::{Key, Terminal};
 
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Plans\n\nHi Bob\n";
@@ -57,27 +56,7 @@ fn icloud() -> FakeImap {
     server
 }
 
-/// `$EDITOR`, copying `WRITTEN` over the Draft and sending it.
-struct Editor {
-    dir: TempDir,
-}
-
-impl Editor {
-    fn new() -> Self {
-        let editor = Self {
-            dir: tempfile::tempdir().unwrap(),
-        };
-
-        fs::write(editor.dir.path().join("next"), WRITTEN).unwrap();
-        editor
-    }
-
-    fn command(&self) -> String {
-        sending(&format!("cp '{}'", self.dir.path().join("next").display()))
-    }
-}
-
-fn spawn(home: &Home, browser: &Browser, editor: &Editor, args: &[&str]) -> Terminal {
+fn spawn(home: &Home, browser: &Browser, editor: &SendingEditor, args: &[&str]) -> Terminal {
     home.terminal()
         .size(100, 30)
         .env("PATH", browser.path())
@@ -85,11 +64,6 @@ fn spawn(home: &Home, browser: &Browser, editor: &Editor, args: &[&str]) -> Term
         .args(args)
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap()
-}
-
-fn secret(home: &Home) -> Option<String> {
-    let text = fs::read_to_string(home.secret_path()).ok()?;
-    Some(text.trim_end().to_owned())
 }
 
 /// Picks iCloud, second on the Provider list.
@@ -125,7 +99,7 @@ fn logins(server: &FakeImap) -> Vec<String> {
 fn an_app_specific_password_signs_in_and_is_written() {
     let server = icloud();
     let home = seeded(&server);
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &["login"]);
     choose_icloud(&mut t);
     // `q` and `j` type into a field rather than quit or move.
@@ -145,7 +119,7 @@ fn an_app_specific_password_signs_in_and_is_written() {
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
     assert_eq!(browser.opened(), Vec::<String>::new());
-    assert_eq!(secret(&home).as_deref(), Some(APP_PASSWORD));
+    assert_eq!(home.secret().as_deref(), Some(APP_PASSWORD));
     let config = fs::read_to_string(home.config_path()).unwrap();
     assert!(config.contains("provider = \"icloud\"\n"), "{config}");
     assert_eq!(logins(&server), [LOGIN_USER]);
@@ -169,7 +143,7 @@ fn the_whole_address_signs_in_where_the_name_part_is_refused() {
     let server = icloud();
     server.login_as(EMAIL);
     let home = seeded(&server);
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &["login"]);
     choose_icloud(&mut t);
     t.wait_until(|s| s.contains("Your iCloud address:"))
@@ -189,7 +163,7 @@ fn a_refused_password_writes_nothing_and_keeps_the_address_for_the_next_try() {
     let server = icloud();
     let home = seeded(&server);
     let seed = fs::read_to_string(home.config_path()).unwrap();
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &["login"]);
     choose_icloud(&mut t);
     t.wait_until(|s| s.contains("Your iCloud address:"))
@@ -203,7 +177,7 @@ fn a_refused_password_writes_nothing_and_keeps_the_address_for_the_next_try() {
             && s.contains("refused the address or the app-specific password")
     })
     .unwrap();
-    assert_eq!(secret(&home), None);
+    assert_eq!(home.secret(), None);
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
 
     t.send(Key::Enter).unwrap();
@@ -215,7 +189,7 @@ fn a_refused_password_writes_nothing_and_keeps_the_address_for_the_next_try() {
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
-    assert_eq!(secret(&home).as_deref(), Some(APP_PASSWORD));
+    assert_eq!(home.secret().as_deref(), Some(APP_PASSWORD));
 }
 
 #[test]
@@ -223,7 +197,7 @@ fn a_lost_secret_asks_for_the_password_of_the_account_alone() {
     let server = icloud();
     let home = signed_in(&server, 1, "tls = false\n");
     fs::remove_file(home.secret_path()).unwrap();
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &[]);
     t.wait_until(|s| s.contains(&format!("Sign in to iCloud as {EMAIL}")))
         .unwrap();
@@ -231,7 +205,7 @@ fn a_lost_secret_asks_for_the_password_of_the_account_alone() {
 
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     quit(t);
-    assert_eq!(secret(&home).as_deref(), Some(APP_PASSWORD));
+    assert_eq!(home.secret().as_deref(), Some(APP_PASSWORD));
     assert!(
         server
             .commands()
@@ -244,7 +218,7 @@ fn a_lost_secret_asks_for_the_password_of_the_account_alone() {
 fn a_password_never_reaches_the_log() {
     let server = icloud();
     let home = seeded(&server);
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &["login", "-vv"]);
     choose_icloud(&mut t);
     t.wait_until(|s| s.contains("Your iCloud address:"))
@@ -268,7 +242,7 @@ fn a_password_never_reaches_the_log() {
 fn a_message_goes_out_with_the_password_and_is_saved_to_sent_messages() {
     let (server, smtp) = (icloud(), FakeSmtp::start());
     let home = signed_in(&server, smtp.port, "tls = false\n");
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &[]);
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -290,7 +264,7 @@ fn a_message_goes_out_with_the_password_and_is_saved_to_sent_messages() {
 fn smtp_asks_for_starttls_before_it_signs_in() {
     let (server, smtp) = (icloud(), FakeSmtp::start());
     let home = signed_in(&server, smtp.port, "tls = true\nstarttls = true\n");
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &[]);
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -306,7 +280,7 @@ fn smtp_asks_for_starttls_before_it_signs_in() {
 fn a_delete_moves_to_deleted_messages_without_move() {
     let server = icloud();
     let home = signed_in(&server, 1, "tls = false\n");
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &[]);
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
@@ -328,7 +302,7 @@ fn without_idle_a_noop_takes_in_new_mail() {
     let server = icloud();
     server.without_idle();
     let home = signed_in(&server, 1, "tls = false\n");
-    let (browser, editor) = (Browser::new(), Editor::new());
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
     let mut t = spawn(&home, &browser, &editor, &[]);
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     server.deliver(FakeMessage::new("Bob", "Lunch", "2024-11-19T09:00:00Z"));

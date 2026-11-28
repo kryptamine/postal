@@ -31,8 +31,8 @@ impl Error {
         match self {
             Self::Connect { .. }
             | Self::Closed
-            | Self::Imap(Imap::Io(_) | Imap::ConnectionLost)
-            | Self::Token(oauth::Error::Http(_)) => Some(Outage::Offline),
+            | Self::Imap(Imap::Io(_) | Imap::ConnectionLost) => Some(Outage::Offline),
+            Self::Token(token) if token.unreachable() => Some(Outage::Offline),
             Self::Bye(_) => Some(Outage::Busy),
             Self::Imap(Imap::No(text) | Imap::Bad(text)) => {
                 let text = text.to_ascii_lowercase();
@@ -57,8 +57,8 @@ impl Error {
             if text.to_ascii_lowercase().contains("[overquota]"))
     }
 
-    /// Only a new login helps: the server refused the credentials, or Google
-    /// the refresh token.
+    /// Only a new login helps: the server refused the credentials, or the
+    /// Provider the refresh token.
     pub fn signed_out(&self) -> bool {
         self.bad_credentials() || matches!(self, Self::Token(token) if token.signed_out())
     }
