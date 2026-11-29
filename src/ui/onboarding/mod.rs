@@ -372,18 +372,11 @@ pub async fn run(
         Start::Again(config) => (false, Some(config.email.as_str()), config.provider),
     };
 
-    // Kept across tries, so a refused password need not be typed with them again.
-    let mut address = hint.unwrap_or_default().to_owned();
-    let mut form = match start {
-        Start::Again(config) => Some(ServerForm::of(
-            config.email.as_str(),
-            &config.imap,
-            &config.smtp,
-        )),
-        Start::Choose => None,
-    };
+    let mut typing = Typing::at(&start);
 
     let mut failure: Option<Box<dyn Error>> = None;
+    // The Provider whose typed sign-in failed: tried again from its last form.
+    let mut typed: Option<Provider> = None;
     loop {
         if let Some(error) = &failure {
             if !screen.retries(&error.to_string()).await? {
@@ -393,29 +386,33 @@ pub async fn run(
             failure = None;
         }
 
-        let provider = if choosing {
-            match screen.choose().await? {
+        typing.resume = typed.is_some();
+        let provider = match typed.take() {
+            Some(provider) => provider,
+            None if choosing => match screen.choose().await? {
                 Some(provider) => provider,
                 None => return Ok(Outcome::Quit(None)),
-            }
-        } else {
-            again
+            },
+            None => again,
         };
 
         let attempt = match provider.method() {
             Method::OAuth(client) => browser(&mut screen, dir, client, hint, choosing).await?,
-            Method::AppPassword => password(&mut screen, dir, &mut address, choosing).await?,
-            Method::Servers => other(&mut screen, dir, &mut address, &mut form, choosing).await?,
+            Method::AppPassword => app_password(&mut screen, dir, &mut typing).await?,
+            Method::Servers => other(&mut screen, dir, &mut typing).await?,
         };
 
         match attempt {
             Attempt::SignedIn(email) => return Ok(Outcome::SignedIn(email)),
-            Attempt::Back if choosing => {}
+            Attempt::Back if choosing => typing.password.clear(),
             Attempt::Back | Attempt::Cancelled => return Ok(Outcome::Quit(None)),
             Attempt::Left(error) => return Ok(Outcome::Quit(Some(error))),
             Attempt::Failed(error) => {
                 tracing::warn!("sign-in failed: {error}");
                 failure = Some(error);
+                if !matches!(provider.method(), Method::OAuth(_)) {
+                    typed = Some(provider);
+                }
             }
         }
     }
@@ -443,17 +440,59 @@ async fn browser(
     settle(screen, dir, pin!(consent.grant(&code))).await
 }
 
-/// One sign-in at iCloud by an app-specific password, as `address`, which
-/// is asked for from the Provider list alone: otherwise it is the Account's.
-async fn password(
+/// What a sign-in by password types, kept across its tries.
+struct Typing {
+    address: String,
+    password: String,
+    /// The servers of a generic Provider.
+    form: Option<ServerForm>,
+    /// Reached from the Provider list, so the address is asked for.
+    choosing: bool,
+    /// Tried again after a failure, so it opens at the last form.
+    resume: bool,
+}
+
+impl Typing {
+    /// Nothing typed yet but what the Account of `start` already holds.
+    fn at(start: &Start<'_>) -> Self {
+        Self {
+            address: match start {
+                Start::Again(config) => config.email.as_str().to_owned(),
+                Start::Choose => String::new(),
+            },
+            password: String::new(),
+            form: match start {
+                Start::Again(config) => Some(ServerForm::of(
+                    config.email.as_str(),
+                    &config.imap,
+                    &config.smtp,
+                )),
+                Start::Choose => None,
+            },
+            choosing: matches!(start, Start::Choose),
+            resume: false,
+        }
+    }
+}
+
+/// One sign-in at iCloud by an app-specific password, as the address
+/// asked for from the Provider list alone: otherwise it is the Account's.
+async fn app_password(
     screen: &mut Screen<'_>,
     dir: &Path,
-    address: &mut String,
-    choosing: bool,
+    typing: &mut Typing,
 ) -> io::Result<Attempt> {
-    let mut password = String::new();
+    let Typing {
+        address,
+        password,
+        choosing,
+        resume,
+        ..
+    } = typing;
+    let choosing = *choosing;
+    let mut ask_address = choosing && !*resume;
     loop {
-        if choosing {
+        if ask_address {
             let field = Field::Address {
                 provider: Provider::ICloud,
             };
@@ -472,13 +511,16 @@ async fn password(
             provider: Provider::ICloud,
         };
 
-        match screen.field(&mut password, field).await? {
+        match screen.field(password, field).await? {
             Typed::Entered => {
                 let secret = Credential::new(password.trim().to_owned());
                 let checking = login::check_password(dir, Provider::ICloud, email, secret, None);
                 return settle(screen, dir, pin!(checking)).await;
             }
-            Typed::Back if choosing => password.clear(),
+            Typed::Back if choosing => {
+                password.clear();
+                ask_address = true;
+            }
             Typed::Back => return Ok(Attempt::Back),
             Typed::Cancelled => return Ok(Attempt::Cancelled),
         }
@@ -492,18 +534,19 @@ enum Stage {
     Password,
 }
 
-/// One sign-in at a generic Provider as `address`, at the servers of `form`,
-/// looked up when there is none for the address yet.
-async fn other(
-    screen: &mut Screen<'_>,
-    dir: &Path,
-    address: &mut String,
-    form: &mut Option<ServerForm>,
-    choosing: bool,
-) -> io::Result<Attempt> {
+/// One sign-in at a generic Provider at the servers of its form, looked up
+/// when there is none for the address yet.
+async fn other(screen: &mut Screen<'_>, dir: &Path, typing: &mut Typing) -> io::Result<Attempt> {
     let provider = Provider::Other;
-    let mut password = String::new();
-    let mut stage = if choosing {
+    let Typing {
+        address,
+        password,
+        form,
+        choosing,
+        resume,
+    } = typing;
+    let choosing = *choosing;
+    let mut stage = if choosing && !*resume {
         Stage::Address
     } else {
         Stage::Servers
@@ -532,7 +575,7 @@ async fn other(
                     provider,
                 };
 
-                screen.field(&mut password, field).await?
+                screen.field(password, field).await?
             }
         };
 
