@@ -113,24 +113,33 @@ enum Field<'h> {
 }
 
 impl<'h> Field<'h> {
-    fn step<'v>(self, value: &'v str) -> Step<'v>
+    fn step<'v>(self, value: &'v str, problem: Option<&'static str>) -> Step<'v>
     where
         'h: 'v,
     {
         match self {
-            Self::Address { provider } => Step::Address { value, provider },
+            Self::Address { provider } => Step::Address {
+                value,
+                provider,
+                problem,
+            },
             Self::Password { heading, provider } => Step::Password {
                 heading,
                 length: value.chars().count(),
                 provider,
+                problem,
             },
         }
     }
 
-    fn accepts(self, value: &str) -> bool {
+    /// Why `value` cannot be entered, if it cannot.
+    fn problem(self, value: &str) -> Option<&'static str> {
         match self {
-            Self::Address { .. } => value.contains('@'),
-            Self::Password { .. } => !value.is_empty(),
+            Self::Address { .. } if !value.contains('@') => {
+                Some("an address has an @, as in you@example.com")
+            }
+            Self::Password { .. } if value.is_empty() => Some("type the password"),
+            Self::Address { .. } | Self::Password { .. } => None,
         }
     }
 }
@@ -237,18 +246,26 @@ impl Screen<'_> {
         }
     }
 
-    /// Edits `value` in `field` until it is entered, as `field` accepts it, or left.
+    /// Edits `value` in `field` until it is entered, as `field` accepts it, or left;
+    /// a refused `Enter` says why until the next change.
     async fn field(&mut self, value: &mut String, field: Field<'_>) -> io::Result<Typed> {
+        let mut problem = None;
         loop {
-            let event = self.event(&field.step(value)).await?;
+            let event = self.event(&field.step(value, problem)).await?;
             match field::stroke(event) {
                 Some(Stroke::Change(change)) => {
                     change.apply(value);
+                    problem = None;
                 }
-                Some(Stroke::Submit) if field.accepts(value.trim()) => return Ok(Typed::Entered),
+                Some(Stroke::Submit) => {
+                    problem = field.problem(value.trim());
+                    if problem.is_none() {
+                        return Ok(Typed::Entered);
+                    }
+                }
                 Some(Stroke::Back) => return Ok(Typed::Back),
                 Some(Stroke::Cancel) => return Ok(Typed::Cancelled),
-                Some(Stroke::Submit) | None => {}
+                None => {}
             }
         }
     }

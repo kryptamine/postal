@@ -14,10 +14,12 @@ pub enum Step<'a> {
         copied: bool,
         back: bool,
     },
-    /// The address being typed, for a sign-in by password at `provider`.
+    /// The address being typed, for a sign-in by password at `provider`;
+    /// `problem` says why `Enter` refused it.
     Address {
         value: &'a str,
         provider: Provider,
+        problem: Option<&'a str>,
     },
     /// The servers of a generic Provider being looked up.
     LookingUp {
@@ -28,11 +30,13 @@ pub enum Step<'a> {
         heading: &'a str,
         form: &'a ServerForm,
     },
-    /// The password being typed, `length` characters so far.
+    /// The password being typed, `length` characters so far;
+    /// `problem` says why `Enter` refused it.
     Password {
         heading: &'a str,
         length: usize,
         provider: Provider,
+        problem: Option<&'a str>,
     },
     Checking,
     /// Whether the new Account replaces the one the config named.
