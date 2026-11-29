@@ -435,3 +435,24 @@ fn a_nowrap_span_in_a_squeezed_cell_stays_on_one_line() {
         screen.text()
     );
 }
+
+// A cell is wider than the mail's glyphs, so a box sized to its words in
+// px is short of them, and its last letter went under the next box's:
+// `Справка и поддержк0+`.
+#[test]
+fn a_box_narrower_than_its_words_keeps_them_off_the_next() {
+    let body = html(
+        "<div style=\"font-size:0\"><div style=\"display:inline-block;width:147px;\
+         font-size:12px\"><a href=\"https://help.example/\">Help&nbsp;and&nbsp;support&nbsp;desk\
+         </a></div><div style=\"display:inline-block;width:20px;font-size:12px\">0+</div></div>\
+         <p>End</p>",
+    );
+    let screen = preview(body, &DEFAULT, "End");
+    assert!(
+        pane(&screen)
+            .iter()
+            .any(|r| r.contains("Help and support desk 0+")),
+        "{}",
+        screen.text()
+    );
+}

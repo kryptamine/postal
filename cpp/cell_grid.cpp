@@ -9,6 +9,7 @@
 #include "buttons.h"
 #include "cell_gaps.h"
 #include "colour.h"
+#include "content_floors.h"
 #include "contents.h"
 #include "dom.h"
 #include "floated_cells.h"
@@ -439,6 +440,7 @@ void draw(const document::ptr& doc, grid_container& container)
     float width = float(container.cols) * CW;
     LabelWidths& labels = container.images.widths();
     lay_out(doc, width);
+    if(widen_to_content(doc->root_render())) lay_out(doc, width);
     if(labels.let_out_spilt()) lay_out(doc, width);
     bool spilt = labels.shrink_spilt();
     if(left_align_paragraphs(doc->root()) || spilt) lay_out(doc, width);
