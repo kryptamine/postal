@@ -27,6 +27,7 @@ drops the boxes round pictures, `buttons.cpp` and `titles.cpp` collapse
 buttons and cover bands with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,
+`content_floors.cpp` widens a box of px that its neighbour drew over,
 `cell_gaps.cpp` sets the words of two cells apart, `superscripts.cpp`
 raises the digits of a `<sup>`, `font_sizes.cpp` tells the small print and
 the headings, and
