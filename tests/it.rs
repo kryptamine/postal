@@ -55,6 +55,7 @@ mod outbox;
 mod pager;
 mod picks;
 mod preview;
+mod private_dirs;
 mod quotes;
 mod reading;
 mod reconnect;
