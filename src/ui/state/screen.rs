@@ -9,6 +9,7 @@ use crate::{
     mail::status::Status,
     ui::drafts::awaiting::Awaited,
     ui::list::inbox_view::InboxView,
+    ui::list::moving::Armed,
     ui::outside::contacts_check::ContactsCheck,
     ui::popup::help::Help,
     ui::popup::layer::Layer,
@@ -38,6 +39,8 @@ pub struct Screen {
     pub over: Over,
     pub dwell: Dwell,
     pub undo: UndoStack,
+    /// A Delete Forever asked once, until asked again.
+    pub erasing: Option<Armed>,
     pub awaited: Awaited,
     /// The Messages in the Outbox not yet accepted.
     outbox: usize,

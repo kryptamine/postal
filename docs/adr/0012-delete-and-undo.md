@@ -1,7 +1,7 @@
 # Delete moves to Trash, and an Undo moves back by the UID Trash gave
 
 Delete (issue #54) moves Messages to the Folder with the Trash role (RFC
-6154) by `UID MOVE` (RFC 6851); Postal never expunges a Message for good. On a
+6154) by `UID MOVE` (RFC 6851); only a Delete Forever expunges a Message for good. On a
 server without `MOVE`, `UID COPY`, `\Deleted` and `UID EXPUNGE` stand in, the
 last needing UIDPLUS (RFC 4315): a plain `EXPUNGE` would also take what
 another client flagged, so without UIDPLUS the copies stay flagged.
@@ -40,6 +40,20 @@ lists the rows an Undo put back: an `EXPUNGE` of one is its own move's and
 leaves it, and a mark on one goes by the UID the server has it under. The
 Undo stack lives for one run, so a restart drops what only it could take
 back.
+
+## Amendment: Delete Forever
+
+In Trash, `Backspace` erases instead: `\Deleted` and `UID EXPUNGE` on the
+Message where it is, which on Gmail too erases it for good. It goes through
+`moved` like a Delete, with neither `to_role` nor `to_folder`, so it shows at
+once, waits out a restart and orders with the moves around it, and needs no
+change to the schema. Once the server erases it, its row is dropped; a
+refusal puts the Message back. Without UIDPLUS nothing is sent: a plain
+`EXPUNGE` would take what another client flagged.
+
+No Undo brings it back, so the first `Backspace` only asks, and a second
+within three seconds on the same Messages erases them; a move of the
+selection in between asks again.
 
 ## Considered options
 

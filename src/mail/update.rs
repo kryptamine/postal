@@ -30,6 +30,8 @@ pub enum Update {
     NoFolder(Role),
     /// An Undo found its Messages gone from where they were moved.
     Unrestored,
+    /// The server could not erase: the Delete Forever was taken back.
+    Unerased,
     /// SMTP accepted a Message from the Outbox.
     Sent,
     /// SMTP refused a Message from the Outbox: it is a Draft again.

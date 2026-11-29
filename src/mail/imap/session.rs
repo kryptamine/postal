@@ -213,6 +213,21 @@ impl ImapSession {
         Ok(moved)
     }
 
+    /// Erases `uids` of the selected Folder for good; false, and nothing
+    /// sent, without UIDPLUS, as a plain `EXPUNGE` takes what others flagged.
+    pub async fn erase(&mut self, uids: &[Uid]) -> Result<bool, Error> {
+        if !self.listed.uidplus {
+            return Ok(false);
+        }
+
+        let set = uid_set(uids);
+        let command = format!("UID STORE {set} +FLAGS.SILENT (\\Deleted)");
+        self.run(command, |_| false).await?;
+        self.run(format!("UID EXPUNGE {set}"), |_| false).await?;
+        tracing::info!("erased {} Messages", uids.len());
+        Ok(true)
+    }
+
     /// As `move_to`, leaving `uids` where they are: on Gmail, a label added.
     pub async fn copy_to(&mut self, uids: &[Uid], to: &FolderName) -> Result<Vec<Moved>, Error> {
         let command = format!("UID COPY {} {}", uid_set(uids), quoted(to.as_str()));

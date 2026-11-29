@@ -1,3 +1,5 @@
+use tokio::time::Instant;
+
 use crate::{
     cache::Goal,
     domain::body_key::BodyKey,
@@ -18,16 +20,50 @@ use crate::{
     ui::world::World,
 };
 
+/// The Messages a first Delete Forever named, erased by a second before
+/// `until` that names the same.
+pub struct Armed {
+    taken: Vec<(AccountId, Vec<MessageRef>)>,
+    until: Instant,
+}
+
 /// Delete on the selected Thread's Messages in their Folders, or in
-/// Reading on the one at the cursor.
+/// Reading on the one at the cursor; in Trash, Delete Forever.
 pub fn delete(ui: &mut Ui, world: World) -> Result<(), Error> {
     // A Search never shows Trash.
     if ui.view.shown_role() == Some(Role::Trash) {
-        ui.screen.toast = Some(Toast::new("already in Trash"));
-        return Ok(());
+        return erase(ui, world);
     }
 
     take(ui, world, &Goal::Role(Role::Trash), "deleted")
+}
+
+/// Erases what `delete` would take once asked twice, as no Undo brings
+/// it back.
+fn erase(ui: &mut Ui, world: World) -> Result<(), Error> {
+    let Some(taken) = taken(ui, world)? else {
+        return Ok(());
+    };
+
+    let armed = ui.screen.erasing.take();
+    if !armed.is_some_and(|armed| armed.until > Instant::now() && armed.taken == taken.taken) {
+        let toast = Toast::new("Backspace again to delete forever");
+        let until = toast.until;
+        ui.screen.toast = Some(toast);
+        ui.screen.erasing = Some(Armed {
+            taken: taken.taken,
+            until,
+        });
+
+        return Ok(());
+    }
+
+    // Nothing brings it back: its Undo is dropped.
+    if sent(ui, world, &taken, &Goal::Erase)?.is_some() {
+        ui.screen.toast = Some(Toast::new(taken.said("deleted forever")));
+    }
+
+    Ok(())
 }
 
 /// Archive, as `delete` takes Messages to Trash; on Gmail into All Mail.
@@ -72,31 +108,68 @@ pub fn move_to(ui: &mut Ui, world: World, folder: &Folder) -> Result<(), Error> 
     take(ui, world, &Goal::Folder(folder.name.clone()), &done)
 }
 
+/// What an action takes, and how many Picked Threads it holds.
+struct Taken {
+    taken: Vec<(AccountId, Vec<MessageRef>)>,
+    threads: Option<usize>,
+}
+
+impl Taken {
+    /// `done`, counting the Picked Threads.
+    fn said(&self, done: &str) -> String {
+        self.threads
+            .map_or_else(|| done.to_owned(), |threads| format!("{threads} {done}"))
+    }
+}
+
 /// Takes the selected Thread's Messages, or in Reading the one at the
 /// cursor, or those of every Pick, to `goal`, for one Undo to bring back;
 /// `done` says so.
 fn take(ui: &mut Ui, world: World, goal: &Goal, done: &str) -> Result<(), Error> {
-    let caches = world.caches;
-    let picked = ui.view.picked_listing(caches)?;
-    let Ui { view, screen } = &mut *ui;
-    let (taken, threads) = if let Some(listing) = &picked {
-        let each = |thread| listing.stack(Some(thread));
-        (per_account(listing, each), Some(listing.threads().len()))
-    } else {
-        let cursor = screen.showing.cursor();
-        let Some(taken) = shown(view.stack(), cursor) else {
-            if cursor.is_some() {
-                screen.toast = Some(Toast::new("only in another Folder"));
-            }
-
-            return Ok(());
-        };
-
-        (vec![taken], None)
+    let Some(taken) = taken(ui, world)? else {
+        return Ok(());
     };
 
+    if let Some(undo) = sent(ui, world, &taken, goal)? {
+        ui.screen.undo.push(undo);
+        let toast = format!("{} · u to undo", taken.said(done));
+        ui.screen.toast = Some(Toast::new(toast));
+    }
+
+    Ok(())
+}
+
+/// The Messages `take` takes; `None` when there are none.
+fn taken(ui: &mut Ui, world: World) -> Result<Option<Taken>, Error> {
+    let picked = ui.view.picked_listing(world.caches)?;
+    let Ui { view, screen } = &mut *ui;
+    if let Some(listing) = &picked {
+        let each = |thread| listing.stack(Some(thread));
+        return Ok(Some(Taken {
+            taken: per_account(listing, each),
+            threads: Some(listing.threads().len()),
+        }));
+    }
+
+    let cursor = screen.showing.cursor();
+    let taken = shown(view.stack(), cursor);
+    if taken.is_none() && cursor.is_some() {
+        screen.toast = Some(Toast::new("only in another Folder"));
+    }
+
+    Ok(taken.map(|taken| Taken {
+        taken: vec![taken],
+        threads: None,
+    }))
+}
+
+/// Queues `taken` to `goal`, out of the Message List at once; returns
+/// the Undo of it, `None` when no row moved.
+fn sent(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal) -> Result<Option<Undo>, Error> {
+    let caches = world.caches;
+    let Ui { view, screen } = &mut *ui;
     let mut batches = Vec::new();
-    for (account, messages) in &taken {
+    for (account, messages) in &taken.taken {
         if let Some(batch) = caches[*account].move_to(messages, goal)? {
             batches.push((*account, batch));
         }
@@ -104,29 +177,22 @@ fn take(ui: &mut Ui, world: World, goal: &Goal, done: &str) -> Result<(), Error>
 
     if batches.is_empty() {
         screen.toast = Some(Toast::new("nothing to move"));
-        return Ok(());
+        return Ok(None);
     }
 
     let thread = view.selected_key();
     view.unpick();
-    let accounts: Vec<_> = batches.iter().map(|&(account, _)| account).collect();
-    screen.undo.push(Undo::Move(batches, thread));
     show(view, caches, None)?;
     screen.over.close::<LinkHints>();
     screen.follow(view, thread);
 
     relist(ui, caches)?;
-    for account in accounts {
+    for &(account, _) in &batches {
         // Signed out, the move waits in the Cache.
         world.asks.send(account, Ask::Changes);
     }
 
-    let toast = threads.map_or_else(
-        || format!("{done} · u to undo"),
-        |threads| format!("{threads} {done} · u to undo"),
-    );
-    ui.screen.toast = Some(Toast::new(toast));
-    Ok(())
+    Ok(Some(Undo::Move(batches, thread)))
 }
 
 /// The Messages of `stack` on the server, or only the one at `cursor`,

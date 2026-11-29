@@ -314,7 +314,7 @@ const PANES: [PaneKeys; 44] = [
             signed_out: false,
             keys: &[Key::Backspace],
             aliases: &[],
-            description: "delete: move to Trash",
+            description: "delete; in Trash, forever",
             hint: None,
         },
         &[Action::Delete],
