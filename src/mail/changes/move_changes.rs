@@ -21,55 +21,15 @@ pub async fn send(
         return Ok(());
     }
 
-    let copies = Copies::of(server, cache)?;
-    let mut found: Vec<(Role, Option<FolderName>)> = Vec::new();
+    let mut destinations = Destinations {
+        copies: Copies::of(server, cache)?,
+        found: Vec::new(),
+    };
     let mut landed: Vec<FolderName> = Vec::new();
     for group in pending.chunk_by(|a, b| (&a.from, &a.to) == (&b.from, &b.to)) {
-        let first = &group[0];
-        let to = destination(server, cache, &first.to, &mut found, send).await?;
-        let Some(to) = to else {
-            if let Destination::Goal(Goal::Role(role)) = first.to {
-                tracing::warn!("no {role:?} Folder: {} moves taken back", group.len());
-                send(Update::NoFolder(role));
-            }
+        let to = move_group(server, cache, group, &mut destinations, send).await?;
 
-            refused(cache, group, send)?;
-            continue;
-        };
-
-        // The role's Folder may turn out to be the one the Messages are in.
-        if to == first.from {
-            refused(cache, group, send)?;
-            continue;
-        }
-
-        if !sync::open_queued(server, cache, &first.from, Mode::Select).await? {
-            tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
-            refused(cache, group, send)?;
-            continue;
-        }
-
-        let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
-        let moved = if copies.instead(&first.from, &to) {
-            server.copy_to(&uids, &to).await
-        } else {
-            server.move_to(&uids, &to).await
-        };
-
-        let moved = match moved {
-            Err(error) if error.refusal().is_some() => {
-                tracing::warn!("moving out of {} was refused: {error}", first.from);
-                refused(cache, group, send)?;
-                continue;
-            }
-            result => result?,
-        };
-
-        if !record(cache, group, &to, &moved)? {
-            send(Update::Unrestored);
-        }
-
-        if !landed.contains(&to) {
+        if let Some(to) = to.filter(|to| !landed.contains(to)) {
             landed.push(to);
         }
     }
@@ -80,6 +40,62 @@ pub async fn send(
 
     send(Update::Inbox);
     Ok(())
+}
+
+/// Moves `group`, all from one Folder to one goal, and returns the Folder
+/// it landed in; `None` when it stays where it is.
+async fn move_group(
+    server: &mut ImapSession,
+    cache: &Cache,
+    group: &[PendingMove],
+    destinations: &mut Destinations,
+    send: &impl Fn(Update),
+) -> Result<Option<FolderName>, Error> {
+    let first = &group[0];
+    let to = destinations.folder(server, cache, &first.to, send).await?;
+    let Some(to) = to else {
+        if let Destination::Goal(Goal::Role(role)) = first.to {
+            tracing::warn!("no {role:?} Folder: {} moves taken back", group.len());
+            send(Update::NoFolder(role));
+        }
+
+        refused(cache, group, send)?;
+        return Ok(None);
+    };
+
+    // The role's Folder may turn out to be the one the Messages are in.
+    if to == first.from {
+        refused(cache, group, send)?;
+        return Ok(None);
+    }
+
+    if !sync::open_queued(server, cache, &first.from, Mode::Select).await? {
+        tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
+        refused(cache, group, send)?;
+        return Ok(None);
+    }
+
+    let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
+    let moved = if destinations.copies.instead(&first.from, &to) {
+        server.copy_to(&uids, &to).await
+    } else {
+        server.move_to(&uids, &to).await
+    };
+
+    let moved = match moved {
+        Err(error) if error.refusal().is_some() => {
+            tracing::warn!("moving out of {} was refused: {error}", first.from);
+            refused(cache, group, send)?;
+            return Ok(None);
+        }
+        result => result?,
+    };
+
+    if !record(cache, group, &to, &moved)? {
+        send(Update::Unrestored);
+    }
+
+    Ok(Some(to))
 }
 
 /// Brings a cached Folder moved into up to the server, so the Messages
@@ -128,28 +144,37 @@ impl Copies {
     }
 }
 
-/// The Folder `to` names, each role's looked up once into `found`.
-async fn destination(
-    server: &mut ImapSession,
-    cache: &Cache,
-    to: &Destination,
-    found: &mut Vec<(Role, Option<FolderName>)>,
-    send: &impl Fn(Update),
-) -> Result<Option<FolderName>, Error> {
-    let role = match to {
-        Destination::Back(folder) | Destination::Goal(Goal::Folder(folder)) => {
-            return Ok(Some(folder.clone()));
+/// What one pass knows of where its moves go.
+struct Destinations {
+    copies: Copies,
+    /// Each role's Folder, looked up once.
+    found: Vec<(Role, Option<FolderName>)>,
+}
+
+impl Destinations {
+    /// The Folder `to` names.
+    async fn folder(
+        &mut self,
+        server: &mut ImapSession,
+        cache: &Cache,
+        to: &Destination,
+        send: &impl Fn(Update),
+    ) -> Result<Option<FolderName>, Error> {
+        let role = match to {
+            Destination::Back(folder) | Destination::Goal(Goal::Folder(folder)) => {
+                return Ok(Some(folder.clone()));
+            }
+            Destination::Goal(Goal::Role(role)) => *role,
+        };
+
+        if let Some((_, folder)) = self.found.iter().find(|(r, _)| *r == role) {
+            return Ok(folder.clone());
         }
-        Destination::Goal(Goal::Role(role)) => *role,
-    };
 
-    if let Some((_, folder)) = found.iter().find(|(r, _)| *r == role) {
-        return Ok(folder.clone());
+        let folder = with_role(server, cache, role, send).await?;
+        self.found.push((role, folder.clone()));
+        Ok(folder)
     }
-
-    let folder = with_role(server, cache, role, send).await?;
-    found.push((role, folder.clone()));
-    Ok(folder)
 }
 
 /// The Folder with `role`; for Archive on Gmail, All Mail, as archiving
