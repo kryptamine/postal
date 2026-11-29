@@ -19,7 +19,7 @@ size: 80x24  cursor: hidden
 │ Subjec│ B                         open the Message in the browser   │        │
 ├───────│ J / K                     pick Threads down / up            │────────┤
 │ Newer │ U                         mark Unread, or toggle the Picks  │        │
-│       │ Backspace                 delete: move to Trash             │        │
+│       │ Backspace                 delete; in Trash, forever         │        │
 │       │ e                         archive                           │        │
 │       │ m                         move to a Folder                  │        │
 │       │                                                             │        │

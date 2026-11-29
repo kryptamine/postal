@@ -273,21 +273,97 @@ fn a_delete_reaches_a_cached_trash_before_it_is_opened() {
     quit(t);
 }
 
-#[test]
-fn delete_in_trash_does_nothing() {
+/// Trash holding Eve's Message, shown, with the Inbox untouched.
+fn in_trash(server: &FakeImap, home: &Home) -> Terminal {
+    let mut t = ready(server, home, "Newest");
+    show(&mut t, "trash", " Trash · ", "Body of Junked");
+    t
+}
+
+fn trashed() -> (FakeImap, Home) {
     let server = server();
     server.deliver_to(TRASH, message("Eve", "Junked", "2024-01-01T09:00:00Z"));
     let home = Home::for_server(&server);
-    let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "trash", " Trash · ", "Body of Junked");
+    (server, home)
+}
+
+/// The commands that erase: a `\Deleted` flag and an expunge.
+fn erases(server: &FakeImap) -> Vec<String> {
+    server
+        .commands()
+        .into_iter()
+        .filter(|c| c.contains("\\Deleted") || c.starts_with("UID EXPUNGE"))
+        .collect()
+}
+
+// A Delete Forever has no Undo, so one keypress alone must never erase.
+#[test]
+fn one_backspace_in_trash_only_asks() {
+    let (server, home) = trashed();
+    let mut t = in_trash(&server, &home);
 
     t.send(Key::Backspace).unwrap();
     let screen = t
-        .snapshot_after(|s| hint_line(s).contains("already in Trash"))
+        .snapshot_after(|s| hint_line(s).contains("Backspace again to delete forever"))
         .unwrap();
     assert!(list(&screen).contains("Junked"), "{screen}");
     quit(t);
+    assert_eq!(erases(&server), Vec::<String>::new());
+    assert_eq!(server.subjects(TRASH), ["Junked"]);
+}
+
+#[test]
+fn a_second_backspace_in_trash_deletes_forever() {
+    let (server, home) = trashed();
+    let mut t = in_trash(&server, &home);
+
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| hint_line(s).contains("Backspace again"))
+        .unwrap();
+    t.send(Key::Backspace).unwrap();
+    let screen = t.snapshot_after(|s| !list(s).contains("Junked")).unwrap();
+    let hint = hint_line(&screen);
+    assert!(hint.contains("deleted forever"), "{screen}");
+    assert!(!hint.contains("u to undo"), "{screen}");
+    wait_for(|| server.subjects(TRASH).is_empty());
+
+    // The Undo stack holds nothing of it to bring back.
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("nothing to undo"))
+        .unwrap();
+    quit(t);
+    assert_eq!(
+        erases(&server),
+        [
+            format!("UID STORE {FIRST_UID} +FLAGS.SILENT (\\Deleted)"),
+            format!("UID EXPUNGE {FIRST_UID}"),
+        ]
+    );
     assert_eq!(moves(&server), Vec::<String>::new());
+}
+
+// The second press must name what the first asked about, or a move
+// between them would erase a Message nobody was asked about.
+#[test]
+fn a_backspace_after_the_selection_moved_asks_again() {
+    let (server, home) = trashed();
+    server.deliver_to(TRASH, message("Frank", "Spam", "2024-01-02T09:00:00Z"));
+    let mut t = ready(&server, &home, "Newest");
+    show(&mut t, "trash", " Trash · ", "Body of Spam");
+
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| hint_line(s).contains("Backspace again"))
+        .unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| s.contains("Body of Junked")).unwrap();
+    t.send(Key::Backspace).unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("Backspace again"))
+        .unwrap();
+    assert!(list(&screen).contains("Junked"), "{screen}");
+    assert!(list(&screen).contains("Spam"), "{screen}");
+    quit(t);
+    assert_eq!(erases(&server), Vec::<String>::new());
 }
 
 #[test]

@@ -57,12 +57,16 @@ A Thread of the Message List or a Search held for the next Delete, Archive, Move
 _Avoid_: selection (the selection is the cursor), mark, tag
 
 **Trash**:
-The Folder the server names for deleted Messages; Postal never erases a Message for good.
+The Folder the server names for deleted Messages; only a Delete Forever erases a Message for good, and only from here.
 _Avoid_: bin, deleted items
 
 **Delete**:
-Moving Messages to Trash with `Backspace`: in the Message List or a Search, those of the selected Thread in its Folder; in Reading, the one under the cursor. It shows at once, reaches the server once connected, and does nothing in Trash.
+Moving Messages to Trash with `Backspace`: in the Message List or a Search, those of the selected Thread in its Folder; in Reading, the one under the cursor. It shows at once, reaches the server once connected. In Trash it is a Delete Forever.
 _Avoid_: remove, erase, trash (as a verb)
+
+**Delete Forever**:
+Erasing Messages from the server, with `Backspace` pressed twice in Trash on the same Messages within three seconds: the first press only asks. It shows at once and reaches the server once connected, as a Delete does, but no Undo brings it back (ADR 0012).
+_Avoid_: purge, expunge, permanent delete
 
 **Archive**:
 Moving Messages, as a Delete takes them, with `e` to the Account's Folder with the archive role (RFC 6154), or by the name `Archive` without one; on Gmail to All Mail, which takes the Inbox label off. It does nothing in that Folder.

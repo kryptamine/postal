@@ -27,7 +27,12 @@ pub async fn send(
     };
     let mut landed: Vec<FolderName> = Vec::new();
     for group in pending.chunk_by(|a, b| (&a.from, &a.to) == (&b.from, &b.to)) {
-        let to = move_group(server, cache, group, &mut destinations, send).await?;
+        let to = if group[0].to == Destination::Goal(Goal::Erase) {
+            erase(server, cache, group, send).await?;
+            None
+        } else {
+            move_group(server, cache, group, &mut destinations, send).await?
+        };
 
         if let Some(to) = to.filter(|to| !landed.contains(to)) {
             landed.push(to);
@@ -98,6 +103,38 @@ async fn move_group(
     Ok(Some(to))
 }
 
+/// Erases `group` from the Folder it is in, or leaves it there when the
+/// server cannot.
+async fn erase(
+    server: &mut ImapSession,
+    cache: &Cache,
+    group: &[PendingMove],
+    send: &impl Fn(Update),
+) -> Result<(), Error> {
+    let from = &group[0].from;
+    if !sync::open_queued(server, cache, from, Mode::Select).await? {
+        tracing::warn!("{} erases in {from} taken back", group.len());
+        return refused(cache, group, send);
+    }
+
+    let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
+    let erased = match server.erase(&uids).await {
+        Err(error) if error.refusal().is_some() => {
+            tracing::warn!("erasing in {from} was refused: {error}");
+            false
+        }
+        result => result?,
+    };
+
+    if !erased {
+        send(Update::Unerased);
+        return refused(cache, group, send);
+    }
+
+    cache.erased(group)?;
+    Ok(())
+}
+
 /// Brings a cached Folder moved into up to the server, so the Messages
 /// show there before it is opened; one never synced waits for its opening.
 async fn resync(server: &mut ImapSession, cache: &Cache, folder: &FolderName) -> Result<(), Error> {
@@ -165,6 +202,8 @@ impl Destinations {
                 return Ok(Some(folder.clone()));
             }
             Destination::Goal(Goal::Role(role)) => *role,
+            // Never asked: an erase has no Folder to go to.
+            Destination::Goal(Goal::Erase) => return Ok(None),
         };
 
         if let Some((_, folder)) = self.found.iter().find(|(r, _)| *r == role) {

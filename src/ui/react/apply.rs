@@ -77,6 +77,9 @@ pub fn apply(
             ui.screen.toast = Some(Toast::error(format!("no {} Folder", role.label())));
         }
         Update::Unrestored => ui.screen.toast = Some(Toast::error("nothing to undo")),
+        Update::Unerased => {
+            ui.screen.toast = Some(Toast::error("the server cannot delete forever"));
+        }
         Update::Sent => {
             ui.screen.undo.forget_sent();
             relist_local(&mut ui.screen, outbox);

@@ -20,6 +20,9 @@ pub enum Goal {
     /// The Folder with this role, looked up when the move is sent.
     Role(Role),
     Folder(FolderName),
+    /// Off the server for good: a Delete Forever, from Trash alone.
+    /// `moved` stores it with neither `to_role` nor `to_folder`.
+    Erase,
 }
 
 #[derive(PartialEq, Eq)]
@@ -128,9 +131,11 @@ impl Cache {
                 let uid = row.get(4)?;
                 Ok(if want_away {
                     let role: Option<String> = row.get(5)?;
-                    let goal = match role.as_deref().and_then(Role::from_label) {
-                        Some(role) => Goal::Role(role),
-                        None => Goal::Folder(row.get::<_, String>(6)?.into()),
+                    let folder: Option<String> = row.get(6)?;
+                    let goal = match (role.as_deref().and_then(Role::from_label), folder) {
+                        (Some(role), _) => Goal::Role(role),
+                        (None, Some(folder)) => Goal::Folder(folder.into()),
+                        (None, None) => Goal::Erase,
                     };
 
                     PendingMove {
@@ -178,6 +183,20 @@ impl Cache {
 
             transaction.commit()?;
             Ok(reached)
+        })
+    }
+
+    /// The server erased `group`: nothing is left to take back.
+    pub fn erased(&self, group: &[PendingMove]) -> Result<(), Error> {
+        self.write(|connection| {
+            let transaction = connection.unchecked_transaction()?;
+            for pending in group {
+                transaction
+                    .prepare_cached("DELETE FROM moved WHERE id = ?1")?
+                    .execute([pending.id])?;
+            }
+
+            transaction.commit()
         })
     }
 
@@ -239,13 +258,23 @@ pub(super) fn forget_settled(connection: &Connection) -> rusqlite::Result<()> {
 struct Target<'a> {
     role: Option<Role>,
     folder: Option<&'a str>,
-    /// Gmail drops every label of a Message moved to Trash or Spam.
-    drops_labels: bool,
+    /// Every copy goes: Gmail drops each label of a Message moved to Trash
+    /// or Spam, and an erase leaves none.
+    drops_copies: bool,
+    erases: bool,
 }
 
 impl<'a> Target<'a> {
     fn of(connection: &Connection, account: &str, goal: &'a Goal) -> rusqlite::Result<Self> {
         let (role, folder) = match goal {
+            Goal::Erase => {
+                return Ok(Self {
+                    role: None,
+                    folder: None,
+                    drops_copies: true,
+                    erases: true,
+                });
+            }
             Goal::Role(role) => (Some(*role), None),
             Goal::Folder(folder) => {
                 let role: Option<String> = connection
@@ -263,14 +292,27 @@ impl<'a> Target<'a> {
         Ok(Self {
             role: folder.is_none().then_some(role).flatten(),
             folder,
-            drops_labels: matches!(role, Some(Role::Trash | Role::Spam)),
+            drops_copies: matches!(role, Some(Role::Trash | Role::Spam)),
+            erases: false,
         })
+    }
+
+    /// Whether a Message of `folder`, whose role is `here`, stays put: in
+    /// the goal already, in All Mail bound for a label, or erased outside Trash.
+    fn leaves_alone(&self, folder: &str, here: Option<Role>) -> bool {
+        if self.erases {
+            return here != Some(Role::Trash);
+        }
+
+        let arrived = self
+            .folder
+            .map_or_else(|| self.role == here, |f| f == folder);
+        arrived || (here == Some(Role::All) && !self.drops_copies)
     }
 }
 
-/// One Message of `Cache::move_to`; false when it is not cached, in the
-/// goal already, in All Mail bound for a label, or on its way back from
-/// another move.
+/// One Message of `Cache::move_to`; false when it is not cached, left
+/// alone by the goal, or on its way back from another move.
 fn take(
     connection: &Connection,
     batch: i64,
@@ -293,11 +335,7 @@ fn take(
         return Ok(false);
     };
 
-    let here = role.as_deref().and_then(Role::from_label);
-    let arrived = goal
-        .folder
-        .map_or_else(|| goal.role == here, |f| f == folder);
-    if arrived || (here == Some(Role::All) && !goal.drops_labels) {
+    if goal.leaves_alone(folder, role.as_deref().and_then(Role::from_label)) {
         return Ok(false);
     }
 
@@ -305,7 +343,7 @@ fn take(
         return Ok(false);
     }
 
-    if goal.drops_labels {
+    if goal.drops_copies {
         drop_copies(connection, FolderKey { account, folder }, uid, key, thread)?;
     } else {
         drop_row(connection, FolderKey { account, folder }, uid)?;
