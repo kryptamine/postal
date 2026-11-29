@@ -22,6 +22,7 @@ fn main() -> ExitCode {
         return code;
     }
 
+    tighten();
     let log = account::xdg::state_dir().map(|dir| ui::logging::path(&dir));
     let args = cli::args::parse(log.as_deref().ok());
     match args.command {
@@ -69,6 +70,16 @@ fn main() -> ExitCode {
             ui::logging::flush();
             code
         }
+    }
+}
+
+#[expect(clippy::print_stderr, reason = "the log is not open yet")]
+fn tighten() {
+    for (dir, error) in account::private_dirs::tighten() {
+        eprintln!(
+            "postal: {}: {error}; other users may read it",
+            dir.display()
+        );
     }
 }
 
