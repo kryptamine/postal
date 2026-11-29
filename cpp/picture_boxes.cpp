@@ -29,14 +29,6 @@ std::vector<element::ptr> rows_of(const element::ptr& table)
     return rows;
 }
 
-std::vector<element::ptr> cells_of(const element::ptr& row)
-{
-    std::vector<element::ptr> cells;
-    for(auto& child : row->children())
-        if(cell(child)) cells.push_back(child);
-    return cells;
-}
-
 bool spans(const element::ptr& c, const char* attr)
 {
     const char* span = c->get_attr(attr);

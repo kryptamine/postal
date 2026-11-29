@@ -3,9 +3,6 @@
 #include "dom.h"
 #include "geometry.h"
 #include "superscripts.h"
-#include "text.h"
-
-#include <string>
 
 using namespace litehtml;
 
@@ -14,13 +11,6 @@ namespace cg
 namespace
 {
 bool cell(const element::ptr& el) { return el->css().get_display() == display_table_cell; }
-
-bool worded(const element::ptr& el)
-{
-    std::string text;
-    shown_text(el, text);
-    return !squeezed(text).empty();
-}
 
 // A length in px; one in another unit, a share or an em, sets the cells
 // apart as far as a column does.
