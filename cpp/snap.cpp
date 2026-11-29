@@ -14,12 +14,6 @@ namespace cg
 {
 namespace
 {
-void hide(css_border& b)
-{
-    b.style = border_style_none;
-    b.width = css_length(0, css_units_px);
-}
-
 void snap(css_length& l, float (*to)(float))
 {
     if(!l.is_predefined() && l.units() == css_units_px) l.set_value(to(l.val()), css_units_px);

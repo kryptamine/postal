@@ -2,6 +2,7 @@
 
 #include "colour.h"
 #include "hidden.h"
+#include "text.h"
 
 #include <cstring>
 
@@ -50,6 +51,27 @@ element::ptr link_of(const element::ptr& el)
         if(tag_is(p, "a"))
             if(const char* href = p->get_attr("href"); href && *href) return p;
     return nullptr;
+}
+
+std::vector<element::ptr> cells_of(const element::ptr& row)
+{
+    std::vector<element::ptr> cells;
+    for(auto& child : row->children())
+        if(tag_is(child, "td") || tag_is(child, "th")) cells.push_back(child);
+    return cells;
+}
+
+bool worded(const element::ptr& el)
+{
+    std::string text;
+    shown_text(el, text);
+    return !squeezed(text).empty();
+}
+
+void hide(css_border& b)
+{
+    b.style = border_style_none;
+    b.width = css_length(0, css_units_px);
 }
 
 element::ptr table_of(const element::ptr& el)

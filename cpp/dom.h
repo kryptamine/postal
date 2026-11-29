@@ -25,6 +25,12 @@ bool shown(const litehtml::css_border& b);
 bool shown(const litehtml::border& b);
 // The nearest link around `el`, not `el` itself; null outside one.
 litehtml::element::ptr link_of(const litehtml::element::ptr& el);
+// The `td` and `th` of `row`, shown or not.
+std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
+// `el` shows some words.
+bool worded(const litehtml::element::ptr& el);
+// `b` no longer draws or takes room.
+void hide(litehtml::css_border& b);
 // The nearest table around `el`; null outside one.
 litehtml::element::ptr table_of(const litehtml::element::ptr& el);
 // Where the layout put what `el` shows: each word, or image, under it.
