@@ -60,7 +60,11 @@ element helpers.
   asks: litehtml read only the row's own height, and a spacer cell of
   `height="32"` took no room, so the lines of a receipt ran together. A
   bordered block of `width: 100%` takes its container's width: it spilt
-  by its borders, 2 px in a browser and two columns here.
+  by its borders, 2 px in a browser and two columns here. A box or a table
+  row whose top border meets the bottom border of the one before, with no
+  margin or spacing between, loses its top (`shared_rules.cpp`): a browser
+  draws the two as one thicker line, and here they were two rows of rules
+  between the cards of a digest. This changed 40 of 861 cached mails.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text

@@ -287,3 +287,26 @@ fn a_band_of_fill_with_nothing_on_it_is_one_row() {
         .count();
     assert_eq!(filled, 1, "{}", screen.text());
 }
+
+// A card's bottom rule and the next card's top rule are one thicker line
+// in a browser; a job digest drew two rows of rules between its cards.
+#[test]
+fn two_rules_that_touch_are_one() {
+    let card = |name: &str| {
+        format!(
+            "<tr><td style=\"border-top:1px solid #ededed;border-bottom:1px solid #ededed\">\
+             {name}</td></tr>"
+        )
+    };
+    let body = html(&format!(
+        "<table width=\"100%\">{}{}</table><div style=\"border-bottom:1px solid #ccc\">Third\
+         </div><div style=\"border-top:1px solid #ccc\">Fourth</div><p>End</p>",
+        card("First"),
+        card("Second")
+    ));
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen);
+    let row = |text: &str| rows.iter().position(|r| r.contains(text)).unwrap();
+    assert_eq!(row("Second") - row("First"), 2, "{}", rows.join("\n"));
+    assert_eq!(row("Fourth") - row("Third"), 2, "{}", rows.join("\n"));
+}
