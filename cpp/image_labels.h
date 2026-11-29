@@ -43,8 +43,8 @@ class ImageLabels
     std::map<const litehtml::element*, std::string> prefixes;
     // Images before the mail's first words or after its last.
     std::set<const litehtml::element*> logos;
-    // Links that already show their name once.
-    std::set<const litehtml::element*> labelled_links;
+    // The pages a picture link names already.
+    std::set<std::string> labelled_hrefs;
 };
 } // namespace cg
 

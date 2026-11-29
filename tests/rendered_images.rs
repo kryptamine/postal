@@ -410,3 +410,24 @@ fn a_camel_case_alt_drops_its_picture_noun() {
         ["RuStore", "googlePlay", "vk"]
     );
 }
+
+// Two store badges with no alt opened one redirect, and a job digest
+// read `[yandex.com[yandex.com]` where one name said all there was.
+#[test]
+fn pictures_linking_one_page_name_it_once() {
+    let badge = |href: &str| {
+        format!("<a href=\"{href}\"><img src=\"https://cdn.example/b.png\" width=\"82\"></a>")
+    };
+    let body = html(&format!(
+        "<p>Get the app</p><p>{} {} {}</p><p>End</p>",
+        badge("https://apps.example/serve/1"),
+        badge("https://apps.example/serve/1"),
+        badge("https://apps.example/serve/2")
+    ));
+    let screen = preview(body, &DEFAULT, "End");
+    let labels: usize = pane(&screen)
+        .iter()
+        .map(|r| r.matches("[apps.example]").count())
+        .sum();
+    assert_eq!(labels, 2, "{}", screen.text());
+}
