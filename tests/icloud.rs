@@ -182,7 +182,9 @@ fn a_refused_password_writes_nothing_and_keeps_the_address_for_the_next_try() {
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), seed);
 
     t.send(Key::Enter).unwrap();
-    choose_icloud(&mut t);
+    t.wait_until(|s| s.contains("App-specific password:") && s.contains(&"•".repeat(14)))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
     t.wait_until(|s| s.contains("Your iCloud address:") && s.contains(EMAIL))
         .unwrap();
     t.send(Key::Enter).unwrap();

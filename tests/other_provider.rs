@@ -223,7 +223,8 @@ fn smtp_signs_in_with_its_own_username_and_password() {
     assert_eq!(smtp.logins(), [("PLAIN".to_owned(), plain)]);
 }
 
-// A wrong password must not cost the user the servers typed before it.
+// A refused sign-in opens again at the servers typed, every field kept,
+// with Esc back to the address: nothing is typed twice.
 #[test]
 fn a_refused_password_keeps_the_servers_for_the_next_try() {
     let (server, smtp) = (minimal(), FakeSmtp::start());
@@ -239,12 +240,21 @@ fn a_refused_password_keeps_the_servers_for_the_next_try() {
     assert!(!home.secret_path().exists());
 
     t.send(Key::Enter).unwrap();
-    pick_other(&mut t);
-    t.wait_until(|s| s.contains(EMAIL)).unwrap();
-    t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.contains(&server.port.to_string()) && s.contains("none"))
+    let servers = |s: &termlens::Screen| {
+        s.contains(&format!("Servers for {EMAIL}"))
+            && s.contains(&server.port.to_string())
+            && s.contains("none")
+    };
+    t.wait_until(servers).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains("Your address:") && s.contains(EMAIL))
         .unwrap();
     t.send(Key::Enter).unwrap();
+    t.wait_until(servers).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Password:") && s.contains(&"•".repeat(14)))
+        .unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
     type_password(&mut t, APP_PASSWORD);
     t.wait_until(|s| s.contains("Signed in")).unwrap();
     assert!(t.wait_exit().unwrap().success());
