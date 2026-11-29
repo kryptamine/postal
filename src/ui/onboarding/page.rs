@@ -183,41 +183,25 @@ fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) -> u16 {
 
 /// The steps of a sign-in by password; empty for the rest.
 fn password_rows<'a>(theme: &Theme, step: &'a Step<'a>) -> Vec<Row<'a>> {
-    let icloud = |provider| provider == Provider::ICloud;
     match *step {
-        Step::Address { value, provider } => vec![
-            Row::Text(
-                if icloud(provider) {
-                    "Sign in to iCloud"
-                } else {
-                    "Sign in to your mail server"
-                },
-                theme.title,
-            ),
-            Row::Blank,
-            Row::Text(
-                if icloud(provider) {
-                    "Your iCloud address:"
-                } else {
-                    "Your address:"
-                },
-                theme.muted,
-            ),
-            Row::Field(value),
-            Row::Blank,
-            Row::Hints(&[("Enter", "next"), ("Esc", "back"), ("Ctrl-C", "cancel")]),
-        ],
+        Step::Address {
+            value,
+            provider,
+            problem,
+        } => address_rows(theme, value, provider, problem),
         Step::Password {
             heading,
             length,
             provider,
+            problem,
         } => {
+            let icloud = provider == Provider::ICloud;
             let mut rows = vec![Row::Text(heading, theme.title), Row::Blank];
-            if icloud(provider) {
+            if icloud {
                 rows.extend([Row::Text(PASSWORD_HELP, theme.muted), Row::Blank]);
             }
 
-            let label = if icloud(provider) {
+            let label = if icloud {
                 "App-specific password:"
             } else {
                 "Password:"
@@ -227,8 +211,13 @@ fn password_rows<'a>(theme: &Theme, step: &'a Step<'a>) -> Vec<Row<'a>> {
                 Row::Text(label, theme.muted),
                 Row::Masked(length),
                 Row::Blank,
-                Row::Hints(&[("Enter", "sign in"), ("Esc", "back"), ("Ctrl-C", "cancel")]),
             ]);
+            push_problem(&mut rows, theme, problem);
+            rows.push(Row::Hints(&[
+                ("Enter", "sign in"),
+                ("Esc", "back"),
+                ("Ctrl-C", "cancel"),
+            ]));
             rows
         }
         Step::Servers { heading, form } => server_rows(theme, heading, form),
@@ -238,6 +227,40 @@ fn password_rows<'a>(theme: &Theme, step: &'a Step<'a>) -> Vec<Row<'a>> {
             Row::Hints(&[("Esc", "skip"), ("Ctrl-C", "cancel")]),
         ],
         _ => Vec::new(),
+    }
+}
+
+fn address_rows<'a>(
+    theme: &Theme,
+    value: &'a str,
+    provider: Provider,
+    problem: Option<&'a str>,
+) -> Vec<Row<'a>> {
+    let (title, label) = if provider == Provider::ICloud {
+        ("Sign in to iCloud", "Your iCloud address:")
+    } else {
+        ("Sign in to your mail server", "Your address:")
+    };
+
+    let mut rows = vec![
+        Row::Text(title, theme.title),
+        Row::Blank,
+        Row::Text(label, theme.muted),
+        Row::Field(value),
+        Row::Blank,
+    ];
+    push_problem(&mut rows, theme, problem);
+    rows.push(Row::Hints(&[
+        ("Enter", "next"),
+        ("Esc", "back"),
+        ("Ctrl-C", "cancel"),
+    ]));
+    rows
+}
+
+fn push_problem<'a>(rows: &mut Vec<Row<'a>>, theme: &Theme, problem: Option<&'a str>) {
+    if let Some(problem) = problem {
+        rows.extend([Row::Text(problem, theme.error), Row::Blank]);
     }
 }
 
@@ -257,10 +280,7 @@ fn server_rows<'a>(theme: &Theme, heading: &'a str, form: &'a ServerForm) -> Vec
     }));
 
     rows.push(Row::Blank);
-    if let Some(problem) = form.problem {
-        rows.extend([Row::Text(problem, theme.error), Row::Blank]);
-    }
-
+    push_problem(&mut rows, theme, form.problem);
     rows.push(Row::Hints(&[
         ("Tab", "field"),
         ("←→", "change"),

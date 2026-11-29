@@ -534,3 +534,19 @@ fn a_lookup_that_times_out_falls_back_to_the_guess() {
     .unwrap();
     leave(t);
 }
+
+// A refused address says why, or the screen looks stuck.
+#[test]
+fn an_address_without_an_at_says_why_enter_stays() {
+    let home = seeded();
+    let mut t = spawn(&home, &["login"]);
+    pick_other(&mut t);
+    t.send_str("imap.example.com").unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("an address has an @") && s.contains("Your address:"))
+        .unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.wait_until(|s| !s.contains("an address has an @"))
+        .unwrap();
+    leave(t);
+}
