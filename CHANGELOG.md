@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.14.0](https://github.com/kryptamine/postal/compare/v0.13.0...v0.14.0) (2026-11-29)
+
+
+### Features
+
+* **landing:** mark the site as early alpha ([5d1fca6](https://github.com/kryptamine/postal/commit/5d1fca6b3dbb47fa6e6bff498b0fd2dc04a53817))
+* **list:** delete forever from trash ([00571ed](https://github.com/kryptamine/postal/commit/00571ed36a2434438f266be92e3cf4428b70d761)), closes [#106](https://github.com/kryptamine/postal/issues/106)
+
+
+### Bug Fixes
+
+* **account:** keep postal's directories readable by the owner alone ([a7343ac](https://github.com/kryptamine/postal/commit/a7343acb71a0e27849d4407336cdb19924606c46))
+* **onboarding:** say why enter refuses an address or password ([c11402d](https://github.com/kryptamine/postal/commit/c11402d3240363cdc3262bd4252a2f54cea096e4))
+* **onboarding:** try a refused sign-in again from its last form ([334b5e4](https://github.com/kryptamine/postal/commit/334b5e43fc3107aa1a3a3db814926e7df8ca93ce))
+* **rendered:** draw two touching rules as one ([a415c2d](https://github.com/kryptamine/postal/commit/a415c2d43fb8d81219ad1f3e88f912bf83cadd50))
+* **rendered:** keep a box's words off the box beside it ([b7804a2](https://github.com/kryptamine/postal/commit/b7804a2ecba99369fb5833e82f973a39021fe6a4))
+* **rendered:** keep a nowrap span whole in a squeezed cell ([5ad9814](https://github.com/kryptamine/postal/commit/5ad98144999feb41729a8ada43be71b10d362e2e))
+* **rendered:** name a camel-case icon alt without its picture noun ([23968cf](https://github.com/kryptamine/postal/commit/23968cf23af265d0c886c2f20b51e8bb26768597))
+* **rendered:** name a page once for the pictures that link it ([cf41bfd](https://github.com/kryptamine/postal/commit/cf41bfd13d2b649b38acfcc4c6e60cf5326fc23c))
+
 ## [0.13.0](https://github.com/kryptamine/postal/compare/v0.12.1...v0.13.0) (2026-11-28)
 
 
