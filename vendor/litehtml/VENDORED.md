@@ -5,7 +5,7 @@ Vendored from https://github.com/litehtml/litehtml at commit
 (with the bundled gumbo in `src/gumbo/`) and `LICENSE`. Built by `build.rs`.
 See `docs/adr/0006-rendered-view-engine.md`.
 
-Eight changes, marked `Postal:` in the source:
+Nine changes, marked `Postal:` in the source:
 
 - `document::rebuild_render_tree` is public in
   `include/litehtml/document.h`, so `cpp/cell_grid.cpp` can rebuild the boxes
@@ -41,6 +41,13 @@ Eight changes, marked `Postal:` in the source:
   tags through it too. Each element holds its own styles, a few KB: a mail
   indented for its tables had 45,000 of them, 235 MB to parse.
   Line feeds and tabs stay one element each.
+- `render_item_inline_context::calc_intrinsic_size` in
+  `src/render_inline_context.cpp` counts a run of `white-space: nowrap`
+  words inside wrapping text as one in the box's least width. Only the
+  box's own `nowrap` counted, and a `<span>` of it in a cell squeezed by a
+  `width=100%` spacer broke as if it had none. `line_box::can_hold` still
+  breaks such a run where its box is narrower: in a terminal, text past
+  the edge is lost.
 
 To update, replace these directories from a newer commit, apply the changes
 again and update the hash.

@@ -419,3 +419,19 @@ fn wide_bmp_emoji_and_skin_tones_keep_alignment() {
     assert_eq!(done, col_of("Warn"), "{}", screen.text());
     assert_eq!(done, col_of("Wave"), "{}", screen.text());
 }
+
+// A count's nowrap span beside a spacer cell of `width=100%` broke anyway:
+// a forum digest read `102` over a lone `comments` on every card.
+#[test]
+fn a_nowrap_span_in_a_squeezed_cell_stays_on_one_line() {
+    let body = html(
+        "<table width=\"100%\"><tr><td>15</td><td width=\"100%\"> </td><td align=\"right\">\
+         <span style=\"white-space:nowrap\">102 comments</span></td></tr></table><p>End</p>",
+    );
+    let screen = preview(body, &DEFAULT, "End");
+    assert!(
+        pane(&screen).iter().any(|r| r.contains("102 comments")),
+        "{}",
+        screen.text()
+    );
+}

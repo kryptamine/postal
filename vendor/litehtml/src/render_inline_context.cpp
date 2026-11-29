@@ -447,6 +447,9 @@ void litehtml::render_item_inline_context::calc_intrinsic_size()
     white_space ws = src_el()->css().get_white_space();
 
     bool skip_spaces = ws == white_space_normal || ws == white_space_nowrap || ws == white_space_pre_line;
+    // Postal: the words of a nowrap span inside wrapping text break nowhere,
+    // so the run of them is as narrow as the box may get.
+    pixel_t nowrap_run = 0_px;
 
     for_each_inline(
         [&](const std::shared_ptr<render_item>& el, iterator_item_type item_type) {
@@ -454,6 +457,14 @@ void litehtml::render_item_inline_context::calc_intrinsic_size()
             {
             case iterator_item_type_child:
                 {
+                    if(el->src_el()->is_text() && el->src_el()->css().get_white_space() == white_space_nowrap)
+                    {
+                        nowrap_run                += el->get_intrinsic_max_size().width;
+                        m_intrinsic_min_size.width = std::max(m_intrinsic_min_size.width, nowrap_run);
+                    } else
+                    {
+                        nowrap_run = 0_px;
+                    }
                     if(skip_spaces)
                     {
                         if(el->src_el()->is_white_space())
