@@ -57,11 +57,27 @@ bool file_word(const std::string& alt)
 {
     return !alt.empty() && std::all_of(alt.begin(), alt.end(), [](unsigned char c) { return std::islower(c) != 0; });
 }
+// Where the picture noun ending a camel-case word starts, or npos: a mail's
+// template names its icons so, and `RuStoreIcon` names `RuStore`.
+size_t camel_noun(const std::string& word)
+{
+    if(word.find(' ') != std::string::npos) return std::string::npos;
+    for(size_t cut = word.size(); cut-- > 1;)
+        if(std::isupper(static_cast<unsigned char>(word[cut])))
+        {
+            auto before = static_cast<unsigned char>(word[cut - 1]);
+            bool hump = std::islower(before) || std::isdigit(before);
+            return hump && among(word.substr(cut), PICTURE_NOUNS) ? cut : std::string::npos;
+        }
+
+    return std::string::npos;
+}
 } // namespace
 
 std::string alt_name(const std::string& alt)
 {
     std::string out = alt;
+    for(size_t cut; (cut = camel_noun(out)) != std::string::npos;) out.resize(cut);
     if(size_t cut = out.find(' '); cut != std::string::npos && among(out.substr(0, cut), PICTURE_NOUNS))
         out = out.substr(cut + 1);
     size_t cut = out.find_last_of(' ');

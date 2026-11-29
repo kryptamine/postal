@@ -385,3 +385,28 @@ fn an_alt_the_next_words_say_is_dropped() {
     let rows = pane(&screen).join("\n");
     assert_eq!(rows.to_lowercase().matches("lea").count(), 1, "{rows}");
 }
+
+// A template names its icons in camel case, `TelegramIcon`, and the noun
+// that only calls each a picture cut the store names short in a row.
+#[test]
+fn a_camel_case_alt_drops_its_picture_noun() {
+    let icon = |alt: &str| {
+        format!(
+            "<a href=\"https://{alt}.example/\"><img src=\"https://cdn.example/i.png\" width=\"48\" \
+             height=\"48\" alt=\"{alt}\"></a>"
+        )
+    };
+    let body = html(&format!(
+        "<p>Install the app</p><p>{} {} {}</p><p>End</p>",
+        icon("RuStoreIcon"),
+        icon("googlePlayLogo"),
+        icon("vkIcon")
+    ));
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen);
+    let row = rows.iter().find(|r| r.contains("RuStore")).unwrap();
+    assert_eq!(
+        row.split_whitespace().collect::<Vec<_>>(),
+        ["RuStore", "googlePlay", "vk"]
+    );
+}
