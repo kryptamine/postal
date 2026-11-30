@@ -51,7 +51,7 @@ pub fn apply(
         Update::Attachment(_) | Update::Inline(_) | Update::Arrived(_) => {}
         Update::FetchLink(link) => {
             previews.link(account, link);
-            if link == FetchLink::Down {
+            if link != FetchLink::Live {
                 ui.screen.backfill = None;
             }
         }

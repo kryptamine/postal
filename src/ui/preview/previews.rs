@@ -28,7 +28,9 @@ use crate::{
 /// Rows on each side of the selection whose Preview is made ready too.
 const NEIGHBOURS: usize = 2;
 
-const OFFLINE: &str = "Not downloaded yet · offline";
+const CONNECTING: &str = "Connecting…";
+const RECONNECTING: &str = "Not downloaded yet · reconnecting…";
+const SIGNED_OUT: &str = "Not downloaded yet · signed out";
 
 /// Where a Preview's body comes from: the Cache, else the fetch connection.
 #[derive(Clone, Copy)]
@@ -50,8 +52,10 @@ pub struct Previews {
     fetching: HashSet<Uid>,
     /// The selection of the latest request.
     asked: Option<Uid>,
-    /// UIDs found without a body while the link is down.
-    offline: HashSet<Uid>,
+    /// The fetch link of `account`, as last wanted.
+    link: Option<FetchLink>,
+    /// UIDs found without a body while the link is not live.
+    waiting: HashSet<Uid>,
     /// The placeholder of each body the server refused, until a reconnect.
     refused: HashMap<Uid, String>,
     /// Each Account's address, for the invitations its Previews show.
@@ -74,7 +78,8 @@ impl Previews {
             rendering: HashSet::new(),
             fetching: HashSet::new(),
             asked: None,
-            offline: HashSet::new(),
+            link: None,
+            waiting: HashSet::new(),
             refused: HashMap::new(),
             emails: accounts.map(|config| config.email.clone()),
             look,
@@ -105,10 +110,19 @@ impl Previews {
             return Body::Loading;
         }
 
-        match self.refused.get(&message.uid) {
-            Some(why) => Body::Unavailable(why),
-            None if self.offline.contains(&message.uid) => Body::Unavailable(OFFLINE),
-            None => Body::Loading,
+        if let Some(why) = self.refused.get(&message.uid) {
+            return Body::Unavailable(why);
+        }
+
+        if !self.waiting.contains(&message.uid) {
+            return Body::Loading;
+        }
+
+        match self.link {
+            Some(FetchLink::Starting) => Body::Unavailable(CONNECTING),
+            Some(FetchLink::Reconnecting) => Body::Unavailable(RECONNECTING),
+            Some(FetchLink::Down) => Body::Unavailable(SIGNED_OUT),
+            Some(FetchLink::Live) | None => Body::Loading,
         }
     }
 
@@ -188,7 +202,7 @@ impl Previews {
             self.switch(account, folder);
         }
 
-        let live = self.account.map(|account| sources.fetch.link(account));
+        self.link = self.account.map(|account| sources.fetch.link(account));
 
         let mut request = BodyRequest {
             folder: self.folder.clone(),
@@ -224,15 +238,15 @@ impl Previews {
                 Some(body) => self.render(key, body),
                 // It came with the Thread, or comes once its Folder is asked.
                 None if !here => {}
-                None if live == Some(FetchLink::Live) => {
+                None if self.link == Some(FetchLink::Live) => {
                     if selected {
                         request.selected = Some(message.uid);
                     } else {
                         request.neighbours.push(message.uid);
                     }
                 }
-                None if live == Some(FetchLink::Down) => {
-                    self.offline.insert(message.uid);
+                None if self.link.is_some() => {
+                    self.waiting.insert(message.uid);
                 }
                 None => {}
             }
@@ -249,7 +263,7 @@ impl Previews {
         self.folder = folder.clone();
         self.fetching.clear();
         self.asked = None;
-        self.offline.clear();
+        self.waiting.clear();
         self.refused.clear();
     }
 
@@ -260,7 +274,7 @@ impl Previews {
 
     /// Whether the body of `uid` cannot come for now.
     fn unavailable(&self, uid: Uid) -> bool {
-        self.offline.contains(&uid) || self.refused.contains_key(&uid)
+        self.waiting.contains(&uid) || self.refused.contains_key(&uid)
     }
 
     /// Sends `request` unless the latest one covers it, selection included.
@@ -313,7 +327,7 @@ impl Previews {
             Fetched::Stored(uids) => {
                 for uid in uids {
                     self.fetching.remove(&uid);
-                    self.offline.remove(&uid);
+                    self.waiting.remove(&uid);
                 }
             }
             Fetched::Refused { uids, reason } => {
@@ -329,7 +343,7 @@ impl Previews {
     /// wanted.
     pub fn link(&mut self, account: AccountId, link: FetchLink) {
         if Some(account) == self.account && link == FetchLink::Live {
-            self.offline.clear();
+            self.waiting.clear();
             self.refused.clear();
         }
     }

@@ -321,8 +321,29 @@ fn logins(server: &FakeImap) -> usize {
         .count()
 }
 
-// With the server gone, a body not in the Cache says so under the row's
-// header, and comes by itself, with its neighbours, once the server is back.
+// Before the server answers at all, a body not in the Cache says the
+// Account is connecting rather than loading forever.
+#[test]
+fn a_body_missing_before_the_first_connection_says_it_is_connecting() {
+    let server = FakeImap::start(six());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 6)).unwrap();
+    wait_for(|| home.cached_bodies() == 3);
+    quit(t);
+
+    server.stall(Stall::Greeting);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 6)).unwrap();
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| s.contains("Connecting…")).unwrap();
+    server.release();
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    quit(t);
+}
+
+// With the server gone, a body not in the Cache says it waits on the
+// reconnect, and comes by itself, with its neighbours, once the server is back.
 #[test]
 fn a_body_missing_while_offline_says_so_and_comes_after_the_reconnect() {
     let server = FakeImap::start(six());
@@ -337,7 +358,7 @@ fn a_body_missing_while_offline_says_so_and_comes_after_the_reconnect() {
         .unwrap();
     t.send(Key::Char('G')).unwrap();
     let screen = t
-        .snapshot_after(|s| s.contains("Not downloaded yet · offline"))
+        .snapshot_after(|s| s.contains("Not downloaded yet · reconnecting…"))
         .unwrap();
     assert!(
         screen.contains("From    Sender <someone@example.com>"),

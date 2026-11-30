@@ -41,8 +41,11 @@ pub enum Update {
 /// The state of an Account's fetch connection.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FetchLink {
-    /// Not yet up since Postal started: bodies wait on it before showing offline.
+    /// Not yet up since Postal started.
     Starting,
     Live,
+    /// Dropped: a new connection follows the backoff.
+    Reconnecting,
+    /// Signed out: nothing is retried.
     Down,
 }
