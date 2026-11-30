@@ -243,3 +243,47 @@ fn a_refresh_token_revoked_mid_session_signs_out_and_l_offers_the_account() {
     t.send(Key::Char('q')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }
+
+// Outlook takes the token but keeps IMAP closed: an `error` would name no fix.
+#[test]
+fn a_closed_mailbox_says_so_and_l_signs_in_again() {
+    let server = FakeImap::start(hello());
+    let home = Home::for_server(&server);
+    server.fail(Outage::Unconnected);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    t.wait_until(|s| s.contains("IMAP closed · L sign in"))
+        .unwrap();
+    assert!(!t.screen().contains("error"), "{}", t.screen());
+
+    t.send(Key::Char('L')).unwrap();
+    let consent = consent(&browser);
+    server.recover();
+    grant(&consent);
+    t.wait_until(|s| s.contains("Hello") && !s.contains("IMAP closed"))
+        .unwrap();
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}
+
+// Cancelling `L` on a closed mailbox keeps the credentials, which still
+// work: the Account comes back by itself once IMAP opens.
+#[test]
+fn a_cancelled_sign_in_leaves_a_closed_mailbox_retrying() {
+    let server = FakeImap::start(hello());
+    let home = Home::for_server(&server);
+    server.fail(Outage::Unconnected);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    t.wait_until(|s| s.contains("IMAP closed · L sign in"))
+        .unwrap();
+    t.send(Key::Char('L')).unwrap();
+    consent(&browser);
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_until(|s| s.contains("IMAP closed")).unwrap();
+    server.recover();
+    t.wait_until(|s| s.contains("Hello") && !s.contains("IMAP closed"))
+        .unwrap();
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}

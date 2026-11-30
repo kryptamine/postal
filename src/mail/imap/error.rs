@@ -77,7 +77,7 @@ impl Error {
             return None;
         };
 
-        if self.outage().is_some() {
+        if self.outage().is_some() || self.unconnected() {
             return None;
         }
 

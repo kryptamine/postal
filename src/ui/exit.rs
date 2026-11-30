@@ -5,8 +5,12 @@ use crate::domain::per_account::AccountId;
 pub enum Exit {
     Quit,
     /// `L` asked for the login flow of this Account, run with the terminal
-    /// handed back.
-    SignIn(AccountId),
+    /// handed back. Left unfinished, a `refused` Account stays signed out;
+    /// any other keeps its credentials.
+    SignIn {
+        account: AccountId,
+        refused: bool,
+    },
     /// Settings asked for the Onboarding from the Provider list.
     AddAccount,
     /// Settings asked to unlink the Account of this address.

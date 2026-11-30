@@ -46,12 +46,17 @@ pub async fn retry(
             return Err(error);
         }
 
-        let outage = error.outage();
-
         let wait = backoff.next();
         tracing::warn!("{error}: retrying in {} ms", wait.as_millis());
         let retry = Instant::now() + wait;
-        report(Status::Retrying { outage, retry });
+        report(if error.closed() {
+            Status::Closed
+        } else {
+            Status::Retrying {
+                outage: error.outage(),
+                retry,
+            }
+        });
         tokio::select! {
             () = tokio::time::sleep_until(retry) => {}
             () = wake::woke() => {

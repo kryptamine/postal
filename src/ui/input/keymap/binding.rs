@@ -4,7 +4,7 @@ use crate::{ui::input::keymap::Key, ui::state::mode::Mode};
 pub struct Binding {
     pub group: &'static str,
     pub modes: &'static [Mode],
-    /// Listed, and active, only while signed out.
+    /// Listed, and active, only while an Account needs a new sign-in.
     pub signed_out: bool,
     pub keys: &'static [Key],
     pub aliases: &'static [Key],

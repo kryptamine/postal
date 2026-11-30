@@ -147,7 +147,7 @@ fn popups(frame: &mut Frame, theme: &Theme, accounts: Accounts, body: Rect, scre
         layer.draw(frame, theme, accounts, body);
     }
 
-    let (mode, signed_out) = (screen.keys(), screen.signed_out().is_some());
+    let (mode, signed_out) = (screen.keys(), screen.to_sign_in().is_some());
     if let Some(help) = &mut screen.help {
         let popup = HelpPopup {
             theme,

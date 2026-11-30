@@ -40,8 +40,8 @@ pub fn act(
         Some(Action::Open(to)) => Step::Open(to),
         Some(Action::Original) => Step::Original,
         Some(Action::SignIn) => screen
-            .signed_out()
-            .map_or(Step::Stay, |account| Step::Exit(Exit::SignIn(account))),
+            .to_sign_in()
+            .map_or(Step::Stay, |account| Step::Exit(screen.sign_in(account))),
         Some(Action::Refresh) => Step::Steer(Steer::Refresh),
         Some(Action::Settings) => Step::Settings,
         Some(Action::Links) => Step::Links,

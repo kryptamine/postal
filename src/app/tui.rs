@@ -55,7 +55,11 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
             match exit {
                 Exit::Quit => return Ok(false),
                 Exit::Moved => return Ok(true),
-                Exit::SignIn(account) => {
+                Exit::SignIn { account, refused } => {
+                    if refused {
+                        sign_ins[account] = None;
+                    }
+
                     let (config, sign_in) = (&configs[account], &mut sign_ins[account]);
                     failure = onboard::sign_in_again(slot, &dir, config, sign_in).await?;
 

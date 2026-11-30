@@ -48,7 +48,8 @@ pub async fn add_account(
     Ok(matches!(outcome, Outcome::Quit(Some(_))).then_some("sign-in failed"))
 }
 
-/// The Onboarding for `config` alone; what failed, if it did.
+/// The Onboarding for `config` alone; what failed, if it did. Left
+/// unfinished, `sign_in` stays as it was.
 pub async fn sign_in_again(
     slot: &mut TerminalSlot,
     dir: &Path,
@@ -63,10 +64,7 @@ pub async fn sign_in_again(
                 *sign_in = SignIn::stored(config, dir)?;
                 sign_in.is_none()
             }
-            Outcome::Quit(error) => {
-                *sign_in = None;
-                error.is_some()
-            }
+            Outcome::Quit(error) => error.is_some(),
         };
 
     Ok(failed.then_some("sign-in failed"))

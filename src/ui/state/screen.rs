@@ -8,6 +8,7 @@ use crate::{
     domain::thread::Key,
     mail::status::Status,
     ui::drafts::awaiting::Awaited,
+    ui::exit::Exit,
     ui::list::inbox_view::InboxView,
     ui::list::moving::Armed,
     ui::outside::contacts_check::ContactsCheck,
@@ -131,9 +132,17 @@ impl Screen {
         }
     }
 
-    /// The first Account the server no longer accepts.
-    pub fn signed_out(&self) -> Option<AccountId> {
-        self.statuses.position(|&s| s == Status::SignedOut)
+    /// The first Account only a new sign-in can bring back.
+    pub fn to_sign_in(&self) -> Option<AccountId> {
+        self.statuses.position(|&s| s.needs_sign_in())
+    }
+
+    /// The login flow of `account`, which knows whether its server refused it.
+    pub fn sign_in(&self, account: AccountId) -> Exit {
+        Exit::SignIn {
+            account,
+            refused: self.statuses[account] == Status::SignedOut,
+        }
     }
 
     /// A failure is toasted once: the Cache stays in memory after it.

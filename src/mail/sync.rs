@@ -61,6 +61,11 @@ impl Error {
     pub fn signed_out(&self) -> bool {
         matches!(self, Self::Imap(source) if source.signed_out())
     }
+
+    /// The server took the sign-in but keeps the mailbox closed.
+    pub fn closed(&self) -> bool {
+        matches!(self, Self::Imap(source) if source.unconnected())
+    }
 }
 
 /// Opens `folder` as `mode` unless the open Folder covers it; `Gone` when refused.
