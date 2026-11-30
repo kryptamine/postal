@@ -61,7 +61,6 @@ const BOUNDARIES: &[(&str, Allowed)] = &[
     ("ureq", Allowed::Except(OFFLINE)),
 ];
 
-// Protects the layer direction and crate boundaries documented in ARCHITECTURE.md.
 #[test]
 fn layers_respect_architecture_boundaries() {
     let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
@@ -128,7 +127,6 @@ fn leaf_violation(leaf: &str, named: &str) -> Option<String> {
     (target != leaf).then(|| format!("`ui::{leaf}` must not import `ui::{target}`"))
 }
 
-/// The leaf of `UI_LEAVES` a file of `src/` is in, if any.
 fn ui_leaf_of(relative: &Path) -> Option<&'static str> {
     let mut components = relative.components();
     (components.next()?.as_os_str() == "ui").then_some(())?;

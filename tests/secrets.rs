@@ -10,7 +10,6 @@ use termlens::Key;
 
 const LOCKED: &str = "the test locked the keychain";
 
-/// Runs Postal with the keychain refusing access.
 fn postal_locked_keychain(home: &Home) -> Output {
     home.command(env!("CARGO_BIN_EXE_postal"))
         .env("POSTAL_KEYCHAIN_FAIL", LOCKED)

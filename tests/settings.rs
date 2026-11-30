@@ -37,7 +37,6 @@ fn postal(home: &Home, keychain_fails: bool) -> Terminal {
     builder.spawn(env!("CARGO_BIN_EXE_postal")).unwrap()
 }
 
-/// Opens Settings once the Inbox shows.
 fn settings(t: &mut Terminal) {
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     t.send(Key::Char(',')).unwrap();

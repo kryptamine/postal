@@ -87,7 +87,6 @@ fn parts<'a>(id: &str, rest: &str, accounts: &'a [Address]) -> Result<(&'a str, 
 /// 20 bits of the address, hashed as a `RootId` is.
 fn tag(account: &str) -> u32 {
     let hash = RootId::of(account.as_bytes()).get();
-    // Keeps the low 20 bits, which fit in a `u32`.
     u32::try_from(hash & 0xf_ffff).unwrap_or_default()
 }
 

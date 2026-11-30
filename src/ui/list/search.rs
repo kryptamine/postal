@@ -195,7 +195,6 @@ impl Search {
         self.threads.get(self.thread(row)?).map(|&(key, _)| key)
     }
 
-    /// The row that shows the Thread `key`.
     pub fn find(&self, key: Key) -> Option<usize> {
         let index = self.threads.iter().position(|&(k, _)| k == key)?;
         let ranked = |hits: &Vec<usize>| hits.iter().position(|&i| i == index);

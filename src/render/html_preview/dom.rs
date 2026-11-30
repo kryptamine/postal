@@ -33,7 +33,6 @@ pub fn children(node: &Handle) -> Vec<Handle> {
     node.children.borrow().clone()
 }
 
-/// Whether an element below `node` satisfies `test`.
 pub fn any_below(node: &Handle, test: &impl Fn(&Handle) -> bool) -> bool {
     node.children
         .borrow()

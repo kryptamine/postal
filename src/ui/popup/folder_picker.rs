@@ -22,9 +22,8 @@ pub enum Purpose {
 }
 
 /// The Folder Picker: every Folder, narrowed by a typed Query with the
-/// Search matcher, and the row selected. With several Accounts, All Inboxes
-/// comes first, each Account has a section headed by its address, and Local
-/// Drafts comes after them all.
+/// Search matcher, and the row selected; with several Accounts, a section
+/// for each, headed by its address.
 pub struct FolderPicker {
     purpose: Purpose,
     folders: Vec<Shown>,
@@ -44,7 +43,6 @@ pub struct FolderPicker {
     matcher: Matcher,
 }
 
-/// One row of the Folder Picker.
 pub enum Row<'a> {
     /// The address heading an Account's section.
     Heading(&'a str),

@@ -218,7 +218,6 @@ async fn poll_inbox(
     Ok(())
 }
 
-/// Tells the screen of the arrivals among `changes` to `folder`.
 fn arrived(tell: Tell<'_, impl Fn(Update)>, folder: &FolderName, changes: &Changes) {
     let arrived = tell.arrivals.of(folder, changes);
     if !arrived.is_empty() {

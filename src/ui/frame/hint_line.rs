@@ -28,9 +28,8 @@ use crate::{
 const GAP: u16 = 2;
 
 /// The bottom row: key hints on the left, a Toast or else the Status and
-/// Outbox count on the right. Hints that do not fit drop from the right.
-/// A Search's Query leads the hints, and is all the left shows while typed.
-/// Its state is where the terminal's cursor goes: after the Query, while typed.
+/// Outbox count on the right; hints that do not fit drop from the right.
+/// A typed Query leads the hints alone, the terminal's cursor after it.
 pub struct HintLine<'a> {
     pub theme: &'a Theme,
     pub toast: Option<&'a Toast>,
@@ -47,7 +46,6 @@ pub struct HintLine<'a> {
     pub capped: bool,
     /// How far the search index is from every Message.
     pub indexing: Indexing,
-    /// How many Threads are picked in the Message List.
     pub picks: usize,
     /// What the Status's countdown counts from.
     pub now: Instant,

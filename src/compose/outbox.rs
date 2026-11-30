@@ -30,7 +30,6 @@ pub struct Outbox {
 
 /// One Message in the Outbox.
 pub struct Queued {
-    /// Its file.
     pub path: PathBuf,
     /// Accepted by SMTP; only its copy in Sent is left.
     pub sent: bool,

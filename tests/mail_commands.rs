@@ -77,7 +77,6 @@ fn postal(home: &Home, args: &[&str]) -> Output {
         .unwrap()
 }
 
-/// The `--json` answer to `args`.
 fn json(home: &Home, args: &[&str]) -> Vec<Value> {
     let mut args = args.to_vec();
     args.push("--json");

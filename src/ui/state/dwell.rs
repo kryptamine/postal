@@ -47,7 +47,6 @@ impl Dwell {
         }
     }
 
-    /// When the Dwell under way ends.
     pub fn due(&self) -> Option<Instant> {
         self.on.map(|(_, _, since)| since + self.delay)
     }

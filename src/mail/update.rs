@@ -38,7 +38,6 @@ pub enum Update {
     Refused,
 }
 
-/// The state of an Account's fetch connection.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum FetchLink {
     /// Not yet up since Postal started.

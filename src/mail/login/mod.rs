@@ -34,7 +34,6 @@ pub enum Error {
     /// The consent page sent back this `error` code.
     #[error("{} refused the sign-in: {code}", .provider.service())]
     Denied { provider: Provider, code: String },
-    /// The browser did not come back in time.
     #[error("the browser did not come back within {}s", .0.as_secs())]
     NoRedirect(Duration),
     #[error("the sign-in listener on 127.0.0.1 failed: {0}")]
@@ -42,14 +41,12 @@ pub enum Error {
     /// The user unticked the mail permission on the consent screen.
     #[error("{} did not grant access to mail; leave the mail permission ticked", .0.service())]
     NoMailScope(Provider),
-    /// Outlook accepted the sign-in but keeps IMAP closed for the mailbox.
     #[error(
         "Microsoft accepted the sign-in but keeps IMAP closed for this mailbox: \
          turn on IMAP in Outlook (Settings, Mail, Forwarding and IMAP); \
          a new account may take a day or more before IMAP opens"
     )]
     ImapClosed,
-    /// The IMAP server refused the address or the password.
     #[error("{}", refused(*.0))]
     PasswordRefused(Provider),
 }

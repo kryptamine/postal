@@ -130,7 +130,6 @@ impl InboxView {
         };
     }
 
-    /// The first row the list shows.
     pub const fn list_top(&self) -> usize {
         self.offset
     }
@@ -513,7 +512,6 @@ impl InboxView {
         Some((list.listing().messages(), list.thread(row)?, None))
     }
 
-    /// The Thread shown at `row`.
     fn thread_at(&self, row: usize) -> Option<&Thread> {
         match &self.search {
             Some(search) => search.thread_at(row),
@@ -521,7 +519,6 @@ impl InboxView {
         }
     }
 
-    /// The row that shows the Thread `key`.
     fn position(&self, key: Key) -> Option<usize> {
         position(self.search.as_ref(), self.list.as_ref(), key)
     }
@@ -553,7 +550,6 @@ impl InboxView {
         rows.filter_map(|row| self.key(row))
     }
 
-    /// Whether the Thread at `row` is picked.
     pub fn picked(&self, row: usize) -> bool {
         let range = self.picks.range(self.selected);
         range.is_some_and(|range| range.contains(&row))
@@ -583,7 +579,6 @@ impl InboxView {
         Ok(Some(listing))
     }
 
-    /// The Accounts of the picked Threads.
     pub fn picked_accounts(&self) -> HashSet<AccountId> {
         self.picked_keys().map(|key| *key.account()).collect()
     }

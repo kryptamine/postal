@@ -60,7 +60,6 @@ fn plain() -> FakeBody {
     FakeBody::plain("Line one\r\n\r\n> quoted before\r\nLine two\r\n")
 }
 
-/// The Account's own answer, newer than Ada's in the same Thread.
 fn mine() -> FakeMessage {
     FakeMessage::new("Me", "Re: Weekly notes", "2024-11-19T09:00:00Z")
         .sent_by_me()

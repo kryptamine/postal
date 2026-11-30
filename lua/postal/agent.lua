@@ -88,7 +88,6 @@ function M.reviewing(mail)
 	return chat ~= nil and chat.review ~= nil
 end
 
---- Ends mail buffer `mail`'s chat and closes its pane.
 function M.close(mail)
 	local chat = chats[mail]
 	chats[mail] = nil

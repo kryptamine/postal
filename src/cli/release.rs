@@ -70,7 +70,6 @@ fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
 
 fn hex(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut text, byte| {
-        // Writing to a String cannot fail.
         write!(text, "{byte:02x}").ok();
         text
     })

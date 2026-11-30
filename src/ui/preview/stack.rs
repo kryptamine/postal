@@ -98,10 +98,9 @@ pub fn placed<'a>(
     })
 }
 
-/// Brings the scroll position in range of `height` rows, and the cursor's
-/// Message into view after a jump or a fold. After a scroll, the cursor
-/// moves to the nearest Message still shown. Messages joining the stack
-/// leave the top of the window on the Message it was on.
+/// Brings the scroll in range of `height` rows and the cursor's Message into
+/// view after a jump or a fold; a scroll moves the cursor to the nearest
+/// Message shown, and Messages joining keep the top of the window in place.
 pub fn settle(
     view: &InboxView,
     previews: &Previews,

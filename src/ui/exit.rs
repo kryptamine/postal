@@ -1,7 +1,6 @@
 use crate::domain::address::Address;
 use crate::domain::per_account::AccountId;
 
-/// How the TUI ended.
 pub enum Exit {
     Quit,
     /// `L` asked for the login flow of this Account, run with the terminal

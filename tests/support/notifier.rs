@@ -46,7 +46,6 @@ impl Notifier {
             .collect()
     }
 
-    /// Waits for `count` notifications, and returns them.
     pub fn wait_for(&self, count: usize) -> Vec<String> {
         let deadline = Instant::now() + Duration::from_secs(10);
         while self.notified().len() < count {

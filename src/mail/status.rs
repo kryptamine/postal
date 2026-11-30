@@ -15,7 +15,7 @@ pub enum Status {
         total: u32,
     },
     Connecting,
-    /// The body of the Message a Reply answers, before the editor opens.
+    /// What a Reply or Forward waits on, before the editor opens.
     Fetching,
     /// Down for `outage`, the next attempt at `retry`.
     Retrying {

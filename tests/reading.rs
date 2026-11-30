@@ -1,4 +1,4 @@
-//! `Enter` reads the seleted Thread full screen as a stack of Messages,
+//! `Enter` reads the selected Thread full screen as a stack of Messages,
 //! with keys of its own, until `q` or `Esc` goes back to the list.
 
 use crate::support;
@@ -135,8 +135,6 @@ fn reply(sender: &'static str, body: &str, day: u32) -> FakeMessage {
         .in_thread(0)
 }
 
-/// One Thread: Ada asks, Bob answers, Unread when `bob_unread`, Cid agrees
-/// and Dee settles it.
 fn conversation(bob_unread: bool) -> Vec<FakeMessage> {
     let bob = reply("Bob", "Bob answers", 2);
     vec![
@@ -147,7 +145,6 @@ fn conversation(bob_unread: bool) -> Vec<FakeMessage> {
     ]
 }
 
-/// Whether a row shows `sender` folded: its name, Snippet and date.
 fn folded(screen: &Screen, sender: &str, snippet: &str, date: &str) -> bool {
     (0..screen.rows()).any(|row| {
         let text = screen.row_text(row);
@@ -158,14 +155,12 @@ fn folded(screen: &Screen, sender: &str, snippet: &str, date: &str) -> bool {
     })
 }
 
-/// Opens the Thread once the list shows it with the newest Snippet.
 fn read_thread(t: &mut Terminal) {
     t.wait_until(|s| s.contains("Dee settles it")).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(reading).unwrap();
 }
 
-/// The first row that shows `text`.
 fn row_of(screen: &Screen, text: &str) -> u16 {
     (0..screen.rows())
         .find(|&row| screen.row_text(row).contains(text))
@@ -310,7 +305,6 @@ fn enter_and_space_fold_and_unfold_the_message_at_the_cursor() {
     quit(t);
 }
 
-/// Forty numbered lines, each led by `tag`.
 fn numbered(tag: &str) -> FakeBody {
     let lines: Vec<String> = (1..=40).map(|n| format!("{tag} {n:02}")).collect();
     FakeBody::plain(&lines.join("\r\n"))
@@ -491,7 +485,6 @@ fn the_accounts_own_messages_are_muted() {
     quit(t);
 }
 
-/// The style of the cell right after `before` on the first row showing `text`.
 fn style_after(screen: &Screen, text: &str, before: &str) -> termlens::Style {
     let row = row_of(screen, text);
     let line = screen.row_text(row);

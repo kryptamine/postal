@@ -15,7 +15,6 @@ pub struct PreviewLines<'a> {
 }
 
 impl PreviewLines<'_> {
-    /// Body line `index` on `row`.
     pub fn draw(&self, buf: &mut Buffer, row: Rect, index: usize) {
         let (theme, preview) = (self.theme, self.preview);
         let Some(line) = preview.body.get(index) else {

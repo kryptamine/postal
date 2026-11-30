@@ -63,7 +63,6 @@ impl Awaited {
         }
     }
 
-    /// Follows `update` of `account` for the awaited Reply or Forward.
     pub fn notice(&mut self, account: AccountId, update: &Update) -> Option<Done> {
         let waiting = self.0.as_mut()?;
         let result = waiting.parts.notice(account, update)?;

@@ -31,9 +31,8 @@ const PADDING: u16 = 1;
 const BAR: u16 = 1;
 
 /// The Folder Picker centred over `area`: the Query, a rule, then a row per
-/// Folder with its counts right-aligned, under each Account's address when
-/// there are several; scrolled to keep the selected row in view. Its state is
-/// where the terminal's cursor goes: after the Query.
+/// Folder, counts right-aligned, scrolled to keep the selected row in view.
+/// Its state is where the terminal's cursor goes: after the Query.
 pub struct PickerPopup<'a> {
     pub theme: &'a Theme,
     pub picker: &'a FolderPicker,

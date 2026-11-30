@@ -27,7 +27,6 @@ bool shown(const litehtml::border& b);
 litehtml::element::ptr link_of(const litehtml::element::ptr& el);
 // The `td` and `th` of `row`, shown or not.
 std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
-// `el` shows some words.
 bool worded(const litehtml::element::ptr& el);
 // `b` no longer draws or takes room.
 void hide(litehtml::css_border& b);

@@ -9,7 +9,6 @@ use crate::{domain::message_flags::MessageFlags, domain::uid::Uid};
 
 /// A change the server announced on its own, by sequence number.
 pub enum Pushed {
-    /// The Inbox now holds this many Messages.
     Exists(u32),
     Expunge(u32),
     Flags {

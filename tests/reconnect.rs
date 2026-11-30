@@ -38,7 +38,6 @@ fn idles(server: &FakeImap) -> usize {
     server.commands().iter().filter(|c| *c == "IDLE").count()
 }
 
-/// Starts Postal and waits until the sync is done and idling.
 fn idling(server: &FakeImap, home: &Home) -> Terminal {
     let t = postal(home);
     wait_for(|| idles(server) > 0);
@@ -61,7 +60,6 @@ fn status(screen: &Screen, text: &str) -> Option<(String, bool)> {
     Some((from.trim_end().to_owned(), yellow))
 }
 
-/// The seconds a `retry in Ns` countdown shows.
 fn countdown(screen: &Screen) -> Option<u64> {
     let line = hint_line(screen);
     let (_, rest) = line.split_once("retry in ")?;

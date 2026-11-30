@@ -197,7 +197,6 @@ struct Destinations {
 }
 
 impl Destinations {
-    /// The Folder `to` names.
     async fn folder(
         &mut self,
         server: &mut ImapSession,

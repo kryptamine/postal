@@ -145,7 +145,6 @@ const ZONES: &[(&str, &str)] = &[
     ("Yukon Standard Time", "America/Whitehorse"),
 ];
 
-/// The IANA name of the Windows zone `name`.
 pub fn iana(name: &str) -> Option<&'static str> {
     let found = ZONES.binary_search_by(|(windows, _)| windows.cmp(&name));
     found

@@ -15,7 +15,6 @@ const LAUNCHER: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/launcher.zip")
 const APP: &str = "Postal.app";
 const EXECUTABLE: &str = "Contents/MacOS/postal-mailto";
 
-/// `~/Applications/Postal.app`, where the launcher goes on macOS.
 pub fn path() -> Result<PathBuf, xdg::NoHome> {
     Ok(xdg::home_dir()?.join("Applications").join(APP))
 }

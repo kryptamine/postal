@@ -49,7 +49,6 @@ void fill_from_border(const element::ptr& el)
     css_properties& css = el->css();
     web_color fill = css.get_borders().top.color;
     if(page_light(rgb(fill))) fill = css.get_color();
-    // Both too light: mid grey.
     if(page_light(rgb(fill))) fill = web_color(128, 128, 128);
     background bg = css.get_bg();
     bg.m_color = fill;

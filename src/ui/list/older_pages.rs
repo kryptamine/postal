@@ -17,10 +17,9 @@ pub struct OlderPages {
 }
 
 impl OlderPages {
-    /// Asks for a page when the selection is near the end and one may come.
-    /// Does not allocate unless it asks. A Search never asks: it matches
-    /// only the Cache, and none is asked while a first fetch still writes
-    /// the Folder: it brings the rows below.
+    /// Asks for a page when the selection nears the end; allocates only then.
+    /// Never in a Search, which matches only the Cache, nor while a first
+    /// fetch still writes the Folder, which brings the rows below.
     pub fn want(&mut self, view: &InboxView, caches: &PerAccount<Cache>, fetch: &FetchRequests) {
         if self.asked {
             return;

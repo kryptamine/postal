@@ -80,7 +80,6 @@ pub fn list(screen: &Screen) -> String {
         .join("\n")
 }
 
-/// Whether the list shows `a` above `b`.
 pub fn above(screen: &Screen, a: &str, b: &str) -> bool {
     let list = list(screen);
     list.find(a).zip(list.find(b)).is_some_and(|(a, b)| a < b)

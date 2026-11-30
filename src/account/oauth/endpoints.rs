@@ -45,7 +45,6 @@ impl Endpoints {
         url.unwrap_or(self.client.token_url)
     }
 
-    /// How long login waits for the browser to come back.
     pub fn redirect_timeout(&self) -> Duration {
         let seconds = self.overrides.redirect_timeout;
         seconds.map_or(REDIRECT_TIMEOUT, Duration::from_secs)

@@ -41,10 +41,9 @@ media: demo-build ## record the landing page's videos from demo/tapes with VHS
 stills: demo-build ## shoot the landing page's screenshots in your Ghostty (macOS)
 	demo/stills.sh
 
-# A Developer ID in the keychain signs the build as a release is signed, so
-# the keychain stops asking after every rebuild; without one it stays ad-hoc.
-# A postal found first on PATH elsewhere, install.sh's, is replaced by this
-# build too; the rename keeps a running postal on the file it opened.
+# A Developer ID signs the build as a release, so the keychain stops asking
+# after each rebuild; else it stays ad-hoc. A postal first on PATH elsewhere is
+# replaced too, by a rename that keeps a running one on the file it opened.
 install: $(if $(LAUNCHER),launcher) ## install a release postal in ~/.cargo/bin and over the one on PATH
 	POSTAL_LAUNCHER=$(LAUNCHER) cargo install --path . --locked --force
 	@if security find-identity -v -p codesigning 2>/dev/null | grep -q 'Developer ID Application'; then \

@@ -70,7 +70,6 @@ impl FakeMessage {
         message
     }
 
-    /// Sent to `name` at `address`.
     pub fn to(mut self, name: &'static str, address: &'static str) -> Self {
         self.to.push((name, address));
         self

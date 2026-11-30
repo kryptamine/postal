@@ -370,7 +370,6 @@ impl FakeImap {
         drop(state);
     }
 
-    /// Whether the Message with this UID in `folder` has `\Seen`.
     pub fn seen(&self, folder: &str, uid: u32) -> bool {
         self.inbox
             .lock()
@@ -381,7 +380,6 @@ impl FakeImap {
             .seen
     }
 
-    /// Whether the Message with this UID in `folder` has `\Answered`.
     pub fn answered(&self, folder: &str, uid: u32) -> bool {
         self.inbox
             .lock()
@@ -392,7 +390,6 @@ impl FakeImap {
             .answered
     }
 
-    /// The `X-GM-MSGID` of the Message with this UID.
     pub fn msgid(&self, uid: u32) -> u64 {
         self.inbox.lock().unwrap().inbox().stored(uid).msgid
     }

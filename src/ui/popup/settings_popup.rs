@@ -40,10 +40,9 @@ const ESC: &str = "esc";
 const CLOSE: &str = "close";
 const CANCEL: &str = "cancel";
 
-/// Settings centred over `area`, a tab per Section: the tab's heading and
-/// what it sets, its rows, a line for a question or a failure, its keys,
-/// then a button for `Enter` and one for `Esc`. Its state is where the
-/// terminal's cursor goes: after the setting being typed.
+/// Settings centred over `area`, a tab per Section: its heading, rows, footer
+/// and buttons. Its state is where the terminal's cursor goes: after the
+/// setting being typed.
 pub struct SettingsPopup<'a> {
     pub theme: &'a Theme,
     pub settings: &'a Settings,

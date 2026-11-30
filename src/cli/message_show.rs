@@ -79,7 +79,6 @@ impl Answers for MessageShow {
             row.thread
         );
         for attachment in &row.attachments {
-            // Writing to a `String` cannot fail.
             writeln!(
                 text,
                 "Attachment: {} ({} bytes)",

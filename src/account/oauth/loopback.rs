@@ -18,7 +18,6 @@ const HEAD_LIMIT: usize = 16 * 1024;
 /// What the consent page sent the browser back with.
 pub enum Outcome {
     Code(Credential),
-    /// Google's `error` code, such as `access_denied`.
     Refused(String),
 }
 
