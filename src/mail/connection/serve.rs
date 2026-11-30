@@ -74,7 +74,7 @@ async fn bodies(
     // The status slot follows the sync connection alone, but for a refused Account.
     reconnect::retry(attempt, |status| match status {
         Status::Live => send(Update::FetchLink(FetchLink::Live)),
-        Status::Retrying { .. } => send(Update::FetchLink(FetchLink::Down)),
+        Status::Retrying { .. } => send(Update::FetchLink(FetchLink::Reconnecting)),
         Status::SignedOut => send(Update::Status(status)),
         Status::Syncing { .. } | Status::Connecting | Status::Fetching => {}
     })
