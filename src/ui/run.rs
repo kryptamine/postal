@@ -231,7 +231,8 @@ impl Model<'_> {
             draft_layer::lay_out(preview, accounts, panes.body, self.previews, look);
         }
 
-        self.older.want(&self.ui.view, &self.fetch);
+        self.older
+            .want(&self.ui.view, self.world.caches, &self.fetch);
         self.draw()?;
         Ok(text)
     }

@@ -25,11 +25,13 @@ envelopes the Correspondents are learnt from (ADR 0031).
 - Then, a step at a time, the 100 Messages older than every cached one, as
   a Backfill does, until the server has nothing older. A Preview waits on
   one such page at most.
-- The Inbox is left to the sync connection until its first sync is in the
-  Cache, which that connection starts with. Fetched by both at once, it
-  held a Preview behind the second fetch: 15 s on Yandex for 213 Messages,
-  and Yandex dropped a connection after (issue #299). While the Inbox
-  is the only Folder left, the pass looks again every 5 seconds.
+- The Inbox is left to the sync connection until its first sync has
+  written a page, which that connection starts with, and any Folder is
+  left while the sync connection's first fetch still writes its pages
+  (ADR 0040). Fetched by both at once, the Inbox held a Preview behind the
+  second fetch: 15 s on Yandex for 213 Messages, and Yandex dropped a
+  connection after (issue #299). While no Folder left can be taken, the
+  pass looks again every 5 seconds.
 - A Folder the server refuses to give is passed over.
 - It runs once per connection; only the shown Folder is kept fresh after,
   by IDLE (ADR 0008). Moves and expunges in another Folder reach the Cache

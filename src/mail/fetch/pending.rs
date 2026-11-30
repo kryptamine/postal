@@ -222,6 +222,15 @@ async fn fetch_backfill(
     spare: &mut SpareWork,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
+    // A first fetch brings those rows; the list asks again if it still wants them.
+    if cache.in_first_fetch(folder) {
+        send(Update::Backfill(Backfill::Paged {
+            folder: folder.clone(),
+            nothing_below: None,
+        }));
+        return Ok(());
+    }
+
     let progress = |done, total| send(Update::Backfill(Backfill::Fetching { done, total }));
     let page = backfill::page(server, cache, folder, backfill::PAGE, progress).await?;
     if page.below.is_some() {

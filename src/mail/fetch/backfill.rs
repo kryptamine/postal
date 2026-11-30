@@ -74,10 +74,9 @@ pub async fn page(
 
     let total = (before - 1).min(size);
     progress(0, total);
-    let mut older = server
-        .older(before, size, |done| progress(done, total))
+    let older = server
+        .older(before, size, oldest, |done| progress(done, total))
         .await?;
-    older.retain(|new| new.row.uid < oldest);
     // The sync connection may have replaced the rows while this one fetched.
     if !same(cache)? {
         return Ok(unreachable);

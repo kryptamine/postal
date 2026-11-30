@@ -20,10 +20,12 @@ const PAGE: u32 = 100;
 const FIRST_PAGE: ResyncMode = ResyncMode {
     open: Mode::Examine,
     window: PAGE,
+    page: PAGE,
 };
 
-/// How long the pass rests when only the Inbox is left before its first sync.
-const INBOX_WAIT: Duration = Duration::from_secs(5);
+/// How long the pass rests when every Folder left waits on the sync
+/// connection's first fetch of it.
+const FIRST_FETCH_WAIT: Duration = Duration::from_secs(5);
 
 /// Brings every Folder but Trash and Spam whole into the Cache, a page a
 /// step, so the body pass reaches every Message: ADR 0032.
@@ -56,8 +58,8 @@ impl FolderPass {
     }
 
     /// Lists the Folders on the first step, then fetches one page of the
-    /// first not yet whole, but the Inbox before the sync connection's first
-    /// sync of it: fetched twice at once, a Preview would wait on the second.
+    /// first not yet whole, but none the sync connection's first fetch is
+    /// on, or will be: fetched twice at once, a Preview waits on the second.
     pub async fn step(
         &mut self,
         server: &mut ImapSession,
@@ -76,11 +78,11 @@ impl FolderPass {
         };
 
         let inbox_synced = cache.state(FolderName::inbox())?.is_some();
-        let next = left
-            .iter()
-            .position(|folder| inbox_synced || folder != FolderName::inbox());
+        let next = left.iter().position(|folder| {
+            (inbox_synced || folder != FolderName::inbox()) && !cache.in_first_fetch(folder)
+        });
         let Some(at) = next else {
-            self.resting_until = Some(Instant::now() + INBOX_WAIT);
+            self.resting_until = Some(Instant::now() + FIRST_FETCH_WAIT);
             return Ok(());
         };
 
@@ -114,7 +116,7 @@ async fn page(
 ) -> Result<bool, Error> {
     let fetched = if cache.state(folder)?.is_none() {
         // Examined: the sync connection's Mark Read never comes this way.
-        sync::resync(server, cache, folder, FIRST_PAGE, &|_| {})
+        sync::resync(server, cache, folder, FIRST_PAGE, sync::Progress::SILENT)
             .await
             .map(|_| true)
     } else if cache.oldest_uid(folder)?.is_none() {

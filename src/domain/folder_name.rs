@@ -10,7 +10,7 @@ pub const INBOX: &str = "INBOX";
 
 /// A Folder's name as the server gives it, modified UTF-7 and nested labels
 /// in full, which every command names it by; not the path people read.
-#[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
 #[serde(transparent)]
 pub struct FolderName(Arc<str>);
 

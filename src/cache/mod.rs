@@ -9,6 +9,7 @@ mod correspondents;
 mod envelope_pass;
 mod error;
 mod failure;
+mod first_fetch;
 mod flags;
 mod folder_key;
 mod folders;

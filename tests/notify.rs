@@ -169,6 +169,8 @@ fn the_first_sync_and_a_backfill_notify_of_nothing() {
 
     let mut t = run();
     t.wait_until(|s| s.contains("Message 600")).unwrap();
+    // The first sync writes its pages after the first: all 500 before quitting.
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     quit(t);
 
     server.deliver(message("Erin", "While closed", "2024-06-01T00:00:00Z").unread());

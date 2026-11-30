@@ -2,7 +2,11 @@
 
 use std::{sync::Mutex, time::Duration};
 
-use imap_next::imap_types::{command::CommandBody, fetch::MacroOrMessageDataItemNames};
+use imap_next::imap_types::{
+    command::CommandBody,
+    fetch::MacroOrMessageDataItemNames,
+    sequence::{SeqOrUid, Sequence, SequenceSet},
+};
 
 use super::{
     Inbox,
@@ -27,6 +31,9 @@ pub enum Stall {
     /// As `Fetch`, but only for a `FETCH` by sequence number, as the first
     /// fetch and a page of older Messages send.
     Sequence,
+    /// As `Sequence`, but only for a range that stops short of `*`: every
+    /// page of the first fetch past its first, and a page of older Messages.
+    Older,
     /// After a `UID MOVE` is recorded, before it is made.
     Move,
     /// After a `UID STORE` is recorded, before it is made.
@@ -51,10 +58,17 @@ pub(super) async fn wait_unless_command_stalled(
 ) -> bool {
     match body {
         CommandBody::Fetch {
+            sequence_set,
             macro_or_item_names,
             uid,
             ..
-        } => wait_unless_fetch_stalled(inbox, macro_or_item_names, *uid, cut).await,
+        } => {
+            if !uid && !open_ended(sequence_set) {
+                wait_unless_stalled(inbox, Stall::Older, Some(cut)).await;
+            }
+
+            wait_unless_fetch_stalled(inbox, macro_or_item_names, *uid, cut).await;
+        }
         CommandBody::Move { .. } => wait_unless_stalled(inbox, Stall::Move, Some(cut)).await,
         CommandBody::Store { .. } => wait_unless_stalled(inbox, Stall::Store, Some(cut)).await,
         _ => {}
@@ -88,4 +102,11 @@ pub(super) async fn wait_unless_fetch_stalled(
     if whole_body(items) || header {
         wait_unless_stalled(inbox, Stall::Body, Some(cut)).await;
     }
+}
+
+fn open_ended(set: &SequenceSet) -> bool {
+    set.0.as_ref().iter().any(|sequence| match sequence {
+        Sequence::Single(single) => *single == SeqOrUid::Asterisk,
+        Sequence::Range(from, to) => *from == SeqOrUid::Asterisk || *to == SeqOrUid::Asterisk,
+    })
 }

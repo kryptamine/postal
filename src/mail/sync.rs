@@ -1,7 +1,6 @@
 use crate::{
     cache::{self, Cache, Changes, Reported},
     domain::folder_name::FolderName,
-    domain::new_message::NewMessage,
     domain::sync_state::SyncState,
     domain::uid::Uid,
     mail::connection::outage::Outage,
@@ -13,23 +12,30 @@ use crate::{
 /// the newest Messages.
 const WINDOW: u32 = 500;
 
+/// Messages per page of that first fetch: the Message List shows the first
+/// page while the rest comes, and a dropped connection keeps those written.
+const PAGE: u32 = 50;
+
 /// How a resync opens its Folder, and how many of the newest Messages its
-/// first fetch takes.
+/// first fetch takes, `page` at a time.
 #[derive(Clone, Copy)]
 pub struct ResyncMode {
     pub open: Mode,
     pub window: u32,
+    pub page: u32,
 }
 
 /// The shown Folder's: a Mark Read can be stored on it (ADR 0011).
 pub const SELECTED: ResyncMode = ResyncMode {
     open: Mode::Select,
     window: WINDOW,
+    page: PAGE,
 };
 
 pub const EXAMINED: ResyncMode = ResyncMode {
     open: Mode::Examine,
     window: WINDOW,
+    page: PAGE,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -106,15 +112,31 @@ fn gone(error: imap::Error) -> Error {
     }
 }
 
-/// Brings the Cache up to the server's `folder` in one transaction, so the
-/// Message List never shows a half-applied resync. Returns what its open saw
-/// and what it wrote; `report` follows the first fetch, then says `Live`.
+/// What a resync tells as it goes: `report` follows a first fetch, then
+/// says `Live`; `written` follows each page that fetch writes.
+#[derive(Clone, Copy)]
+pub struct Progress<'a> {
+    pub report: &'a dyn Fn(Status),
+    pub written: &'a dyn Fn(),
+}
+
+impl Progress<'_> {
+    /// For a resync no screen watches.
+    pub const SILENT: Progress<'static> = Progress {
+        report: &|_| {},
+        written: &|| {},
+    };
+}
+
+/// Brings the Cache up to the server's `folder`; returns what its open saw
+/// and what it wrote. A first fetch writes a page at a time (ADR 0040), any
+/// other resync in one transaction.
 pub async fn resync(
     server: &mut ImapSession,
     cache: &Cache,
     folder: &FolderName,
     mode: ResyncMode,
-    report: &dyn Fn(Status),
+    progress: Progress<'_>,
 ) -> Result<(Examined, Changes), Error> {
     let examined = reopen(server, folder, mode.open).await?;
     let unread = server.unread_count().await?;
@@ -123,7 +145,9 @@ pub async fn resync(
     let cached = cache.uids(folder)?;
     let changes = match known {
         Some(known) if known.uid_validity == examined.state.uid_validity && !cached.is_empty() => {
-            update(server, &examined, known, &cached, reported).await?
+            let changes = update(server, &examined, known, &cached, reported).await?;
+            cache.apply(folder, &changes)?;
+            changes
         }
         _ => {
             if let Some(known) = known
@@ -136,33 +160,82 @@ pub async fn resync(
                 );
             }
 
-            let new = newest(server, folder, examined.exists, mode.window, report).await?;
-            Changes::replacing(reported, new)
+            let first = First {
+                folder,
+                mode,
+                progress,
+            };
+            first.fetch(server, cache, reported).await?
         }
     };
 
-    cache.apply(folder, &changes)?;
-    report(Status::Live);
+    (progress.report)(Status::Live);
     Ok((examined, changes))
 }
 
-/// The newest `window` of the `exists` Messages of the open `folder`.
-async fn newest(
-    server: &mut ImapSession,
-    folder: &FolderName,
-    exists: u32,
-    window: u32,
-    report: &dyn Fn(Status),
-) -> Result<Vec<NewMessage>, Error> {
-    if exists == 0 {
-        tracing::info!("{folder} is empty");
-        return Ok(Vec::new());
-    }
+/// A first fetch of the open `folder`: the newest `mode.window` Messages,
+/// `mode.page` at a time.
+struct First<'a> {
+    folder: &'a FolderName,
+    mode: ResyncMode,
+    progress: Progress<'a>,
+}
 
-    let total = exists.min(window);
-    report(Status::Syncing { done: 0, total });
-    let progress = |done| report(Status::Syncing { done, total });
-    Ok(server.newest(exists, window, progress).await?)
+impl First<'_> {
+    /// Writes the newest page in place of every cached row, with the state
+    /// the open saw, then each older page below it.
+    async fn fetch(
+        self,
+        server: &mut ImapSession,
+        cache: &Cache,
+        reported: Reported,
+    ) -> Result<Changes, Error> {
+        let Self {
+            folder,
+            mode,
+            progress,
+        } = self;
+        let _fetching = cache.first_fetch(folder);
+        let exists = reported.exists;
+        let total = exists.min(mode.window);
+        let syncing = |done| (progress.report)(Status::Syncing { done, total });
+        let mut done = total.min(mode.page);
+        let newest = if exists == 0 {
+            tracing::info!("{folder} is empty");
+            Vec::new()
+        } else {
+            syncing(0);
+            server.newest(exists, done, syncing).await?
+        };
+
+        let mut changes = Changes::replacing(reported, newest);
+        cache.apply(folder, &changes)?;
+        (progress.written)();
+        let Some(mut oldest) = changes.new.iter().map(|new| new.row.uid).min() else {
+            return Ok(changes);
+        };
+
+        // Plain `FETCH`es alone between the pages, so no `EXPUNGE` renumbers them.
+        let mut before = exists + 1 - done;
+        while done < total {
+            // The other connection's first fetch replaced the rows: a page
+            // below them would leave a gap, which IDLE's numbering forbids.
+            if cache.oldest_uid(folder)? != Some(oldest) {
+                break;
+            }
+
+            let count = mode.page.min(total - done);
+            let fetched = |n| syncing(done + n);
+            let mut older = server.older(before, count, oldest, fetched).await?;
+            cache.backfill(folder, &older)?;
+            (progress.written)();
+            oldest = older.iter().map(|new| new.row.uid).min().unwrap_or(oldest);
+            changes.new.append(&mut older);
+            (before, done) = (before - count, done + count);
+        }
+
+        Ok(changes)
+    }
 }
 
 /// New mail by UID range, expunges over the cached range, then flags.

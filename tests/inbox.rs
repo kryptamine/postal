@@ -3,10 +3,10 @@ use crate::support;
 use chrono::{Datelike, Utc};
 use support::{
     card::selected_subject,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FakeImap, FakeMessage, Outage, Stall},
     home::Home,
     picker::wait_picked,
-    quit, settled,
+    quit, settled, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -180,21 +180,60 @@ fn five_hundred_and_three(unread_outside_the_window: bool) -> Vec<FakeMessage> {
         .collect()
 }
 
+fn syncing(screen: &Screen) -> bool {
+    screen.row_text(screen.rows() - 1).contains("syncing")
+}
+
+// The first sync shows its newest page while the older ones are still on
+// the way, and takes no more than the newest 500 a page at a time.
 #[test]
-fn fetches_only_the_newest_500() {
+fn shows_the_first_page_while_the_rest_of_the_newest_500_comes() {
     let server = FakeImap::start(five_hundred_and_three(false));
+    server.stall(Stall::Older);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
+    t.wait_until(|s| s.row_text(2).contains("The very latest") && syncing(s))
+        .unwrap();
+    server.release();
+    t.wait_until(|s| !syncing(s)).unwrap();
+    quit(t);
+
+    let fetches = server.sequence_fetches();
+    let pages = (0..10).map(|page| match page {
+        0 => FETCH.replace("1:*", "454:*"),
+        _ => FETCH.replace("1:*", &format!("{}:{}", 454 - 50 * page, 503 - 50 * page)),
+    });
+    assert_eq!(fetches[..10], pages.collect::<Vec<_>>());
+    // Only the Folder pass reaches below the 500, once they are in.
+    let below = FETCH.replace("1:*", "1:3");
+    assert!(fetches[10..].iter().all(|c| *c == below), "{fetches:#?}");
+}
+
+// A connection dropped during the first sync keeps the pages written: the
+// next resync brings them up to date rather than fetching them again.
+#[test]
+fn a_dropped_first_sync_keeps_the_pages_written() {
+    let server = FakeImap::start(five_hundred_and_three(false));
+    server.stall(Stall::Older);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.row_text(2).contains("The very latest") && syncing(s))
+        .unwrap();
+    server.fail(Outage::Offline);
+    server.release();
+    server.recover();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     t.wait_until(|s| s.row_text(2).contains("The very latest"))
         .unwrap();
     quit(t);
 
-    let fetches: Vec<_> = server
-        .commands()
-        .into_iter()
-        .filter(|c| c.starts_with("FETCH"))
-        .collect();
-    assert_eq!(fetches, [FETCH.replace("1:*", "4:*")]);
+    let fetches = server.sequence_fetches();
+    let first = FETCH.replace("1:*", "454:*");
+    assert_eq!(
+        fetches.iter().filter(|c| **c == first).count(),
+        1,
+        "{fetches:#?}"
+    );
 }
 
 #[test]
