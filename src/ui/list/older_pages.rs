@@ -1,6 +1,7 @@
 use crate::{
-    mail::backfill::Backfill, mail::body_fetch::Standing, mail::fetch_requests::FetchRequests,
-    mail::update::Update, ui::list::inbox_view::InboxView,
+    cache::Cache, domain::per_account::PerAccount, mail::backfill::Backfill,
+    mail::body_fetch::Standing, mail::fetch_requests::FetchRequests, mail::update::Update,
+    ui::list::inbox_view::InboxView,
 };
 
 /// Rows from the end of the Message List at which the next page is asked
@@ -18,8 +19,9 @@ pub struct OlderPages {
 impl OlderPages {
     /// Asks for a page when the selection is near the end and one may come.
     /// Does not allocate unless it asks. A Search never asks: it matches
-    /// only the Cache.
-    pub fn want(&mut self, view: &InboxView, fetch: &FetchRequests) {
+    /// only the Cache, and none is asked while a first fetch still writes
+    /// the Folder: it brings the rows below.
+    pub fn want(&mut self, view: &InboxView, caches: &PerAccount<Cache>, fetch: &FetchRequests) {
         if self.asked {
             return;
         }
@@ -27,6 +29,10 @@ impl OlderPages {
         let Some((account, folder)) = view.older_page(NEAR_END) else {
             return;
         };
+
+        if caches[account].in_first_fetch(folder) {
+            return;
+        }
 
         fetch.send(account, Standing::Backfill(folder.clone()));
         self.asked = true;

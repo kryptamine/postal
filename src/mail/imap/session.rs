@@ -313,11 +313,13 @@ impl ImapSession {
     }
 
     /// Up to `count` Messages just before sequence number `before`, by
-    /// sequence number; `progress` as for `newest`.
+    /// sequence number, but none at or past UID `below`, which the Cache may
+    /// hold already. `progress` as for `newest`.
     pub async fn older(
         &mut self,
         before: u32,
         count: u32,
+        below: Uid,
         progress: impl Fn(u32),
     ) -> Result<Vec<NewMessage>, Error> {
         let last = before.saturating_sub(1);
@@ -327,7 +329,8 @@ impl ImapSession {
 
         let first = before.saturating_sub(count).max(1);
         let command = format!("FETCH {first}:{last} {}", self.items);
-        let messages = self.rows(command, progress).await?;
+        let mut messages = self.rows(command, progress).await?;
+        messages.retain(|m| m.row.uid < below);
         tracing::info!("fetched {} older Messages", messages.len());
         Ok(messages)
     }

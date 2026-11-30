@@ -270,6 +270,13 @@ impl FakeImap {
         self.commands.lock().unwrap().clone()
     }
 
+    /// The `FETCH`es by sequence number, as the first fetch and a page of
+    /// older Messages send.
+    pub fn sequence_fetches(&self) -> Vec<String> {
+        let commands = self.commands().into_iter();
+        commands.filter(|c| c.starts_with("FETCH ")).collect()
+    }
+
     pub fn clear_commands(&self) {
         self.commands.lock().unwrap().clear();
     }

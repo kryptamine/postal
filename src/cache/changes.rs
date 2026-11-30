@@ -3,7 +3,8 @@ use crate::{
     domain::message_flags::MessageFlags, domain::new_message::NewMessage, domain::uid::Uid,
 };
 
-/// What one resync learnt, written to the Cache in one transaction.
+/// What one resync learnt, written to the Cache in one transaction; a
+/// first fetch writes its pages after the first as a Backfill does.
 pub struct Changes {
     pub reported: Reported,
     /// Drops every cached row first, as after a UIDVALIDITY change.

@@ -40,14 +40,6 @@ fn place(t: &mut Terminal, place: &str) {
         .unwrap();
 }
 
-fn sequence_fetches(server: &FakeImap) -> Vec<String> {
-    let commands = server.commands();
-    commands
-        .into_iter()
-        .filter(|c| c.starts_with("FETCH "))
-        .collect()
-}
-
 fn cached(home: &Home, sql: &str) -> i64 {
     let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
     cache.query_row(sql, [], |row| row.get(0)).unwrap()
@@ -87,13 +79,18 @@ fn scrolling_to_the_end_loads_the_older_pages_in_order() {
     wait_for(|| cached(&home, "SELECT count(*) FROM message WHERE snippet IS NULL") == 0);
     quit(t);
 
+    // The first sync's ten pages, then the Backfill's two.
+    let first = (0..10).map(|page| match page {
+        0 => format!("FETCH 1151:* {ITEMS}"),
+        _ => format!("FETCH {}:{} {ITEMS}", 1151 - 50 * page, 1200 - 50 * page),
+    });
+    let backfill = [
+        format!("FETCH 201:700 {ITEMS}"),
+        format!("FETCH 1:200 {ITEMS}"),
+    ];
     assert_eq!(
-        sequence_fetches(&server),
-        [
-            format!("FETCH 701:* {ITEMS}"),
-            format!("FETCH 201:700 {ITEMS}"),
-            format!("FETCH 1:200 {ITEMS}"),
-        ]
+        server.sequence_fetches(),
+        first.chain(backfill).collect::<Vec<_>>()
     );
     assert_eq!(cached(&home, "SELECT count(*) FROM message"), 1200);
     assert_eq!(
@@ -146,7 +143,7 @@ fn backfilled_rows_survive_a_restart() {
     assert_eq!(cached(&home, "SELECT count(*) FROM message"), 1200);
     // The resync covers the backfilled range: no window is fetched again.
     assert!(
-        sequence_fetches(&server).is_empty(),
+        server.sequence_fetches().is_empty(),
         "{:#?}",
         server.commands()
     );

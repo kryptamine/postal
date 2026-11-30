@@ -260,10 +260,20 @@ async fn resynced(
     folder: &FolderName,
     tell: Tell<'_, impl Fn(Update)>,
 ) -> Result<SequenceNumbers, Error> {
-    // Selected, not examined, so a Mark Read can be stored: ADR 0011.
-    let (examined, changes) =
-        sync::resync(server, cache, folder, sync::SELECTED, tell.report).await?;
     let send = tell.send;
+    let written = || send(Update::Inbox);
+    // Selected, not examined, so a Mark Read can be stored: ADR 0011.
+    let (examined, changes) = sync::resync(
+        server,
+        cache,
+        folder,
+        sync::SELECTED,
+        sync::Progress {
+            report: tell.report,
+            written: &written,
+        },
+    )
+    .await?;
     arrived(tell, folder, &changes);
     send(Update::Inbox);
     snippets::fetch(server, cache, folder, None, || send(Update::Inbox)).await?;
