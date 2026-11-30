@@ -287,3 +287,37 @@ fn a_cancelled_sign_in_leaves_a_closed_mailbox_retrying() {
     t.send(Key::Char('q')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }
+
+// Leaving a renewal unfinished must not sign out an Account that worked.
+#[test]
+fn l_in_settings_signs_a_live_account_in_again() {
+    let server = FakeImap::start(hello());
+    let home = Home::for_server(&server);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("L sign in  d unlink")).unwrap();
+    t.send(Key::Char('L')).unwrap();
+    assert_eq!(consent(&browser)["login_hint"], EMAIL);
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    server.deliver(FakeMessage::new(
+        "Bob",
+        "Still here",
+        "2024-03-03T09:00:00Z",
+    ));
+    t.wait_until(|s| s.contains("Still here")).unwrap();
+    assert!(!t.screen().contains("signed out"), "{}", t.screen());
+
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("L sign in  d unlink")).unwrap();
+    t.send(Key::Char('L')).unwrap();
+    wait_for(|| browser.opened().len() == 2);
+    grant(&consent(&browser));
+    t.wait_until(|s| s.contains("Still here")).unwrap();
+    server.deliver(FakeMessage::new("Bob", "Renewed", "2024-03-04T09:00:00Z"));
+    t.wait_until(|s| s.contains("Renewed")).unwrap();
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}
