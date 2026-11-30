@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.15.0](https://github.com/kryptamine/postal/compare/v0.14.0...v0.15.0) (2026-11-30)
+
+
+### Features
+
+* **settings:** sign an account in again from the accounts tab ([9395351](https://github.com/kryptamine/postal/commit/93953514ed98b5c2b56f20060923fba3821c13e0)), closes [#305](https://github.com/kryptamine/postal/issues/305)
+* **sync:** write a first fetch a page at a time ([2dbc55a](https://github.com/kryptamine/postal/commit/2dbc55a8f98750bd5f79d2149547901b36d6ea1c)), closes [#300](https://github.com/kryptamine/postal/issues/300)
+
+
+### Bug Fixes
+
+* **preview:** say what a missing body waits on ([851a2a5](https://github.com/kryptamine/postal/commit/851a2a5f661ff3ef4d436624763faf2f85d77712)), closes [#299](https://github.com/kryptamine/postal/issues/299)
+* **sync:** leave the Inbox to the first sync in the folder pass ([2ac3078](https://github.com/kryptamine/postal/commit/2ac3078e0d8ca1eb178014c2ab8d5d2bbfcba15e)), closes [#299](https://github.com/kryptamine/postal/issues/299)
+* **sync:** say imap is closed when outlook keeps the mailbox shut ([8493350](https://github.com/kryptamine/postal/commit/849335020c4ebcbed7e7a7ae66207cda41e63b2d)), closes [#304](https://github.com/kryptamine/postal/issues/304)
+
 ## [0.14.0](https://github.com/kryptamine/postal/compare/v0.13.0...v0.14.0) (2026-11-29)
 
 
