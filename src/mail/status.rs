@@ -22,6 +22,9 @@ pub enum Status {
         outage: Outage,
         retry: Instant,
     },
+    /// The server takes the sign-in but keeps the mailbox closed, as Outlook
+    /// does while IMAP is off. Reconnects go on, with no countdown shown.
+    Closed,
     /// The server no longer accepts the Account; nothing is retried.
     SignedOut,
 }
@@ -45,6 +48,7 @@ impl Status {
 
                 write!(text, "{label} · retry in {}s", seconds_left(retry, now))
             }
+            Self::Closed => text.write_str("IMAP closed · L sign in"),
             Self::SignedOut => text.write_str("signed out · L sign in"),
         })
         .ok();
@@ -60,13 +64,20 @@ impl Status {
             Self::Syncing { .. } => 2,
             Self::Connecting => 3,
             Self::Retrying { .. } => 4,
-            Self::SignedOut => 5,
+            Self::Closed => 5,
+            Self::SignedOut => 6,
         }
+    }
+
+    /// Whether only the user can bring the Account back, so `L` offers to
+    /// sign it in again.
+    pub const fn needs_sign_in(self) -> bool {
+        matches!(self, Self::Closed | Self::SignedOut)
     }
 
     /// Whether the text warns, rather than tells of work under way.
     pub const fn warns(self) -> bool {
-        matches!(self, Self::Retrying { .. })
+        matches!(self, Self::Retrying { .. } | Self::Closed)
     }
 
     /// When the countdown next ticks down; `None` while there is none.

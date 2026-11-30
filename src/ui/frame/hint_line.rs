@@ -193,7 +193,7 @@ impl HintLine<'_> {
 
         let used = usize::from(x - row.x);
         let left = room.saturating_sub(used + width(&HELP_HINT));
-        let signed_out = self.status == Status::SignedOut;
+        let signed_out = self.status.needs_sign_in();
         let hints = layer::bindings(mode, signed_out).filter_map(|b| b.hint.as_ref());
         let rest = Rect {
             x,
@@ -320,6 +320,6 @@ const fn status_icon(icons: Icons, status: Status) -> Option<&'static str> {
             outage: Outage::Failed,
             ..
         } => Some("\u{f0028}"),
-        Status::SignedOut => Some("\u{f033e}"),
+        Status::Closed | Status::SignedOut => Some("\u{f033e}"),
     }
 }
