@@ -3,7 +3,7 @@ use crate::{
     domain::folder_name::FolderName,
     mail::changes::queued::{send_changes, send_outbox},
     mail::fetch::body_fetch,
-    mail::imap::{ImapSession, Mode},
+    mail::imap::ImapSession,
     mail::outbox::outbox_flush::Sender,
     mail::passes::body_index,
     mail::passes::snippets,
@@ -24,7 +24,7 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
     let mut server = ImapSession::connect(sender.outgoing.config, sender.sign_in).await?;
     send_changes(&mut server, cache, &unseen).await?;
     send_outbox(&mut server, cache, sender, &unseen).await?;
-    let (_, changes) = sync::resync(&mut server, cache, folder, Mode::Examine, &|_| {}).await?;
+    let (_, changes) = sync::resync(&mut server, cache, folder, sync::EXAMINED, &|_| {}).await?;
     snippets::fetch(&mut server, cache, folder, None, || {}).await?;
     let mut newest: Vec<_> = changes.new.iter().map(|m| m.row.uid).collect();
     newest.sort_unstable_by(|a, b| b.cmp(a));

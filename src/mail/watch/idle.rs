@@ -8,7 +8,7 @@ use crate::{
     domain::folder_name::INBOX,
     mail::changes::queued::{send_changes, send_outbox},
     mail::fetch::thread_fetch,
-    mail::imap::{ImapSession, Mode, Pushed},
+    mail::imap::{ImapSession, Pushed},
     mail::outbox::outbox_flush::Sender,
     mail::passes::snippets,
     mail::steering::{Asked, Steering},
@@ -262,7 +262,7 @@ async fn resynced(
 ) -> Result<SequenceNumbers, Error> {
     // Selected, not examined, so a Mark Read can be stored: ADR 0011.
     let (examined, changes) =
-        sync::resync(server, cache, folder, Mode::Select, tell.report).await?;
+        sync::resync(server, cache, folder, sync::SELECTED, tell.report).await?;
     let send = tell.send;
     arrived(tell, folder, &changes);
     send(Update::Inbox);

@@ -142,7 +142,7 @@ async fn resync(server: &mut ImapSession, cache: &Cache, folder: &FolderName) ->
         return Ok(());
     }
 
-    match sync::resync(server, cache, folder, Mode::Examine, &|_| {}).await {
+    match sync::resync(server, cache, folder, sync::EXAMINED, &|_| {}).await {
         Err(Error::Gone(error)) => {
             tracing::warn!("{folder} is gone since the move into it: {error}");
             Ok(())
