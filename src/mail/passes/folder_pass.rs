@@ -1,4 +1,7 @@
-use std::collections::VecDeque;
+use std::{
+    collections::VecDeque,
+    time::{Duration, Instant},
+};
 
 use crate::{
     cache::Cache,
@@ -6,12 +9,21 @@ use crate::{
     domain::folder_name::FolderName,
     mail::fetch::backfill,
     mail::imap::{ImapSession, Mode},
-    mail::sync::{self, Error},
+    mail::sync::{self, Error, ResyncMode},
     mail::update::Update,
 };
 
 /// Messages per page: a Preview asked for meanwhile waits on one page.
 const PAGE: u32 = 100;
+
+/// A Folder never synced comes a page at a time from its first fetch on.
+const FIRST_PAGE: ResyncMode = ResyncMode {
+    open: Mode::Examine,
+    window: PAGE,
+};
+
+/// How long the pass rests when only the Inbox is left before its first sync.
+const INBOX_WAIT: Duration = Duration::from_secs(5);
 
 /// Brings every Folder but Trash and Spam whole into the Cache, a page a
 /// step, so the body pass reaches every Message: ADR 0032.
@@ -20,6 +32,7 @@ pub struct FolderPass {
     walked: Vec<FolderName>,
     /// Those not yet whole; `None` until listed.
     left: Option<VecDeque<FolderName>>,
+    resting_until: Option<Instant>,
 }
 
 impl FolderPass {
@@ -27,6 +40,7 @@ impl FolderPass {
         Self {
             walked: Vec::new(),
             left: None,
+            resting_until: None,
         }
     }
 
@@ -35,11 +49,15 @@ impl FolderPass {
     }
 
     pub fn due(&self) -> bool {
-        self.left.as_ref().is_none_or(|left| !left.is_empty())
+        let resting = self
+            .resting_until
+            .is_some_and(|until| Instant::now() < until);
+        !resting && self.left.as_ref().is_none_or(|left| !left.is_empty())
     }
 
     /// Lists the Folders on the first step, then fetches one page of the
-    /// first not yet whole.
+    /// first not yet whole, but the Inbox before the sync connection's first
+    /// sync of it: fetched twice at once, a Preview would wait on the second.
     pub async fn step(
         &mut self,
         server: &mut ImapSession,
@@ -57,10 +75,17 @@ impl FolderPass {
             return Ok(());
         };
 
-        if let Some(folder) = left.front()
-            && !page(server, cache, folder, send).await?
-        {
-            left.pop_front();
+        let inbox_synced = cache.state(FolderName::inbox())?.is_some();
+        let next = left
+            .iter()
+            .position(|folder| inbox_synced || folder != FolderName::inbox());
+        let Some(at) = next else {
+            self.resting_until = Some(Instant::now() + INBOX_WAIT);
+            return Ok(());
+        };
+
+        if !page(server, cache, &left[at], send).await? {
+            left.remove(at);
         }
 
         Ok(())
@@ -79,7 +104,7 @@ fn walked(folders: Vec<Folder>) -> Vec<FolderName> {
     kept.map(|f| f.name).collect()
 }
 
-/// The newest Messages of `folder` when it was never synced, else the page
+/// The newest page of `folder` when it was never synced, else the page
 /// older than every cached one. Returns whether more is left of it.
 async fn page(
     server: &mut ImapSession,
@@ -89,7 +114,7 @@ async fn page(
 ) -> Result<bool, Error> {
     let fetched = if cache.state(folder)?.is_none() {
         // Examined: the sync connection's Mark Read never comes this way.
-        sync::resync(server, cache, folder, Mode::Examine, &|_| {})
+        sync::resync(server, cache, folder, FIRST_PAGE, &|_| {})
             .await
             .map(|_| true)
     } else if cache.oldest_uid(folder)?.is_none() {

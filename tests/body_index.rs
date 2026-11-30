@@ -211,6 +211,34 @@ fn a_message_past_the_newest_page_is_found() {
     quit(t);
 }
 
+// On the first sync the pass leaves the Inbox to the sync connection and
+// takes another Folder a page at a time, so a Preview waits on one page.
+#[test]
+fn the_pass_leaves_the_inbox_to_the_first_sync() {
+    let server = FakeImap::start(messages(3));
+    let projects = (0..150).map(|n| {
+        let date = format!("2024-02-01T{:02}:{:02}:00Z", n / 60, n % 60);
+        FakeMessage::new("Ada", &format!("Plan {n}"), &date)
+    });
+    server.add_folder("Projects", &[], projects.collect());
+    server.stall(Stall::Sequence);
+    let home = Home::for_server(&server);
+    let t = postal(&home);
+
+    // The newest 100 of 150, while the Inbox's first fetch is still held.
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("FETCH 51:*"))
+    });
+    let commands = server.commands();
+    let first_fetches = commands.iter().filter(|c| c.starts_with("FETCH 1:*"));
+    assert_eq!(first_fetches.count(), 1, "{commands:#?}");
+    server.release();
+    quit(t);
+}
+
 #[test]
 fn trash_and_spam_are_left_on_the_server() {
     let server = FakeImap::start(messages(1));

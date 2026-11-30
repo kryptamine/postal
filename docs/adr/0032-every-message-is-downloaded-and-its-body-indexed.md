@@ -20,11 +20,16 @@ envelopes the Correspondents are learnt from (ADR 0031).
   alone, which holds every label's Messages once, and leaves out Trash and
   Spam as a Search does (ADR 0010); elsewhere it walks every Folder but
   Trash and Spam.
-- A Folder never synced gets its newest 500 Messages as the first sync
-  does, `EXAMINE`d: this connection never stores a flag.
+- A Folder never synced gets its newest 100 Messages, `EXAMINE`d: this
+  connection never stores a flag.
 - Then, a step at a time, the 100 Messages older than every cached one, as
   a Backfill does, until the server has nothing older. A Preview waits on
-  one such page at most, or on that first fetch of a Folder.
+  one such page at most.
+- The Inbox is left to the sync connection until its first sync is in the
+  Cache, which that connection starts with. Fetched by both at once, it
+  held a Preview behind the second fetch: 15 s on Yandex for 213 Messages,
+  and Yandex dropped a connection after (issue #299). While the Inbox
+  is the only Folder left, the pass looks again every 5 seconds.
 - A Folder the server refuses to give is passed over.
 - It runs once per connection; only the shown Folder is kept fresh after,
   by IDLE (ADR 0008). Moves and expunges in another Folder reach the Cache
