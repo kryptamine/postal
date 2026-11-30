@@ -170,7 +170,6 @@ function Pane:title(who)
 	self.agent = who
 end
 
---- The statusline of the pane on buffer `buf`.
 function M.statusline(buf)
 	local self = panes[buf]
 	if not self or not vim.api.nvim_buf_is_valid(self.mail) then

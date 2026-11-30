@@ -11,12 +11,10 @@ pub fn client_config(servers: &[String]) -> String {
     )
 }
 
-/// An `incomingServer type="imap"` element.
 pub fn incoming(host: &str, port: u16, socket: &str, username: &str) -> String {
     server(("incomingServer", "imap"), host, port, socket, username)
 }
 
-/// An `outgoingServer type="smtp"` element.
 pub fn outgoing(host: &str, port: u16, socket: &str, username: &str) -> String {
     server(("outgoingServer", "smtp"), host, port, socket, username)
 }

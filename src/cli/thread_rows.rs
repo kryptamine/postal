@@ -108,7 +108,6 @@ pub fn table(rows: &[Row]) -> String {
             String::new()
         };
 
-        // Writing to a `String` cannot fail.
         writeln!(
             text,
             "{unread} {}  {}  {}{count}  {}",

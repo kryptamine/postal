@@ -53,7 +53,6 @@ fn postal(home: &Home, draft: &str) -> (Terminal, TempDir) {
     (t, editor)
 }
 
-/// `postal correspondent` with `args`.
 fn list(home: &Home, args: &[&str]) -> Output {
     home.command(env!("CARGO_BIN_EXE_postal"))
         .args(["correspondent", "list"])

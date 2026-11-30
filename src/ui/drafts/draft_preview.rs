@@ -13,8 +13,6 @@ use crate::{
     render::view::View,
 };
 
-/// A Draft shown after the editor exits, for `y` to send, `e` to edit again,
-/// `d` to keep or `q` to discard.
 pub struct DraftPreview {
     pub path: PathBuf,
     /// The file as written, kept for an Undo of its discard.
@@ -26,7 +24,6 @@ pub struct DraftPreview {
     /// The address of the Account it goes out from; the first Account's
     /// when `None`.
     pub account: Option<String>,
-    /// For a Reply.
     pub answering: Option<Answering>,
     /// An Outbox Message, shown read-only.
     pub queued: bool,

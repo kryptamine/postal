@@ -37,7 +37,6 @@ std::string portrayed(const std::string& name)
 // naming it: "An audience sits in a dark auditorium".
 bool description(const std::string& alt) { return std::count(alt.begin(), alt.end(), ' ') >= 5; }
 
-// One word with a `_`, as `github_original_white`.
 bool file_name(const std::string& alt)
 {
     return alt.find(' ') == std::string::npos && alt.find('_') != std::string::npos;
@@ -52,7 +51,6 @@ std::string file_words(std::string alt)
     return alt;
 }
 
-// One lowercase word, as `dots` or `car`.
 bool file_word(const std::string& alt)
 {
     return !alt.empty() && std::all_of(alt.begin(), alt.end(), [](unsigned char c) { return std::islower(c) != 0; });

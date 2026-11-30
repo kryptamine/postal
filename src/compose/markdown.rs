@@ -105,7 +105,6 @@ fn written(text: &str) -> String {
         }
 
         while open < level {
-            // Writing to a String cannot fail.
             writeln!(html, "<blockquote style=\"{QUOTE}\">").ok();
             open += 1;
         }

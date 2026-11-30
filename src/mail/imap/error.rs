@@ -13,7 +13,6 @@ pub enum Error {
     Connect { address: String, source: io::Error },
     #[error("the IMAP server closed the connection")]
     Closed,
-    /// The server said `BYE`, with this text.
     #[error("the IMAP server said BYE: {0}")]
     Bye(String),
     #[error("IMAP: {0}")]

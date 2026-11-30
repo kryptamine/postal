@@ -11,7 +11,6 @@ const HALF_LIFE_DAYS: f64 = 90.0;
 /// Local parts, `.`, `-` and `_` left out, of addresses no one reads.
 const NO_REPLY: [&str; 3] = ["noreply", "donotreply", "mailerdaemon"];
 
-/// A Correspondent as the CLI lists them.
 pub struct Correspondent {
     pub address: String,
     pub name: Option<String>,

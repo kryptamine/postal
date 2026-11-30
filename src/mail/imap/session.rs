@@ -335,7 +335,6 @@ impl ImapSession {
         Ok(messages)
     }
 
-    /// The Messages whose UID is at least `first`.
     pub async fn since_uid(&mut self, first: Uid) -> Result<Vec<NewMessage>, Error> {
         let command = format!("UID FETCH {first}:* {}", self.items);
         let mut messages = self.rows(command, |_| {}).await?;

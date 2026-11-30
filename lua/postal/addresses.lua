@@ -32,7 +32,6 @@ local function problem(buf, text)
 	end
 end
 
---- The diagnostics of Draft buffer `buf`'s headers as they stand.
 function M.diagnose(buf)
 	local doc = mail.parse(buf)
 	local diagnostics = {}

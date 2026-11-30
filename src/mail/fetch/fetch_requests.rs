@@ -35,8 +35,6 @@ impl FetchRequests {
         self.requests.send(account, Request::Standing(request));
     }
 
-    /// Sends `request` while the fetch connection of `account` is live, and
-    /// says whether it did.
     pub fn send_if_live(&self, account: AccountId, request: OneShot) -> bool {
         if self.links[account] != FetchLink::Live {
             return false;

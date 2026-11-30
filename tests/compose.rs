@@ -141,7 +141,6 @@ fn quit_saved(mut t: Terminal) {
     quit(t);
 }
 
-/// The Drafts' files with what each holds.
 fn drafts(home: &Home) -> Vec<(PathBuf, String)> {
     let Ok(entries) = fs::read_dir(home.drafts_dir()) else {
         return Vec::new();

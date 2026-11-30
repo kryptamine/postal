@@ -18,7 +18,6 @@ use super::fake_imap::{APP_PASSWORD, xoauth2};
 /// of its own.
 pub const SMTP_PASSWORD: &str = "relay-secret";
 
-/// One Message as the server took it.
 #[derive(Clone, Debug)]
 pub struct Received {
     pub mail_from: String,
@@ -196,8 +195,6 @@ fn take(received: Received, state: &Mutex<State>) -> String {
     "250 2.0.0 OK queued".to_owned()
 }
 
-/// Checks `AUTH <mechanism> <initial response>` against the Account's
-/// access token, as Gmail would.
 fn auth(command: &str, state: &Mutex<State>) -> String {
     let mut words = command.split(' ').skip(1);
     let mechanism = words.next().unwrap_or_default().to_owned();

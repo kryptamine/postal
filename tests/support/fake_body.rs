@@ -18,7 +18,6 @@ pub enum FakeBody {
         media_type: &'static str,
         subtype: &'static str,
         charset: Option<&'static str>,
-        /// The `Content-Transfer-Encoding`.
         encoding: &'static str,
         /// The part as sent, already in its transfer encoding.
         content: Vec<u8>,
@@ -26,7 +25,6 @@ pub enum FakeBody {
         disposition: Option<(&'static str, Vec<(String, String)>)>,
         /// `Content-Type` parameters beside the charset, as sent.
         params: Vec<(String, String)>,
-        /// The `Content-ID`.
         id: Option<&'static str>,
     },
     Multipart {
@@ -208,7 +206,6 @@ impl FakeBody {
         }
     }
 
-    /// The structure of a part that is not multipart.
     fn single_structure(&self) -> BodyStructure<'static> {
         let string = |s: &str| IString::try_from(s.to_owned()).unwrap();
         let Self::Part {

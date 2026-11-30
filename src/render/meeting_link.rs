@@ -22,7 +22,6 @@ pub fn urls(text: &str) -> impl Iterator<Item = &str> {
         })
 }
 
-/// Whether `url` joins a video call.
 pub fn meeting(url: &str) -> bool {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let host = rest.split(['/', '?', '#', ':']).next().unwrap_or_default();

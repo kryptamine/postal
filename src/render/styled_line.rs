@@ -136,7 +136,6 @@ impl StyledLine {
                 .all(|c| c == ' ' || frame_glyphs::piece(c))
     }
 
-    /// The text in runs, in order.
     pub fn segments(&self) -> impl Iterator<Item = Segment<'_>> {
         let mut rest = self.text.as_str();
         self.runs.iter().map(move |run| {

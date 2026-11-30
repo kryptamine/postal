@@ -5,7 +5,6 @@ local mail = require("postal.mail")
 
 local M = {}
 
---- The diagnostics of Draft buffer `buf`'s empty headers as they stand.
 function M.diagnose(buf)
 	local doc = mail.parse(buf)
 	local diagnostics = {}

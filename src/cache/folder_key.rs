@@ -10,7 +10,6 @@ pub struct FolderKey<'a> {
 }
 
 impl Cache {
-    /// What `folder`'s rows of this Account are stored under.
     pub(super) fn key<'a>(&'a self, folder: &'a FolderName) -> FolderKey<'a> {
         FolderKey {
             account: self.email().as_str(),

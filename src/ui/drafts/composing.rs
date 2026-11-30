@@ -35,7 +35,6 @@ use crate::{
     ui::world::World,
 };
 
-/// What a Reply answers and whom it goes out to.
 pub struct Reply {
     pub message: Message,
     pub to: Recipients,
@@ -90,7 +89,6 @@ pub fn block(signature: &io::Result<Option<String>>) -> Option<&str> {
     signature.as_ref().ok().and_then(Option::as_deref)
 }
 
-/// A Toast for a signature that did not read, and so is not in the Draft.
 pub fn toast_unread(screen: &mut Screen, signature: &io::Result<Option<String>>) {
     if let Err(error) = signature {
         tracing::error!("reading the signature failed: {error}");

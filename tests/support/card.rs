@@ -17,7 +17,6 @@ pub fn avatars(screen: &Screen) -> bool {
     })
 }
 
-/// The column the text of the cards starts at.
 pub fn text_column(screen: &Screen) -> usize {
     if avatars(screen) {
         BESIDE_AVATAR
@@ -36,7 +35,6 @@ pub fn unread(screen: &Screen, row: u16) -> bool {
     })
 }
 
-/// The first row containing `text`.
 pub fn row_of(screen: &Screen, text: &str) -> Option<u16> {
     (0..screen.rows()).find(|&row| screen.row_text(row).contains(text))
 }

@@ -79,7 +79,6 @@ impl Select {
             clause(&mut sql, rowid, term, kept.is_some());
         }
 
-        // Writing to a `String` cannot fail.
         write!(sql, " ORDER BY {rowid} DESC").ok();
         Self {
             sql,
@@ -172,7 +171,6 @@ fn clause(sql: &mut String, rowid: &str, term: &Term, keep: bool) {
         ""
     };
 
-    // Writing to a `String` cannot fail.
     write!(sql, " AND ({not}({condition}){kept})").ok();
 }
 

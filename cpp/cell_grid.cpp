@@ -119,7 +119,6 @@ class grid_container : public document_container, public Grid
         document_container::split_text(text, in_pieces, on_space);
     }
 
-    // Back to an empty grid, to draw a layout that changed.
     void wipe()
     {
         drawn.clear();
@@ -435,7 +434,6 @@ void lay_out(const document::ptr& doc, float width)
     doc->render(width);
 }
 
-// Lays `doc` out as its styles now stand and draws it on an empty grid.
 void draw(const document::ptr& doc, grid_container& container)
 {
     float width = float(container.cols) * CW;
@@ -486,7 +484,6 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     container.body = body_size(doc->root());
     if(loose) loosen(doc->root());
     draw(doc, container);
-    // The tables round what still spills are stacked.
     if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) draw(doc, container);
     shape_buttons(buttons, container);
     grid->mark_links(doc->root());

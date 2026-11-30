@@ -9,7 +9,6 @@ pub struct NoHome {
     variable: Option<&'static str>,
 }
 
-/// `$HOME`.
 pub fn home_dir() -> Result<PathBuf, NoHome> {
     let home = std::env::var_os("HOME").ok_or(NoHome { variable: None })?;
     Ok(PathBuf::from(home))

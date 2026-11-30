@@ -54,7 +54,6 @@ fn table(rows: &[Row<'_>]) -> String {
     let accounts: BTreeSet<&str> = rows.iter().map(|row| row.account).collect();
     let mut text = String::new();
     let mut heading = None;
-    // Writing to a `String` cannot fail.
     for row in rows {
         if accounts.len() > 1 && heading != Some(row.account) {
             let gap = if heading.is_some() { "\n" } else { "" };

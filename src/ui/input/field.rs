@@ -9,7 +9,6 @@ pub enum Stroke {
     Cancel,
 }
 
-/// A change to a field's text.
 #[derive(Clone, Copy)]
 pub enum Change {
     Type(char),

@@ -52,7 +52,6 @@ impl Browser {
             .collect()
     }
 
-    /// Waits for the first target opened, and returns it.
     pub fn wait_any(&self) -> String {
         let deadline = Instant::now() + Duration::from_secs(10);
         loop {

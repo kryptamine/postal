@@ -484,7 +484,6 @@ fn restore(connection: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Drops one row from the Message List.
 fn drop_row(connection: &Connection, key: FolderKey<'_>, uid: Uid) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     drop_rows(

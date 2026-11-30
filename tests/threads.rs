@@ -93,7 +93,6 @@ fn unread(screen: &Screen, senders: &str) -> bool {
         .is_some_and(|row| card::unread(screen, row))
 }
 
-/// Whether the list shows `a` above `b`.
 fn above(screen: &Screen, a: &str, b: &str) -> bool {
     let rows = list(screen).join("\n");
     rows.find(a).zip(rows.find(b)).is_some_and(|(a, b)| a < b)

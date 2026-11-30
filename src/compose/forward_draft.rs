@@ -52,7 +52,6 @@ pub fn forward(
     ];
     let mut header = String::new();
     for (name, value) in fields.iter().filter(|(_, value)| !value.is_empty()) {
-        // Writing to a String cannot fail.
         writeln!(header, "{name}: {value}").ok();
     }
 

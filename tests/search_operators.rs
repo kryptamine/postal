@@ -183,7 +183,6 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
     quit(t);
 }
 
-/// Whether the Query ends in `end`.
 fn ends(screen: &Screen, end: &str) -> bool {
     hint_line(screen).trim_end().ends_with(end)
 }

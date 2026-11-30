@@ -268,7 +268,6 @@ fn a_query_narrows_the_picker_and_enter_shows_the_folder_live() {
     assert!(screen.contains("Client brief"), "{screen}");
     wait_picked(&mut t, "Work/Clients 1 / 2");
 
-    // Back to the Inbox by its label.
     show(&mut t, "inbox");
     let screen = t.snapshot_after(|s| s.contains("Inbox newest")).unwrap();
     assert!(title(&screen).contains(" Inbox · "), "{screen}");

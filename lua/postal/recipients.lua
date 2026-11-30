@@ -33,7 +33,6 @@ function M.start(buf, row, col)
 	end
 end
 
--- Takes the answer of `asking`'s job.
 local function take(asking, result)
 	asking.job = nil
 	if result.code == 0 then

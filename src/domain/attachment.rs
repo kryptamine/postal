@@ -18,7 +18,6 @@ pub struct Attachments {
 impl Attachments {
     /// A control character in `name` becomes a space, so a line holds one.
     pub fn push(&mut self, name: &str, size: u64) {
-        // Writing to a String cannot fail.
         write!(self.stored, "{size}\t").ok();
         self.stored
             .extend(name.chars().map(|c| if c.is_control() { ' ' } else { c }));

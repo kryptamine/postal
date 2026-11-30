@@ -51,7 +51,6 @@ pub fn template(signature: Option<&str>) -> String {
     )
 }
 
-/// A new Draft's file in `drafts`, holding `text`.
 pub fn create(drafts: &Path, text: &str) -> io::Result<PathBuf> {
     let path = named(drafts);
     create_at(&path, text)?;
@@ -63,7 +62,6 @@ pub fn named(drafts: &Path) -> PathBuf {
     drafts.join(format!("{}.eml", unique_id()))
 }
 
-/// The new Draft's file at `path`, holding `text`.
 pub fn create_at(path: &Path, text: &str) -> io::Result<()> {
     std::fs::create_dir_all(path.parent().unwrap_or(path))?;
     let mut file = OpenOptions::new()

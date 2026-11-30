@@ -406,7 +406,6 @@ impl Settings {
         Ok(Effect::Live(Live::Avatars(avatars)))
     }
 
-    /// Sets Postal up as the mailto: handler, or removes it.
     fn switch_handler(&mut self) -> Result<Effect, Box<dyn Error>> {
         if self.handler {
             mailto_handler::remove()?;

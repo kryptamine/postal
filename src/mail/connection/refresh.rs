@@ -8,7 +8,6 @@ pub fn ask() {
     ASKED.notify_waiters();
 }
 
-/// Resolves on the next `ask`.
 pub async fn asked() {
     ASKED.notified().await;
 }

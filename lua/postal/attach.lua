@@ -120,7 +120,6 @@ end
 
 M.keys = { { name = "attach", desc = "edit the file of the Attach: line", run = open } }
 
---- Maps the key over Draft buffer `buf`.
 function M.map(buf)
 	keys.map(buf, keys.bound(M.keys))
 end

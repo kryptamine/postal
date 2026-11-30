@@ -70,7 +70,6 @@ impl Cache {
         Ok(oldest)
     }
 
-    /// When the oldest cached Message of `folder` arrived.
     pub fn oldest_arrival(&self, folder: &FolderName) -> Result<Option<DateTime<Utc>>, Error> {
         let oldest: Option<i64> = self
             .connection()

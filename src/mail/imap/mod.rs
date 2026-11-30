@@ -1,5 +1,4 @@
-//! The IMAP boundary. Postal writes only `\Seen`, `\Answered` and the moves of
-//! Delete and Undo; bodies are fetched with `BODY.PEEK`.
+//! The IMAP boundary; bodies are fetched with `BODY.PEEK`.
 
 mod attachments;
 mod attributes;

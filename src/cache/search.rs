@@ -261,7 +261,6 @@ fn lists(account: AccountId, wanted: &[(Key, i64)], scope: &mut Scope) -> bool {
         list.push('[');
     }
 
-    // Writing to a `String` cannot fail.
     for &(key, row) in wanted {
         match key {
             Key::Gmail(of, id) if of == account => {
