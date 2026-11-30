@@ -37,6 +37,17 @@ pub async fn onboard(
     }
 }
 
+/// The Onboarding from the Provider list; what failed, if it did.
+pub async fn add_account(
+    slot: &mut TerminalSlot,
+    dir: &Path,
+) -> Result<Option<&'static str>, Box<dyn Error>> {
+    let (tty, background) = slot.take()?;
+    let theme = onboarding_theme(dir, background)?;
+    let outcome = onboarding::run(tty.terminal, tty.events, &theme, dir, Start::Choose).await?;
+    Ok(matches!(outcome, Outcome::Quit(Some(_))).then_some("sign-in failed"))
+}
+
 /// The Onboarding for `config` alone; what failed, if it did.
 pub async fn sign_in_again(
     slot: &mut TerminalSlot,

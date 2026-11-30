@@ -17,7 +17,6 @@ use crate::{
     ui::attachment_file,
     ui::exit::Exit,
     ui::move_here::move_here,
-    ui::onboarding::{self, Outcome, Start},
     ui::terminal_slot::TerminalSlot,
 };
 
@@ -62,16 +61,7 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
 
                     continue;
                 }
-                Exit::AddAccount => {
-                    let (tty, background) = slot.take()?;
-                    let theme = onboard::onboarding_theme(&dir, background)?;
-                    let outcome =
-                        onboarding::run(tty.terminal, tty.events, &theme, &dir, Start::Choose)
-                            .await?;
-                    if let Outcome::Quit(Some(_)) = outcome {
-                        failure = Some("sign-in failed");
-                    }
-                }
+                Exit::AddAccount => failure = onboard::add_account(slot, &dir).await?,
                 Exit::Unlink(email) => {
                     if let Err(error) = unlink::unlink(&dir, &email) {
                         tracing::error!("unlinking {email}: {error}");
