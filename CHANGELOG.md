@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.16.0](https://github.com/kryptamine/postal/compare/v0.15.0...v0.16.0) (2026-11-30)
+
+
+### Features
+
+* **login:** set the sign-in landing page in the brand ([15f5616](https://github.com/kryptamine/postal/commit/15f5616992eff94b3e2cbe1764dee9dc05f99b96))
+
 ## [0.15.0](https://github.com/kryptamine/postal/compare/v0.14.0...v0.15.0) (2026-11-30)
 
 
