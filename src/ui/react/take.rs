@@ -69,6 +69,13 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
         Step::Signature(email) => {
             signature_edit::open(&mut model.tty, &mut ui.screen, world.config_dir, &email)?;
         }
+        Step::SignIn(email) => {
+            // An Account the session left out for a lost secret is offered
+            // its sign-in again when the session reopens.
+            let account = world.accounts.0.position(|config| config.email == email);
+            let exit = account.map_or(Exit::Reload, |account| ui.screen.sign_in(account));
+            return Ok(Some(exit));
+        }
         Step::Live(live) => apply(model, live),
         Step::Exit(exit) => return Ok(Some(exit)),
     }

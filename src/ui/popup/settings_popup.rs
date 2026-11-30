@@ -249,7 +249,7 @@ impl SettingsPopup<'_> {
             (Some(Field::TerminalCommand), _) => {
                 "type a program; it is given postal's path and the link"
             }
-            (None, Section::Accounts) => "↑↓ select  tab section  d unlink",
+            (None, Section::Accounts) => "↑↓ select  tab section  L sign in  d unlink",
             (None, _) => "↑↓ select  tab section",
         };
         truncate::draw(buf, line(inner, bottom - 2), keys, self.theme.muted);

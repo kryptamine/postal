@@ -33,6 +33,8 @@ pub enum Step {
     Settings,
     /// The editor on the signature of the Account at this address.
     Signature(Address),
+    /// The login flow of the Account at this address.
+    SignIn(Address),
     Live(Live),
     Exit(Exit),
 }

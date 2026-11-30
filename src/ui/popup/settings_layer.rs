@@ -67,6 +67,16 @@ pub const HELP: &[Binding] = &[
         group: "Settings",
         modes: SETTINGS,
         signed_out: false,
+        keys: &[Key::Char("L")],
+        aliases: &[],
+        description: "sign the Account in again",
+        // Only the Accounts tab signs in: the popup's own footer says so there.
+        hint: None,
+    },
+    Binding {
+        group: "Settings",
+        modes: SETTINGS,
+        signed_out: false,
         keys: &[Key::Char("q")],
         aliases: &[Key::Esc, Key::Char(",")],
         description: "back to the Message List",
@@ -88,6 +98,7 @@ pub fn key(settings: &mut Settings, key: KeyEvent) -> Act {
         settings::Step::Signature(email) => Act::Step(Step::Signature(email)),
         settings::Step::AddAccount => Act::Step(Step::Exit(Exit::AddAccount)),
         settings::Step::Unlink(email) => Act::Step(Step::Exit(Exit::Unlink(email))),
+        settings::Step::SignIn(email) => Act::Step(Step::SignIn(email)),
         settings::Step::Quit => Act::Step(Step::Exit(Exit::Quit)),
     }
 }

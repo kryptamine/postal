@@ -468,3 +468,25 @@ fn esc_on_a_lost_secret_runs_without_that_account() {
     assert_eq!(two.second.commands(), Vec::<String>::new());
     quit(t);
 }
+
+// An Account left out for its lost secret is still listed in Settings:
+// `L` there must reach its sign-in, not do nothing.
+#[test]
+fn l_in_settings_offers_the_sign_in_of_an_account_left_out() {
+    let two = two();
+    fs::remove_file(two.home.secret_path_of(OTHER)).unwrap();
+    let mut t = postal(&two);
+    let sign_in = format!("Sign in to iCloud as {OTHER}");
+    t.wait_until(|s| s.contains(&sign_in)).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains("Alpha news")).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("L sign in")).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.send(Key::Char('L')).unwrap();
+    t.wait_until(|s| s.contains(&sign_in)).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains("Alpha news")).unwrap();
+    quit(t);
+}

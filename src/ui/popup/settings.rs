@@ -63,6 +63,8 @@ pub enum Step {
     Help,
     AddAccount,
     Unlink(Address),
+    /// The sign-in of the Account at this address, run again.
+    SignIn(Address),
     /// The editor on the signature of the Account at this address.
     Signature(Address),
     Live(Live),
@@ -212,6 +214,11 @@ impl Settings {
                 if let Row::Account(account) = self.selected() {
                     self.failure = None;
                     self.mode = Mode::Unlinking(self.accounts[account].0.clone());
+                }
+            }
+            KeyCode::Char('L') => {
+                if let Row::Account(account) = self.selected() {
+                    return Step::SignIn(self.accounts[account].0.clone());
                 }
             }
             KeyCode::Enter => return self.act(),
