@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.17.1](https://github.com/kryptamine/postal/compare/v0.17.0...v0.17.1) (2026-12-01)
+
+
+### Bug Fixes
+
+* **cache:** keep the moves of a folder an archive emptied ([41fbb0d](https://github.com/kryptamine/postal/commit/41fbb0def33920f6af79b23b6efbb0978c1da065)), closes [#290](https://github.com/kryptamine/postal/issues/290)
+* **cli:** name the release page `postal update` could not reach ([9a76a28](https://github.com/kryptamine/postal/commit/9a76a28757a66b6367304b50621d562dfe3ef21b)), closes [#290](https://github.com/kryptamine/postal/issues/290)
+* **cli:** take a shared flag before the command ([acb0049](https://github.com/kryptamine/postal/commit/acb0049493d20184068ee2328f114bc08b961859)), closes [#290](https://github.com/kryptamine/postal/issues/290)
+* **drafts:** say a discarded draft is restored when `u` brings it back ([5f56214](https://github.com/kryptamine/postal/commit/5f562144ae79b2253701d3437780bd4d863279e7)), closes [#290](https://github.com/kryptamine/postal/issues/290)
+* **imap:** keep the space an encoded word ends with ([c4ac72f](https://github.com/kryptamine/postal/commit/c4ac72f03860abb05891c440b6a75d2efe96e6e2)), closes [#290](https://github.com/kryptamine/postal/issues/290)
+
 ## [0.17.0](https://github.com/kryptamine/postal/compare/v0.16.0...v0.17.0) (2026-12-01)
 
 
