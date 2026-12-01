@@ -14,7 +14,10 @@ const ARCHIVE_LIMIT: u64 = 256 * 1024 * 1024;
 /// API, the page has no rate limit.
 pub fn latest() -> Result<Version, Box<dyn Error>> {
     let url = format!("{}/latest", base());
-    let response = agent(Duration::from_secs(30), 0).get(&url).call()?;
+    let response = agent(Duration::from_secs(30), 0)
+        .get(&url)
+        .call()
+        .map_err(|error| unfetched(&url, &error))?;
     let tag = response
         .headers()
         .get("location")
@@ -33,16 +36,19 @@ pub fn archive(version: Version) -> Result<Vec<u8>, Box<dyn Error>> {
         Err(ureq::Error::StatusCode(404)) => {
             return Err(format!("release {version} has no {ARCHIVE}; build from source").into());
         }
-        response => response?
+        response => response
+            .map_err(|error| unfetched(&url, &error))?
             .body_mut()
             .with_config()
             .limit(ARCHIVE_LIMIT)
             .read_to_vec()?,
     };
 
+    let sums = format!("{url}.sha256");
     let checksum = agent
-        .get(&format!("{url}.sha256"))
-        .call()?
+        .get(&sums)
+        .call()
+        .map_err(|error| unfetched(&sums, &error))?
         .body_mut()
         .read_to_string()?;
     let expected = checksum.split_whitespace().next().unwrap_or_default();
@@ -66,6 +72,10 @@ fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
         .https_only(base().starts_with("https://"))
         .build()
         .into()
+}
+
+fn unfetched(url: &str, error: &ureq::Error) -> Box<dyn Error> {
+    format!("fetching {url} failed: {error}").into()
 }
 
 fn hex(bytes: &[u8]) -> String {
