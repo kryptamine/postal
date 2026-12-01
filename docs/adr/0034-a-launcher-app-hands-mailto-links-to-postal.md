@@ -8,7 +8,7 @@
 
 A command-line program never receives a URL: LaunchServices sends it as an
 Apple Event to an app whose `Info.plist` names the scheme. Postal therefore
-carries a small app, `macos/launcher.swift`, `Postal.app` with the bundle
+carries a small app built from `macos/`: `Postal.app`, with the bundle
 identifier `dev.postalmail.mailto`.
 
 **Built at release, carried in the binary.** `make launcher` compiles it

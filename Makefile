@@ -73,7 +73,7 @@ dist: ## pack the release archive of postal for TARGET
 launcher: ## build the macOS mailto: launcher postal carries
 	rm -rf $(dir $(APP)) && mkdir -p $(APP)/Contents/MacOS
 	cp macos/Info.plist $(APP)/Contents/
-	swiftc -O -target $(SWIFT_TARGET) macos/launcher.swift -o $(APP)/Contents/MacOS/postal-mailto
+	swiftc -O -target $(SWIFT_TARGET) macos/*.swift -o $(APP)/Contents/MacOS/postal-mailto
 	$(if $(SIGN),$(SIGN) $(APP) dev.postalmail.mailto,codesign --force --sign - $(APP))
 	ditto -c -k --keepParent $(APP) $(LAUNCHER)
 
