@@ -217,8 +217,14 @@ fn backspace_discards_a_draft_in_local_drafts_and_u_brings_it_back() {
     assert_eq!(drafts(&home), Vec::<PathBuf>::new());
 
     t.send(Key::Char('u')).unwrap();
-    t.wait_until(|s| previewed(s) && s.contains("Café plans"))
-        .unwrap();
+    // The toast says the Draft is back, not that it is gone.
+    t.wait_until(|s| {
+        previewed(s)
+            && s.contains("Café plans")
+            && s.contains("restored")
+            && !s.contains("Discarded")
+    })
+    .unwrap();
     assert_eq!(drafts(&home), before);
     t.send(Key::Char('q')).unwrap();
     t.wait_until(|s| local(s) && s.contains("Café plans") && !previewed(s))

@@ -455,4 +455,5 @@ pub fn restore(screen: &mut Screen, path: PathBuf, text: String, notes: DraftNot
     }
 
     screen.over.open(DraftPreview::new(path, text, notes));
+    screen.toast = Some(Toast::new("restored"));
 }
