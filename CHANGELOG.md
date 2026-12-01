@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.17.0](https://github.com/kryptamine/postal/compare/v0.16.0...v0.17.0) (2026-12-01)
+
+
+### Features
+
+* **macos:** give Postal.app the app icon ([3e9de4d](https://github.com/kryptamine/postal/commit/3e9de4da60ef8647070d2befe66a291c5c227641))
+* **notify:** send notifications from Postal.app on macOS ([c62e9c3](https://github.com/kryptamine/postal/commit/c62e9c3f010f5734f7ccd6b5aefc52af3f127745))
+
 ## [0.16.0](https://github.com/kryptamine/postal/compare/v0.15.0...v0.16.0) (2026-11-30)
 
 
