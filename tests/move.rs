@@ -3,6 +3,8 @@
 
 use crate::support;
 
+use std::fs;
+
 use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage},
@@ -341,4 +343,30 @@ fn on_gmail_a_delete_in_all_mail_moves_to_trash() {
     wait_for(|| server.subjects("[Gmail]/Trash") == ["Newest"]);
     quit(t);
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"]);
+}
+
+#[test]
+fn undo_brings_back_the_last_thread_archived_off_the_inbox() {
+    let server = FakeImap::start(vec![message("Carol", "Newest", "2024-03-03T09:00:00Z")]);
+    server.without_gmail();
+    server.add_folder(ARCHIVE, &["\\Archive"], vec![]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('e')).unwrap();
+    wait_for(|| server.subjects(ARCHIVE) == ["Newest"]);
+    // The resync of an Inbox the archive emptied fetches it as if first.
+    t.send(Key::Ctrl('r')).unwrap();
+    wait_for(|| {
+        fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains("INBOX is empty"))
+    });
+    t.wait_until(|s| !list(s).contains("Newest")).unwrap();
+
+    t.send(Key::Char('u')).unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("restored") || hint_line(s).contains("nothing"))
+        .unwrap();
+    assert!(hint_line(&screen).contains("restored"), "{screen}");
+    wait_for(|| server.subjects(ARCHIVE).is_empty() && server.subjects(INBOX) == ["Newest"]);
+    quit(t);
 }
