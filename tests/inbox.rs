@@ -288,10 +288,12 @@ fn shows_the_three_date_forms() {
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     let screen = t.snapshot_after(loaded).unwrap();
-    // The Preview's header names today, which the snapshot cannot hold.
+    // The Preview's header names today, which the snapshot cannot hold; a
+    // day of one digit is a column shorter, so both are taken at 16.
+    let date = format!("{:>16}", today.format("%a, %-d %b %Y").to_string());
     let screen = screen
         .to_string()
-        .replace(&today.format("%a, %-d %b %Y").to_string(), "[today]");
+        .replace(&date, &format!("{:>16}", "[today]"));
     insta::assert_snapshot!(screen);
     quit(t);
 }
