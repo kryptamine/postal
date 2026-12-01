@@ -40,13 +40,17 @@ impl Installed {
     }
 
     fn update(&self, releases: &FakeReleases) -> Output {
+        self.update_from(&releases.url())
+    }
+
+    fn update_from(&self, url: &str) -> Output {
         Command::new(self.binary())
             .arg("update")
             .env_clear()
             .envs(support::home::coverage())
             .env("HOME", self.home.path())
             .env("PATH", std::env::var_os("PATH").unwrap())
-            .env("POSTAL_RELEASES_URL", releases.url())
+            .env("POSTAL_RELEASES_URL", url)
             .output()
             .unwrap()
     }
@@ -175,4 +179,17 @@ fn update_leaves_a_cargo_install_to_cargo() {
 
     installed.assert_kept(&output, "git pull && make install");
     assert_eq!(releases.paths(), Vec::<String>::new());
+}
+
+// Offline, the error names what Postal could not fetch, not a bare socket error.
+#[test]
+fn update_without_the_network_says_what_it_could_not_fetch() {
+    let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/releases", closed.local_addr().unwrap());
+    drop(closed);
+    let installed = Installed::at("bin");
+
+    let output = installed.update_from(&url);
+
+    installed.assert_kept(&output, &format!("fetching {url}/latest failed"));
 }
