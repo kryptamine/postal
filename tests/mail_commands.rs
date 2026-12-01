@@ -99,6 +99,12 @@ fn a_listing_names_each_thread_and_message_for_the_commands_that_show_them() {
 
     let listed = json(&home, &["message", "list"]);
     assert_eq!(text(&listed, "subject"), ["Weekly notes", "Invoice 1042"]);
+    // A flag the commands share may come before the command too.
+    let before = postal(&home, &["--json", "-v", "message", "list"]);
+    assert_eq!(
+        serde_json::from_slice::<Vec<Value>>(&before.stdout).unwrap(),
+        listed
+    );
     let ada = &listed[0];
     assert_eq!(ada["messages"], 2);
     assert_eq!(ada["unread"], true);
@@ -346,4 +352,15 @@ fn a_space_that_ends_an_encoded_word_stays_in_the_subject() {
 
     let listed = json(&home, &["message", "list"]);
     assert_eq!(text(&listed, "subject"), ["Re: Тест 290 письмо"]);
+}
+
+#[test]
+fn a_mailto_link_and_a_command_together_are_refused() {
+    let server = FakeImap::start(inbox());
+    let home = Home::for_server(&server);
+
+    let output = postal(&home, &["mailto:ada@example.com", "folder", "list"]);
+    assert_eq!(output.status.code(), Some(2));
+    let error = String::from_utf8(output.stderr).unwrap();
+    assert!(error.contains("a mailto: link takes no command"), "{error}");
 }
