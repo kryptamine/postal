@@ -1,6 +1,6 @@
 use std::path::{Path, PathBuf};
 
-use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand};
+use clap::{ArgAction, CommandFactory, FromArgMatches, Parser, Subcommand, error::ErrorKind};
 use schemars::JsonSchema;
 use serde::Deserialize;
 
@@ -10,7 +10,11 @@ pub const LIMIT: usize = 50;
 /// A keyboard-driven terminal mail client that reads one or more IMAP
 /// mailboxes. Without a command, the TUI.
 #[derive(Parser)]
-#[command(name = "postal", version, args_conflicts_with_subcommands = true)]
+#[command(
+    name = "postal",
+    version,
+    override_usage = "postal [OPTIONS] [MAILTO]\n       postal [OPTIONS] <COMMAND>"
+)]
 pub struct Args {
     /// Log debug events; -vv, trace events and the IMAP wire trace: trace
     /// contains headers, not bodies or credentials
@@ -194,9 +198,21 @@ pub fn parse(log: Option<&Path>) -> Args {
         )
     });
 
-    let matches = Args::command()
+    let mut command = Args::command()
         .before_help(super::lockup::lockup())
-        .after_help(after)
-        .get_matches();
-    Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit())
+        .after_help(after);
+    let matches = command.get_matches_mut();
+    let args = Args::from_arg_matches(&matches).unwrap_or_else(|error| error.exit());
+    // Not clap's `args_conflicts_with_subcommands`: it also refuses a global
+    // flag written before the command, as in `postal --json folder list`.
+    if args.link.is_some() && args.command.is_some() {
+        command
+            .error(
+                ErrorKind::ArgumentConflict,
+                "a mailto: link takes no command",
+            )
+            .exit();
+    }
+
+    args
 }
