@@ -331,3 +331,19 @@ fn a_plain_part_carrying_html_is_shown_as_text() {
         assert_eq!(shown[0]["body"], expected);
     }
 }
+
+#[test]
+fn a_space_that_ends_an_encoded_word_stays_in_the_subject() {
+    // iCloud's SMTP splits a subject so, between "290" and the next word.
+    let subject = "=?UTF-8?Q?Re:_=D0=A2=D0=B5=D1=81=D1=82_290_?= =?UTF-8?Q?=D0=BF=D0=B8=D1=81=D1=8C=D0=BC=D0=BE?=";
+    let server = FakeImap::start(vec![FakeMessage::new(
+        "Ada",
+        subject,
+        "2024-11-18T09:00:00Z",
+    )]);
+    let home = Home::for_server(&server);
+    assert!(postal(&home, &["folder", "sync"]).status.success());
+
+    let listed = json(&home, &["message", "list"]);
+    assert_eq!(text(&listed, "subject"), ["Re: Тест 290 письмо"]);
+}

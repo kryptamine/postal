@@ -1,11 +1,24 @@
+use mail_parser::parsers::MessageStream;
+
 /// Decodes RFC 2047 encoded words; undecodable bytes are kept lossily.
 /// Folds are unfolded and any other control character becomes a space,
 /// so a header always fits one row.
 pub fn decode(raw: &[u8]) -> String {
-    let text =
-        rfc2047_decoder::decode(raw).unwrap_or_else(|_| String::from_utf8_lossy(raw).into_owned());
-    text.replace("\r\n ", " ")
-        .replace("\r\n\t", " ")
+    // mail-parser unfolds a fold but ends the field at any other break: a
+    // space after each such break makes it a fold too.
+    let mut line = Vec::with_capacity(raw.len() + 2);
+    for (at, &byte) in raw.iter().enumerate() {
+        line.push(byte);
+        if byte == b'\n' && !matches!(raw.get(at + 1), Some(b' ' | b'\t')) {
+            line.push(b' ');
+        }
+    }
+
+    line.extend_from_slice(b"\r\n");
+    let field = MessageStream::new(&line).parse_unstructured();
+    field
+        .as_text()
+        .unwrap_or_default()
         .chars()
         .map(|c| if c.is_control() { ' ' } else { c })
         .collect()
