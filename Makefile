@@ -16,6 +16,8 @@ INSTALLED := $(or $(CARGO_INSTALL_ROOT),$(CARGO_HOME),$(HOME)/.cargo)/bin/postal
 # never on a user's machine; none for Linux.
 APP := target/$(TARGET)/launcher/Postal.app
 LAUNCHER := $(if $(filter %-apple-darwin,$(TARGET)),$(abspath target/$(TARGET)/launcher/Postal.zip))
+ICON := assets/brand/postal-app-icon-macos-1024.png
+ICONSET := target/$(TARGET)/launcher/AppIcon.iconset
 SWIFT_TARGET := $(subst aarch64,arm64,$(firstword $(subst -, ,$(TARGET))))-apple-macos13.0
 
 help: ## list every target
@@ -71,8 +73,13 @@ dist: ## pack the release archive of postal for TARGET
 
 # SIGN, when set, signs and notarizes the app as it does the binary; else ad-hoc.
 launcher: ## build the macOS mailto: launcher postal carries
-	rm -rf $(dir $(APP)) && mkdir -p $(APP)/Contents/MacOS
+	rm -rf $(dir $(APP)) && mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources $(ICONSET)
 	cp macos/Info.plist $(APP)/Contents/
+	for size in 16 32 128 256 512; do \
+		sips -z $$size $$size $(ICON) --out $(ICONSET)/icon_$${size}x$${size}.png >/dev/null && \
+		sips -z $$((size * 2)) $$((size * 2)) $(ICON) --out $(ICONSET)/icon_$${size}x$${size}@2x.png >/dev/null || exit 1; \
+	done
+	iconutil -c icns $(ICONSET) -o $(APP)/Contents/Resources/AppIcon.icns
 	swiftc -O -target $(SWIFT_TARGET) macos/*.swift -o $(APP)/Contents/MacOS/postal-mailto
 	$(if $(SIGN),$(SIGN) $(APP) dev.postalmail.mailto,codesign --force --sign - $(APP))
 	ditto -c -k --keepParent $(APP) $(LAUNCHER)

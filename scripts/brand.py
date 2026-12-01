@@ -159,6 +159,10 @@ def main():
     app = svg((0, 0, 48, 48), f'<path fill="{INK}" d="{tile}"/>'
               f'<path fill="{RED_NIGHT}" transform="translate(4.8 4.8) scale(0.8)" d="{full}"/>')
     write("postal-app-icon.svg", app)
+    # macOS draws an app icon on Apple's grid: an 824 tile centred in 1024.
+    mac_app = svg((0, 0, 48, 48), f'<g transform="translate(4.6875 4.6875) scale(0.8046875)">'
+                  f'<path fill="{INK}" d="{tile}"/>'
+                  f'<path fill="{RED_NIGHT}" transform="translate(4.8 4.8) scale(0.8)" d="{full}"/></g>')
 
     # The wordmark's baseline sits on the cursor's bottom edge, 8 units right of the stamp.
     word = outline(font("schibstedgrotesk/SchibstedGrotesk[wght].ttf", 800), "postal", 31, -0.03)
@@ -203,6 +207,7 @@ def main():
     png("favicon-32.png", small_red, 32, 32)
     png("apple-touch-icon.png", app, 180, 180)
     png("postal-app-icon-512.png", app, 512, 512)
+    png("postal-app-icon-macos-1024.png", mac_app, 1024, 1024)
     png("social-preview.png", social, 1280, 640)
     png("postal-logo-1024.png", svg(lock_view, f'<path fill="{RED}" d="{full}"/><path fill="{INK}" d="{word_d}"/>'),
         1024, round(1024 * lock_view[3] / lock_view[2]))
