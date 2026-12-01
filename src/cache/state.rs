@@ -99,12 +99,20 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
     let FolderKey { account, folder } = key;
     let transaction = connection.unchecked_transaction()?;
     if changes.replace {
-        for table in ["message", "flag_change", "moved"] {
+        for table in ["message", "flag_change"] {
             transaction.execute(
                 &format!("DELETE FROM {table} WHERE account = ?2 AND mailbox = ?1"),
                 params![folder, account],
             )?;
         }
+
+        // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
+        // name the same Messages, and an Undo still needs them.
+        transaction.execute(
+            "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1 AND NOT EXISTS
+               (SELECT 1 FROM mailbox WHERE account = ?2 AND name = ?1 AND uid_validity = ?3)",
+            params![folder, account, changes.reported.state.uid_validity],
+        )?;
     }
 
     insert(&transaction, key, &changes.new)?;
