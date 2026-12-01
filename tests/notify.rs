@@ -1,6 +1,6 @@
 //! A desktop notification for new Unread mail in an Inbox, through the
-//! fake `osascript` and `notify-send` ahead on `PATH`, or the terminal's
-//! own escape.
+//! fake `osascript` and `notify-send` ahead on `PATH`, a fake Postal.app,
+//! or the terminal's own escape.
 
 use crate::support;
 
@@ -229,4 +229,140 @@ fn notify_set_in_settings_takes_effect_at_once() {
     server.deliver(message("Erin", "Brand new", "2024-06-01T00:00:00Z").unread());
     assert_eq!(notifier.wait_for(1), ["Erin | Brand new"]);
     quit(t);
+}
+
+// On macOS Postal.app sends the notification, so it shows Postal's icon,
+// and holds what a click runs: this postal, told the terminal and, in
+// herdr, the pane Postal runs in.
+#[cfg(target_os = "macos")]
+#[test]
+fn postal_app_notifies_and_holds_what_a_click_runs() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let server = inbox();
+    let home = home(&server, Some("always"));
+    let notifier = Notifier::new();
+    let user = tempfile::tempdir().unwrap();
+    let app = user
+        .path()
+        .join("Applications/Postal.app/Contents/MacOS/postal-mailto");
+    fs::create_dir_all(app.parent().unwrap()).unwrap();
+    let recorded = user.path().join("notify.args");
+    fs::write(
+        &app,
+        format!(
+            "#!/bin/sh\nfor a; do printf '%s\\0' \"$a\"; done >> '{}'\n",
+            recorded.display()
+        ),
+    )
+    .unwrap();
+    fs::set_permissions(&app, fs::Permissions::from_mode(0o755)).unwrap();
+    let t = idling(
+        &server,
+        builder(&home, &notifier)
+            .env("HOME", user.path())
+            .env("__CFBundleIdentifier", "com.example.terminal")
+            .env("HERDR_SOCKET_PATH", "/tmp/herdr.sock")
+            .env("HERDR_WORKSPACE_ID", "w1")
+            .env("HERDR_TAB_ID", "w1:t1")
+            .env("HERDR_PANE_ID", "w1:p2"),
+    );
+
+    server.deliver(message("Erin", "Brand new", "2024-06-01T00:00:00Z").unread());
+    wait_for(|| recorded.exists());
+    quit(t);
+    let args = fs::read_to_string(&recorded).unwrap();
+    let args: Vec<&str> = args.split_terminator('\0').collect();
+    assert_eq!(
+        args,
+        [
+            "notify",
+            "Erin",
+            "Brand new",
+            env!("CARGO_BIN_EXE_postal"),
+            "bring-forward",
+            "--terminal",
+            "com.example.terminal",
+            "--herdr",
+            "/tmp/herdr.sock",
+            "w1",
+            "w1:t1",
+            "w1:p2",
+        ]
+    );
+    assert_eq!(notifier.notified(), Vec::<String>::new());
+}
+
+// A click brings the terminal app forward, then has herdr show Postal's
+// workspace, tab and pane: the pane alone leaves another workspace showing.
+#[test]
+fn bring_forward_opens_the_terminal_then_focuses_the_pane_in_herdr() {
+    use std::{
+        io::{BufRead, BufReader, Write},
+        os::unix::{fs::PermissionsExt, net::UnixListener},
+    };
+
+    let dir = tempfile::tempdir().unwrap();
+    let opened = dir.path().join("open.args");
+    let open = dir.path().join("open");
+    fs::write(
+        &open,
+        format!("#!/bin/sh\nprintf '%s ' \"$@\" > '{}'\n", opened.display()),
+    )
+    .unwrap();
+    fs::set_permissions(&open, fs::Permissions::from_mode(0o755)).unwrap();
+    let socket = dir.path().join("herdr.sock");
+    let listener = UnixListener::bind(&socket).unwrap();
+    let herdr = std::thread::spawn(move || {
+        let mut requests = Vec::new();
+        for stream in listener.incoming().take(3) {
+            let mut stream = stream.unwrap();
+            let mut request = String::new();
+            BufReader::new(&stream).read_line(&mut request).unwrap();
+            requests.push(request.trim_end().to_owned());
+            writeln!(
+                stream,
+                "{{\"id\":\"postal\",\"result\":{{\"type\":\"ok\"}}}}"
+            )
+            .unwrap();
+        }
+        requests
+    });
+
+    let home = Home::new("");
+    let output = home
+        .command(env!("CARGO_BIN_EXE_postal"))
+        .env("PATH", ahead_on_path(dir.path()))
+        .args([
+            "bring-forward",
+            "--terminal",
+            "com.example.terminal",
+            "--herdr",
+        ])
+        .arg(&socket)
+        .args(["w1", "w1:t1", "w1:p2"])
+        .output()
+        .unwrap();
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(
+        fs::read_to_string(&opened).unwrap(),
+        "-b com.example.terminal "
+    );
+    assert_eq!(
+        herdr.join().unwrap(),
+        [
+            r#"{"id":"postal","method":"workspace.focus","params":{"workspace_id":"w1"}}"#,
+            r#"{"id":"postal","method":"tab.focus","params":{"tab_id":"w1:t1"}}"#,
+            r#"{"id":"postal","method":"pane.focus","params":{"pane_id":"w1:p2"}}"#,
+        ]
+    );
+}
+
+/// `dir` ahead of the system's `PATH`.
+fn ahead_on_path(dir: &std::path::Path) -> std::ffi::OsString {
+    let mut path = dir.as_os_str().to_owned();
+    path.push(":");
+    path.push(std::env::var_os("PATH").unwrap());
+    path
 }

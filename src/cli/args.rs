@@ -65,6 +65,20 @@ pub enum Command {
     /// What the macOS launcher runs on a link: postal on it in a terminal
     #[command(hide = true)]
     OpenInTerminal { link: String },
+    /// What Postal.app runs on a click on a notification: the terminal and
+    /// Postal's pane in it brought forward
+    #[command(hide = true)]
+    BringForward(BringForward),
+}
+
+#[derive(clap::Args)]
+pub struct BringForward {
+    /// The terminal app's bundle identifier
+    #[arg(long)]
+    pub terminal: Option<String>,
+    /// herdr's API socket, with the workspace, tab and pane Postal runs in
+    #[arg(long, num_args = 4, value_names = ["SOCKET", "WORKSPACE", "TAB", "PANE"])]
+    pub herdr: Option<Vec<String>>,
 }
 
 #[derive(Subcommand)]

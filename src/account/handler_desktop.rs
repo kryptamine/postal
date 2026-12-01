@@ -16,6 +16,10 @@ pub fn path() -> Result<PathBuf, xdg::NoHome> {
     Ok(xdg::applications_dir()?.join(ENTRY))
 }
 
+pub fn is_set_up() -> bool {
+    path().is_ok_and(|path| path.exists())
+}
+
 /// Writes the desktop entry that runs `postal` on a link in a terminal,
 /// then makes it the default for mailto: links.
 pub fn install(postal: &Path) -> Result<PathBuf, Box<dyn Error>> {

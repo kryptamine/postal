@@ -46,6 +46,10 @@ fn main() -> ExitCode {
         Some(Command::Update) => answered(cli::update::run()),
         Some(Command::SetupMailto { remove }) => answered(cli::setup_mailto::run(remove)),
         Some(Command::OpenInTerminal { link }) => answered(app::in_terminal::open(&link)),
+        Some(Command::BringForward(to)) => answered(app::bring_forward::run(
+            to.terminal.as_deref(),
+            to.herdr.as_deref(),
+        )),
         tui => {
             let linked = match args.link.as_deref().map(compose::mailto::Mailto::parse) {
                 None => None,

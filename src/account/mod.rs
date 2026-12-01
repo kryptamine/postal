@@ -27,6 +27,7 @@ pub mod method;
 pub mod named_file;
 pub mod oauth;
 pub mod partial_config;
+pub mod postal_app;
 pub mod private_dirs;
 pub mod provider;
 mod removed;

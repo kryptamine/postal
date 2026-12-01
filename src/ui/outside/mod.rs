@@ -3,6 +3,7 @@ pub mod clipboard;
 pub mod contacts_check;
 mod delivery;
 mod message_file;
+pub mod notification_click;
 pub mod notifier;
 pub mod open_outside;
 pub mod openers;

@@ -81,7 +81,7 @@ launcher: ## build the macOS mailto: launcher postal carries
 	done
 	iconutil -c icns $(ICONSET) -o $(APP)/Contents/Resources/AppIcon.icns
 	swiftc -O -target $(SWIFT_TARGET) macos/*.swift -o $(APP)/Contents/MacOS/postal-mailto
-	$(if $(SIGN),$(SIGN) $(APP) dev.postalmail.mailto,codesign --force --sign - $(APP))
+	$(if $(SIGN),$(SIGN) $(APP) dev.postalmail.app,codesign --force --sign - $(APP))
 	ditto -c -k --keepParent $(APP) $(LAUNCHER)
 
 fmt: ## format the Rust, the C++ and the Lua

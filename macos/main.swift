@@ -1,16 +1,19 @@
-// Postal's mailto: handler on macOS: only an app receives a link from the
-// system. It hands each link to `postal open-in-terminal` as one argument,
-// through no shell; postal picks the terminal. See docs/adr/0034.
+// Postal's app on macOS: only an app receives a link from the system
+// (docs/adr/0034), and a notification shows the icon of the app that
+// sends it (docs/adr/0041).
 import AppKit
+import UserNotifications
 
-final class Opener: NSObject, NSApplicationDelegate {
+final class Opener: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private var quitting: Timer?
 
-    // Installed before launch ends, so the link that launched the app arrives.
+    // Installed before launch ends, so the link or the click that launched
+    // the app arrives.
     func applicationWillFinishLaunching(_: Notification) {
         NSAppleEventManager.shared().setEventHandler(
             self, andSelector: #selector(open(_:reply:)),
             forEventClass: AEEventClass(kInternetEventClass), andEventID: AEEventID(kAEGetURL))
+        UNUserNotificationCenter.current().delegate = self
         linger()
     }
 
@@ -22,7 +25,16 @@ final class Opener: NSObject, NSApplicationDelegate {
         }
     }
 
-    // Quits once no link has come for a while, as links arrive one event each.
+    func userNotificationCenter(
+        _: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+        withCompletionHandler done: @escaping () -> Void
+    ) {
+        defer { linger() }
+        clicked(response.notification.request.content.userInfo)
+        done()
+    }
+
+    // Quits once nothing has come for a while, as links arrive one event each.
     private func linger() {
         quitting?.invalidate()
         quitting = Timer.scheduledTimer(withTimeInterval: 2, repeats: false) { _ in
@@ -31,10 +43,12 @@ final class Opener: NSObject, NSApplicationDelegate {
     }
 }
 
-let arguments = CommandLine.arguments.dropFirst()
+let arguments = Array(CommandLine.arguments.dropFirst())
 switch (arguments.first, arguments.count) {
-case ("register", 2): exit(register(postal: arguments.last!))
+case ("register", 2): exit(register(postal: arguments[1]))
 case ("unregister", 1): exit(unregister())
+case ("notify", 3...):
+    exit(notify(title: arguments[1], body: arguments[2], click: Array(arguments.dropFirst(3))))
 default:
     let app = NSApplication.shared
     let opener = Opener()
