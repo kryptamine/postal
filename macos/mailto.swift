@@ -2,6 +2,8 @@ import AppKit
 
 let defaults = UserDefaults.standard
 let mailto = URL(string: "mailto:")!
+// The app's identifier before it sent notifications; its preferences move here.
+let formerDefaults = UserDefaults(suiteName: "dev.postalmail.mailto")
 
 /// Runs `postal open-in-terminal <link>`, the link one argument through no
 /// shell; postal picks the terminal.
@@ -26,10 +28,17 @@ func openInTerminal(link: String) {
 /// handler it replaces for `unregister`.
 func register(postal: String) -> Int32 {
     let app = Bundle.main.bundleURL
-    let previous = NSWorkspace.shared.urlForApplication(toOpen: mailto)
-    if let previous, previous.standardizedFileURL != app.standardizedFileURL {
+    // The handler kept under the former identifier comes first: the scheme
+    // now points at no app of that identifier.
+    if let kept = formerDefaults?.string(forKey: "previous") {
+        defaults.set(kept, forKey: "previous")
+    } else if let previous = NSWorkspace.shared.urlForApplication(toOpen: mailto),
+        previous.standardizedFileURL != app.standardizedFileURL
+    {
         defaults.set(previous.path, forKey: "previous")
     }
+    formerDefaults?.removeObject(forKey: "postal")
+    formerDefaults?.removeObject(forKey: "previous")
 
     defaults.set(postal, forKey: "postal")
     LSRegisterURL(app as CFURL, true)
@@ -46,17 +55,13 @@ func unregister() -> Int32 {
     return status
 }
 
-// The main run loop turns while waiting: the answer may come on it.
 func setDefault(_ app: URL) -> Int32 {
-    var status: Int32?
-    NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "mailto") { error in
-        if let error {
-            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+    awaitStatus { done in
+        NSWorkspace.shared.setDefaultApplication(at: app, toOpenURLsWithScheme: "mailto") { error in
+            if let error {
+                FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            }
+            done(error == nil ? 0 : 1)
         }
-        DispatchQueue.main.async { status = error == nil ? 0 : 1 }
     }
-    while status == nil {
-        RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.05))
-    }
-    return status!
 }

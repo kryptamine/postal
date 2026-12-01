@@ -164,7 +164,7 @@ fn a_build_without_the_launcher_says_so_and_installs_nothing() {
 
     assert_eq!(output.status.code(), Some(1), "{output:?}");
     let stderr = String::from_utf8(output.stderr).unwrap();
-    assert!(stderr.contains("without the mailto: launcher"), "{stderr}");
+    assert!(stderr.contains("without Postal.app"), "{stderr}");
     assert!(!scratch.path().join("Applications").exists());
 }
 

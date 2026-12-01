@@ -1,4 +1,5 @@
 pub mod beside;
+pub mod bring_forward;
 pub mod in_terminal;
 mod link_script;
 pub mod login;

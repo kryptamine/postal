@@ -13,7 +13,7 @@ pub const CHOOSES_TERMINAL: bool = platform::CHOOSES_TERMINAL;
 /// Whether this system hands mailto: links to Postal, as far as the files
 /// Postal wrote for it say.
 pub fn is_set_up() -> bool {
-    platform::path().is_ok_and(|path| path.exists())
+    platform::is_set_up()
 }
 
 /// Makes the running postal the system's mailto: handler. Returns the

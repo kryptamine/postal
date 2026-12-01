@@ -66,7 +66,8 @@ Lowest first:
 - `app/`: the TUI's run and `postal login`, the thread that hears a
   takeover's SIGTERM (`app::moved`), and `postal <mailto-url>`
   beside a TUI already open or in the terminal `config.toml` chooses
-  (`app::in_terminal`, `app::link_script`): the Accounts signed in, the
+  (`app::in_terminal`, `app::link_script`), the terminal and pane a click
+  on a notification brings forward (`app::bring_forward`): the Accounts signed in, the
   Onboarding when one is not, each Account's connections and the screen
   over them, opened again after Settings or a sign-in.
 

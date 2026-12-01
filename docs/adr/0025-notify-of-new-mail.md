@@ -11,8 +11,9 @@ terminal reports focus, Postal notifies: tmux, by default, never reports it.
 
 ## Delivery
 
-The terminal's own `OSC 9` where it is known to show it as a desktop
-notification: iTerm2, WezTerm, ghostty (`TERM_PROGRAM`) and kitty (`TERM` or
+On macOS, Postal.app where the binary carries it or it is installed (ADR
+0041). Without it, the terminal's own `OSC 9` where it is known to show it
+as a desktop notification: iTerm2, WezTerm, ghostty (`TERM_PROGRAM`) and kitty (`TERM` or
 `KITTY_WINDOW_ID`), and not inside tmux or screen, which drop it unless told
 to pass it on. The terminal then names itself as the sender and focuses the
 right window on a click. Anywhere else, `osascript` on macOS and

@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
 	<key>CFBundleIdentifier</key>
-	<string>dev.postalmail.mailto</string>
+	<string>dev.postalmail.app</string>
 	<key>CFBundleName</key>
 	<string>Postal</string>
 	<key>CFBundleExecutable</key>

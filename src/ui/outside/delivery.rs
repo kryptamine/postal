@@ -1,11 +1,19 @@
 use std::{
+    ffi::OsString,
     io::{self, Write},
     process::{Command, Stdio},
 };
 
+use crate::{
+    account::{postal_app, run::run},
+    ui::outside::notification_click::click_command,
+};
+
 /// How a desktop notification reaches the user (ADR 0025).
-#[derive(Clone, Copy)]
 pub enum Delivery {
+    /// Postal.app, on macOS: Postal's icon, and a click runs the command
+    /// it holds (ADR 0041).
+    App(Vec<OsString>),
     /// The terminal's own `OSC 9`, which it shows as the desktop's.
     Osc,
     /// `osascript`, on macOS.
@@ -15,8 +23,13 @@ pub enum Delivery {
 }
 
 impl Delivery {
-    /// The terminal's escape where the terminal is known to show it, else the OS.
+    /// Postal.app where there is one, else the terminal's escape where the
+    /// terminal is known to show it, else the OS.
     pub fn from_env() -> Self {
+        if cfg!(target_os = "macos") && postal_app::available() {
+            return Self::App(click_command());
+        }
+
         let var = |name| std::env::var(name).unwrap_or_default();
         let term = var("TERM");
         // tmux and screen drop an OSC they are not told to pass on.
@@ -36,8 +49,12 @@ impl Delivery {
 
     /// Shows `title` over `body`. A failure is only logged: the mail is
     /// in the Message List all the same.
-    pub fn send(self, title: &str, body: &str) {
+    pub fn send(&self, title: &str, body: &str) {
         let sent = match self {
+            Self::App(click) => {
+                app(title, body, click.clone());
+                Ok(())
+            }
             Self::Osc => osc(title, body),
             // Passed as arguments, so neither needs quoting in AppleScript.
             Self::Osascript => spawn(Command::new("osascript").args([
@@ -59,6 +76,22 @@ impl Delivery {
             tracing::warn!("notifying of new mail failed: {error}");
         }
     }
+}
+
+/// Brings Postal.app up to date and has it notify, on a thread of its own:
+/// the first time unpacks the app.
+fn app(title: &str, body: &str, click: Vec<OsString>) {
+    let (title, body) = (title.to_owned(), body.to_owned());
+    std::thread::spawn(move || {
+        let notified = postal_app::current().and_then(|app| {
+            let mut notify = Command::new(app);
+            notify.arg("notify").arg(title).arg(body).args(click);
+            run(notify)
+        });
+        if let Err(error) = notified {
+            tracing::warn!("notifying of new mail failed: {error}");
+        }
+    });
 }
 
 fn osc(title: &str, body: &str) -> io::Result<()> {

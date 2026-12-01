@@ -9,15 +9,16 @@
 A command-line program never receives a URL: LaunchServices sends it as an
 Apple Event to an app whose `Info.plist` names the scheme. Postal therefore
 carries a small app built from `macos/`: `Postal.app`, with the bundle
-identifier `dev.postalmail.mailto`.
+identifier `dev.postalmail.app` (`dev.postalmail.mailto` before it sent
+notifications, ADR 0041).
 
 **Built at release, carried in the binary.** `make launcher` compiles it
 with `swiftc`, and `make dist` signs and notarizes it with the binary's
 Developer ID, staples it and zips it; `build.rs` takes the zip
 `POSTAL_LAUNCHER` names into the binary. So no user needs Xcode or `swiftc`,
-and the archive and the install script stay one file. `postal update`
-leaves the installed app as it is; `setup-mailto` run again replaces it with
-the one the binary carries. A build without it, as `cargo build`
+and the archive and the install script stay one file. The first
+notification after `postal update` replaces the installed app with the one
+the binary carries (ADR 0041), as does `setup-mailto` run again. A build without it, as `cargo build`
 leaves, says so on `setup-mailto`; `make install` builds it on a Mac.
 
 **Installed by setup.** `setup-mailto` unpacks it into `~/Applications`,
