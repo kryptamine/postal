@@ -7,7 +7,7 @@ use crate::{
     cache::Cache,
     domain::folder::{Folder, Role},
     domain::folder_name::FolderName,
-    mail::fetch::backfill,
+    mail::edge_pager,
     mail::imap::{ImapSession, Mode},
     mail::sync::{self, Error, ResyncMode},
     mail::update::Update,
@@ -87,7 +87,10 @@ impl FolderPass {
             self.left = Some(self.walked.iter().cloned().collect());
         }
 
-        let first = self.unopened.iter().position(|f| !cache.in_first_fetch(f));
+        let first = self
+            .unopened
+            .iter()
+            .position(|f| edge_pager::may_page(cache, f));
         if let Some(folder) = first.and_then(|at| self.unopened.remove(at)) {
             if cache.state(&folder)?.is_none() {
                 page(server, cache, &folder, send).await?;
@@ -102,7 +105,7 @@ impl FolderPass {
 
         let inbox_synced = cache.state(FolderName::inbox())?.is_some();
         let next = left.iter().position(|folder| {
-            (inbox_synced || folder != FolderName::inbox()) && !cache.in_first_fetch(folder)
+            (inbox_synced || folder != FolderName::inbox()) && edge_pager::may_page(cache, folder)
         });
         let Some(at) = next else {
             self.resting_until = Some(Instant::now() + FIRST_FETCH_WAIT);
@@ -168,6 +171,6 @@ async fn older(
     cache: &Cache,
     folder: &FolderName,
 ) -> Result<bool, Error> {
-    let page = backfill::page(server, cache, folder, PAGE, |_, _| {}).await?;
+    let page = edge_pager::page(server, cache, folder, PAGE, |_, _| {}).await?;
     Ok(page.nothing_below.is_none())
 }

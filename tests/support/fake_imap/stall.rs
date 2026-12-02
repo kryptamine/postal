@@ -34,6 +34,12 @@ pub enum Stall {
     /// As `Sequence`, but only for a range that stops short of `*`: every
     /// page of the first fetch past its first, and a page of older Messages.
     Older,
+    /// As `Older`, but only for a range from the first Message: the oldest
+    /// page of a first fetch, or of older Messages.
+    Oldest,
+    /// As `Sequence`, but only on a connection whose Folder was `EXAMINE`d,
+    /// as the fetch connection opens one.
+    Examined,
     /// After a `UID MOVE` is recorded, before it is made.
     Move,
     /// After a `UID STORE` is recorded, before it is made.
@@ -43,17 +49,19 @@ pub enum Stall {
 pub(super) async fn wait_unless_stalled(inbox: &Mutex<Inbox>, stall: Stall, cut: Option<u64>) {
     while {
         let inbox = inbox.lock().unwrap();
-        inbox.stall == Some(stall) && cut.is_none_or(|c| inbox.cut == c)
+        inbox.stalls.contains(&stall) && cut.is_none_or(|c| inbox.cut == c)
     } {
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
 }
 
-/// Holds a `FETCH`, a `UID MOVE` or a `UID STORE` while a stall covers it.
-/// Returns false when `fail` cut the connection while it waited.
+/// Holds a `FETCH`, a `UID MOVE` or a `UID STORE` while a stall covers it;
+/// `writable` when the connection's Folder was `SELECT`ed. Returns false
+/// when `fail` cut the connection while it waited.
 pub(super) async fn wait_unless_command_stalled(
     inbox: &Mutex<Inbox>,
     body: &CommandBody<'static>,
+    writable: bool,
     cut: u64,
 ) -> bool {
     match body {
@@ -65,6 +73,13 @@ pub(super) async fn wait_unless_command_stalled(
         } => {
             if !uid && !open_ended(sequence_set) {
                 wait_unless_stalled(inbox, Stall::Older, Some(cut)).await;
+                if from_first(sequence_set) {
+                    wait_unless_stalled(inbox, Stall::Oldest, Some(cut)).await;
+                }
+            }
+
+            if !uid && !writable {
+                wait_unless_stalled(inbox, Stall::Examined, Some(cut)).await;
             }
 
             wait_unless_fetch_stalled(inbox, macro_or_item_names, *uid, cut).await;
@@ -108,5 +123,13 @@ fn open_ended(set: &SequenceSet) -> bool {
     set.0.as_ref().iter().any(|sequence| match sequence {
         Sequence::Single(single) => *single == SeqOrUid::Asterisk,
         Sequence::Range(from, to) => *from == SeqOrUid::Asterisk || *to == SeqOrUid::Asterisk,
+    })
+}
+
+fn from_first(set: &SequenceSet) -> bool {
+    let first = SeqOrUid::Value(1.try_into().unwrap());
+    set.0.as_ref().iter().any(|sequence| match sequence {
+        Sequence::Single(single) => *single == first,
+        Sequence::Range(from, to) => *from == first || *to == first,
     })
 }

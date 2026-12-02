@@ -25,6 +25,7 @@ mod contacts;
 mod correspondent_list;
 mod delete;
 mod drafts;
+mod edge_pager;
 mod editor_view;
 mod folder_sync;
 mod folders;

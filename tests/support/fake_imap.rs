@@ -183,7 +183,8 @@ struct Inbox {
     listed: Listed,
     /// The user name `LOGIN` takes with `APP_PASSWORD`.
     login_user: &'static str,
-    stall: Option<Stall>,
+    /// Every stall in force: a command any of them covers waits.
+    stalls: Vec<Stall>,
     /// UIDs whose body, whole or any section of it, a `UID FETCH` is answered
     /// `NO` for, as Gmail does for a Message it cannot serve.
     refused: Vec<u32>,
@@ -235,7 +236,7 @@ impl FakeImap {
                 idle: true,
             },
             login_user: LOGIN_USER,
-            stall: None,
+            stalls: Vec::new(),
             outage: None,
             refused: Vec::new(),
             refusal: None,
@@ -473,26 +474,37 @@ impl FakeImap {
 
     /// Replaces the Inbox under a new UIDVALIDITY, its UIDs starting at 1.
     pub fn renumber(&self, messages: Vec<FakeMessage>) {
+        self.renumber_folder(INBOX, messages);
+    }
+
+    /// As `renumber`, for the Folder named `folder`.
+    pub fn renumber_folder(&self, folder: &str, messages: Vec<FakeMessage>) {
         {
             let mut state = self.inbox.lock().unwrap();
-            let inbox = state.inbox();
-            inbox.uid_validity += 1;
-            inbox.uid_next = 1;
-            inbox.messages.clear();
+            let renumbered = state.folder_mut(folder);
+            renumbered.uid_validity += 1;
+            renumbered.uid_next = 1;
+            renumbered.messages.clear();
             drop(state);
         }
 
         for message in messages {
-            self.deliver(message);
+            self.deliver_to(folder, message);
         }
     }
 
+    /// Stalls as `stall` says, in place of any stall in force.
     pub fn stall(&self, stall: Stall) {
-        self.inbox.lock().unwrap().stall = Some(stall);
+        self.inbox.lock().unwrap().stalls = vec![stall];
+    }
+
+    /// Stalls as `stall` says, beside the stalls in force.
+    pub fn also_stall(&self, stall: Stall) {
+        self.inbox.lock().unwrap().stalls.push(stall);
     }
 
     pub fn release(&self) {
-        self.inbox.lock().unwrap().stall = None;
+        self.inbox.lock().unwrap().stalls.clear();
     }
 
     /// Drops every open connection and turns new ones away as `outage` says.
@@ -669,7 +681,7 @@ async fn serve(mut stream: Stream, inbox: Arc<Mutex<Inbox>>) {
                 }
 
                 let appending = matches!(command.body, CommandBody::Append { .. });
-                if !wait_unless_command_stalled(&inbox, &command.body, cut).await
+                if !wait_unless_command_stalled(&inbox, &command.body, opened.writable, cut).await
                     || (appending && inbox.lock().unwrap().cut_appends)
                 {
                     return;

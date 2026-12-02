@@ -48,6 +48,9 @@ the Cache's oldest row is no longer the oldest it wrote: a page below
 another's rows would leave a gap, and IDLE numbers the cached rows as the
 newest of the Folder, without one (ADR 0008).
 
+`mail::edge_pager` pages below the oldest cached row for the first fetch,
+the Backfill and the Folder pass, and holds the first-fetch mark.
+
 **Considered.** Writing the state with the last page, so a half-written
 first fetch showed nothing: the Message List would wait for the whole
 fetch, as before, and a drop would throw the pages away.

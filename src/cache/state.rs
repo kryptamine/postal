@@ -83,16 +83,6 @@ impl Cache {
     pub fn apply(&self, folder: &FolderName, changes: &Changes) -> Result<(), Error> {
         self.write(|connection| apply(connection, self.key(folder), changes))
     }
-
-    /// Adds rows older than every cached one in one transaction, leaving
-    /// the Folder's state as the last resync wrote it.
-    pub fn backfill(&self, folder: &FolderName, older: &[NewMessage]) -> Result<(), Error> {
-        self.write(|connection| {
-            let transaction = connection.unchecked_transaction()?;
-            insert(&transaction, self.key(folder), older)?;
-            transaction.commit()
-        })
-    }
 }
 
 fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<()> {
@@ -189,7 +179,7 @@ fn write_state(
 
 /// A row whose move the server has yet to see stays out: the server
 /// still lists it in `folder`.
-fn insert(
+pub(super) fn insert(
     connection: &Connection,
     key: FolderKey<'_>,
     rows: &[NewMessage],

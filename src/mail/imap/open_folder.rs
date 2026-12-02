@@ -122,6 +122,12 @@ impl<'a> OpenFolder<'a> {
         Ok(copied)
     }
 
+    /// Whether Messages are left before the `count` just before sequence
+    /// number `before`.
+    pub const fn more_before(before: u32, count: u32) -> bool {
+        before.saturating_sub(count) > 1
+    }
+
     /// The newest `count` of the `exists` Messages, by sequence number;
     /// `progress` gets how many have come so far, now and then.
     pub async fn newest(
@@ -147,13 +153,11 @@ impl<'a> OpenFolder<'a> {
         below: Uid,
         progress: impl Fn(u32),
     ) -> Result<Vec<NewMessage>, Error> {
-        let last = before.saturating_sub(1);
-        if last == 0 {
+        let Some(range) = range_before(before, count) else {
             return Ok(Vec::new());
-        }
+        };
 
-        let first = before.saturating_sub(count).max(1);
-        let command = format!("FETCH {first}:{last} {}", self.server.items);
+        let command = format!("FETCH {range} {}", self.server.items);
         let mut messages = self.rows(command, progress).await?;
         messages.retain(|m| m.row.uid < below);
         tracing::info!("fetched {} older Messages", messages.len());
@@ -175,13 +179,11 @@ impl<'a> OpenFolder<'a> {
         before: u32,
         count: u32,
     ) -> Result<Vec<(Uid, Correspondence)>, Error> {
-        let last = before.saturating_sub(1);
-        if last == 0 {
+        let Some(range) = range_before(before, count) else {
             return Ok(Vec::new());
-        }
+        };
 
-        let first = before.saturating_sub(count).max(1);
-        let command = format!("FETCH {first}:{last} {ENVELOPE_ITEMS}");
+        let command = format!("FETCH {range} {ENVELOPE_ITEMS}");
         Ok(addressed(self.rows(command, |_| {}).await?, Uid::new(0)))
     }
 
@@ -458,4 +460,12 @@ fn addressed(rows: Vec<NewMessage>, first: Uid) -> Vec<(Uid, Correspondence)> {
         .filter(|m| m.row.uid >= first)
         .map(|m| (m.row.uid, m.correspondence))
         .collect()
+}
+
+/// The sequence range of up to `count` Messages just before `before`;
+/// `None` when no Message is.
+fn range_before(before: u32, count: u32) -> Option<String> {
+    let last = before.checked_sub(1).filter(|&last| last > 0)?;
+    let first = before.saturating_sub(count).max(1);
+    Some(format!("{first}:{last}"))
 }
