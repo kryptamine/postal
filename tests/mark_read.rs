@@ -206,11 +206,18 @@ fn a_search_match_in_another_folder_is_marked_there() {
     t.send_str("budget").unwrap();
     t.wait_until(|s| s.contains("Body of Budget")).unwrap();
     wait_for(|| server.seen("Work", FIRST_UID));
+    // The way back to the Inbox follows the mark; quitting first would race it.
+    let stored = format!("UID STORE {FIRST_UID} {READ}");
+    wait_for(|| {
+        let commands = server.commands();
+        let store = commands.iter().rposition(|c| *c == stored);
+        store.is_some_and(|at| commands[at..].iter().any(|c| c == "SELECT \"INBOX\""))
+    });
     quit(t);
 
     let commands = server.commands();
     let at = |wanted: &str| commands.iter().rposition(|c| c == wanted).unwrap();
-    let store = at(&format!("UID STORE {FIRST_UID} {READ}"));
+    let store = at(&stored);
     assert!(at("SELECT \"Work\"") < store, "{commands:#?}");
     assert!(store < at("SELECT \"INBOX\""), "{commands:#?}");
 }
