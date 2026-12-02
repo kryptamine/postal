@@ -120,7 +120,10 @@ async fn target(
 async fn older(open: &mut OpenFolder<'_>, before: u32) -> Result<(Envelopes, Option<Uid>), Error> {
     let read = open.envelopes_before(before, BATCH).await?;
     let oldest = read.iter().map(|(uid, _)| *uid).min();
-    Ok((read, oldest.filter(|_| before.saturating_sub(BATCH) > 1)))
+    Ok((
+        read,
+        oldest.filter(|_| OpenFolder::more_before(before, BATCH)),
+    ))
 }
 
 async fn sequence_number(open: &mut OpenFolder<'_>, uid: Uid) -> Result<u32, Error> {

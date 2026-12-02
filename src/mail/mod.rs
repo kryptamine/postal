@@ -1,6 +1,7 @@
 mod changes;
 mod connection;
 pub mod discover;
+pub mod edge_pager;
 mod fetch;
 pub mod folder_sync;
 mod imap;

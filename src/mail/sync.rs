@@ -4,6 +4,7 @@ use crate::{
     domain::sync_state::SyncState,
     domain::uid::Uid,
     mail::connection::outage::Outage,
+    mail::edge_pager,
     mail::imap::{self, ImapSession, Mode, OpenFolder},
     mail::status::Status,
 };
@@ -118,7 +119,7 @@ pub async fn resync<'a>(
                 );
             }
 
-            let first = First {
+            let first = edge_pager::First {
                 folder,
                 mode,
                 progress,
@@ -129,71 +130,6 @@ pub async fn resync<'a>(
 
     (progress.report)(Status::Live);
     Ok(Some((open, changes)))
-}
-
-/// A first fetch of the open `folder`: the newest `mode.window` Messages,
-/// `mode.page` at a time.
-struct First<'a> {
-    folder: &'a FolderName,
-    mode: ResyncMode,
-    progress: Progress<'a>,
-}
-
-impl First<'_> {
-    /// Writes the newest page in place of every cached row, with the state
-    /// the open saw, then each older page below it.
-    async fn fetch(
-        self,
-        open: &mut OpenFolder<'_>,
-        cache: &Cache,
-        reported: Reported,
-    ) -> Result<Changes, Error> {
-        let Self {
-            folder,
-            mode,
-            progress,
-        } = self;
-        let _fetching = cache.first_fetch(folder);
-        let exists = reported.exists;
-        let total = exists.min(mode.window);
-        let syncing = |done| (progress.report)(Status::Syncing { done, total });
-        let mut done = total.min(mode.page);
-        let newest = if exists == 0 {
-            tracing::info!("{folder} is empty");
-            Vec::new()
-        } else {
-            syncing(0);
-            open.newest(exists, done, syncing).await?
-        };
-
-        let mut changes = Changes::replacing(reported, newest);
-        cache.apply(folder, &changes)?;
-        (progress.written)();
-        let Some(mut oldest) = changes.new.iter().map(|new| new.row.uid).min() else {
-            return Ok(changes);
-        };
-
-        // Plain `FETCH`es alone between the pages, so no `EXPUNGE` renumbers them.
-        let mut before = exists + 1 - done;
-        while done < total {
-            // The other connection's first fetch replaced the rows: a page
-            // below them would leave a gap, which IDLE's numbering forbids.
-            if cache.oldest_uid(folder)? != Some(oldest) {
-                break;
-            }
-
-            let count = mode.page.min(total - done);
-            let fetched = |n| syncing(done + n);
-            let mut older = open.older(before, count, oldest, fetched).await?;
-            cache.backfill(folder, &older)?;
-            (progress.written)();
-            oldest = older.iter().map(|new| new.row.uid).min().unwrap_or(oldest);
-            changes.new.append(&mut older);
-            (before, done) = (before - count, done + count);
-        }
-
-        Ok(changes)
-    }
 }
 
 /// New mail by UID range, expunges over the cached range, then flags.

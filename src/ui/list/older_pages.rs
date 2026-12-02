@@ -1,7 +1,7 @@
 use crate::{
     cache::Cache, domain::per_account::PerAccount, mail::backfill::Backfill,
-    mail::body_fetch::Standing, mail::fetch_requests::FetchRequests, mail::update::Update,
-    ui::list::inbox_view::InboxView,
+    mail::body_fetch::Standing, mail::edge_pager, mail::fetch_requests::FetchRequests,
+    mail::update::Update, ui::list::inbox_view::InboxView,
 };
 
 /// Rows from the end of the Message List at which the next page is asked
@@ -29,7 +29,7 @@ impl OlderPages {
             return;
         };
 
-        if caches[account].in_first_fetch(folder) {
+        if !edge_pager::may_page(&caches[account], folder) {
             return;
         }
 

@@ -33,6 +33,7 @@ Lowest first:
   editor, the Account a Message goes out from, its signature in the editor.
 - `mail/`: IMAP and SMTP. At its root what the screen is told and asks
   (`Update`, `Status`, `Steering`, `Routes`), resyncing a Folder (`sync`),
+  the pages below a Folder's oldest cached row (`edge_pager`),
   one sync on demand (`folder_sync`), the sign-in check (`login`) and the
   servers a domain publishes (`discover`: autoconfig, DNS SRV); then `imap/`
   (the IMAP boundary: an opened Folder is an `OpenFolder`, which alone
