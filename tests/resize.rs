@@ -68,3 +68,22 @@ fn a_terminal_resized_under_the_pager_is_drawn_at_its_new_size() {
         .unwrap();
     support::quit(t);
 }
+
+// Taking the screen asks the terminal for its background, which a silent
+// terminal answers only by a timeout; a resize then comes before any event.
+#[test]
+fn a_terminal_resized_while_postal_starts_is_drawn_at_its_new_size() {
+    let server = FakeImap::start(vec![message()]);
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(80, 24)
+        .answer_queries(false)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(Screen::alternate_screen).unwrap();
+    t.resize(120, 30).unwrap();
+    t.wait_until(|s| s.contains("See you soon") && fills(s, 120, 30))
+        .unwrap();
+    support::quit(t);
+}
