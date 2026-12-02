@@ -147,3 +147,7 @@ A label's page is downloaded a second time in All Mail, and Trash's and
 Spam's pages join the body pass as anything cached does: at most 100
 envelopes a Folder, against a wait on every first open. Past its newest page
 a Folder is walked whole only as before.
+
+These pages go before the three passes take turns: in turn with them each
+waited on a body batch and an envelope step, one Folder every 3.7 s on
+Gmail, a minute for 17. Back to back, one comes about every second.
