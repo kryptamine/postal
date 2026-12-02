@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.18.1](https://github.com/kryptamine/postal/compare/v0.18.0...v0.18.1) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ui:** ask the terminal's size again once the input listens ([4a6becc](https://github.com/kryptamine/postal/commit/4a6becc68645a73157240522aa1a82b2a0114a7a))
+
+
+### Performance Improvements
+
+* **ui:** keep the terminal's size between frames ([b7f24a3](https://github.com/kryptamine/postal/commit/b7f24a33b8a17925763ac1b804bcd2c519f607b7))
+
 ## [0.18.0](https://github.com/kryptamine/postal/compare/v0.17.1...v0.18.0) (2026-12-02)
 
 
