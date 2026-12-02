@@ -15,23 +15,26 @@ use ratatui::{
     style::{Color, Modifier},
 };
 
-use crate::ui::terminal::ansi;
+use crate::{ui::terminal::ansi, ui::terminal::known_size::KnownSize};
 
 /// The crossterm backend with a `draw` that does not allocate: crossterm's
 /// `SetAttribute` builds a `String` per call. ADR 0001 forbids that per frame.
 pub struct TerminalBackend {
     inner: CrosstermBackend<Stdout>,
     out: Stdout,
+    size: KnownSize,
 }
 
 /// Raw mode on the alternate screen, as `ratatui::init` sets it up, with
-/// focus reported; `restore` undoes it.
-pub fn init() -> io::Result<Terminal<TerminalBackend>> {
+/// focus reported; `restore` undoes it. `size` is shared with the `Input`,
+/// which forgets it on a resize.
+pub fn init(size: KnownSize) -> io::Result<Terminal<TerminalBackend>> {
     terminal::enable_raw_mode()?;
     execute!(io::stdout(), EnterAlternateScreen, EnableFocusChange)?;
     Terminal::new(TerminalBackend {
         inner: CrosstermBackend::new(io::stdout()),
         out: io::stdout(),
+        size,
     })
 }
 
@@ -146,7 +149,7 @@ impl Backend for TerminalBackend {
     }
 
     fn size(&self) -> io::Result<Size> {
-        self.inner.size()
+        self.size.get(|| self.inner.size())
     }
 
     fn window_size(&mut self) -> io::Result<WindowSize> {

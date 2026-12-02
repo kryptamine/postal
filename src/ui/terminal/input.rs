@@ -3,25 +3,34 @@ use std::{io, time::Duration};
 use crossterm::event::{Event, EventStream};
 use futures::StreamExt;
 
+use crate::ui::terminal::known_size::KnownSize;
+
 /// The terminal's events, read on crossterm's thread while a `next` waits.
 pub struct Input {
     /// `None` only inside `restart`.
     stream: Option<EventStream>,
+    size: KnownSize,
 }
 
 impl Input {
-    pub fn new() -> Self {
+    pub fn new(size: KnownSize) -> Self {
         Self {
             stream: Some(fresh()),
+            size,
         }
     }
 
     /// `None` once the terminal has no more.
     pub async fn next(&mut self) -> Option<io::Result<Event>> {
-        match &mut self.stream {
+        let event = match &mut self.stream {
             Some(stream) => stream.next().await,
             None => None,
+        };
+        if let Some(Ok(Event::Resize(..))) = event {
+            self.size.forget();
         }
+
+        event
     }
 
     /// Stops reading, so a program in the foreground gets the keys, then

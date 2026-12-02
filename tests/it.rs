@@ -66,6 +66,7 @@ mod rendered_images;
 mod rendered_text;
 mod rendered_view;
 mod reply;
+mod resize;
 mod search;
 mod search_operators;
 mod secrets;
