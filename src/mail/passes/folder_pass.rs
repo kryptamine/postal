@@ -27,13 +27,16 @@ const FIRST_PAGE: ResyncMode = ResyncMode {
 /// connection's first fetch of it.
 const FIRST_FETCH_WAIT: Duration = Duration::from_secs(5);
 
-/// Brings every Folder but Trash and Spam whole into the Cache, a page a
+/// Fetches the newest page of every Folder, so a first open shows at once,
+/// then brings every Folder but Trash and Spam whole into the Cache, a page a
 /// step, so the body pass reaches every Message: ADR 0032.
 pub struct FolderPass {
     /// Every Folder the pass walks, empty until listed.
     walked: Vec<FolderName>,
     /// Those not yet whole; `None` until listed.
     left: Option<VecDeque<FolderName>>,
+    /// Every listed Folder but the Inbox whose newest page is still to come.
+    unopened: VecDeque<FolderName>,
     resting_until: Option<Instant>,
 }
 
@@ -42,6 +45,7 @@ impl FolderPass {
         Self {
             walked: Vec::new(),
             left: None,
+            unopened: VecDeque::new(),
             resting_until: None,
         }
     }
@@ -54,12 +58,13 @@ impl FolderPass {
         let resting = self
             .resting_until
             .is_some_and(|until| Instant::now() < until);
-        !resting && self.left.as_ref().is_none_or(|left| !left.is_empty())
+        let walking = self.left.as_ref().is_none_or(|left| !left.is_empty());
+        !resting && (walking || !self.unopened.is_empty())
     }
 
-    /// Lists the Folders on the first step, then fetches one page of the
-    /// first not yet whole, but none the sync connection's first fetch is
-    /// on, or will be: fetched twice at once, a Preview waits on the second.
+    /// Lists the Folders on the first step, then fetches the newest page of
+    /// each, then one page of the first not yet whole; none the sync
+    /// connection's first fetch is on, or will be: a Preview would wait.
     pub async fn step(
         &mut self,
         server: &mut ImapSession,
@@ -69,8 +74,20 @@ impl FolderPass {
         if self.left.is_none() {
             cache.list_folders(&server.folders().await?)?;
             send(Update::Folders);
-            self.walked = walked(cache.folders()?);
+            let folders = cache.folders()?;
+            let names = folders.iter().map(|folder| folder.name.clone());
+            self.unopened = names.filter(|name| name != FolderName::inbox()).collect();
+            self.walked = walked(folders);
             self.left = Some(self.walked.iter().cloned().collect());
+        }
+
+        let first = self.unopened.iter().position(|f| !cache.in_first_fetch(f));
+        if let Some(folder) = first.and_then(|at| self.unopened.remove(at)) {
+            if cache.state(&folder)?.is_none() {
+                page(server, cache, &folder, send).await?;
+            }
+
+            return Ok(());
         }
 
         let Some(left) = &mut self.left else {

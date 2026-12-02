@@ -133,3 +133,17 @@ these sizes. Keeping the text beside the index would add 0.65 GB here.
   for 1.5 GB more.
 - **Bodies only as the Preview fetches them.** Free, but a Search would
   depend on what was once opened.
+
+## Amendment: the newest page of every Folder first
+
+On Gmail the pass walked All Mail alone, and elsewhere it left out Trash and
+Spam, so a label, Trash or Spam opened for the first time waited on its
+first fetch: 22 s for Trash on a fresh Gmail Cache. Before walking anything
+whole, the pass now fetches the newest page of every listed Folder, Trash,
+Spam and every Gmail label included, so a first open lists what the Cache
+already holds and only resyncs past it.
+
+A label's page is downloaded a second time in All Mail, and Trash's and
+Spam's pages join the body pass as anything cached does: at most 100
+envelopes a Folder, against a wait on every first open. Past its newest page
+a Folder is walked whole only as before.

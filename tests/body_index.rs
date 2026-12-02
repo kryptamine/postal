@@ -10,7 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
-    picker::wait_picked,
+    picker::{picked, picker, wait_picked},
     search::{hint_line, list, postal, quit, wait_selected},
     wait_for,
 };
@@ -239,20 +239,38 @@ fn the_pass_leaves_the_inbox_to_the_first_sync() {
     quit(t);
 }
 
-#[test]
-fn trash_and_spam_are_left_on_the_server() {
-    let server = FakeImap::start(messages(1));
-    for (name, attribute) in [("Trash", "\\Trash"), ("Spam", "\\Junk")] {
-        server.add_folder(
-            name,
-            &[attribute],
-            vec![
-                FakeMessage::new("Eve", name, "2024-02-01T09:00:00Z")
-                    .body(FakeBody::plain("binned")),
-            ],
-        );
+/// `count` Messages a minute apart from `subject` 0 up, the newest last.
+fn dated(subject: &str, count: u32) -> Vec<FakeMessage> {
+    (0..count)
+        .map(|n| {
+            let date = format!("2024-02-01T{:02}:{:02}:00Z", n / 60, n % 60);
+            FakeMessage::new("Eve", &format!("{subject} {n}"), &date)
+        })
+        .collect()
+}
+
+/// How many Threads of `folder` the Cache holds; none before it is listed.
+fn cached(home: &Home, folder: &str) -> usize {
+    let args = [
+        "message", "list", "--folder", folder, "--limit", "500", "--json",
+    ];
+    let output = command(home, &args);
+    if !output.status.success() {
+        return 0;
     }
 
+    serde_json::from_slice::<Vec<Value>>(&output.stdout)
+        .unwrap()
+        .len()
+}
+
+// Trash and Spam stay out of a Search, so they are not walked whole, but
+// their newest page is fetched all the same: a first open shows at once.
+#[test]
+fn trash_and_spam_get_their_newest_page_alone() {
+    let server = FakeImap::start(messages(1));
+    server.add_folder("Trash", &["\\Trash"], dated("Binned", 150));
+    server.add_folder("Spam", &["\\Junk"], dated("Junk", 150));
     // Listed after them, so the pass is past them once it is found.
     server.add_folder("Projects", &[], vec![plans()]);
     let home = Home::for_server(&server);
@@ -260,36 +278,45 @@ fn trash_and_spam_are_left_on_the_server() {
 
     wait_for(|| found(&home, "difference") == ["Engine plans"]);
     quit(t);
-    let examined = |name: &str| {
-        server
-            .commands()
-            .iter()
-            .any(|c| c.starts_with("EXAMINE") && c.contains(name))
-    };
-    assert!(
-        !examined("Trash") && !examined("Spam"),
-        "{:#?}",
-        server.commands()
-    );
+    assert_eq!(cached(&home, "Trash"), 100);
+    assert_eq!(cached(&home, "Spam"), 100);
 }
 
-// All Mail holds every label's Messages: walking each label too would
-// download them twice.
+// All Mail holds every label's Messages: a label gets its newest page for a
+// first open, and the rest is not downloaded twice.
 #[test]
 fn on_gmail_all_mail_alone_is_walked() {
     let server = FakeImap::start(messages(1));
-    server.add_folder("Projects", &[], vec![plans()]);
+    server.add_folder("Projects", &[], dated("Plan", 150));
     server.add_all_mail("[Gmail]/All Mail");
     let home = Home::for_server(&server);
     let t = started(&server, &home);
 
-    wait_for(|| found(&home, "difference") == ["Engine plans"]);
+    wait_for(|| cached(&home, "[Gmail]/All Mail") == 151);
     quit(t);
-    assert!(
-        !server.commands().iter().any(|c| c.contains("Projects")),
-        "{:#?}",
-        server.commands()
-    );
+    assert_eq!(cached(&home, "Projects"), 100);
+}
+
+// The pass fetched it before it was ever shown: no answer from the server
+// is waited on to list it.
+#[test]
+fn a_folder_never_opened_shows_its_newest_mail_at_once() {
+    let server = FakeImap::start(messages(1));
+    server.add_folder("Trash", &["\\Trash"], dated("Binned", 3));
+    let home = Home::for_server(&server);
+    let mut t = started(&server, &home);
+    wait_for(|| cached(&home, "Trash") == 3);
+
+    server.stall(Stall::Fetch);
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| !picker(s).is_empty()).unwrap();
+    t.send_str("trash").unwrap();
+    t.wait_until(|s| picked(s).first().is_some_and(|r| r.starts_with("Trash")))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| list(s).contains("Binned 2")).unwrap();
+    server.release();
+    quit(t);
 }
 
 // Outside Gmail a body key is UIDVALIDITY and UID, which two Folders may

@@ -113,7 +113,7 @@ The first words of a Message's body, shown under its subject in the Message List
 _Avoid_: preview, excerpt, summary
 
 **Cache**:
-Messages kept on disk between runs, so the Message List shows before the server answers. In the background it fills with every Message of every Folder but Trash and Spam, and its search index with their bodies; the raw bodies are kept only as the Preview opens them. After a write to disk fails, it lives in memory for the rest of the session.
+Messages kept on disk between runs, so the Message List shows before the server answers. In the background it fills with the newest Messages of every Folder, then every Message of every Folder but Trash and Spam, and its search index with their bodies; the raw bodies are kept only as the Preview opens them. After a write to disk fails, it lives in memory for the rest of the session.
 _Avoid_: store, database, offline copy
 
 **Backfill**:
