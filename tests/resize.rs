@@ -11,24 +11,25 @@ use support::{
     home::Home,
     pager::{main_screen, previewed},
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Key, Screen, Terminal, TerminalBuilder};
 
 fn message() -> FakeMessage {
     FakeMessage::new("Ada Lovelace", "Weekly notes", "2024-11-18T09:00:00Z")
         .body(FakeBody::plain("See you soon."))
 }
 
-/// Whether the frame's borders reach the last column and the last row.
+/// Whether the frame's top and bottom borders reach the last column; the
+/// hint line sits below the bottom one.
 fn fills(screen: &Screen, cols: u16, rows: u16) -> bool {
     let width = |row: u16| screen.row_text(row).trim_end().chars().count();
-    screen.rows() == rows && width(0) == usize::from(cols) && width(rows - 2) == usize::from(cols)
+    let bottom = rows - 2;
+    screen.rows() == rows && width(0) == usize::from(cols) && width(bottom) == usize::from(cols)
 }
 
-fn postal(home: &Home, pager: &str) -> Terminal {
-    let mut t = home
-        .terminal()
+/// Postal from `terminal` at 80×24, its Preview in.
+fn started(terminal: TerminalBuilder) -> Terminal {
+    let mut t = terminal
         .size(80, 24)
-        .env("PAGER", Path::new(pager))
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap();
     t.wait_until(previewed).unwrap();
@@ -40,7 +41,7 @@ fn postal(home: &Home, pager: &str) -> Terminal {
 fn a_resized_terminal_is_drawn_at_its_new_size() {
     let server = FakeImap::start(vec![message()]);
     let home = Home::for_server(&server);
-    let mut t = postal(&home, "cat");
+    let mut t = started(home.terminal());
 
     t.resize(120, 30).unwrap();
     t.wait_until(|s| fills(s, 120, 30)).unwrap();
@@ -55,10 +56,8 @@ fn a_resized_terminal_is_drawn_at_its_new_size() {
 fn a_terminal_resized_under_the_pager_is_drawn_at_its_new_size() {
     let server = FakeImap::start(vec![message()]);
     let home = Home::for_server(&server);
-    let mut t = postal(
-        &home,
-        "cat > /dev/null; printf 'pager done'; read answer < /dev/tty",
-    );
+    let pager = "cat > /dev/null; printf 'pager done'; read answer < /dev/tty";
+    let mut t = started(home.terminal().env("PAGER", Path::new(pager)));
 
     t.send(Key::Char('|')).unwrap();
     t.wait_until(|s| !s.alternate_screen() && s.contains("pager done"))
