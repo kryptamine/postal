@@ -15,8 +15,12 @@ pub struct Input {
 
 impl Input {
     pub fn new(size: KnownSize) -> Self {
+        let stream = fresh();
+        // A resize before the stream listened for one raised no event; any
+        // after it does, so the size is asked again only from here.
+        size.forget();
         Self {
-            stream: Some(fresh()),
+            stream: Some(stream),
             size,
         }
     }
