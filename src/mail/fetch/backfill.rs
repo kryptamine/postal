@@ -2,8 +2,8 @@ use crate::{
     cache::Cache,
     domain::folder_name::FolderName,
     domain::uid::Uid,
-    mail::imap::{ImapSession, Mode},
-    mail::sync::{self, Error},
+    mail::imap::{ImapSession, Mode, OpenFolder},
+    mail::sync::Error,
 };
 
 /// Messages per page of older ones the Message List asks for.
@@ -51,34 +51,29 @@ pub async fn page(
         nothing_below: Some(oldest),
     };
     // A fresh EXAMINE, so the sequence numbers below are this moment's.
-    let examined = match sync::reopen(server, folder, Mode::Examine).await {
-        Err(Error::Gone(error)) => {
-            tracing::warn!("{folder} is gone: {error}");
-            return Ok(unreachable);
-        }
-        examined => examined?,
+    let Some(mut open) = server.reopen(folder, Mode::Examine).await? else {
+        return Ok(unreachable);
     };
 
     // The sync connection refetches the Folder under a new UIDVALIDITY; an
     // oldest row the server lost is the IDLE connection's to remove.
-    let same = |cache: &Cache| -> Result<bool, Error> {
-        Ok(cache
-            .state(folder)?
-            .is_some_and(|known| known.uid_validity == examined.state.uid_validity))
+    let same = |open: &OpenFolder<'_>| -> Result<bool, Error> {
+        let known = cache.state(folder)?;
+        Ok(known.is_some_and(|known| open.uids_hold(known.uid_validity)))
     };
 
-    let before = match server.sequence_number(oldest).await? {
-        Some(before) if before > 1 && same(cache)? => before,
+    let before = match open.sequence_number(oldest).await? {
+        Some(before) if before > 1 && same(&open)? => before,
         _ => return Ok(unreachable),
     };
 
     let total = (before - 1).min(size);
     progress(0, total);
-    let older = server
+    let older = open
         .older(before, size, oldest, |done| progress(done, total))
         .await?;
     // The sync connection may have replaced the rows while this one fetched.
-    if !same(cache)? {
+    if !same(&open)? {
         return Ok(unreachable);
     }
 

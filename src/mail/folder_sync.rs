@@ -24,21 +24,24 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
     let mut server = ImapSession::connect(sender.outgoing.config, sender.sign_in).await?;
     send_changes(&mut server, cache, &unseen).await?;
     send_outbox(&mut server, cache, sender, &unseen).await?;
-    let (_, changes) = sync::resync(
+    let resynced = sync::resync(
         &mut server,
         cache,
         folder,
         sync::EXAMINED,
         sync::Progress::SILENT,
-    )
-    .await?;
-    snippets::fetch(&mut server, cache, folder, None, || {}).await?;
+    );
+    let Some((mut open, changes)) = resynced.await? else {
+        return Err(Error::Gone(folder.clone()));
+    };
+
+    snippets::fetch(&mut open, cache, folder, None, || {}).await?;
     let mut newest: Vec<_> = changes.new.iter().map(|m| m.row.uid).collect();
     newest.sort_unstable_by(|a, b| b.cmp(a));
     newest.truncate(BODIES);
     let bodied = newest.len();
     if bodied > 0 {
-        body_fetch::fetch_each(&mut server, cache, folder, newest, &unseen).await?;
+        body_fetch::fetch_each(&mut open, cache, folder, newest, &unseen).await?;
     }
 
     // The rows written last are the newest the index lacks, so it takes them first.

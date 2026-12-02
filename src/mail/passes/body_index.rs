@@ -5,8 +5,7 @@ use std::{
 
 use crate::{
     cache::{Cache, Indexed},
-    mail::fetch::examine::open,
-    mail::imap::ImapSession,
+    mail::imap::{ImapSession, Mode},
     mail::passes::snippet,
     mail::passes::snippets,
     mail::sync::Error,
@@ -108,9 +107,9 @@ async fn batch(
         return Ok(Batch::NoneLeft);
     };
 
-    if !open(server, &folder).await? {
+    let Some(mut open) = server.open(&folder, Mode::Examine).await? else {
         return Ok(Batch::NoneLeft);
-    }
+    };
 
     let parts: Vec<_> = pending
         .iter()
@@ -118,7 +117,7 @@ async fn batch(
         .collect();
     // A batch refused for another reason is indexed without its bodies, or
     // the pass would ask for it again forever.
-    let raw = match snippets::parts(server, &parts, OCTETS).await {
+    let raw = match snippets::parts(&mut open, &parts, OCTETS).await {
         Err(Error::Imap(error)) if error.refusal().is_some() => {
             tracing::warn!("indexing bodies of {folder} was refused: {error}");
             if error.over_quota() {

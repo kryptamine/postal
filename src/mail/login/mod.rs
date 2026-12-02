@@ -49,6 +49,8 @@ pub enum Error {
     ImapClosed,
     #[error("{}", refused(*.0))]
     PasswordRefused(Provider),
+    #[error("the IMAP server refused to open the Inbox")]
+    NoInbox,
 }
 
 fn refused(provider: Provider) -> String {
@@ -84,8 +86,8 @@ fn writes(partial: &PartialConfig, email: &Address, provider: Provider) -> Write
 async fn verify(config: &Config, sign_in: &SignIn) -> Result<(), Error> {
     let verified = async {
         let mut session = ImapSession::connect(config, sign_in).await?;
-        session.open(FolderName::inbox(), Mode::Examine).await?;
-        Ok::<(), Error>(())
+        let open = session.open(FolderName::inbox(), Mode::Examine).await?;
+        open.map(drop).ok_or(Error::NoInbox)
     };
 
     match tokio::time::timeout(VERIFY_TIMEOUT, verified).await {

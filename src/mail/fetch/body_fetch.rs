@@ -1,7 +1,7 @@
 use crate::{
     cache::Cache, domain::folder_name::FolderName, domain::message_ref::MessageRef,
     domain::uid::Uid, mail::fetch::attachment_fetch::AttachmentRequest,
-    mail::fetch::inline_fetch::InlineRequest, mail::imap::ImapSession, mail::sync::Error,
+    mail::fetch::inline_fetch::InlineRequest, mail::imap::OpenFolder, mail::sync::Error,
     mail::update::Update,
 };
 
@@ -64,17 +64,17 @@ impl Fetched {
 /// again one by one, so a single refused body does not take its batch with it.
 /// Returns the UIDs the server answered for, stored or refused.
 pub async fn fetch_each(
-    server: &mut ImapSession,
+    open: &mut OpenFolder<'_>,
     cache: &Cache,
     folder: &FolderName,
     uids: Vec<Uid>,
     send: &impl Fn(Update),
 ) -> Result<Vec<Uid>, Error> {
     let mut answered = Vec::new();
-    match fetch(server, cache, folder, uids).await? {
+    match fetch(open, cache, folder, uids).await? {
         Fetched::Refused { uids, .. } if uids.len() > 1 => {
             for uid in uids {
-                let fetched = fetch(server, cache, folder, vec![uid]).await?;
+                let fetched = fetch(open, cache, folder, vec![uid]).await?;
                 answered.extend_from_slice(fetched.uids());
                 send(Update::Bodies(folder.clone(), fetched));
             }
@@ -89,12 +89,12 @@ pub async fn fetch_each(
 }
 
 async fn fetch(
-    server: &mut ImapSession,
+    open: &mut OpenFolder<'_>,
     cache: &Cache,
     folder: &FolderName,
     uids: Vec<Uid>,
 ) -> Result<Fetched, Error> {
-    let bodies = match server.bodies(&uids).await {
+    let bodies = match open.bodies(&uids).await {
         Ok(bodies) => bodies,
         Err(error) => {
             let Some(reason) = error.refusal() else {

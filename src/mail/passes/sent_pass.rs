@@ -4,7 +4,7 @@ use crate::{
     domain::uid::Uid,
     mail::imap::{ImapSession, Mode},
     mail::role_folder,
-    mail::sync::{self, Error},
+    mail::sync::Error,
     mail::update::Update,
 };
 
@@ -25,26 +25,21 @@ pub async fn read(
     };
 
     // A fresh EXAMINE, for this moment's UIDNEXT and count.
-    let examined = match sync::reopen(server, &folder, Mode::Examine).await {
-        Err(Error::Gone(error)) => {
-            tracing::warn!("examining {folder} for Correspondents was refused: {error}");
-            return Ok(());
-        }
-        result => result?,
+    let Some(mut open) = server.reopen(&folder, Mode::Examine).await? else {
+        return Ok(());
     };
 
-    let uid_validity = examined.state.uid_validity;
     let last = cache
         .sent_pass()?
-        .filter(|pass| pass.folder == *folder.as_str() && pass.uid_validity == uid_validity)
+        .filter(|pass| pass.folder == *folder.as_str() && open.uids_hold(pass.uid_validity))
         .map(|pass| pass.last_uid);
-    let mut read = match (last, examined.state.uid_next) {
+    let exists = open.exists;
+    let mut read = match (last, open.state.uid_next) {
         (Some(last), Some(next)) if next <= last.next() => Vec::new(),
-        (Some(last), _) => server.envelopes_since(last.next()).await?,
-        (None, _) if examined.exists == 0 => Vec::new(),
+        (Some(last), _) => open.envelopes_since(last.next()).await?,
+        (None, _) if exists == 0 => Vec::new(),
         (None, _) => {
-            server
-                .envelopes_before(examined.exists.saturating_add(1), WINDOW)
+            open.envelopes_before(exists.saturating_add(1), WINDOW)
                 .await?
         }
     };
@@ -59,7 +54,7 @@ pub async fn read(
     let last_uid = read.iter().map(|(uid, _)| *uid).max().max(last);
     let pass = SentPass {
         folder: folder.to_string(),
-        uid_validity,
+        uid_validity: open.state.uid_validity,
         last_uid: last_uid.unwrap_or(Uid::new(0)),
     };
 

@@ -3,7 +3,8 @@ use crate::{
     domain::folder::Role,
     domain::folder_name::FolderName,
     domain::uid::Uid,
-    mail::imap::{ImapSession, Mode, Moved},
+    mail::changes::queued_folder,
+    mail::imap::{ImapSession, Moved},
     mail::role_folder,
     mail::sync::{self, Error},
     mail::update::Update,
@@ -74,17 +75,17 @@ async fn move_group(
         return Ok(None);
     }
 
-    if !sync::open_queued(server, cache, &first.from, Mode::Select).await? {
+    let Some(mut open) = queued_folder::select(server, cache, &first.from).await? else {
         tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
         refused(cache, group, send)?;
         return Ok(None);
-    }
+    };
 
     let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
     let moved = if destinations.copies.instead(&first.from, &to) {
-        server.copy_to(&uids, &to).await
+        open.copy_to(&uids, &to).await
     } else {
-        server.move_to(&uids, &to).await
+        open.move_to(&uids, &to).await
     };
 
     let moved = match moved {
@@ -112,13 +113,13 @@ async fn erase(
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let from = &group[0].from;
-    if !sync::open_queued(server, cache, from, Mode::Select).await? {
+    let Some(mut open) = queued_folder::select(server, cache, from).await? else {
         tracing::warn!("{} erases in {from} taken back", group.len());
         return refused(cache, group, send);
-    }
+    };
 
     let uids: Vec<Uid> = group.iter().map(|m| m.uid).collect();
-    let erased = match server.erase(&uids).await {
+    let erased = match open.erase(&uids).await {
         Err(error) if error.refusal().is_some() => {
             tracing::warn!("erasing in {from} was refused: {error}");
             false
@@ -142,21 +143,14 @@ async fn resync(server: &mut ImapSession, cache: &Cache, folder: &FolderName) ->
         return Ok(());
     }
 
-    match sync::resync(
+    let resynced = sync::resync(
         server,
         cache,
         folder,
         sync::EXAMINED,
         sync::Progress::SILENT,
-    )
-    .await
-    {
-        Err(Error::Gone(error)) => {
-            tracing::warn!("{folder} is gone since the move into it: {error}");
-            Ok(())
-        }
-        result => result.map(drop),
-    }
+    );
+    resynced.await.map(drop)
 }
 
 /// On Gmail a move out of All Mail but to Trash or Spam is a copy:

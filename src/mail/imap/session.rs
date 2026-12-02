@@ -1,20 +1,19 @@
-use std::{collections::HashSet, time::Duration};
+use std::time::Duration;
 
 use async_imap::{
     Client, Session,
     extensions::idle::IdleResponse,
-    imap_proto::{AttributeValue, MailboxDatum, NameAttribute, Response, SectionPath, Status},
+    imap_proto::{NameAttribute, Response, Status},
 };
 use futures::TryStreamExt;
 
 use super::{
-    Error, Moved, attachments, attributes, bodies, body_plan,
+    Error,
     connect::Transport,
-    inline_parts, login, moved_uids, named_roles, new_messages,
+    login, named_roles,
+    open_folder::OpenFolder,
     opening::{Mode, Opening},
-    origin::Origin,
     pushed::Pushed,
-    tagged,
     traced::Traced,
     wire_trace,
 };
@@ -22,17 +21,11 @@ use crate::{
     account::config::Config,
     account::sign_in::SignIn,
     domain::address::Address,
-    domain::correspondence::Correspondence,
     domain::counts::Counts,
-    domain::flag,
     domain::folder::{Folder, Role},
     domain::folder_name::FolderName,
     domain::folder_name::INBOX,
-    domain::inline_image::InlineImage,
-    domain::message_flags::MessageFlags,
-    domain::new_message::NewMessage,
     domain::sync_state::SyncState,
-    domain::thread_id::ThreadId,
     domain::uid::Uid,
 };
 
@@ -48,43 +41,41 @@ const GMAIL_ITEMS: &str = concat!(
     "BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])"
 );
 
-/// What a Correspondent is learnt from, for the pass over Sent.
-const ENVELOPE_ITEMS: &str = "(UID INTERNALDATE ENVELOPE)";
-
 /// How often a server without `IDLE` is asked what changed.
 const POLL: Duration = Duration::from_secs(60);
 
 /// A Folder as `EXAMINE` or `SELECT` reports it.
-pub struct Examined {
-    pub exists: u32,
-    pub state: SyncState,
-    pub opening: Opening,
+#[derive(Clone)]
+pub(super) struct Examined {
+    pub(super) exists: u32,
+    pub(super) state: SyncState,
+    pub(super) opening: Opening,
 }
 
+/// One connection, signed in. The commands on a Folder's Messages are an
+/// `OpenFolder`'s, which `open` returns.
 pub struct ImapSession {
-    session: Session<Box<dyn Transport>>,
-    items: &'static str,
-    /// As of the last open, for the body key of a server without Gmail's.
-    uid_validity: u32,
-    /// A failed `SELECT` or `EXAMINE` leaves none open (RFC 3501 6.3.1).
-    opening: Option<Opening>,
+    pub(super) session: Session<Box<dyn Transport>>,
+    pub(super) items: &'static str,
+    /// The last open; a failed `SELECT` or `EXAMINE` leaves none (RFC 3501 6.3.1).
+    open: Option<Examined>,
     /// Opens made on the wire, to tell one open of a Folder from the next.
     opens: u64,
     /// What the server announced during a command read by hand, not yet
     /// taken by `pushed`.
-    pending: Vec<Pushed>,
+    pub(super) pending: Vec<Pushed>,
     /// The Account's, to tell its own Messages.
-    email: Address,
-    listed: Listed,
+    pub(super) email: Address,
+    pub(super) listed: Listed,
     gmail: bool,
 }
 
 /// What the server lists of `MOVE` (RFC 6851), `UIDPLUS` (RFC 4315) and
 /// `IDLE` (RFC 2177); without `IDLE`, `idle` polls by `NOOP`.
 #[derive(Clone, Copy)]
-struct Listed {
-    moves: bool,
-    uidplus: bool,
+pub(super) struct Listed {
+    pub(super) moves: bool,
+    pub(super) uidplus: bool,
     idle: bool,
 }
 
@@ -126,8 +117,7 @@ impl ImapSession {
         Ok(Self {
             session,
             items: if gmail { GMAIL_ITEMS } else { ITEMS },
-            uid_validity: 0,
-            opening: None,
+            open: None,
             opens: 0,
             pending: Vec::new(),
             email: config.email.clone(),
@@ -136,106 +126,63 @@ impl ImapSession {
         })
     }
 
-    /// Opens `folder` as `mode`, unless the open Folder already covers it;
-    /// later commands read it. An open on the wire is as `reopen`'s.
-    pub async fn open(&mut self, folder: &FolderName, mode: Mode) -> Result<(), Error> {
-        if self
-            .opening
+    /// Opens `folder` as `mode`, unless the open Folder covers it already:
+    /// its open comes back then, with the counts it saw. Else as `reopen`.
+    pub async fn open(
+        &mut self,
+        folder: &FolderName,
+        mode: Mode,
+    ) -> Result<Option<OpenFolder<'_>>, Error> {
+        let covering = self
+            .open
             .as_ref()
-            .is_some_and(|o| o.covers(folder, mode))
-        {
-            return Ok(());
+            .filter(|o| o.opening.covers(folder, mode));
+        if let Some(examined) = covering.cloned() {
+            return Ok(Some(OpenFolder::new(self, examined)));
         }
 
-        self.reopen(folder, mode).await.map(drop)
+        self.reopen(folder, mode).await
     }
 
-    /// Opens `folder` as `mode` on the wire, for this moment's counts. Drops
-    /// what the server announced of the Folder open before.
-    pub async fn reopen(&mut self, folder: &FolderName, mode: Mode) -> Result<Examined, Error> {
-        self.opening = None;
+    /// Opens `folder` as `mode` on the wire, for this moment's counts, and
+    /// drops what the server announced of the Folder open before. `None`
+    /// when the server refused it: it no longer has the Folder.
+    pub async fn reopen(
+        &mut self,
+        folder: &FolderName,
+        mode: Mode,
+    ) -> Result<Option<OpenFolder<'_>>, Error> {
+        self.open = None;
         self.pushed();
         self.opens += 1;
         let mailbox = match mode {
             // A plain EXAMINE suffices: a CONDSTORE server sends HIGHESTMODSEQ with
             // every EXAMINE (RFC 7162 3.1.2.1), and `(CONDSTORE)` is BAD elsewhere.
-            Mode::Examine => self.session.examine(folder).await?,
-            Mode::Select => self.session.select(folder).await?,
+            Mode::Examine => self.session.examine(folder).await,
+            Mode::Select => self.session.select(folder).await,
         };
-        let opening = Opening::new(folder.clone(), mode, self.opens);
-        Ok(self.opened(&mailbox, opening))
-    }
-
-    /// The last open; `None` before one, and after one failed.
-    pub const fn opening(&self) -> Option<&Opening> {
-        self.opening.as_ref()
-    }
-
-    /// Adds `flag` to `uids` of the selected Folder, or removes it.
-    pub async fn store(
-        &mut self,
-        uids: &[Uid],
-        flag: flag::Flag,
-        added: bool,
-    ) -> Result<(), Error> {
-        // SILENT: the server need not echo the flags just set.
-        let sign = if added { '+' } else { '-' };
-        let query = format!("{sign}FLAGS.SILENT ({})", flag.name());
-        // What other clients changed may come along: it goes to `pushed`.
-        let command = format!("UID STORE {} {query}", uid_set(uids));
-        self.run(command, |_| false).await?;
-        tracing::info!("stored {query} on {} Messages", uids.len());
-        Ok(())
-    }
-
-    /// Moves `uids` of the selected Folder to the Folder named `to`, and
-    /// returns each move the server named.
-    pub async fn move_to(&mut self, uids: &[Uid], to: &FolderName) -> Result<Vec<Moved>, Error> {
-        let (set, to) = (uid_set(uids), quoted(to.as_str()));
-        let command = if self.listed.moves { "MOVE" } else { "COPY" };
-        let mut moved = Vec::new();
-        let command = format!("UID {command} {set} {to}");
-        self.run(command, |response| moved_uids::read(response, &mut moved))
-            .await?;
-        if !self.listed.moves {
-            // The copy, flag and expunge a `MOVE` stands for (RFC 6851 3.3).
-            let command = format!("UID STORE {set} +FLAGS.SILENT (\\Deleted)");
-            self.run(command, |_| false).await?;
-            if self.listed.uidplus {
-                self.run(format!("UID EXPUNGE {set}"), |_| false).await?;
-            } else {
-                // A plain `EXPUNGE` would also take what another client flagged.
-                tracing::warn!("no UIDPLUS: {} Messages left flagged \\Deleted", uids.len());
+        let mailbox = match mailbox.map_err(Error::from) {
+            Err(error) if error.refusal().is_some() => {
+                tracing::warn!("{folder} is gone: {error}");
+                return Ok(None);
             }
-        }
+            mailbox => mailbox?,
+        };
 
-        tracing::info!("moved {} Messages", uids.len());
-        Ok(moved)
+        let opening = Opening::new(folder.clone(), mode, self.opens);
+        let examined = opened(&mailbox, opening);
+        self.open = Some(examined.clone());
+        Ok(Some(OpenFolder::new(self, examined)))
     }
 
-    /// Erases `uids` of the selected Folder for good; false, and nothing
-    /// sent, without UIDPLUS, as a plain `EXPUNGE` takes what others flagged.
-    pub async fn erase(&mut self, uids: &[Uid]) -> Result<bool, Error> {
-        if !self.listed.uidplus {
-            return Ok(false);
-        }
-
-        let set = uid_set(uids);
-        let command = format!("UID STORE {set} +FLAGS.SILENT (\\Deleted)");
-        self.run(command, |_| false).await?;
-        self.run(format!("UID EXPUNGE {set}"), |_| false).await?;
-        tracing::info!("erased {} Messages", uids.len());
-        Ok(true)
-    }
-
-    /// As `move_to`, leaving `uids` where they are: on Gmail, a label added.
-    pub async fn copy_to(&mut self, uids: &[Uid], to: &FolderName) -> Result<Vec<Moved>, Error> {
-        let command = format!("UID COPY {} {}", uid_set(uids), quoted(to.as_str()));
-        let mut copied = Vec::new();
-        self.run(command, |response| moved_uids::read(response, &mut copied))
-            .await?;
-        tracing::info!("copied {} Messages", uids.len());
-        Ok(copied)
+    /// The Folder `opening` opened, while no other open came since.
+    pub fn resume(&mut self, opening: &Opening) -> Option<OpenFolder<'_>> {
+        let examined = self
+            .open
+            .as_ref()
+            .filter(|o| o.opening == *opening)?
+            .clone();
+        Some(OpenFolder::new(self, examined))
     }
 
     /// Saves `message` to the Folder named `folder`, flagged `\Seen`.
@@ -250,11 +197,6 @@ impl ImapSession {
     /// Gmail, which keeps a copy of each Message sent over SMTP itself.
     pub const fn gmail(&self) -> bool {
         self.gmail
-    }
-
-    /// The UIDVALIDITY of the Folder open last.
-    pub const fn uid_validity(&self) -> u32 {
-        self.uid_validity
     }
 
     /// Every Folder the server lists that can be opened.
@@ -297,248 +239,6 @@ impl ImapSession {
         Ok(status.uid_next.map(Uid::new))
     }
 
-    /// The newest `count` of the `exists` Messages, by sequence number;
-    /// `progress` gets how many have come so far, now and then.
-    pub async fn newest(
-        &mut self,
-        exists: u32,
-        count: u32,
-        progress: impl Fn(u32),
-    ) -> Result<Vec<NewMessage>, Error> {
-        let first = exists.saturating_sub(count.saturating_sub(1)).max(1);
-        let command = format!("FETCH {first}:* {}", self.items);
-        let messages = self.rows(command, progress).await?;
-        tracing::info!("fetched the newest {} Messages", messages.len());
-        Ok(messages)
-    }
-
-    /// Up to `count` Messages just before sequence number `before`, by
-    /// sequence number, but none at or past UID `below`, which the Cache may
-    /// hold already. `progress` as for `newest`.
-    pub async fn older(
-        &mut self,
-        before: u32,
-        count: u32,
-        below: Uid,
-        progress: impl Fn(u32),
-    ) -> Result<Vec<NewMessage>, Error> {
-        let last = before.saturating_sub(1);
-        if last == 0 {
-            return Ok(Vec::new());
-        }
-
-        let first = before.saturating_sub(count).max(1);
-        let command = format!("FETCH {first}:{last} {}", self.items);
-        let mut messages = self.rows(command, progress).await?;
-        messages.retain(|m| m.row.uid < below);
-        tracing::info!("fetched {} older Messages", messages.len());
-        Ok(messages)
-    }
-
-    pub async fn since_uid(&mut self, first: Uid) -> Result<Vec<NewMessage>, Error> {
-        let command = format!("UID FETCH {first}:* {}", self.items);
-        let mut messages = self.rows(command, |_| {}).await?;
-        // `first:*` always matches the last Message, even below `first`.
-        messages.retain(|m| m.row.uid >= first);
-        tracing::info!("fetched {} new Messages", messages.len());
-        Ok(messages)
-    }
-
-    /// As `older`, with nothing but each Message's UID and addresses read.
-    pub async fn envelopes_before(
-        &mut self,
-        before: u32,
-        count: u32,
-    ) -> Result<Vec<(Uid, Correspondence)>, Error> {
-        let last = before.saturating_sub(1);
-        if last == 0 {
-            return Ok(Vec::new());
-        }
-
-        let first = before.saturating_sub(count).max(1);
-        let command = format!("FETCH {first}:{last} {ENVELOPE_ITEMS}");
-        Ok(addressed(self.rows(command, |_| {}).await?, Uid::new(0)))
-    }
-
-    /// As `since_uid`, with nothing but each Message's UID and addresses read.
-    pub async fn envelopes_since(
-        &mut self,
-        first: Uid,
-    ) -> Result<Vec<(Uid, Correspondence)>, Error> {
-        let command = format!("UID FETCH {first}:* {ENVELOPE_ITEMS}");
-        // `first:*` always matches the last Message, even below `first`.
-        Ok(addressed(self.rows(command, |_| {}).await?, first))
-    }
-
-    /// The Messages with these UIDs; a UID gone is left out.
-    pub async fn by_uid(&mut self, uids: &[Uid]) -> Result<Vec<NewMessage>, Error> {
-        let command = format!("UID FETCH {} {}", uid_set(uids), self.items);
-        let messages = self.rows(command, |_| {}).await?;
-        tracing::info!("fetched {} Messages by UID", messages.len());
-        Ok(messages)
-    }
-
-    /// The UIDs of the examined Folder's Messages in Gmail's Thread `id`.
-    pub async fn thread(&mut self, id: ThreadId) -> Result<Vec<Uid>, Error> {
-        self.search(&format!("X-GM-THRID {id}")).await
-    }
-
-    /// `None` when no Message has this UID any more.
-    pub async fn sequence_number(&mut self, uid: Uid) -> Result<Option<u32>, Error> {
-        let mut found = None;
-        self.answered(format!("UID FETCH {uid} UID"), |sequence, answer| {
-            if attributes::uid(answer) == Some(uid) {
-                found = Some(sequence);
-            }
-        })
-        .await?;
-        Ok(found)
-    }
-
-    /// The UIDs in `first..=last` still in the Folder.
-    pub async fn uids(&mut self, first: Uid, last: Uid) -> Result<HashSet<Uid>, Error> {
-        // `RETURN (ALL)` is out of reach, as for the Unread count:
-        // see docs/adr/0004-unread-count-by-uid-search.md.
-        let found = self.search(&format!("UID {first}:{last}")).await?;
-        Ok(found.into_iter().collect())
-    }
-
-    /// The flags per UID in `first..=last`; with `changed_since`, only for the
-    /// Messages whose flags changed after that CONDSTORE mod-sequence.
-    pub async fn flags(
-        &mut self,
-        first: Uid,
-        last: Uid,
-        changed_since: Option<u64>,
-    ) -> Result<Vec<(Uid, MessageFlags)>, Error> {
-        let items = changed_since.map_or_else(
-            || "(UID FLAGS)".to_owned(),
-            |modseq| format!("(UID FLAGS) (CHANGEDSINCE {modseq})"),
-        );
-        let mut flags = Vec::new();
-        let command = format!("UID FETCH {first}:{last} {items}");
-        self.answered(command, |_, answer| {
-            flags.extend(attributes::uid(answer).zip(attributes::flags(answer)));
-        })
-        .await?;
-        tracing::info!("fetched flags of {} Messages", flags.len());
-        Ok(flags)
-    }
-
-    /// Unread Messages in the whole examined Folder.
-    pub async fn unread_count(&mut self) -> Result<usize, Error> {
-        // async-imap cannot parse ESEARCH, so `RETURN (COUNT)` is out of reach:
-        // see docs/adr/0004-unread-count-by-uid-search.md.
-        Ok(self.search("UNSEEN").await?.len())
-    }
-
-    /// The first `octets` of part `section` of each of `uids`, as sent; a
-    /// UID the server did not answer for is left out.
-    pub async fn text_parts(
-        &mut self,
-        uids: &[Uid],
-        section: &str,
-        octets: u32,
-    ) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
-        let path = SectionPath::Part(
-            section.split('.').filter_map(|n| n.parse().ok()).collect(),
-            None,
-        );
-        // PEEK, or the server would mark every Message seen.
-        let items = format!("(BODY.PEEK[{section}]<0.{octets}>)");
-        let mut parts = Vec::new();
-        let command = format!("UID FETCH {} {items}", uid_set(uids));
-        self.answered(command, |_, answer| {
-            let part = attributes::section(answer, &path).map(<[u8]>::to_vec);
-            parts.extend(attributes::uid(answer).zip(part));
-        })
-        .await?;
-        Ok(parts)
-    }
-
-    /// Each of `uids` as the Preview needs it, its header and text parts in
-    /// MIME; a UID the server did not answer for is left out.
-    pub async fn bodies(&mut self, uids: &[Uid]) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
-        bodies::fetch(&mut self.session, &mut self.pending, &uid_set(uids)).await
-    }
-
-    /// The attachment at `index` of `uid`, in the order the Message's
-    /// attachments are listed, decoded; `None` when there is none.
-    pub async fn attachment(&mut self, uid: Uid, index: usize) -> Result<Option<Vec<u8>>, Error> {
-        let mut part = None;
-        let command = format!("UID FETCH {uid} (UID BODYSTRUCTURE)");
-        self.answered(command, |_, answer| {
-            if attributes::uid(answer) == Some(uid) {
-                part = attributes::structure(answer)
-                    .and_then(|structure| attachments::part(structure, index));
-            }
-        })
-        .await?;
-        let Some((path, encoding)) = part else {
-            return Ok(None);
-        };
-
-        let items = format!("(UID BODY.PEEK[{}])", body_plan::section(&path));
-        let path = SectionPath::Part(path, None);
-        let mut raw = None;
-        self.answered(format!("UID FETCH {uid} {items}"), |_, answer| {
-            if attributes::uid(answer) == Some(uid) {
-                raw = attributes::section(answer, &path).map(|raw| encoding.decode(raw));
-            }
-        })
-        .await?;
-        tracing::info!("fetched attachment {index} of {uid}");
-        Ok(raw)
-    }
-
-    /// The parts of `uid` whose `Content-ID` is one of `ids`, decoded; those
-    /// the Message lacks are left out.
-    pub async fn inline_images(
-        &mut self,
-        uid: Uid,
-        ids: &[String],
-    ) -> Result<Vec<InlineImage>, Error> {
-        let mut parts = Vec::new();
-        let command = format!("UID FETCH {uid} (UID BODYSTRUCTURE)");
-        self.answered(command, |_, answer| {
-            if attributes::uid(answer) == Some(uid) {
-                parts = attributes::structure(answer)
-                    .map(|structure| inline_parts::find(structure, ids))
-                    .unwrap_or_default();
-            }
-        })
-        .await?;
-        if parts.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        let sections: Vec<_> = parts
-            .iter()
-            .map(|part| format!("BODY.PEEK[{}]", body_plan::section(&part.path)))
-            .collect();
-        let command = format!("UID FETCH {uid} (UID {})", sections.join(" "));
-        let mut images = Vec::new();
-        self.answered(command, |_, answer| {
-            if attributes::uid(answer) != Some(uid) {
-                return;
-            }
-
-            for part in &parts {
-                let path = SectionPath::Part(part.path.clone(), None);
-                if let Some(raw) = attributes::section(answer, &path) {
-                    images.push(InlineImage {
-                        id: part.id.clone(),
-                        kind: part.kind.clone(),
-                        bytes: part.encoding.decode(raw),
-                    });
-                }
-            }
-        })
-        .await?;
-        tracing::info!("fetched {} inline images of {uid}", images.len());
-        Ok(images)
-    }
-
     /// What the server announced during earlier commands, in order.
     pub fn pushed(&mut self) -> Vec<Pushed> {
         Pushed::queued(&self.session, &mut self.pending);
@@ -559,8 +259,7 @@ impl ImapSession {
         let Self {
             session,
             items,
-            uid_validity,
-            opening,
+            open,
             opens,
             pending,
             email,
@@ -582,8 +281,7 @@ impl ImapSession {
         let mut server = Self {
             session: handle.done().await?,
             items,
-            uid_validity,
-            opening,
+            open,
             opens,
             pending: Vec::new(),
             email,
@@ -605,27 +303,6 @@ impl ImapSession {
         Ok((server, pushed))
     }
 
-    /// `command`, a `FETCH` of `self.items`, read by hand.
-    async fn rows(
-        &mut self,
-        command: String,
-        progress: impl Fn(u32),
-    ) -> Result<Vec<NewMessage>, Error> {
-        let origin = Origin {
-            uid_validity: self.uid_validity,
-            email: &self.email,
-        };
-
-        new_messages::fetch(
-            &mut self.session,
-            &mut self.pending,
-            command,
-            origin,
-            progress,
-        )
-        .await
-    }
-
     /// `idle` for a server without `IDLE`: a `NOOP` after `POLL`, or once
     /// `stop` is done, collects what changed meanwhile.
     async fn poll(
@@ -642,62 +319,17 @@ impl ImapSession {
         let pushed = self.pushed();
         Ok((self, pushed))
     }
+}
 
-    fn opened(&mut self, mailbox: &async_imap::types::Mailbox, opening: Opening) -> Examined {
-        self.uid_validity = mailbox.uid_validity.unwrap_or_default();
-        self.opening = Some(opening.clone());
-        Examined {
-            opening,
-            exists: mailbox.exists,
-            state: SyncState {
-                uid_validity: self.uid_validity,
-                uid_next: mailbox.uid_next.map(Uid::new),
-                highest_modseq: mailbox.highest_modseq,
-            },
-        }
-    }
-
-    /// `command` by `tagged::run`, which leaves the rest of what the server says
-    /// to `pushed`.
-    async fn run(
-        &mut self,
-        command: String,
-        take: impl FnMut(&Response<'_>) -> bool,
-    ) -> Result<(), Error> {
-        tagged::run(&mut self.session, &mut self.pending, command, take).await
-    }
-
-    /// A `UID FETCH`: `each` gets every `FETCH` answer, sequence number first.
-    async fn answered(
-        &mut self,
-        command: String,
-        mut each: impl FnMut(u32, &[AttributeValue<'_>]),
-    ) -> Result<(), Error> {
-        self.run(command, |response| {
-            let Response::Fetch(sequence, attributes) = response else {
-                return false;
-            };
-
-            each(*sequence, attributes);
-            true
-        })
-        .await
-    }
-
-    /// The UIDs a `UID SEARCH` of `criteria` matches, ascending.
-    async fn search(&mut self, criteria: &str) -> Result<Vec<Uid>, Error> {
-        let mut found = Vec::new();
-        self.run(format!("UID SEARCH {criteria}"), |response| {
-            let Response::MailboxData(MailboxDatum::Search(uids)) = response else {
-                return false;
-            };
-
-            found.extend(uids.iter().copied().map(Uid::new));
-            true
-        })
-        .await?;
-        found.sort_unstable();
-        Ok(found)
+fn opened(mailbox: &async_imap::types::Mailbox, opening: Opening) -> Examined {
+    Examined {
+        opening,
+        exists: mailbox.exists,
+        state: SyncState {
+            uid_validity: mailbox.uid_validity.unwrap_or_default(),
+            uid_next: mailbox.uid_next.map(Uid::new),
+            highest_modseq: mailbox.highest_modseq,
+        },
     }
 }
 
@@ -730,24 +362,4 @@ fn bye(response: &Response<'_>) -> Option<String> {
         ),
         _ => None,
     }
-}
-
-/// A Folder name as an IMAP quoted string.
-fn quoted(name: &str) -> String {
-    format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
-}
-
-fn uid_set(uids: &[Uid]) -> String {
-    uids.iter()
-        .map(Uid::to_string)
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
-/// The UID and addresses of each of `rows` from `first` on.
-fn addressed(rows: Vec<NewMessage>, first: Uid) -> Vec<(Uid, Correspondence)> {
-    rows.into_iter()
-        .filter(|m| m.row.uid >= first)
-        .map(|m| (m.row.uid, m.correspondence))
-        .collect()
 }

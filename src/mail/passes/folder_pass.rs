@@ -139,9 +139,8 @@ async fn page(
 ) -> Result<bool, Error> {
     let fetched = if cache.state(folder)?.is_none() {
         // Examined: the sync connection's Mark Read never comes this way.
-        sync::resync(server, cache, folder, FIRST_PAGE, sync::Progress::SILENT)
-            .await
-            .map(|_| true)
+        let resynced = sync::resync(server, cache, folder, FIRST_PAGE, sync::Progress::SILENT);
+        resynced.await.map(|resynced| resynced.is_some())
     } else if cache.oldest_uid(folder)?.is_none() {
         return Ok(false);
     } else {
@@ -152,10 +151,6 @@ async fn page(
         Ok(more) => {
             send(Update::Inbox);
             Ok(more && cache.oldest_uid(folder)?.is_some())
-        }
-        Err(Error::Gone(error)) => {
-            tracing::warn!("{folder} is gone: {error}");
-            Ok(false)
         }
         Err(Error::Imap(error)) if error.refusal().is_some() => {
             tracing::warn!("fetching {folder} whole was refused: {error}");

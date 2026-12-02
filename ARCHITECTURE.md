@@ -32,11 +32,12 @@ Lowest first:
   attach, the `mailto:` link a Draft is filled from, the Outbox on disk, the
   editor, the Account a Message goes out from, its signature in the editor.
 - `mail/`: IMAP and SMTP. At its root what the screen is told and asks
-  (`Update`, `Status`, `Steering`, `Routes`), opening and resyncing a Folder
-  (`sync`), one sync on demand (`folder_sync`), the sign-in check (`login`)
-  and the servers a domain publishes (`discover`: autoconfig, DNS SRV); then
-  `connection/` (one Account's two connections, `serve`, reconnecting after
-  a backoff, waking from sleep), `watch/` (the sync connection's IDLE, the
+  (`Update`, `Status`, `Steering`, `Routes`), resyncing a Folder (`sync`),
+  one sync on demand (`folder_sync`), the sign-in check (`login`) and the
+  servers a domain publishes (`discover`: autoconfig, DNS SRV); then `imap/`
+  (the IMAP boundary: an opened Folder is an `OpenFolder`, which alone
+  carries the commands on its Messages), `connection/` (one Account's two
+  connections, `serve`, reconnecting after a backoff, waking from sleep), `watch/` (the sync connection's IDLE, the
   Folder counts, the new mail worth a notification), `changes/` (the flags
   and moves queued for the server), `fetch/` (what the screen asks of the
   fetch connection: bodies, parts, Threads, older pages), `passes/` (what
