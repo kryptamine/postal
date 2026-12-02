@@ -119,7 +119,8 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
     inbox.push(message("News", "Weekly digest", "2023-11-15T09:00:00Z", "Edition 3").unread());
     let server = FakeImap::start(inbox);
     server.add_folder("Lists", &[], vec![]);
-    server.add_folder("Trash", &["\\Trash"], vec![]);
+    let trashed = message("List", "Trashed digest", "2023-11-01T09:00:00Z", "Gone");
+    server.add_folder("Trash", &["\\Trash"], vec![trashed]);
     let home = Home::for_server(&server);
     quit(ready(&server, &home));
 
@@ -139,8 +140,6 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
             .unwrap();
     }
 
-    let trashed = rusqlite::params![account, "Trash", LIMIT + 1, "Trashed digest"];
-    cache.execute(row, trashed).unwrap();
     drop(cache);
 
     // Until the Folders are listed, a Search reads no `Lists`, and the
