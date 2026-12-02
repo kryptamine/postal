@@ -54,6 +54,12 @@ impl FolderPass {
         &self.walked
     }
 
+    /// Whether a Folder's newest page is still to come, which goes before
+    /// the other passes' turns.
+    pub fn opening(&self) -> bool {
+        !self.unopened.is_empty() && self.due()
+    }
+
     pub fn due(&self) -> bool {
         let resting = self
             .resting_until

@@ -92,8 +92,8 @@ impl SpareWork {
         };
     }
 
-    /// Snippets a Backfill left, else the pass over Sent, else the first due
-    /// long pass from `turn` on.
+    /// Snippets a Backfill left, else the pass over Sent, else every Folder's
+    /// newest page, else the first due long pass from `turn` on.
     fn next(&self) -> Work {
         if self.snippets_below.is_some() {
             return Work::Snippets;
@@ -101,6 +101,10 @@ impl SpareWork {
 
         if self.sent_due {
             return Work::Sent;
+        }
+
+        if self.folders.opening() {
+            return Work::Long(Turn::Folders);
         }
 
         let due = |turn| match turn {

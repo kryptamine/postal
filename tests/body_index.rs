@@ -297,6 +297,31 @@ fn on_gmail_all_mail_alone_is_walked() {
     assert_eq!(cached(&home, "Projects"), 100);
 }
 
+// A Folder opened in the first minute must not wait on the body pass: every
+// Folder's newest page comes before the first batch of bodies.
+#[test]
+fn every_folders_newest_page_comes_before_the_body_pass() {
+    let server = FakeImap::start(messages(3));
+    for name in ["Alpha", "Beta", "Gamma"] {
+        server.add_folder(name, &[], dated(name, 2));
+    }
+
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| found(&home, "word0x") == ["Subject 0"]);
+    quit(t);
+
+    let commands = server.commands();
+    let first_batch = commands.iter().position(|c| indexing(c)).unwrap();
+    for name in ["Alpha", "Beta", "Gamma"] {
+        let examined = commands
+            .iter()
+            .position(|c| c.starts_with("EXAMINE") && c.contains(name))
+            .unwrap_or_else(|| panic!("{name}: {commands:#?}"));
+        assert!(examined < first_batch, "{name}: {commands:#?}");
+    }
+}
+
 // The pass fetched it before it was ever shown: no answer from the server
 // is waited on to list it.
 #[test]
