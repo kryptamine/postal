@@ -11,8 +11,9 @@ use crate::{
     mail::update::Update,
 };
 
-/// Envelopes read per step, newest first, so a request waits on one alone.
-const BATCH: u32 = 500;
+/// Envelopes read per step, newest first, so a request waits on one alone:
+/// 100 take about 0.7 s on Gmail.
+const BATCH: u32 = 100;
 
 type Envelopes = Vec<(Uid, Correspondence)>;
 
