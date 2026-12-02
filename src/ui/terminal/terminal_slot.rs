@@ -5,6 +5,7 @@ use ratatui::Terminal;
 use crate::{
     render::rgb::{self, Rgb},
     ui::terminal::input::Input,
+    ui::terminal::known_size::KnownSize,
     ui::terminal::terminal_backend::{self, TerminalBackend},
     ui::terminal::terminal_background,
     ui::terminal::tty::Tty,
@@ -28,10 +29,11 @@ impl TerminalSlot {
         let taken = if let Some(taken) = self.taken.take() {
             taken
         } else {
-            let terminal = terminal_backend::init()?;
+            let size = KnownSize::default();
+            let terminal = terminal_backend::init(size.clone())?;
             // A terminal that does not say is taken for a dark one.
             let background = terminal_background::query().unwrap_or(rgb::BLACK);
-            (terminal, background, Input::new())
+            (terminal, background, Input::new(size))
         };
 
         let (terminal, background, input) = self.taken.insert(taken);
