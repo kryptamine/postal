@@ -98,7 +98,7 @@ pub fn apply(
 /// The shown Folder again as the Cache reads it now.
 fn reshow_inbox(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     let view = &ui.view;
-    let (thread, selected) = (view.selected_key(), view.selected_body());
+    let thread = view.selected_key();
     let stack: Vec<BodyKey> = match ui.screen.showing {
         Showing::Reading(_) => view.stack().map(|m| m.body_key).collect(),
         Showing::List | Showing::Query | Showing::Menu => Vec::new(),
@@ -106,19 +106,12 @@ fn reshow_inbox(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
 
     show(&mut ui.view, caches, None)?;
     let Ui { view, screen } = &mut *ui;
-    // The labels belong to the Messages they were laid out on, and
-    // Reading to the Thread it was opened on; a Query being typed stays.
-    if screen.showing.reading().is_none() {
-        if view.selected_body() != selected {
-            screen.over.reshown();
-        }
-    } else if !screen.follow(view, thread)
+    // Reading belongs to the Thread it was opened on.
+    if !screen.follow(view, thread)
         && !view.stack().map(|m| m.body_key).eq(stack.iter().copied())
+        && let Some(reading) = screen.showing.reading_mut()
     {
-        screen.over.reshown();
-        if let Some(reading) = screen.showing.reading_mut() {
-            reading.joined(view.stack().filter(|m| !stack.contains(&m.body_key)));
-        }
+        reading.joined(view.stack().filter(|m| !stack.contains(&m.body_key)));
     }
 
     relist(ui, caches)

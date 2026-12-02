@@ -16,6 +16,7 @@ use crate::{
     ui::popup::settings::Settings,
     ui::popup::settings_layer,
     ui::preview::attachment_hints::AttachmentHints,
+    ui::preview::hinted_on::HintedOn,
     ui::preview::link_hints::LinkHints,
     ui::state::mode::Mode,
 };
@@ -84,10 +85,13 @@ impl Layer {
         !matches!(self, Self::Hints(_))
     }
 
-    /// False for one laid out on the Messages the panes show, which
-    /// showing others closes.
-    pub(super) const fn outlives_reshow(&self) -> bool {
-        !matches!(self, Self::Hints(_) | Self::AttachmentHints(_))
+    /// The Messages a hint layer's labels sit on; `None` for other layers.
+    pub(super) const fn hinted_on(&self) -> Option<&HintedOn> {
+        match self {
+            Self::Hints(hints) => Some(&hints.hinted_on),
+            Self::AttachmentHints(hints) => Some(&hints.hinted_on),
+            Self::Settings(_) | Self::Draft(_) | Self::LocalDrafts(_) | Self::Picker(_) => None,
+        }
     }
 
     /// Where the layer sits: a higher one takes the keys and draws over.

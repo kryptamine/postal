@@ -1,6 +1,9 @@
 use std::mem;
 
-use crate::{ui::popup::layer::Layer, ui::popup::layer_kind::Kind};
+use crate::{
+    ui::list::inbox_view::InboxView, ui::popup::layer::Layer, ui::popup::layer_kind::Kind,
+    ui::state::showing::Showing,
+};
 
 /// What is open over the panes, the top last: at most one layer of each
 /// kind, stacked by `Layer::rank` whatever order they opened in.
@@ -39,8 +42,10 @@ impl Over {
         self.0.retain(Layer::outlives_resize);
     }
 
-    pub fn reshown(&mut self) {
-        self.0.retain(Layer::outlives_reshow);
+    /// Closes each layer whose labels sit on Messages `view` no longer shows.
+    pub fn drop_unshown(&mut self, view: &InboxView, showing: &Showing) {
+        self.0
+            .retain(|layer| layer.hinted_on().is_none_or(|on| on.holds(view, showing)));
     }
 
     pub fn get<K: Kind>(&self) -> Option<&K> {

@@ -7,6 +7,7 @@ use crate::{
     render::stack_str::StackStr,
     render::styled_line::StyledLine,
     ui::preview::hint_keys::{self, HintKeys},
+    ui::preview::hinted_on::HintedOn,
 };
 
 /// Hint mode: each distinct URL in the bodies on screen, in reading order,
@@ -14,6 +15,7 @@ use crate::{
 pub struct LinkHints {
     targets: Vec<Target>,
     keys: HintKeys,
+    pub hinted_on: HintedOn,
 }
 
 struct Target {
@@ -37,6 +39,7 @@ impl LinkHints {
     /// when there is none.
     pub fn find<'a>(
         bodies: impl IntoIterator<Item = (usize, &'a [StyledLine], Range<usize>)>,
+        hinted_on: HintedOn,
     ) -> Option<Self> {
         let mut targets: Vec<Target> = Vec::new();
         let shown = bodies.into_iter().flat_map(|(part, body, lines)| {
@@ -63,6 +66,7 @@ impl LinkHints {
         (!targets.is_empty()).then(|| Self {
             keys: HintKeys::new(targets.len()),
             targets,
+            hinted_on,
         })
     }
 

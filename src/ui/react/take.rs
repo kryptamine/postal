@@ -14,6 +14,7 @@ use crate::{
     ui::popup::settings::Settings,
     ui::popup::signature_edit,
     ui::preview::attachment_hints::AttachmentHints,
+    ui::preview::hinted_on::HintedOn,
     ui::preview::link_labels::{browse, shown_links},
     ui::react::steer::steer,
     ui::run::Model,
@@ -26,17 +27,17 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
     match step {
         Step::Stay => {}
         Step::Links => {
-            let reading = ui.screen.showing.reading();
-            let hints = shown_links(&ui.view, reading, model.previews, text);
+            let hints = shown_links(&ui.view, &ui.screen.showing, model.previews, text);
             ui.screen
                 .open_or_toast(hints.ok_or_else(|| Toast::new("no links")));
         }
         Step::Steer(to) => steer(to, ui, world)?,
         Step::Browse(url) => ui.screen.toast = browse(&url, &model.openers),
         Step::Attachments(purpose) => {
-            if let Some(message) = ui.view.at_cursor(ui.screen.showing.cursor()) {
-                ui.screen
-                    .open_or_toast(AttachmentHints::on(message, purpose));
+            let showing = &ui.screen.showing;
+            if let Some(message) = ui.view.at_cursor(showing.cursor()) {
+                let hints = AttachmentHints::on(message, purpose, HintedOn::now(&ui.view, showing));
+                ui.screen.open_or_toast(hints);
             }
         }
         Step::Attachment(wanted) => {

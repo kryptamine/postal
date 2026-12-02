@@ -172,7 +172,7 @@ pub async fn run(
 impl Model<'_> {
     /// Does what `woken` brings; the `Exit` when it ends the TUI.
     fn woke(&mut self, woken: Woken, text: Option<Rect>) -> Result<Option<Exit>, Error> {
-        match woken {
+        let exit = match woken {
             Woken::Due => expire(&mut self.ui, self.world).map(|()| None),
             Woken::Leaving => Ok(None),
             Woken::Update(None) => {
@@ -186,7 +186,13 @@ impl Model<'_> {
                 Ok(None)
             }
             Woken::Input(event) => self.input(event, text),
-        }
+        };
+
+        // Every key ends hint mode, so its labels go stale only by what
+        // else changed the panes; one check after each wake covers it all.
+        let Ui { view, screen } = &mut self.ui;
+        screen.over.drop_unshown(view, &screen.showing);
+        exit
     }
 
     /// Draws the first frame from the rows it read, reads the rest of the
