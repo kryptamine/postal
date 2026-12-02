@@ -9,6 +9,7 @@ use crate::ui::terminal::known_size::KnownSize;
 pub struct Input {
     /// `None` only inside `restart`.
     stream: Option<EventStream>,
+    /// Forgotten on a resize, so the backend asks the terminal again.
     size: KnownSize,
 }
 
@@ -26,6 +27,7 @@ impl Input {
             Some(stream) => stream.next().await,
             None => None,
         };
+
         if let Some(Ok(Event::Resize(..))) = event {
             self.size.forget();
         }
