@@ -63,7 +63,9 @@ impl Cache {
     }
 }
 
-/// Learns from `rows` fetched into `folder`, unless it is Trash or Spam.
+/// Learns from `rows` fetched into `folder`, unless it is Trash or Spam; in
+/// Sent each is the Account's, from whichever of its addresses, as the
+/// Sent pass reads them.
 pub(super) fn learn(
     connection: &Connection,
     key: FolderKey<'_>,
@@ -76,12 +78,13 @@ pub(super) fn learn(
         .optional()?
         .flatten();
     let shunned = [Role::Trash, Role::Spam].map(Role::label);
-    if role.is_some_and(|role| shunned.contains(&role.as_str())) {
+    if role.as_deref().is_some_and(|role| shunned.contains(&role)) {
         return Ok(());
     }
 
+    let in_sent = role.as_deref() == Some(Role::Sent.label());
     for new in rows {
-        record(connection, account, &new.correspondence)?;
+        record_as(connection, account, &new.correspondence, in_sent)?;
     }
 
     Ok(())
@@ -92,13 +95,28 @@ pub(super) fn record(
     account: &str,
     seen: &Correspondence,
 ) -> rusqlite::Result<()> {
+    record_as(connection, account, seen, false)
+}
+
+/// As `record`, but with `by_account` none in `From` is a Correspondent
+/// and all in `To` were written to.
+fn record_as(
+    connection: &Connection,
+    account: &str,
+    seen: &Correspondence,
+    by_account: bool,
+) -> rusqlite::Result<()> {
     let mut insert = connection.prepare_cached(
         "INSERT INTO correspondence (account, address, message, name, written, at)
          VALUES (?1, ?2, ?3, ?4, ?5, ?6)
          ON CONFLICT DO UPDATE SET written = written OR excluded.written",
     )?;
-    let from = seen.from.iter().map(|person| (person, false));
-    let to = seen.to.iter().map(|person| (person, seen.sent));
+    let from = seen.from.iter().filter(|_| !by_account);
+    let from = from.map(|person| (person, false));
+    let to = seen
+        .to
+        .iter()
+        .map(|person| (person, seen.sent || by_account));
     for (person, written) in from.chain(to) {
         insert.execute(params![
             account,

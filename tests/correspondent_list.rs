@@ -293,6 +293,41 @@ fn mail_in_sent_from_an_alias_counts_as_written_and_the_alias_is_no_one() {
     );
 }
 
+// The rows of Sent are fetched, not only its envelopes read: its sender is
+// the Account under another address, never a Correspondent.
+#[test]
+fn showing_sent_learns_no_alias_as_a_correspondent() {
+    let imap = FakeImap::start(vec![from(
+        "Ivan Petrov",
+        "ivan@example.com",
+        "Notes",
+        "2024-11-18T09:00:00Z",
+    )]);
+    let sent = from("Me", "alias@example.com", "Plans", "2024-01-02T09:00:00Z")
+        .to("Ivan Petrov", "ivan@example.com")
+        .message_id("<plans@example.com>");
+    imap.add_folder(SENT, &["\\Sent"], vec![sent]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Notes")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("Sent")).unwrap();
+    t.send_str("sent").unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Plans")).unwrap();
+    quit(t);
+
+    assert_eq!(
+        listed(&home, &[]),
+        [(
+            "ivan@example.com".to_owned(),
+            Some("Ivan Petrov".to_owned()),
+            true
+        )]
+    );
+}
+
 #[test]
 fn reading_a_thread_learns_whom_all_mail_holds_in_it() {
     let imap = FakeImap::start(vec![
