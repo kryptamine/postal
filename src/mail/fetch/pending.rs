@@ -12,11 +12,10 @@ use crate::{
     mail::fetch::body_fetch::{
         self, AwaitedRequest, BodyRequest, Fetched, OneShot, Request, Standing,
     },
-    mail::fetch::examine,
     mail::fetch::inline_fetch::{self, InlineFetched},
     mail::fetch::part_fetch,
     mail::fetch::unfetched::Unfetched,
-    mail::imap::ImapSession,
+    mail::imap::{ImapSession, Mode},
     mail::passes::spare_work::SpareWork,
     mail::sync::Error,
     mail::update::Update,
@@ -115,8 +114,8 @@ impl Pending {
 
             self.oneshots.pop_front();
         } else if let Some((folder, uids)) = self.bodies.front() {
-            if examine::open(server, folder).await? {
-                body_fetch::fetch_each(server, cache, folder, uids.clone(), send).await?;
+            if let Some(mut open) = server.open(folder, Mode::Examine).await? {
+                body_fetch::fetch_each(&mut open, cache, folder, uids.clone(), send).await?;
                 self.bodies.pop_front();
             } else {
                 self.bodies.clear();
@@ -195,8 +194,8 @@ async fn fetch_awaited(
         AwaitedPart::Bodies(folder, uids) => (folder, uids),
     };
 
-    let (unanswered, reason) = if examine::open(server, folder).await? {
-        let answered = body_fetch::fetch_each(server, cache, folder, uids.clone(), send).await?;
+    let (unanswered, reason) = if let Some(mut open) = server.open(folder, Mode::Examine).await? {
+        let answered = body_fetch::fetch_each(&mut open, cache, folder, uids.clone(), send).await?;
         let unanswered = uids.iter().filter(|u| !answered.contains(u)).copied();
         (unanswered.collect::<Vec<_>>(), part_fetch::NOT_HELD)
     } else {

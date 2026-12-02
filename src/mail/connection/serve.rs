@@ -14,7 +14,7 @@ use crate::{
     mail::passes::spare_work::SpareWork,
     mail::status::Status,
     mail::steering::{Ask, Steering},
-    mail::sync::{self, Error},
+    mail::sync::Error,
     mail::update::{FetchLink, Update},
     mail::watch::arrivals::Arrivals,
     mail::watch::idle,
@@ -64,7 +64,11 @@ async fn bodies(
 
         let mut session = ImapSession::connect(config, sign_in).await?;
         // Every run starts in the Inbox: its first Preview waits on no EXAMINE.
-        sync::open(&mut session, FolderName::inbox(), Mode::Examine).await?;
+        let inbox = FolderName::inbox();
+        if session.open(inbox, Mode::Examine).await?.is_none() {
+            return Err(Error::Gone(inbox.clone()));
+        }
+
         // Sent while the screen saw the last connection live, which then dropped.
         pending.fail_oneshots(send);
         report(Status::Live);

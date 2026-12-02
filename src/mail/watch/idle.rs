@@ -8,7 +8,7 @@ use crate::{
     domain::folder_name::INBOX,
     mail::changes::queued::{send_changes, send_outbox},
     mail::fetch::thread_fetch,
-    mail::imap::{ImapSession, Pushed},
+    mail::imap::{ImapSession, OpenFolder, Pushed},
     mail::outbox::outbox_flush::Sender,
     mail::passes::snippets,
     mail::steering::{Asked, Steering},
@@ -50,7 +50,7 @@ pub async fn listen(
     let mut poll = InboxPoll::new();
     loop {
         // Another Folder opened since: what the server announces is its own.
-        asked.switched |= server.opening() != Some(sequence.opening());
+        asked.switched |= server.resume(sequence.opening()).is_none();
 
         // Ahead of a switch, while the shown Folder is still open.
         if std::mem::take(&mut asked.changes) {
@@ -104,7 +104,7 @@ pub async fn listen(
         let folder = &steering.folder;
         if let Some(why) = resync_for(cache, folder, &sequence, &pushed)? {
             tracing::info!("{why}: resyncing");
-            sequence = resynced(&mut server, cache, folder, tell).await?;
+            sequence = shown(&mut server, cache, steering, tell).await?;
             pushed = server.pushed();
             continue;
         }
@@ -124,7 +124,11 @@ async fn take_in(
     tell: Tell<'_, impl Fn(Update)>,
 ) -> Result<(), Error> {
     let send = tell.send;
-    let Some(changes) = changes(server, cache, sequence, pushed).await? else {
+    let Some(mut open) = server.resume(sequence.opening()) else {
+        return Ok(());
+    };
+
+    let Some(changes) = changes(&mut open, cache, sequence, pushed).await? else {
         return Ok(());
     };
 
@@ -138,11 +142,11 @@ async fn take_in(
     );
     // The screen hears of new rows once their Snippets are in, so each shows whole.
     let cut =
-        !changes.new.is_empty() && snippets::batch(server, cache, folder, None, || {}).await?;
+        !changes.new.is_empty() && snippets::batch(&mut open, cache, folder, None, || {}).await?;
     arrived(tell, folder, &changes);
     send(Update::Inbox);
     if cut {
-        snippets::fetch(server, cache, folder, None, || send(Update::Inbox)).await?;
+        snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     }
 
     Ok(())
@@ -156,15 +160,27 @@ async fn shown(
     tell: Tell<'_, impl Fn(Update)>,
 ) -> Result<SequenceNumbers, Error> {
     let folder = steering.folder.clone();
-    match resynced(server, cache, &folder, tell).await {
-        Err(Error::Gone(error)) if folder != *FolderName::inbox() => {
-            tracing::warn!("{folder} is gone: {error}");
-            cache.remove_folder(&folder)?;
-            gone(steering, tell.send);
-            resynced(server, cache, FolderName::inbox(), tell).await
+    if folder != *FolderName::inbox() {
+        if let Some(sequence) = resynced(server, cache, &folder, tell).await? {
+            return Ok(sequence);
         }
-        result => result,
+
+        cache.remove_folder(&folder)?;
+        gone(steering, tell.send);
     }
+
+    resync_inbox(server, cache, tell).await
+}
+
+/// As `resynced`, of the Inbox, which every server has (RFC 3501 5.1).
+async fn resync_inbox(
+    server: &mut ImapSession,
+    cache: &Cache,
+    tell: Tell<'_, impl Fn(Update)>,
+) -> Result<SequenceNumbers, Error> {
+    let inbox = FolderName::inbox();
+    let resynced = resynced(server, cache, inbox, tell).await?;
+    resynced.ok_or_else(|| Error::Gone(inbox.clone()))
 }
 
 /// Whether the Outbox goes next, after an IDLE that ended on `asked`; a
@@ -212,7 +228,7 @@ async fn poll_inbox(
     let next = server.uid_next_in(inbox).await?;
     if next.is_some() && next != known.uid_next {
         tracing::info!("the Inbox has new mail: resyncing it");
-        resynced(server, cache, inbox, tell).await?;
+        resync_inbox(server, cache, tell).await?;
     }
 
     Ok(())
@@ -252,17 +268,17 @@ fn resync_for(
 }
 
 /// Resyncs `folder` and cuts its Snippets; numbers the cached UIDs as the
-/// resync's `SELECT` did.
+/// resync's `SELECT` did. `None` when the server no longer has it.
 async fn resynced(
     server: &mut ImapSession,
     cache: &Cache,
     folder: &FolderName,
     tell: Tell<'_, impl Fn(Update)>,
-) -> Result<SequenceNumbers, Error> {
+) -> Result<Option<SequenceNumbers>, Error> {
     let send = tell.send;
     let written = || send(Update::Inbox);
     // Selected, not examined, so a Mark Read can be stored: ADR 0011.
-    let (examined, changes) = sync::resync(
+    let resynced = sync::resync(
         server,
         cache,
         folder,
@@ -271,24 +287,27 @@ async fn resynced(
             report: tell.report,
             written: &written,
         },
-    )
-    .await?;
+    );
+    let Some((mut open, changes)) = resynced.await? else {
+        return Ok(None);
+    };
+
     arrived(tell, folder, &changes);
     send(Update::Inbox);
-    snippets::fetch(server, cache, folder, None, || send(Update::Inbox)).await?;
+    snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     let uids = cache.uids(folder)?;
-    Ok(SequenceNumbers::new(
-        examined.opening,
-        examined.exists,
-        examined.state.uid_next,
+    Ok(Some(SequenceNumbers::new(
+        open.opening,
+        open.exists,
+        open.state.uid_next,
         uids,
-    ))
+    )))
 }
 
 /// The rows of the Folder of `sequence` that `pushed` changes, plus the
 /// Unread count; `None` before the first resync has written the Folder.
 async fn changes(
-    server: &mut ImapSession,
+    open: &mut OpenFolder<'_>,
     cache: &Cache,
     sequence: &mut SequenceNumbers,
     pushed: Vec<Pushed>,
@@ -318,7 +337,7 @@ async fn changes(
 
     let new = if grew {
         let first = sequence.next_uid();
-        let new = server.since_uid(first).await?;
+        let new = open.since_uid(first).await?;
         sequence.extend(new.iter().map(|m| m.row.uid));
         // The fetch saw these flags later than any announcement did.
         flags.retain(|&(uid, _)| uid < first);
@@ -328,6 +347,6 @@ async fn changes(
     };
 
     // `state` is left as the resync saw it, so the next one asks for all since.
-    let reported = Reported::new(state, sequence.exists(), server.unread_count().await?);
+    let reported = Reported::new(state, sequence.exists(), open.unread_count().await?);
     Ok(Some(Changes::update(reported, new, expunged, flags)))
 }

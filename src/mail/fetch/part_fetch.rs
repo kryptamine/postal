@@ -1,6 +1,8 @@
 use crate::{
-    domain::folder_name::FolderName, mail::fetch::examine, mail::fetch::unfetched::Unfetched,
-    mail::imap, mail::imap::ImapSession, mail::sync::Error,
+    domain::folder_name::FolderName,
+    mail::fetch::unfetched::Unfetched,
+    mail::imap::{self, ImapSession, Mode, OpenFolder},
+    mail::sync::Error,
 };
 
 pub const NOT_HELD: &str = "the server no longer has it";
@@ -11,13 +13,13 @@ pub const FOLDER_GONE: &str = "its Folder is gone";
 pub async fn in_folder<T>(
     server: &mut ImapSession,
     folder: &FolderName,
-    fetch: impl AsyncFnOnce(&mut ImapSession) -> Result<T, imap::Error>,
+    fetch: impl AsyncFnOnce(&mut OpenFolder<'_>) -> Result<T, imap::Error>,
 ) -> Result<Result<T, Unfetched>, Error> {
-    if !examine::open(server, folder).await? {
+    let Some(mut open) = server.open(folder, Mode::Examine).await? else {
         return Ok(Err(Unfetched::Failed(FOLDER_GONE.to_owned())));
-    }
+    };
 
-    let error = match fetch(server).await {
+    let error = match fetch(&mut open).await {
         Ok(part) => return Ok(Ok(part)),
         Err(error) => error,
     };

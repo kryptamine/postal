@@ -10,7 +10,7 @@ use crate::{
     mail::fetch::one_by_one,
     mail::imap::{ImapSession, Mode},
     mail::passes::snippets,
-    mail::sync::{self, Error},
+    mail::sync::Error,
     mail::update::Update,
 };
 
@@ -28,10 +28,6 @@ pub async fn fetch(
             tracing::warn!("fetching Thread {id} was refused: {error}");
             Ok(())
         }
-        Err(Error::Gone(error)) => {
-            tracing::warn!("All Mail is gone: {error}");
-            Ok(())
-        }
         result => result,
     }
 }
@@ -47,12 +43,15 @@ async fn fetched(
         return Ok(());
     };
 
-    sync::open(server, &all, Mode::Examine).await?;
-    let uids = server.thread(id).await?;
+    let Some(mut open) = server.open(&all, Mode::Examine).await? else {
+        return Ok(());
+    };
+
+    let uids = open.thread(id).await?;
     let found = if uids.is_empty() {
         Vec::new()
     } else {
-        server.by_uid(&uids).await?
+        open.by_uid(&uids).await?
     };
 
     let mut missing = Vec::new();
@@ -63,7 +62,7 @@ async fn fetched(
     }
 
     let keys: HashMap<Uid, BodyKey> = found.iter().map(|m| (m.row.uid, m.row.body_key)).collect();
-    let fetched = one_by_one::fetch(&missing, "body", async |uids| server.bodies(uids).await);
+    let fetched = one_by_one::fetch(&missing, "body", async |uids| open.bodies(uids).await);
     let bodies: Vec<_> = fetched
         .await?
         .into_iter()
@@ -80,7 +79,10 @@ async fn fetched(
         learnt.push(new.correspondence);
     }
 
-    let mut snippets: HashMap<_, _> = snippets::cut(server, &pending).await?.into_iter().collect();
+    let mut snippets: HashMap<_, _> = snippets::cut(&mut open, &pending)
+        .await?
+        .into_iter()
+        .collect();
     for row in &mut rows {
         row.snippet = snippets.remove(&row.uid).unwrap_or_default();
     }

@@ -15,6 +15,7 @@ mod moved;
 mod moved_uids;
 mod named_roles;
 mod new_messages;
+mod open_folder;
 mod opening;
 mod origin;
 mod pushed;
@@ -27,6 +28,7 @@ mod xoauth2;
 
 pub use error::Error;
 pub use moved::Moved;
+pub use open_folder::OpenFolder;
 pub use opening::{Mode, Opening};
 pub use pushed::Pushed;
-pub use session::{Examined, ImapSession};
+pub use session::ImapSession;
