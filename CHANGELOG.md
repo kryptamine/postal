@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.18.0](https://github.com/kryptamine/postal/compare/v0.17.1...v0.18.0) (2026-12-02)
+
+
+### Features
+
+* **login:** give the sign-in landing page the brand favicon ([f500652](https://github.com/kryptamine/postal/commit/f500652ff95016371a770578ae1a81dec9a36a44))
+
+
+### Bug Fixes
+
+* **cache:** learn no alias as a correspondent from rows fetched into sent ([4a83fc6](https://github.com/kryptamine/postal/commit/4a83fc659a0fd6f7da7789c7a49601c6f26ab0af))
+
+
+### Performance Improvements
+
+* **sync:** fetch every folder's newest page before the long passes ([0987a62](https://github.com/kryptamine/postal/commit/0987a6265de51db0fab3e701ffbb78cee3faeba7))
+* **sync:** fetch the newest page of every folder before walking any whole ([eadca47](https://github.com/kryptamine/postal/commit/eadca476fec2df9ce8ae532ca7841ff97893d7c8))
+* **sync:** read 100 envelopes a step for correspondents, not 500 ([07b0eef](https://github.com/kryptamine/postal/commit/07b0eef69a2e903c57dc9275adfdded2d59947b7))
+
 ## [0.17.1](https://github.com/kryptamine/postal/compare/v0.17.0...v0.17.1) (2026-12-01)
 
 
