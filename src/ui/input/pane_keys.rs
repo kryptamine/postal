@@ -122,9 +122,6 @@ fn reshow(action: Action, view: &mut InboxView, screen: &mut Screen) {
             view.switch_quoted(account, body);
         }
     }
-
-    // The labels sit where the links were before the switch.
-    screen.over.reshown();
 }
 
 /// Opens the selected Thread in Reading, or moves through it there.

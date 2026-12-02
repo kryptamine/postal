@@ -97,7 +97,6 @@ impl Screen {
     pub fn follow(&mut self, view: &InboxView, thread: Option<Key>) -> bool {
         let left = self.showing.reading().is_some() && view.selected_key() != thread;
         if left {
-            self.over.reshown();
             self.list();
         }
 

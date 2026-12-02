@@ -6,12 +6,14 @@ use crate::{
     render::body::Body,
     ui::list::inbox_view::InboxView,
     ui::outside::openers::Openers,
+    ui::preview::hinted_on::HintedOn,
     ui::preview::link_hints::LinkHints,
     ui::preview::message_header,
     ui::preview::preview_pane,
     ui::preview::previews::Previews,
     ui::preview::reading::Reading,
     ui::preview::stack::{self, Shape},
+    ui::state::showing::Showing,
     ui::state::toast::Toast,
 };
 
@@ -19,19 +21,20 @@ use crate::{
 /// is where the Preview's text goes, if it is shown.
 pub fn shown_links(
     view: &InboxView,
-    reading: Option<&Reading>,
+    showing: &Showing,
     previews: &Previews,
     text: Option<Rect>,
 ) -> Option<LinkHints> {
     let text = text?;
-    if let Some(reading) = reading {
-        return stack_links(view, previews, reading, text);
+    let hinted_on = HintedOn::now(view, showing);
+    if let Some(reading) = showing.reading() {
+        return stack_links(view, previews, reading, text, hinted_on);
     }
 
     let preview = previews.get(view, text.width)?;
     let header = message_header::rows(view.selected_message());
     let lines = preview_pane::body_lines(view.preview_scroll(), text, header);
-    LinkHints::find([(0, &preview.body[..], lines)])
+    LinkHints::find([(0, &preview.body[..], lines)], hinted_on)
 }
 
 /// The links of every unfolded body of the stack that `text` shows.
@@ -40,6 +43,7 @@ fn stack_links(
     previews: &Previews,
     reading: &Reading,
     text: Rect,
+    hinted_on: HintedOn,
 ) -> Option<LinkHints> {
     let window = reading.scroll..reading.scroll + usize::from(text.height);
     let bodies = stack::placed(view, previews, reading, text.width).filter_map(|placed| {
@@ -52,7 +56,7 @@ fn stack_links(
         Some((placed.index, &preview.body[..], placed.body_lines(&shown)))
     });
 
-    LinkHints::find(bodies)
+    LinkHints::find(bodies, hinted_on)
 }
 
 /// Opens `url`; returns the Toast when the opener cannot start. One that

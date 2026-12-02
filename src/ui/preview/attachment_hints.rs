@@ -7,6 +7,7 @@ use crate::{
     domain::per_account::AccountId,
     ui::input::wanted::{Purpose, Wanted},
     ui::preview::hint_keys::{HintKeys, Typed},
+    ui::preview::hinted_on::HintedOn,
     ui::state::toast::Toast,
 };
 
@@ -20,6 +21,7 @@ pub struct AttachmentHints {
     attachments: Vec<(String, u64)>,
     purpose: Purpose,
     keys: HintKeys,
+    pub hinted_on: HintedOn,
 }
 
 /// What one key does in hint mode; every key ends it but a label's first
@@ -32,7 +34,7 @@ pub enum Picked {
 
 impl AttachmentHints {
     /// Hint mode on `message`'s attachments, or the Toast saying why not.
-    pub fn on(message: &Message, purpose: Purpose) -> Result<Self, Toast> {
+    pub fn on(message: &Message, purpose: Purpose, hinted_on: HintedOn) -> Result<Self, Toast> {
         if message.attachments.is_empty() {
             return Err(Toast::new("no attachments"));
         }
@@ -54,6 +56,7 @@ impl AttachmentHints {
             keys: HintKeys::new(attachments.len()),
             attachments,
             purpose,
+            hinted_on,
         })
     }
 

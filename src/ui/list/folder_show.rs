@@ -52,7 +52,6 @@ pub fn switch(ui: &mut Ui, caches: &PerAccount<Cache>, folder: Shown) -> Result<
     }
 
     ui.screen.list();
-    ui.screen.over.reshown();
     ui.view.switch(folder);
     show(&mut ui.view, caches, None)?;
     Ok(true)
