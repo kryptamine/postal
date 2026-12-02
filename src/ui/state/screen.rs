@@ -15,7 +15,6 @@ use crate::{
     ui::popup::help::Help,
     ui::popup::layer::Layer,
     ui::popup::over::Over,
-    ui::preview::link_hints::LinkHints,
     ui::state::dwell::Dwell,
     ui::state::mode::Mode,
     ui::state::showing::Showing,
@@ -98,7 +97,7 @@ impl Screen {
     pub fn follow(&mut self, view: &InboxView, thread: Option<Key>) -> bool {
         let left = self.showing.reading().is_some() && view.selected_key() != thread;
         if left {
-            self.over.close::<LinkHints>();
+            self.over.reshown();
             self.list();
         }
 

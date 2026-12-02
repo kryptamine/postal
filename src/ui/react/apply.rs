@@ -14,8 +14,6 @@ use crate::{
     ui::error::Error,
     ui::list::folder_show::{relist, show, switch},
     ui::list::inbox_view::InboxView,
-    ui::preview::attachment_hints::AttachmentHints,
-    ui::preview::link_hints::LinkHints,
     ui::preview::previews::Previews,
     ui::state::showing::Showing,
     ui::state::toast::Toast,
@@ -112,14 +110,12 @@ fn reshow_inbox(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     // Reading to the Thread it was opened on; a Query being typed stays.
     if screen.showing.reading().is_none() {
         if view.selected_body() != selected {
-            screen.over.close::<LinkHints>();
-            screen.over.close::<AttachmentHints>();
+            screen.over.reshown();
         }
     } else if !screen.follow(view, thread)
         && !view.stack().map(|m| m.body_key).eq(stack.iter().copied())
     {
-        screen.over.close::<LinkHints>();
-        screen.over.close::<AttachmentHints>();
+        screen.over.reshown();
         if let Some(reading) = screen.showing.reading_mut() {
             reading.joined(view.stack().filter(|m| !stack.contains(&m.body_key)));
         }

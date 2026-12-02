@@ -39,6 +39,10 @@ impl Over {
         self.0.retain(Layer::outlives_resize);
     }
 
+    pub fn reshown(&mut self) {
+        self.0.retain(Layer::outlives_reshow);
+    }
+
     pub fn get<K: Kind>(&self) -> Option<&K> {
         self.0.iter().find_map(K::of)
     }

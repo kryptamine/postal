@@ -2,8 +2,7 @@ use crate::{
     account::config::ContactsChoice, cache::Cache, domain::folder::Folder,
     domain::per_account::PerAccount, domain::shown::Shown, ui::error::Error, ui::list::all_inboxes,
     ui::list::inbox_view::InboxView, ui::list::search::Search,
-    ui::popup::folder_picker::FolderPicker, ui::preview::link_hints::LinkHints,
-    ui::state::showing::Showing, ui::state::ui::Ui,
+    ui::popup::folder_picker::FolderPicker, ui::state::showing::Showing, ui::state::ui::Ui,
 };
 
 /// Reads the shown Folder from the Cache into `view`, at most `limit`
@@ -53,7 +52,7 @@ pub fn switch(ui: &mut Ui, caches: &PerAccount<Cache>, folder: Shown) -> Result<
     }
 
     ui.screen.list();
-    ui.screen.over.close::<LinkHints>();
+    ui.screen.over.reshown();
     ui.view.switch(folder);
     show(&mut ui.view, caches, None)?;
     Ok(true)
