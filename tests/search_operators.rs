@@ -7,12 +7,13 @@ use std::time::{Duration, Instant};
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage, INBOX},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX},
     home::Home,
     search::{
         hint_line, list, message, messages, postal, quit, ready, selected_subject, show,
         wait_selected,
     },
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -118,33 +119,32 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
     let mut inbox = messages();
     inbox.push(message("News", "Weekly digest", "2023-11-15T09:00:00Z", "Edition 3").unread());
     let server = FakeImap::start(inbox);
-    server.add_folder("Lists", &[], vec![]);
+    // All newer than any Message above.
+    let digests = (0..LIMIT).map(|n| {
+        let date = format!(
+            "2025-01-{:02}T{:02}:{:02}:00Z",
+            1 + n / 1440,
+            n / 60 % 24,
+            n % 60
+        );
+        message("List", "Daily digest", &date, "Today")
+    });
+    server.add_folder("Lists", &[], digests.collect());
     let trashed = message("List", "Trashed digest", "2023-11-01T09:00:00Z", "Gone");
     server.add_folder("Trash", &["\\Trash"], vec![trashed]);
     let home = Home::for_server(&server);
-    quit(ready(&server, &home));
 
-    // Written straight into the Cache, all newer than any Message above.
-    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
-    let account = EMAIL.to_lowercase();
-    let row = "INSERT INTO message (account, mailbox, uid, body_key, received,
-          received_offset, unread, answered, sender, from_line, to_line, subject,
-          from_me, snippet, attachments)
-        VALUES (?1, ?2, ?3, ?3, 1800000000 + ?3, 0, 0, 0, 'List', '', '', ?4, 0, '', '')";
-    for uid in 1..=LIMIT {
-        cache
-            .execute(
-                row,
-                rusqlite::params![account, "Lists", uid, "Daily digest"],
-            )
-            .unwrap();
-    }
-
-    drop(cache);
-
-    // Until the Folders are listed, a Search reads no `Lists`, and the
-    // Unread digest selected as the best match would be read.
+    // Until the Folders are listed and Lists is cached whole, a Search reads
+    // too few digests, and the Unread one selected as the best match is read.
     let mut t = ready(&server, &home);
+    let lists = || {
+        let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+        let count = "SELECT count(*) FROM message WHERE mailbox = 'Lists'";
+        cache
+            .query_row(count, [], |row| row.get::<_, u32>(0))
+            .unwrap_or(0)
+    };
+    wait_for(|| lists() == LIMIT);
     let deadline = Instant::now() + Duration::from_secs(10);
     while !std::fs::read_to_string(home.log_path())
         .is_ok_and(|log| log.contains("listed 3 Folders"))
