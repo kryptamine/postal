@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.2](https://github.com/kryptamine/postal/compare/v0.18.1...v0.18.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **ui:** close attachment hints when the panes show other Messages ([5321fd0](https://github.com/kryptamine/postal/commit/5321fd0386adde5aeeadb2872fbada3bc9ca5768))
+
 ## [0.18.1](https://github.com/kryptamine/postal/compare/v0.18.0...v0.18.1) (2026-12-02)
 
 
