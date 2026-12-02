@@ -6,7 +6,6 @@ use crate::{
     ui::input::step::{Drafting, Steer, Step},
     ui::list::inbox_view::InboxView,
     ui::popup::help::Help,
-    ui::preview::link_hints::LinkHints,
     ui::preview::reading::Reading,
     ui::state::screen::Screen,
     ui::state::showing::Showing,
@@ -125,7 +124,7 @@ fn reshow(action: Action, view: &mut InboxView, screen: &mut Screen) {
     }
 
     // The labels sit where the links were before the switch.
-    screen.over.close::<LinkHints>();
+    screen.over.reshown();
 }
 
 /// Opens the selected Thread in Reading, or moves through it there.

@@ -13,7 +13,7 @@ use std::{
 use support::{
     browser::Browser,
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage, Outage, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
     quit, wait_for,
 };
@@ -489,6 +489,32 @@ fn a_saved_name_never_leaves_the_download_directory() {
         .collect();
     assert_eq!(saved, ["_.._evil.pdf"]);
     assert!(!root.path().join("evil.pdf").exists());
+}
+
+// Attachment labels belong to the Message they were laid out on: once
+// Reading leaves it, the keys go back to the list, not to stale labels.
+#[test]
+fn attachment_hints_end_when_reading_leaves_their_message() {
+    let server = FakeImap::start(vec![
+        message("Bob", "Lunch", 17, FakeBody::plain("Noon?")),
+        message("Ada", "Contract", 18, contract()),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    let reading = |s: &Screen| !s.contains(" Inbox ") && s.contains("q back");
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| reading(s) && s.contains("report.pdf"))
+        .unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("a report.pdf")).unwrap();
+
+    server.expunge(FIRST_UID + 1);
+    t.wait_until(|s| s.contains(" Inbox ") && s.contains("Noon?"))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| reading(s) && s.contains("Noon?")).unwrap();
+    quit(t);
 }
 
 // An attachment download in flight when the fetch connection drops fails

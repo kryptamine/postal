@@ -13,7 +13,6 @@ use crate::{
     ui::list::folder_show::{folders, relist, show},
     ui::list::per_account::per_account,
     ui::popup::folder_picker::FolderPicker,
-    ui::preview::link_hints::LinkHints,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
     ui::state::undo::Undo,
@@ -183,7 +182,7 @@ fn sent(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal) -> Result<Option<
     let thread = view.selected_key();
     view.unpick();
     show(view, caches, None)?;
-    screen.over.close::<LinkHints>();
+    screen.over.reshown();
     screen.follow(view, thread);
 
     relist(ui, caches)?;
@@ -233,7 +232,7 @@ pub fn undo(
     }
 
     show(view, caches, None)?;
-    screen.over.close::<LinkHints>();
+    screen.over.reshown();
     if let Some(key) = thread {
         screen.follow(view, thread);
         view.select(key);

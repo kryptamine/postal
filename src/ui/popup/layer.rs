@@ -84,6 +84,12 @@ impl Layer {
         !matches!(self, Self::Hints(_))
     }
 
+    /// False for one laid out on the Messages the panes show, which
+    /// showing others closes.
+    pub(super) const fn outlives_reshow(&self) -> bool {
+        !matches!(self, Self::Hints(_) | Self::AttachmentHints(_))
+    }
+
     /// Where the layer sits: a higher one takes the keys and draws over.
     pub(super) const fn rank(&self) -> u8 {
         match self {
