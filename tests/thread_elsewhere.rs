@@ -202,3 +202,27 @@ fn a_server_without_gmail_is_not_searched_for_the_thread() {
     assert!(!searched_thread(&server), "{:#?}", server.commands());
     quit(t);
 }
+
+// A Search's match keeps the Messages its Thread has elsewhere, each
+// once: the reply in Sent, a Folder no sync has read, stays in its stack.
+#[test]
+fn a_search_match_reads_the_messages_of_its_thread_elsewhere() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('q')).unwrap();
+    t.wait_until(|s| s.contains("Bob (2)")).unwrap();
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("trip").unwrap();
+    t.wait_until(|s| !s.contains("Newsletter") && s.contains("Bob (2)"))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| s.contains("The coast?")).unwrap();
+    quit(t);
+}
