@@ -28,4 +28,7 @@ exclude_re = [
     # Only the opening frame's limit, replaced before a key: with several
     # Accounts one frame may lack the last one's rows, which no test sees.
     'cache/thread_rows\.rs:.*replace \+ with \* in Cache::thread_rows',
+    # An Account wanting no Thread then reads its empty lists, which find
+    # nothing: the check saves two queries.
+    'cache/search\.rs:.*replace > with >= in lists',
 ]
