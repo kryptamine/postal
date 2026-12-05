@@ -8,7 +8,7 @@ use std::{process::Output, time::Duration};
 use serde_json::Value;
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Refusal, Stall},
     home::Home,
     picker::{picked, picker, wait_picked},
     search::{hint_line, list, postal, quit, wait_selected},
@@ -280,6 +280,21 @@ fn trash_and_spam_get_their_newest_page_alone() {
     quit(t);
     assert_eq!(cached(&home, "Trash"), 100);
     assert_eq!(cached(&home, "Spam"), 100);
+}
+
+// A Folder the server refuses to fetch from leaves the walk, rather than
+// being asked again forever ahead of the Folders after it.
+#[test]
+fn a_refused_folder_is_left_out_of_the_walk() {
+    let server = FakeImap::start(messages(1));
+    server.add_folder("Archive", &[], dated("Old", 1));
+    server.add_folder("Projects", &[], dated("Plan", 150));
+    server.refuse(Refusal::FetchIn("Archive"));
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+
+    wait_for(|| cached(&home, "Projects") == 150);
+    quit(t);
 }
 
 // All Mail holds every label's Messages: a label gets its newest page for a
