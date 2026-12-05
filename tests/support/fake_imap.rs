@@ -404,6 +404,29 @@ impl FakeImap {
         subjects
     }
 
+    /// Each Message of `folder` as its UID and subject, in sequence order.
+    pub fn listing(&self, folder: &str) -> Vec<(u32, String)> {
+        let inbox = self.inbox.lock().unwrap();
+        let messages = inbox.folder(folder).unwrap().messages.iter();
+        let listing = messages
+            .map(|m| (m.uid, m.message.subject.clone()))
+            .collect();
+        drop(inbox);
+        listing
+    }
+
+    /// Expunges the Message at `uid` in `folder` and returns it, for another
+    /// client's move to deliver elsewhere.
+    pub fn take(&self, folder: &str, uid: u32) -> FakeMessage {
+        let mut inbox = self.inbox.lock().unwrap();
+        let folder = inbox.folder_mut(folder);
+        folder.bump();
+        let at = folder.messages.iter().position(|m| m.uid == uid).unwrap();
+        let taken = folder.messages.remove(at).message;
+        drop(inbox);
+        taken
+    }
+
     /// Expunges every Message of `folder`, as emptying Trash elsewhere does.
     pub fn empty(&self, folder: &str) {
         let mut inbox = self.inbox.lock().unwrap();

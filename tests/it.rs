@@ -76,6 +76,7 @@ mod setup_mailto;
 mod sign_in;
 mod signature;
 mod snippets;
+mod sync_model;
 mod takeover;
 mod thread_elsewhere;
 mod thread_show;
