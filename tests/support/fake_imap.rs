@@ -86,6 +86,8 @@ pub enum Outage {
 pub enum Refusal {
     Fetch,
     Search,
+    /// Every `FETCH` in the Folder of this name.
+    FetchIn(&'static str),
 }
 
 struct Stored {
@@ -947,6 +949,10 @@ fn respond(server: &mut Server, command: Command<'static>, inbox: &mut Inbox, op
             examine(server, folder, tag, opened.writable);
         }
         CommandBody::Fetch { .. } if inbox.refusal == Some(Refusal::Fetch) => {
+            server.enqueue_status(Status::no(tag, None, "Internal error").unwrap());
+        }
+        CommandBody::Fetch { .. } if matches!(inbox.refusal, Some(Refusal::FetchIn(name)) if name == folder.name) =>
+        {
             server.enqueue_status(Status::no(tag, None, "Internal error").unwrap());
         }
         CommandBody::Search { .. } if inbox.refusal == Some(Refusal::Search) => {
