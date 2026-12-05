@@ -328,6 +328,43 @@ fn showing_sent_learns_no_alias_as_a_correspondent() {
     );
 }
 
+/// Opens the TUI on `home` until the pass over Sent logs reading `count`.
+fn sent_read(home: &Home, count: usize) {
+    let (mut t, _editor) = postal(home, "");
+    t.wait_until(|s| s.contains("Notes")).unwrap();
+    wait_for(|| log_says(home, &format!("from {count} Messages of {SENT}")));
+    quit(t);
+}
+
+fn sent_to(subject: &str, address: &'static str) -> FakeMessage {
+    FakeMessage::new("Me", subject, "2024-01-02T09:00:00Z")
+        .sent_by_me()
+        .to("Them", address)
+}
+
+// Each connection reads Sent on from the last UID read, and from its
+// newest again once a new UIDVALIDITY renumbered it.
+#[test]
+fn the_pass_over_sent_reads_on_where_it_stopped_until_renumbered() {
+    let imap = FakeImap::start(vec![from(
+        "Ivan Petrov",
+        "ivan@example.com",
+        "Notes",
+        "2024-11-18T09:00:00Z",
+    )]);
+    imap.add_folder(SENT, &["\\Sent"], vec![sent_to("One", "one@example.com")]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    sent_read(&home, 1);
+
+    imap.deliver_to(SENT, sent_to("Two", "two@example.com"));
+    sent_read(&home, 1);
+
+    let renumbered = ["a", "b", "c"].map(|n| sent_to(n, "three@example.com"));
+    imap.renumber_folder(SENT, renumbered.into());
+    sent_read(&home, 3);
+}
+
 #[test]
 fn reading_a_thread_learns_whom_all_mail_holds_in_it() {
     let imap = FakeImap::start(vec![
@@ -398,7 +435,7 @@ fn every_message_in_all_mail_is_learnt_and_then_only_what_arrives() {
 #[test]
 fn off_gmail_the_inbox_is_learnt_past_the_cached_window() {
     let olga = from("Olga", "olga@example.com", "Oldest", "2023-01-01T09:00:00Z");
-    let newer = (0..500).map(|day| {
+    let newer = (0..800).map(|day| {
         let date = "2024-01-01T09:00:00Z"
             .parse::<chrono::DateTime<chrono::Utc>>()
             .unwrap()
@@ -420,4 +457,26 @@ fn off_gmail_the_inbox_is_learnt_past_the_cached_window() {
     wait_for(|| log_says(&home, "read every envelope of INBOX"));
     quit(t);
     assert!(addresses(&home).contains(&"olga@example.com".to_owned()));
+    // The pass itself reads below the window, not only the walk of the Inbox.
+    assert!(log_says(&home, "from 100 Messages of INBOX"));
+}
+
+// A new UIDVALIDITY makes the UIDs the pass read meaningless: it starts over.
+#[test]
+fn the_envelope_pass_starts_over_in_a_renumbered_inbox() {
+    let bob = || from("Bob", "bob@example.com", "Trip", "2024-03-03T09:00:00Z");
+    let dora = from("Dora", "dora@example.com", "Plans", "2024-03-01T09:00:00Z");
+    let imap = FakeImap::start(vec![dora, bob()]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Trip")).unwrap();
+    wait_for(|| log_says(&home, "read every envelope of INBOX"));
+    quit(t);
+
+    imap.renumber(vec![bob()]);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Trip")).unwrap();
+    wait_for(|| log_says(&home, "read every envelope of INBOX"));
+    quit(t);
 }
