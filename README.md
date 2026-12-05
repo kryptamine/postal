@@ -107,5 +107,5 @@ prints what the tools answer.
 
 ```sh
 make        # list the targets
-make check  # lint, cargo deny, tests and the Neovim check
+make check  # lint, cargo deny, tests, mutants on the diff, the Neovim check
 ```

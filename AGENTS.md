@@ -140,8 +140,9 @@ checks this.
 - The commit that finishes an issue closes it: `Closes #N` in the body, and
   its landing on `main` closes the issue. A commit for part of one says `Refs #N`.
 - Tests land with the behaviour they cover.
-- `make` lists the targets: `make check` is lint, `cargo deny`, tests and the
-  Neovim check; `make install` puts a release build where a user has it.
+- `make` lists the targets: `make check` is lint, `cargo deny`, tests,
+  `make mutants-diff` (ADR 0042) and the Neovim check; `make install` puts a
+  release build where a user has it.
 - After a feature or a bug fix is committed, run `make install`, so the
   user can try the change in their own Postal at once.
 - While working, run the single test file you touch:

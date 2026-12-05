@@ -112,11 +112,12 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 	@test -n "$(FILE)" || { echo "usage: make mutants FILE=src/mail/connection/backoff.rs"; exit 1; }
 	cargo mutants --file $(FILE)
 
-# Mutates only the lines this branch changed, uncommitted ones included.
+# Mutates only the lines this branch changed, uncommitted ones included,
+# and writes to target/ so a layer run in mutants.out/ is kept (ADR 0042).
 mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
 	@mkdir -p target
 	git diff $$(git merge-base main HEAD) > target/mutants.diff
-	cargo mutants --in-diff target/mutants.diff
+	cargo mutants --in-diff target/mutants.diff --output target
 
 nvim: ## format, lint and smoke-test the Neovim plugin
 	$(MAKE) -C nvim check
@@ -137,4 +138,4 @@ landing: ## lint, type-check and build the landing page
 landing-dev: ## serve the landing page at http://localhost:4321, reloading on edits
 	cd landing && pnpm install --frozen-lockfile && pnpm dev
 
-check: lint deny test nvim ## the gate before a commit
+check: lint deny test mutants-diff nvim ## the gate before a commit
