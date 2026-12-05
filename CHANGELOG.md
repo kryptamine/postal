@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.18.3](https://github.com/kryptamine/postal/compare/v0.18.2...v0.18.3) (2026-12-05)
+
+
+### Bug Fixes
+
+* **sync:** rest the body pass on a spent download quota ([bb914d6](https://github.com/kryptamine/postal/commit/bb914d6ef37c6088f4c61f91010ec856e5e9dc11)), closes [#343](https://github.com/kryptamine/postal/issues/343)
+
 ## [0.18.2](https://github.com/kryptamine/postal/compare/v0.18.1...v0.18.2) (2026-12-02)
 
 
