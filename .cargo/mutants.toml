@@ -3,3 +3,8 @@ test_tool = "nextest"
 # A hanging mutant is cut at twice the clean run, not five times: every
 # wait in the tests gives up after ten seconds anyway.
 timeout_multiplier = 2.0
+# Equivalent mutants: each changes nothing a user or a test can observe.
+exclude_re = [
+    # Message 1 at the edge takes the general path to the same Page: no range.
+    "src/mail/edge_pager.rs:.*replace > with >= in page",
+]
