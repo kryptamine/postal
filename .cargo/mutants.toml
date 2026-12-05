@@ -6,5 +6,19 @@ timeout_multiplier = 2.0
 # Equivalent mutants: each changes nothing a user or a test can observe.
 exclude_re = [
     # Message 1 at the edge takes the general path to the same Page: no range.
-    "src/mail/edge_pager.rs:.*replace > with >= in page",
+    'mail/edge_pager\.rs:.*replace > with >= in page',
+    # Equivalent: `<` and `<=` against a deadline part only at its exact instant.
+    'passes/body_index\.rs:.*replace < with <= in BodyPass::resting',
+    'passes/index_progress\.rs:.*replace < with <= in IndexProgress::tell',
+    # Equivalent: the rest only paces a Folder pass with nothing it may page.
+    'passes/folder_pass\.rs:.*replace < with (<=|==) in FolderPass::due',
+    # Equivalent: a Folder unopened once the walk ends is in its first fetch,
+    # which brings its newest page itself.
+    'passes/folder_pass\.rs:\d+:33: delete ! in FolderPass::due',
+    # Equivalent: the envelopes of cached rows were learnt when the rows were.
+    'passes/envelope_pass\.rs:.*replace == with != in start',
+    # Equivalent: `envelopes_since` drops the last Message `UID n:*` sends.
+    'passes/sent_pass\.rs:.*replace match guard next <= last\.next\(\) with false in read',
+    # Equivalent: `tell` in place of `tell_now` only counts the index sooner.
+    'passes/spare_work\.rs:.*replace \|\| with && in SpareWork::step',
 ]
