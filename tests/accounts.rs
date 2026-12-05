@@ -52,10 +52,14 @@ fn two() -> Two {
 /// As `two`, with `first` and `second` in each Account's Inbox; `bravo` is
 /// the UID of the second's last.
 fn two_with(first: Vec<FakeMessage>, second: Vec<FakeMessage>) -> Two {
-    let first = FakeImap::start(first);
-    let bravo = FIRST_UID + u32::try_from(second.len()).unwrap() - 1;
     let second = FakeImap::start(second);
     second.as_icloud();
+    two_on(FakeImap::start(first), second)
+}
+
+/// As `two_with`, on servers set up as the test needs.
+fn two_on(first: FakeImap, second: FakeImap) -> Two {
+    let bravo = FIRST_UID + u32::try_from(second.subjects("INBOX").len()).unwrap() - 1;
     let smtp = (FakeSmtp::start(), FakeSmtp::start());
     let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
     let home = Home::new(&format!(
@@ -370,6 +374,78 @@ fn a_search_matches_the_messages_of_every_account() {
     t.wait_until(|s| s.contains("Bravo notes") && !s.contains("Alpha news"))
         .unwrap();
     quit(t);
+}
+
+/// Picks the two `matches` of `query`, which leaves `other` out, and
+/// deletes them; the hint line after.
+fn delete_two_matches(two: &Two, query: &str, matches: [&str; 2], other: &str) -> String {
+    let mut t = postal(two);
+    t.wait_until(|s| matches.iter().all(|m| s.contains(m)))
+        .unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(both_listed).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| picker(s).is_empty()).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str(query).unwrap();
+    t.wait_until(|s| !s.contains(other)).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send_str("gJ").unwrap();
+    t.wait_until(|s| s.contains("2 picked")).unwrap();
+    t.send(Key::Backspace).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("deleted · u to undo"))
+        .unwrap();
+    quit(t);
+    screen.row_text(screen.rows() - 1)
+}
+
+// A Message of the other Account under the same root, or read by the
+// rowid of a Message without one, is no match and stays; the second
+// Account wants a root alone.
+#[test]
+fn a_delete_of_matches_takes_no_thread_of_the_other_account_by_its_root() {
+    let first = FakeImap::start(vec![
+        FakeMessage::new("Alice", "Alpha plans", "2024-03-02T09:00:00Z")
+            .message_id("<plans@example.com>"),
+        FakeMessage::new("Alice", "Bravo memo", "2024-02-28T09:00:00Z"),
+    ]);
+    first.without_gmail();
+    first.add_folder("Trash", &["\\Trash"], vec![]);
+    let second = FakeImap::start(vec![
+        FakeMessage::new("Bob", "Bravo notes", "2024-03-01T09:00:00Z")
+            .message_id("<plans@example.com>"),
+    ]);
+    second.as_icloud();
+    let two = two_on(first, second);
+
+    let hint = delete_two_matches(&two, "bravo", ["Bravo notes", "Bravo memo"], "Alpha plans");
+    assert!(hint.contains("2 deleted"), "{hint}");
+    wait_for(|| two.second.subjects("Deleted Messages") == ["Bravo notes"]);
+    wait_for(|| two.first.subjects("Trash") == ["Bravo memo"]);
+    assert_eq!(two.first.subjects("INBOX"), ["Alpha plans"]);
+}
+
+// Gmail Thread IDs are each Account's own, and two may be equal.
+#[test]
+fn a_delete_of_matches_takes_no_thread_of_the_other_account_by_its_gmail_id() {
+    let first = FakeImap::start(vec![
+        FakeMessage::new("Alice", "Alpha news", "2024-03-02T09:00:00Z"),
+        FakeMessage::new("Alice", "Alpha memo", "2024-03-01T09:00:00Z"),
+    ]);
+    first.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
+    let second = FakeImap::start(vec![FakeMessage::new(
+        "Bob",
+        "Bravo notes",
+        "2024-02-28T09:00:00Z",
+    )]);
+    second.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
+    let two = two_on(first, second);
+
+    let hint = delete_two_matches(&two, "alpha", ["Alpha news", "Alpha memo"], "Bravo notes");
+    assert!(hint.contains("2 deleted"), "{hint}");
+    wait_for(|| two.first.subjects("[Gmail]/Trash").len() == 2);
+    assert_eq!(two.second.subjects("INBOX"), ["Bravo notes"]);
 }
 
 #[test]
