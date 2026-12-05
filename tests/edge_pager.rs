@@ -195,3 +195,40 @@ fn the_last_page_says_nothing_is_below() {
         server.commands()
     );
 }
+
+// The count goes on from the pages already written, so it does not fall
+// back to zero while the next page is on its way.
+#[test]
+fn a_first_fetch_counts_the_pages_written() {
+    let server = FakeImap::start(messages(150));
+    let home = Home::for_server(&server);
+    server.stall(Stall::Oldest);
+    let mut t = postal(&home);
+    let status = |s: &termlens::Screen| s.row_text(s.rows() - 1);
+    t.wait_until(|s| status(s).contains("syncing 100/150"))
+        .unwrap();
+    server.release();
+    t.wait_until(|s| !status(s).contains("syncing")).unwrap();
+    quit(t);
+}
+
+// A first fetch brings the rows below itself: the end of its Message List
+// asks no other connection for an older page meanwhile.
+#[test]
+fn a_folder_in_its_first_fetch_asks_for_no_older_page() {
+    let server = FakeImap::start(messages(700));
+    let home = Home::for_server(&server);
+    server.stall(Stall::Older);
+    let mut t = postal(&home);
+    wait_for(|| sent(&server, &format!("FETCH 601:650 {ITEMS}")));
+    place(&mut t, "1/50");
+
+    t.send(Key::Char('G')).unwrap();
+    place(&mut t, "50/50");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let lookup = format!("UID FETCH {} UID", FIRST_UID + 650);
+    let asked = sent(&server, &lookup);
+    server.release();
+    quit(t);
+    assert!(!asked, "{:#?}", server.commands());
+}
