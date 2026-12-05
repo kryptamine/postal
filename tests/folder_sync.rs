@@ -4,7 +4,11 @@
 
 use crate::support;
 
-use std::{fs, process::Output, time::Duration};
+use std::{
+    fs,
+    process::Output,
+    time::{Duration, Instant},
+};
 
 use serde_json::{Value, json};
 use support::{
@@ -95,6 +99,37 @@ fn a_sync_into_an_empty_cache_brings_the_inbox_with_bodies_to_read_and_search() 
     let output = postal(&home, &["folder", "sync"]);
     let text = String::from_utf8(output.stdout).unwrap();
     assert_eq!(text, format!("{} INBOX: 0 new\n", EMAIL.to_lowercase()));
+}
+
+// The index takes the bodies the sync fetched and stops: more mail than
+// that, still unindexed, must not keep it asking for none.
+#[test]
+fn a_sync_of_more_mail_than_it_bodies_ends() {
+    let messages = (0..51)
+        .map(|n| {
+            let date = format!("2024-11-01T09:{n:02}:00Z");
+            FakeMessage::new("Bob", &format!("Note {n}"), &date)
+        })
+        .collect();
+    let (imap, smtp) = (FakeImap::start(messages), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+
+    let mut child = home
+        .command(env!("CARGO_BIN_EXE_postal"))
+        .args(["folder", "sync"])
+        .spawn()
+        .unwrap();
+    let deadline = Instant::now() + Duration::from_secs(20);
+    while child.try_wait().unwrap().is_none() {
+        if Instant::now() > deadline {
+            child.kill().unwrap();
+            panic!("the sync never ended");
+        }
+
+        std::thread::sleep(Duration::from_millis(50));
+    }
+
+    assert!(child.wait().unwrap().success());
 }
 
 #[test]
