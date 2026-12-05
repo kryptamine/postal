@@ -290,6 +290,13 @@ fn a_mark_the_server_took_is_not_sent_again() {
     let mut t = ready(&server, &home, "Newest");
     t.send(Key::Char('U')).unwrap();
     wait_for(|| !server.seen(INBOX, FIRST_UID + 1));
+    // The server takes the STORE before the client drops it from the queue.
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let queued = || -> i64 {
+        let sql = "SELECT count(*) FROM flag_change";
+        cache.query_row(sql, [], |row| row.get(0)).unwrap()
+    };
+    wait_for(|| queued() == 0);
     quit(t);
     server.set_seen(FIRST_UID + 1, true);
 
