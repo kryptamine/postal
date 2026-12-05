@@ -1,11 +1,7 @@
 //! What a Search reads from the Cache: see
 //! docs/adr/0023-search-finds-candidates-in-fts5-and-ranks-them-with-nucleo.md.
 
-use std::{
-    collections::{HashMap, hash_map::Entry},
-    fmt::Write,
-    ops::ControlFlow,
-};
+use std::{collections::HashSet, fmt::Write, ops::ControlFlow};
 
 use rusqlite::{Row, params, types::Type};
 
@@ -92,8 +88,8 @@ pub struct Candidates {
 }
 
 /// The newest `limit` Messages of `scope`'s Folders matching `query`,
-/// every one for a Query of no terms; of each, the row of the copy `scope`
-/// ranks first. A flag term also lets in the rows `kept` names.
+/// every one for a Query of no terms; of each, the row of its newest copy.
+/// A flag term also lets in the rows `kept` names.
 pub fn candidates(
     caches: &PerAccount<Cache>,
     scope: &Scope,
@@ -110,17 +106,8 @@ pub fn candidates(
     };
 
     let select = Select::new(CANDIDATE, query, &scope.places(caches), kept);
-    // Each Message's best copy so far, and where it is among the found.
-    let mut seen: HashMap<(AccountId, BodyKey), (usize, Option<usize>)> = HashMap::new();
-    // The arrival second of the first Message past `limit`: the copies of
-    // one Message arrived together, so a better one may follow in it.
-    let mut cutoff = None;
+    let mut seen: HashSet<(AccountId, BodyKey)> = HashSet::new();
     select.rows(&cache.connection(), |row| {
-        let rowid: i64 = row.get(4)?;
-        if cutoff.is_some_and(|second| rowid >> 24 < second) {
-            return Ok(ControlFlow::Break(()));
-        }
-
         let email = text(row, 0)?;
         let Some((account, folders)) =
             (scope.accounts.iter()).find(|(account, _)| caches[*account].email().as_str() == email)
@@ -128,33 +115,25 @@ pub fn candidates(
             return Ok(ControlFlow::Continue(()));
         };
 
-        let Some(rank) = scope::rank(folders, text(row, 1)?) else {
+        if scope::rank(folders, text(row, 1)?).is_none() {
             return Ok(ControlFlow::Continue(()));
-        };
-
-        let (account, body) = (*account, row.get::<_, BodyKey>(2)?);
-        match seen.entry((account, body)) {
-            Entry::Occupied(mut copy) => {
-                if let (true, Some(at)) = (rank < copy.get().0, copy.get().1) {
-                    found.found[at].row = rowid;
-                    copy.get_mut().0 = rank;
-                }
-            }
-            Entry::Vacant(new) if found.found.len() == limit => {
-                new.insert((rank, None));
-                found.more = true;
-                cutoff.get_or_insert(rowid >> 24);
-            }
-            Entry::Vacant(new) => {
-                new.insert((rank, Some(found.found.len())));
-                found.found.push(Candidate {
-                    key: Key::new(account, row.get(3)?, row.get(6)?, body),
-                    row: rowid,
-                    text: text(row, 5)?.to_owned(),
-                });
-            }
         }
 
+        let (account, body) = (*account, row.get::<_, BodyKey>(2)?);
+        if !seen.insert((account, body)) {
+            return Ok(ControlFlow::Continue(()));
+        }
+
+        if found.found.len() == limit {
+            found.more = true;
+            return Ok(ControlFlow::Break(()));
+        }
+
+        found.found.push(Candidate {
+            key: Key::new(account, row.get(3)?, row.get(6)?, body),
+            row: row.get(4)?,
+            text: text(row, 5)?.to_owned(),
+        });
         Ok(ControlFlow::Continue(()))
     })?;
 
