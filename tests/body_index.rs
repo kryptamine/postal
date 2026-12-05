@@ -54,6 +54,10 @@ fn found(home: &Home, query: &str) -> Vec<String> {
         .collect()
 }
 
+fn log_says(home: &Home, text: &str) -> bool {
+    std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
+}
+
 fn idling(server: &FakeImap) -> bool {
     server.commands().iter().any(|c| c == "IDLE")
 }
@@ -94,12 +98,20 @@ fn mail_arriving_after_the_pass_is_indexed_too() {
     let home = Home::for_server(&server);
     let t = started(&server, &home);
     wait_for(|| found(&home, "word0x") == ["Subject 0"]);
+    // Every pass is done by then: the body pass rests until new rows wake it.
+    wait_for(|| log_says(&home, "read every envelope of INBOX"));
 
-    server.deliver(
-        FakeMessage::new("Sender", "Late", "2024-04-01T09:00:00Z")
-            .body(FakeBody::plain(&past_the_snippet("latecomer"))),
-    );
-    wait_for(|| found(&home, "latecomer") == ["Late"]);
+    // More than a few batches: the pass wakes for them all, rather than
+    // taking one batch at each recheck.
+    for n in 0..80 {
+        let date = format!("2024-04-01T{:02}:{:02}:00Z", 9 + n / 60, n % 60);
+        server.deliver(
+            FakeMessage::new("Sender", &format!("Late {n}"), &date)
+                .body(FakeBody::plain(&past_the_snippet(&format!("late{n}x")))),
+        );
+    }
+
+    wait_for(|| found(&home, "late0x") == ["Late 0"]);
     quit(t);
 }
 

@@ -25,9 +25,16 @@ fn inbox() -> FakeImap {
         }
         .body(FakeBody::plain("The notes")),
         FakeMessage::new("Bob", "Invoice 1042", "2024-11-16T09:00:00Z")
-            .body(FakeBody::plain("Please pay by Friday")),
+            .body(FakeBody::plain(INVOICE)),
     ])
 }
+
+/// Its last word lies past the Snippet: only the body index finds it.
+const INVOICE: &str = "Please pay by Friday. Filler words before it. Filler words before it. \
+    Filler words before it. Filler words before it. Filler words before it. \
+    Filler words before it. Filler words before it. Filler words before it. \
+    Filler words before it. Filler words before it. Filler words before it. \
+    Filler words before it. Keep the receipt";
 
 fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
     Home::new(&format!(
@@ -80,9 +87,9 @@ fn a_sync_into_an_empty_cache_brings_the_inbox_with_bodies_to_read_and_search() 
         &home,
         &["message", "show", listed[1]["message"].as_str().unwrap()],
     );
-    assert_eq!(shown[0]["body"], "Please pay by Friday");
+    assert_eq!(shown[0]["body"], INVOICE);
     // A word of the body alone: the sync indexed it.
-    let found = json(&home, &["message", "search", "friday"]);
+    let found = json(&home, &["message", "search", "receipt"]);
     assert_eq!(found[0]["subject"], "Invoice 1042");
 
     let output = postal(&home, &["folder", "sync"]);
