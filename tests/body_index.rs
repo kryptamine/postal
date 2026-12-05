@@ -8,7 +8,7 @@ use std::{process::Output, time::Duration};
 use serde_json::Value;
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Refusal, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
     picker::{picked, picker, wait_picked},
     search::{hint_line, list, postal, quit, wait_selected},
@@ -462,5 +462,112 @@ fn the_hint_line_shows_how_far_the_index_is_while_a_search_is_open() {
     server.release();
     t.wait_until(|s| hint_line(s).contains("/zeppelin") && !hint_line(s).contains("index"))
         .unwrap();
+    quit(t);
+}
+
+// Gmail refuses every body once the day's download is spent: asking again
+// at once would only spend the next day's sooner.
+#[test]
+fn a_spent_download_quota_rests_the_body_pass() {
+    let server = FakeImap::start(messages(3));
+    let home = Home::for_server(&server);
+    server.stall(Stall::Index);
+    let t = started(&server, &home);
+    wait_for(|| server.commands().iter().any(|c| indexing(c)));
+
+    server.refuse(Refusal::OverQuota);
+    server.release();
+    wait_for(|| log_says(&home, "indexing bodies of INBOX was refused"));
+    // Ample for a pass that asks again at once; the rest lasts a day.
+    std::thread::sleep(Duration::from_secs(1));
+    // Neither a Message at a time nor after a reconnect.
+    let commands = server.commands();
+    let asked: Vec<_> = commands.iter().filter(|c| indexing(c)).collect();
+    let once: std::collections::HashSet<_> = asked.iter().collect();
+    assert_eq!(asked.len(), once.len(), "{commands:#?}");
+    quit(t);
+}
+
+/// The body fetches that ask for `uid` alone.
+fn asked_alone(server: &FakeImap, uid: u32) -> usize {
+    let alone = format!("UID FETCH {uid} ");
+    server
+        .commands()
+        .iter()
+        .filter(|c| indexing(c) && c.starts_with(&alone))
+        .count()
+}
+
+// A Message the server cannot serve is asked again alone, once, and costs
+// its batch nothing.
+#[test]
+fn a_refused_body_leaves_the_rest_of_its_batch_indexed() {
+    let server = FakeImap::start(messages(3));
+    server.refuse_body(FIRST_UID + 1);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+
+    wait_for(|| found(&home, "word0x") == ["Subject 0"]);
+    wait_for(|| found(&home, "word2x") == ["Subject 2"]);
+    quit(t);
+    assert_eq!(
+        asked_alone(&server, FIRST_UID + 1),
+        1,
+        "{:#?}",
+        server.commands()
+    );
+    assert_eq!(found(&home, "word1x"), Vec::<String>::new());
+}
+
+// A batch of one is refused once, not once more alone.
+#[test]
+fn a_lone_refused_body_is_asked_for_once() {
+    let server = FakeImap::start(messages(1));
+    server.refuse_body(FIRST_UID);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+
+    wait_for(|| asked_alone(&server, FIRST_UID) > 0);
+    std::thread::sleep(Duration::from_millis(300));
+    quit(t);
+    assert_eq!(
+        asked_alone(&server, FIRST_UID),
+        1,
+        "{:#?}",
+        server.commands()
+    );
+}
+
+// The quota can run out while a refused batch is asked again a Message at
+// a time; that rests the pass as well, rather than indexing the rest empty.
+#[test]
+fn a_spent_quota_met_asking_alone_rests_the_body_pass() {
+    let server = FakeImap::start(messages(3));
+    let home = Home::for_server(&server);
+    server.stall(Stall::Index);
+    let t = started(&server, &home);
+    wait_for(|| server.commands().iter().any(|c| indexing(c)));
+
+    server.refuse_body(FIRST_UID + 1);
+    server.refuse(Refusal::OverQuota);
+    server.release();
+    wait_for(|| log_says(&home, "indexing bodies of INBOX was refused"));
+    quit(t);
+}
+
+// An outage is not a refusal: the bodies are fetched after the reconnect
+// rather than indexed empty or rested for a day.
+#[test]
+fn a_body_pass_cut_by_an_outage_indexes_after_the_reconnect() {
+    let server = FakeImap::start(messages(3));
+    let home = Home::for_server(&server);
+    server.stall(Stall::Index);
+    let t = started(&server, &home);
+    wait_for(|| server.commands().iter().any(|c| indexing(c)));
+
+    server.fail(Outage::Offline);
+    server.release();
+    server.recover();
+    wait_for(|| found(&home, "word0x") == ["Subject 0"]);
     quit(t);
 }

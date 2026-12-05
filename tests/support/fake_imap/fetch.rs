@@ -18,7 +18,7 @@ use imap_next::{
     server::Server,
 };
 
-use super::{Folder, Inbox, Stored, flags, message::FakeMessage};
+use super::{Folder, Inbox, Refusal, Stored, code, flags, message::FakeMessage};
 
 /// Enqueues what a `FETCH` asks for and returns its tagged status.
 pub(super) fn answer_fetch(
@@ -56,6 +56,11 @@ pub(super) fn answer_fetch(
     if (asked.whole || !asked.parts.is_empty()) && refused {
         let text = "Some messages could not be FETCHed (Failure)";
         return Status::no(tag, None, text).unwrap();
+    }
+
+    if (asked.whole || !asked.parts.is_empty()) && inbox.refusal == Some(Refusal::OverQuota) {
+        let text = "Account exceeded command or bandwidth limits. (Failure)";
+        return Status::no(tag, Some(code("OVERQUOTA")), text).unwrap();
     }
 
     let changed_since = modifiers.iter().find_map(|m| match m {
