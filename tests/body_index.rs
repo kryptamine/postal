@@ -439,15 +439,20 @@ fn new_mail_arrives_by_idle_during_the_body_pass() {
 #[test]
 fn the_hint_line_shows_how_far_the_index_is_while_a_search_is_open() {
     let server = FakeImap::start(messages(600));
+    let filed = FakeMessage::new("Ada", "Filed", "2024-01-01T09:00:00Z");
+    server.add_folder("Archive", &[], vec![filed]);
     let home = Home::for_server(&server);
+    // The index is counted after Archive's newest page, while the Inbox's
+    // oldest 100 are held on the server.
+    server.stall(Stall::Oldest);
     let mut t = started(&server, &home);
 
-    server.stall(Stall::Part);
+    server.also_stall(Stall::Part);
     t.send(Key::Char('/')).unwrap();
     t.send_str("zeppelin").unwrap();
     // The 100 past the newest page count before they are cached.
     let screen = t
-        .snapshot_after(|s| hint_line(s).contains(" of 600)"))
+        .snapshot_after(|s| hint_line(s).contains(" of 601)"))
         .unwrap();
     assert!(
         hint_line(&screen).contains("/zeppelin  search index "),

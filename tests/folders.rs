@@ -378,6 +378,27 @@ fn a_folder_gone_from_the_server_leaves_the_cache_and_the_inbox_shows() {
     quit(t);
 }
 
+// After a reconnect no `LIST` comes before the resync of the shown Folder:
+// that resync alone finds it gone and must drop it from the Cache.
+#[test]
+fn a_shown_folder_gone_while_offline_leaves_the_cache_on_the_reconnect() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    show(&mut t, "work/clients");
+    t.wait_until(|s| s.contains("Client brief")).unwrap();
+    wait_for(|| cached_rows(&home, "Work/Clients") == 1);
+
+    server.fail(support::fake_imap::Outage::Offline);
+    server.remove_folder("Work/Clients");
+    server.recover();
+    t.wait_until(|s| s.contains("Folder Work/Clients no longer exists"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Inbox newest")).unwrap();
+    assert_eq!(cached_rows(&home, "Work/Clients"), 0);
+    quit(t);
+}
+
 #[test]
 fn offline_the_picker_and_a_cached_folder_come_from_the_cache() {
     let server = gmail();

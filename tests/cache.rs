@@ -521,6 +521,23 @@ fn a_cache_that_fails_to_open_for_its_mode_is_left_alone() {
     assert_eq!(fs::read(home.cache_path()).unwrap(), before);
 }
 
+// A corrupt Cache that cannot be deleted whole is no Cache to rebuild over:
+// the error is the deletion's, not what SQLite makes of what is left.
+#[test]
+fn a_corrupt_cache_that_cannot_be_deleted_says_why() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let dir = home.cache_path().parent().unwrap().to_owned();
+    fs::create_dir_all(dir.join("cache.sqlite3-shm/held")).unwrap();
+    fs::write(home.cache_path(), "not a database, just bytes ".repeat(100)).unwrap();
+
+    let output = home.command(env!("CARGO_BIN_EXE_postal")).output().unwrap();
+
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("(os error "), "{stderr}");
+}
+
 // A read the Cache fails in answer to a key must not end Postal: the error
 // is toasted and the screen stays usable.
 #[test]

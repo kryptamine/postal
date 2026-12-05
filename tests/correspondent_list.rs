@@ -293,6 +293,40 @@ fn mail_in_sent_from_an_alias_counts_as_written_and_the_alias_is_no_one() {
     );
 }
 
+// The pass keeps how far it read Sent: the next run reads only what came
+// since, not the newest thousand again.
+#[test]
+fn the_next_run_reads_only_what_arrived_in_sent_since() {
+    let imap = FakeImap::start(vec![from(
+        "Ivan Petrov",
+        "ivan@example.com",
+        "Notes",
+        "2024-11-18T09:00:00Z",
+    )]);
+    let sent = FakeMessage::new("Me", "Plans", "2024-01-02T09:00:00Z")
+        .sent_by_me()
+        .to("Petr Novak", "petr@example.com");
+    imap.add_folder(SENT, &["\\Sent"], vec![sent]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Notes")).unwrap();
+    wait_for(|| log_says(&home, &format!("from 1 Messages of {SENT}")));
+    quit(t);
+
+    let later = FakeMessage::new("Me", "Later", "2024-01-03T09:00:00Z")
+        .sent_by_me()
+        .to("Olga Smirnova", "olga@example.com");
+    imap.deliver_to(SENT, later);
+    // Each run starts its own log.
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Notes")).unwrap();
+    wait_for(|| log_says(&home, &format!("Messages of {SENT}")));
+    quit(t);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(log.contains(&format!("from 1 Messages of {SENT}")), "{log}");
+}
+
 // The rows of Sent are fetched, not only its envelopes read: its sender is
 // the Account under another address, never a Correspondent.
 #[test]
