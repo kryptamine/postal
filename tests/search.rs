@@ -11,6 +11,7 @@ use support::{
         above, hint_line, list, message, messages, quit, ready, selected_subject, show,
         wait_selected,
     },
+    wait_for,
 };
 use termlens::{Color, Key, Terminal};
 
@@ -323,6 +324,44 @@ fn ending_a_search_on_a_match_elsewhere_stays_in_the_shown_folder() {
         .unwrap();
     assert!(screen.row_text(0).contains(" Inbox · "), "{screen}");
     assert_eq!(selected_subject(&screen).as_deref(), Some("Lunch"));
+    quit(t);
+}
+
+// Archive, then Bills, then the Inbox: each Message's copies are read in
+// that order, and those after the first must be weighed against its own
+// best so far, not Invoice 1042's, read before them.
+#[test]
+fn a_match_in_three_folders_is_read_from_the_shown_one() {
+    let server = FakeImap::start(messages());
+    server.add_all_mail("Archive");
+    server.add_all_mail("Bills");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    // Both list as All Mail, by the role they share.
+    show(&mut t, "archive", " All Mail · ", "Quarterly report");
+    server.clear_commands();
+    show(&mut t, "bills", " All Mail · ", "Quarterly report");
+    wait_for(|| {
+        let commands = server.commands();
+        let opened = commands.iter().position(|c| c == "SELECT \"Bills\"");
+        opened.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("invoice").unwrap();
+    wait_selected(&mut t, "Invoice 1042");
+    t.send(Key::Ctrl('j')).unwrap();
+    wait_selected(&mut t, "Lunch");
+
+    t.send(Key::Enter).unwrap();
+    server.clear_commands();
+    t.send(Key::Char('U')).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c.starts_with("UID STORE")));
+    let commands = server.commands();
+    assert!(
+        !commands.iter().any(|c| c.starts_with("SELECT")),
+        "{commands:?}"
+    );
     quit(t);
 }
 
