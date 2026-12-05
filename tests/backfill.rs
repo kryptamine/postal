@@ -278,3 +278,25 @@ fn a_backfill_interrupted_by_an_outage_resumes_after_reconnect() {
     quit(t);
     assert_eq!(cached(&home, "SELECT count(*) FROM message"), 700);
 }
+
+// Every Snippet of a page is cut before the other spare work, not its first
+// batch alone: the body pass, which would cut the rest, may be slow to come.
+#[test]
+fn every_snippet_of_a_page_comes_before_the_body_pass() {
+    let server = FakeImap::start(messages(700));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    place(&mut t, "1/500");
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+
+    // Held while the page is on the wire, so no body is being indexed.
+    server.stall(Stall::Older);
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("syncing 0/200"))
+        .unwrap();
+    server.stall(Stall::Index);
+    place(&mut t, "500/700");
+    wait_for(|| cached(&home, "SELECT count(*) FROM message WHERE snippet IS NULL") == 0);
+    server.release();
+    quit(t);
+}
