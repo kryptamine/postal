@@ -90,7 +90,16 @@ pub(super) fn evict(connection: &Connection) -> rusqlite::Result<()> {
                  SELECT rowid, sum(size) OVER (ORDER BY used DESC) AS kept FROM body
              ) WHERE kept > ?1
          )",
-        [BODY_BYTES],
+        [cap()],
     )?;
     Ok(())
+}
+
+/// Tests set `POSTAL_BODY_CAP` in bytes: 200 MB is too slow to fetch
+/// through the fake server.
+fn cap() -> i64 {
+    std::env::var("POSTAL_BODY_CAP")
+        .ok()
+        .and_then(|bytes| bytes.parse().ok())
+        .unwrap_or(BODY_BYTES)
 }

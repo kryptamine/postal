@@ -434,3 +434,46 @@ fn a_refused_neighbour_leaves_the_rest_of_its_batch_loadable() {
         .unwrap();
     quit(t);
 }
+
+/// Messages from day 1 to day `days`, each body naming its day and `bytes`
+/// long at least.
+fn padded(days: u32, bytes: usize) -> Vec<FakeMessage> {
+    (1..=days)
+        .map(|day| {
+            let padding = "padding\r\n".repeat(bytes / 9);
+            let body = FakeBody::plain(&format!("Body number {day}\r\n{padding}"));
+            message("Sender", &format!("Subject {day}"), day, body)
+        })
+        .collect()
+}
+
+// The Cache keeps 200 MB of bodies: a few large ones all stay.
+#[test]
+fn bodies_past_a_megabyte_all_stay_cached() {
+    let server = FakeImap::start(padded(3, 400 * 1024));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 3)).unwrap();
+    wait_for(|| home.cached_bodies() == 3);
+    quit(t);
+}
+
+// Past the cap the least recently used body goes, so the Cache stops
+// growing: here the cap holds one body.
+#[test]
+fn bodies_past_the_cap_leave_the_cache() {
+    let server = FakeImap::start(padded(6, 3000));
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("POSTAL_BODY_CAP", "5000")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| previewed(s, 6)).unwrap();
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    wait_for(|| server.commands().join("\n").matches(BODY).count() >= 4);
+    quit(t);
+    assert_eq!(home.cached_bodies(), 1);
+}
