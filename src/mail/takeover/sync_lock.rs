@@ -87,11 +87,8 @@ impl SyncLock {
 /// Who holds the lock, as its file names it: `None` for a holder that
 /// writes none, as 0.5.0 and older do, or one gone since.
 pub fn holder() -> io::Result<Option<Holder>> {
-    let text = match fs::read_to_string(dir()?.join(LOCK)) {
-        Ok(text) => text,
-        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
-        Err(error) => return Err(error),
-    };
+    // `try_take` made the file before any caller asks who holds it.
+    let text = fs::read_to_string(dir()?.join(LOCK))?;
     let mut words = text.split_whitespace();
     let (Some(kind), Some(pid), Some(tty), Some(outside), Some(sending)) = (
         words.next(),
