@@ -123,6 +123,8 @@ fn replies_group_into_one_row_ordered_by_the_newest() {
     // Bob's reply is the newest arrival, so the Thread sits above Carol.
     assert!(above(&screen, "Alice, me, Bob", "Carol"), "{screen}");
     let rows = list(&screen);
+    let cards = rows.iter().filter(|r| r.starts_with("Alice, me, Bob"));
+    assert_eq!(cards.count(), 1, "{screen}");
     for gone in ["Where to?", "The coast", "Re: Trip plans"] {
         assert!(!rows.iter().any(|r| r.contains(gone)), "{gone}: {screen}");
     }

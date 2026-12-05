@@ -402,6 +402,36 @@ fn a_search_match_in_another_folder_is_deleted_from_there() {
     assert!(moved < at("SELECT \"INBOX\""), "{commands:#?}");
 }
 
+// Of a match's copies, the shown Folder's wins (ADR 0010): the Delete
+// goes from All Mail, not from the Inbox first in the picker.
+#[test]
+fn a_search_match_in_the_shown_folder_and_another_is_deleted_from_the_shown_one() {
+    let server = server();
+    server.add_all_mail("[Gmail]/All Mail");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    show(&mut t, "all", " All Mail · ", "Body of Newest");
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("middle").unwrap();
+    t.wait_until(|s| s.contains("Body of Middle")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| !list(s).contains("Middle")).unwrap();
+    wait_for(|| server.subjects(TRASH) == ["Middle"]);
+    quit(t);
+    let commands = server.commands();
+    let moved = commands.iter().position(|c| c.starts_with("UID MOVE"));
+    let selected = commands[..moved.unwrap()]
+        .iter()
+        .rfind(|c| c.starts_with("SELECT"));
+    assert_eq!(
+        selected.map(String::as_str),
+        Some("SELECT \"[Gmail]/All Mail\""),
+        "{commands:#?}"
+    );
+}
+
 // Emptied elsewhere, Trash no longer has what the Undo would bring back.
 #[test]
 fn an_undo_after_trash_was_emptied_says_so() {
@@ -652,4 +682,58 @@ fn a_delete_while_the_undo_is_under_way_follows_it_to_trash() {
     quit(t);
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"], "{screen}");
     assert!(!list(&screen).contains("Newest"), "{screen}");
+}
+
+fn logged(home: &Home, text: &str) -> bool {
+    std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
+}
+
+// The Folder the Delete came from went: the Undo's refused move leaves the
+// Message in Trash, and nothing came back.
+#[test]
+fn an_undo_the_server_refuses_says_so() {
+    let server = server();
+    server.add_folder(
+        "Work",
+        &[],
+        vec![message("Erin", "Standup", "2024-02-02T09:00:00Z")],
+    );
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    show(&mut t, "work", " Work · ", "Body of Standup");
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| server.subjects(TRASH) == ["Standup"]);
+    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    server.remove_folder("Work");
+
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("nothing to undo"))
+        .unwrap();
+    quit(t);
+    assert_eq!(server.subjects(TRASH), ["Standup"]);
+}
+
+// An Undo pressed while the Delete was under way wants the Message where it
+// was; the server refusing the Delete leaves it there, so nothing failed.
+#[test]
+fn a_refused_delete_undone_meanwhile_stays_and_says_nothing() {
+    let server = server();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.stall(Stall::Move);
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| !list(s).contains("Newest")).unwrap();
+    wait_for(|| !moves(&server).is_empty());
+    server.remove_folder(TRASH);
+
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| list(s).contains("Newest")).unwrap();
+    server.release();
+    wait_for(|| logged(&home, "moving out of INBOX was refused"));
+    wait_for(|| moved(&home).is_empty());
+    let screen = t.wait_stable(Duration::from_millis(300)).unwrap();
+    quit(t);
+    assert!(list(&screen).contains("Newest"), "{screen}");
+    assert!(!hint_line(&screen).contains("nothing to undo"), "{screen}");
+    assert_eq!(server.subjects(INBOX), ["Oldest", "Middle", "Newest"]);
 }

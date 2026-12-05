@@ -278,6 +278,31 @@ fn an_expunge_in_another_folder_leaves_the_shown_one_alone() {
     );
 }
 
+// A mark the server took leaves the queue: sent again on the next run, it
+// would undo what another client changed since.
+#[test]
+fn a_mark_the_server_took_is_not_sent_again() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    t.send(Key::Char('U')).unwrap();
+    wait_for(|| !server.seen(INBOX, FIRST_UID + 1));
+    quit(t);
+    server.set_seen(FIRST_UID + 1, true);
+
+    let mut t = ready(&server, &home, "Newest");
+    t.wait_until(|s| card(s, "Carol") == Some(false)).unwrap();
+    quit(t);
+    assert_eq!(
+        stores(&server),
+        [format!("UID STORE {} {UNREAD}", FIRST_UID + 1)]
+    );
+    assert!(server.seen(INBOX, FIRST_UID + 1));
+}
+
 // A mark made offline waits in the Cache, across a restart, and the resync
 // after it does not put the server's older flag back.
 #[test]

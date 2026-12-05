@@ -194,6 +194,10 @@ fn shows_the_first_page_while_the_rest_of_the_newest_500_comes() {
     let mut t = postal(&home);
     t.wait_until(|s| s.row_text(2).contains("The very latest") && syncing(s))
         .unwrap();
+    // At the end of the first page, no Backfill races the pages to come.
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| s.contains(" 50/")).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
     server.release();
     t.wait_until(|s| !syncing(s)).unwrap();
     quit(t);
