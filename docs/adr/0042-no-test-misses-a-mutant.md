@@ -30,8 +30,8 @@ A missed mutant is one of three things, and each has one answer:
 
 No list of missed mutants is committed. It names lines, so it drifts with
 every edit, and `cargo-mutants` cannot diff against one; the exclusions in
-`.cargo/mutants.toml` are the only record. A layer at zero is checked by
-running it again.
+`.cargo/mutants.toml` are the only record. A layer is checked again with
+`--iterate`, which skips the mutants a past run caught: minutes, not hours.
 
 The suite waits on timers, and a loaded machine can fail a test on its own,
 which counts a missed mutant as caught. A mutant whose outcome looks odd is
