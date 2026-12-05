@@ -81,13 +81,16 @@ pub enum Outage {
     Unconnected,
 }
 
-/// Which commands `FakeImap::refuse` answers with a plain `NO`.
+/// Which commands `FakeImap::refuse` answers with `NO`.
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub enum Refusal {
     Fetch,
     Search,
     /// Every `FETCH` in the Folder of this name.
     FetchIn(&'static str),
+    /// Every `FETCH` of a body or a section of one, `NO [OVERQUOTA]` as
+    /// Gmail answers once the day's download is spent.
+    OverQuota,
 }
 
 struct Stored {

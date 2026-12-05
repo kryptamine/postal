@@ -1,7 +1,4 @@
-use std::{
-    collections::HashMap,
-    time::{Duration, Instant},
-};
+use std::time::{Duration, Instant};
 
 use crate::{
     cache::{Cache, Indexed},
@@ -115,16 +112,13 @@ async fn batch(
         .iter()
         .filter_map(|p| p.part.as_ref().map(|part| (p.uid, part)))
         .collect();
-    // A batch refused for another reason is indexed without its bodies, or
-    // the pass would ask for it again forever.
+    // A refused part is left out of `raw`, so its row is indexed without its
+    // body rather than asked for again forever. Gmail's OVERQUOTA text names
+    // bandwidth, which reads as a busy server, yet only a day brings it back.
     let raw = match snippets::parts(&mut open, &parts, OCTETS).await {
-        Err(Error::Imap(error)) if error.refusal().is_some() => {
+        Err(Error::Imap(error)) if error.over_quota() => {
             tracing::warn!("indexing bodies of {folder} was refused: {error}");
-            if error.over_quota() {
-                return Ok(Batch::OverQuota);
-            }
-
-            HashMap::new()
+            return Ok(Batch::OverQuota);
         }
         raw => raw?,
     };
