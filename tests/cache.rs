@@ -218,6 +218,8 @@ fn a_uidvalidity_change_keeps_the_old_rows_until_the_refetch() {
         .unwrap();
     wait_picked(&mut t, "Inbox 1");
     quit(t);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(log.contains("UIDVALIDITY of INBOX changed"), "{log}");
 
     // The next run resyncs against the new UIDVALIDITY rather than refetching.
     server.clear_commands();
