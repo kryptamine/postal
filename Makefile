@@ -114,10 +114,12 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 
 # Mutates only the lines this branch changed, uncommitted ones included,
 # and writes to target/ so a layer run in mutants.out/ is kept (ADR 0042).
+# A diff config such as mnemonicPrefix renames a/ and b/, which cargo-mutants
+# needs to find the files. Three jobs: each mutant builds and runs the suite.
 mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
 	@mkdir -p target
-	git diff $$(git merge-base main HEAD) > target/mutants.diff
-	cargo mutants --in-diff target/mutants.diff --output target
+	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base main HEAD) > target/mutants.diff
+	cargo mutants --in-diff target/mutants.diff --output target --jobs 3
 
 nvim: ## format, lint and smoke-test the Neovim plugin
 	$(MAKE) -C nvim check
