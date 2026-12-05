@@ -478,8 +478,9 @@ fn a_spent_download_quota_rests_the_body_pass() {
     server.refuse(Refusal::OverQuota);
     server.release();
     wait_for(|| log_says(&home, "indexing bodies of INBOX was refused"));
-    // Ample for a pass that asks again at once; the rest lasts a day.
-    std::thread::sleep(Duration::from_secs(1));
+    // Spare work steps a second apart: room for a pass that does not rest
+    // to ask again. The rest itself lasts a day.
+    std::thread::sleep(Duration::from_secs(3));
     // Neither a Message at a time nor after a reconnect.
     let commands = server.commands();
     let asked: Vec<_> = commands.iter().filter(|c| indexing(c)).collect();
