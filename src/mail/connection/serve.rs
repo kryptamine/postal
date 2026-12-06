@@ -82,7 +82,7 @@ async fn bodies(
             send(Update::FetchLink(FetchLink::Reconnecting));
         }
         Status::SignedOut => send(Update::Status(status)),
-        Status::Syncing { .. } | Status::Connecting | Status::Fetching => {}
+        Status::Syncing { .. } | Status::Updating | Status::Connecting | Status::Fetching => {}
     })
     .await
 }

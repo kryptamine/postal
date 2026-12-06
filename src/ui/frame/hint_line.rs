@@ -304,7 +304,7 @@ const fn status_icon(icons: Icons, status: Status) -> Option<&'static str> {
 
     match status {
         Status::Live | Status::Fetching => None,
-        Status::Syncing { .. } => Some("\u{f04e6}"),
+        Status::Syncing { .. } | Status::Updating => Some("\u{f04e6}"),
         Status::Connecting => Some("\u{f0318}"),
         Status::Retrying {
             outage: Outage::Offline,

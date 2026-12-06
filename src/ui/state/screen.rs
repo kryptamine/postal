@@ -113,8 +113,8 @@ impl Screen {
     }
 
     /// The worst sync connection's Status, with its Account when there are
-    /// several; while all are live, a Reply's or a Forward's fetch, else
-    /// the backfill's.
+    /// several; while all are live or only updating, a Reply's or a Forward's
+    /// fetch, else the backfill's.
     pub fn status(&self) -> (Status, Option<AccountId>) {
         let worst = self
             .statuses
@@ -123,8 +123,10 @@ impl Screen {
             .max_by_key(|&i| self.statuses[i].rank());
         let named = worst.filter(|_| self.statuses.len() > 1);
         match (worst.map(|i| self.statuses[i]), self.backfill) {
-            (Some(Status::Live) | None, _) if self.awaited.fetching() => (Status::Fetching, None),
-            (Some(Status::Live) | None, Some(backfill)) => (backfill, None),
+            (Some(Status::Live | Status::Updating) | None, _) if self.awaited.fetching() => {
+                (Status::Fetching, None)
+            }
+            (Some(Status::Live | Status::Updating) | None, Some(backfill)) => (backfill, None),
             (Some(status), _) => (status, named.filter(|_| status != Status::Live)),
             (None, None) => (Status::Live, None),
         }
