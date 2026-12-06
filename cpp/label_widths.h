@@ -29,7 +29,7 @@ class LabelWidths
     struct Grown
     {
         litehtml::element::ptr el;
-        float own_px;
+        float own_px{};
     };
 
     int cols;

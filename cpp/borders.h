@@ -12,7 +12,7 @@ namespace cg
 {
 struct Frame
 {
-    Box box;
+    Box box{};
     litehtml::borders b;
     std::vector<litehtml::position> clips;
 };
