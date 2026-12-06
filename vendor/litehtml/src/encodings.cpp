@@ -8174,13 +8174,16 @@ namespace litehtml
         index += static_cast<int>(strlen("encoding"));
 
         // 6.
-        while(static_cast<byte>(str[index]) <= 0x20 && index < static_cast<int>(str.size()))
+        // Postal: every read below checks its bound first, and a missing closing
+        // quote is a failure as the spec says.
+        const int size = static_cast<int>(str.size());
+        while(index < size && static_cast<byte>(str[index]) <= 0x20)
         {
             index++;
         }
 
         // 7.
-        if(str[index] != '=')
+        if(index >= size || str[index] != '=')
         {
             return encoding::null;
         }
@@ -8189,12 +8192,16 @@ namespace litehtml
         index++; // skip '='
 
         // 9.
-        while(static_cast<byte>(str[index]) <= 0x20 && index < static_cast<int>(str.size()))
+        while(index < size && static_cast<byte>(str[index]) <= 0x20)
         {
             index++;
         }
 
         // 10. Let quoteMark be the byte at encodingPosition.
+        if(index >= size)
+        {
+            return encoding::null;
+        }
         char q = str[index];
 
         // 11.
@@ -8208,7 +8215,7 @@ namespace litehtml
 
         // 13. Let encodingEndPosition be the position of the next occurrence of quoteMark
         size_t end = str.find(q, index);
-        if(index == -1)
+        if(end == std::string::npos)
         {
             return encoding::null;
         }
