@@ -9,12 +9,13 @@ const TARGET: &str = "postal.moving";
 pub fn ask(holder: &Holder) -> io::Result<()> {
     let tty = sync_lock::tty().unwrap_or_else(|| "another terminal".to_owned());
     fs::write(sync_lock::dir()?.join(TARGET), tty)?;
-    signal(holder, libc::SIGTERM)
+    signal(holder, libc::SIGTERM);
+    Ok(())
 }
 
 /// Kills `holder`, which did not answer `ask`.
-pub fn force(holder: &Holder) -> io::Result<()> {
-    signal(holder, libc::SIGKILL)
+pub fn force(holder: &Holder) {
+    signal(holder, libc::SIGKILL);
 }
 
 /// The terminal the session moved to, taken from beside the lock; `None`
@@ -32,12 +33,10 @@ pub fn forget() {
     target();
 }
 
-fn signal(holder: &Holder, signal: libc::c_int) -> io::Result<()> {
-    let pid = libc::pid_t::try_from(holder.pid).map_err(io::Error::other)?;
-    // SAFETY: `kill` reads only its two integers.
-    if unsafe { libc::kill(pid, signal) } == 0 {
-        Ok(())
-    } else {
-        Err(io::Error::last_os_error())
+/// A holder gone since has freed the lock, which the next try takes.
+fn signal(holder: &Holder, signal: libc::c_int) {
+    if let Ok(pid) = libc::pid_t::try_from(holder.pid) {
+        // SAFETY: `kill` reads only its two integers.
+        unsafe { libc::kill(pid, signal) };
     }
 }

@@ -80,7 +80,7 @@ async fn moved(tty: &mut Tty<'_>, theme: &Theme, holder: &Holder) -> io::Result<
                 return Ok(None);
             }
 
-            handover::force(holder).ok();
+            handover::force(holder);
             deadline = None;
         }
 
