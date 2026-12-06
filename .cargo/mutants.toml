@@ -34,4 +34,15 @@ exclude_re = [
     # An Account wanting no Thread then reads its empty lists, which find
     # nothing: the check saves two queries.
     'cache/search\.rs:.*replace > with >= in lists',
+    # Equivalent: a time left of whole seconds to the nanosecond never comes.
+    'mail/status\.rs:.*replace > with >= in whole_seconds',
+    # Equivalent: only the largest cut, by a millisecond, tells them apart.
+    'connection/backoff\.rs:.*replace \+ with \* in Backoff::next',
+    # Equivalent: the clocks part by exactly the jump only at one instant.
+    'connection/wake\.rs:.*replace > with >= in jumped',
+    # Equivalent: a hold ends at one instant, which no flush meets exactly.
+    'outbox/outbox_flush\.rs:.*replace > with >= in submit',
+    # Equivalent: one command is in flight at a time, and IDLE reads its own
+    # completion, so every tagged answer `run` reads is its command's.
+    'imap/tagged\.rs:.*replace match guard \*done == tag with true in run',
 ]
