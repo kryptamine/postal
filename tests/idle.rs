@@ -8,7 +8,9 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
     picker::wait_picked,
-    quit, wait_for,
+    quit,
+    search::hint_line,
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -250,4 +252,23 @@ fn ctrl_r_resyncs_the_shown_folder() {
     let select = commands.iter().position(|c| c == "SELECT \"INBOX\"");
     let idle = commands.iter().position(|c| c == "IDLE");
     assert!(select.is_some() && select < idle, "{commands:#?}");
+}
+
+// ^r answers at once in the hint line, though a resync with nothing new
+// changes nothing on screen.
+#[test]
+fn ctrl_r_says_updating_until_the_resync_ends() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+
+    server.stall(Stall::Fetch);
+    t.send(Key::Ctrl('r')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("updating…"))
+        .unwrap();
+    server.release();
+    t.wait_until(|s| !hint_line(s).contains("updating…"))
+        .unwrap();
+    quit(t);
 }

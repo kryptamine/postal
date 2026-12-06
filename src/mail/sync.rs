@@ -68,8 +68,8 @@ impl Error {
     }
 }
 
-/// What a resync tells as it goes: `report` follows a first fetch, then
-/// says `Live`; `written` follows each page that fetch writes.
+/// What a resync tells as it goes: `report` says `Updating`, follows a first
+/// fetch, then says `Live`; `written` follows each page that fetch writes.
 #[derive(Clone, Copy)]
 pub struct Progress<'a> {
     pub report: &'a dyn Fn(Status),
@@ -94,6 +94,7 @@ pub async fn resync<'a>(
     mode: ResyncMode,
     progress: Progress<'_>,
 ) -> Result<Option<(OpenFolder<'a>, Changes)>, Error> {
+    (progress.report)(Status::Updating);
     let Some(mut open) = server.reopen(folder, mode.open).await? else {
         return Ok(None);
     };

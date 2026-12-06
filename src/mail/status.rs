@@ -14,6 +14,8 @@ pub enum Status {
         done: u32,
         total: u32,
     },
+    /// A resync of a cached Folder under way, as ^r asks for.
+    Updating,
     Connecting,
     /// What a Reply or Forward waits on, before the editor opens.
     Fetching,
@@ -37,6 +39,7 @@ impl Status {
         (match self {
             Self::Live => Ok(()),
             Self::Syncing { done, total } => write!(text, "syncing {done}/{total}"),
+            Self::Updating => text.write_str("updating…"),
             Self::Connecting => text.write_str("connecting…"),
             Self::Fetching => text.write_str("fetching the Message…"),
             Self::Retrying { outage, retry } => {
@@ -61,11 +64,12 @@ impl Status {
         match self {
             Self::Live => 0,
             Self::Fetching => 1,
-            Self::Syncing { .. } => 2,
-            Self::Connecting => 3,
-            Self::Retrying { .. } => 4,
-            Self::Closed => 5,
-            Self::SignedOut => 6,
+            Self::Updating => 2,
+            Self::Syncing { .. } => 3,
+            Self::Connecting => 4,
+            Self::Retrying { .. } => 5,
+            Self::Closed => 6,
+            Self::SignedOut => 7,
         }
     }
 
