@@ -9,6 +9,7 @@ use imap_next::imap_types::{
         SinglePartExtensionData, SpecificFields,
     },
     core::{IString, NString, Vec1},
+    envelope::Envelope,
 };
 use mail_parser::{ContentType, Message, MessageParser, MimeHeaders, PartType};
 
@@ -26,6 +27,8 @@ pub enum FakeBody {
         /// `Content-Type` parameters beside the charset, as sent.
         params: Vec<(String, String)>,
         id: Option<&'static str>,
+        /// Sent with no header at all, as `text/plain` in US-ASCII.
+        headerless: bool,
     },
     Multipart {
         subtype: &'static str,
@@ -49,11 +52,42 @@ impl FakeBody {
             disposition: None,
             params: Vec::new(),
             id: None,
+            headerless: false,
         }
     }
 
     pub fn plain(content: &str) -> Self {
         Self::text("plain", "7bit", content)
+    }
+
+    /// A Message sent as an attachment, `raw` as it was mailed.
+    pub fn forwarded(raw: &str) -> Self {
+        Self::Part {
+            media_type: "message",
+            subtype: "rfc822",
+            charset: None,
+            encoding: "7bit",
+            content: raw.into(),
+            disposition: Some(("attachment", Vec::new())),
+            params: Vec::new(),
+            id: None,
+            headerless: false,
+        }
+    }
+
+    /// A part with no header of its own, which MIME reads as plain text.
+    pub fn headerless(content: &str) -> Self {
+        Self::Part {
+            media_type: "text",
+            subtype: "plain",
+            charset: None,
+            encoding: "7bit",
+            content: content.into(),
+            disposition: None,
+            params: Vec::new(),
+            id: None,
+            headerless: true,
+        }
     }
 
     pub const fn charset(mut self, name: &'static str) -> Self {
@@ -133,6 +167,7 @@ impl FakeBody {
             disposition: Some(("attachment", Vec::new())),
             params: Vec::new(),
             id: None,
+            headerless: false,
         }
     }
 
@@ -177,6 +212,7 @@ impl FakeBody {
                 .then(|| ("attachment", Vec::new())),
             params: Vec::new(),
             id: None,
+            headerless: false,
         }
     }
 
@@ -217,6 +253,7 @@ impl FakeBody {
             disposition,
             params,
             id,
+            ..
         } = self
         else {
             panic!("a multipart has a structure of its own")
@@ -233,11 +270,14 @@ impl FakeBody {
             size: u32::try_from(content.len()).unwrap(),
         };
 
+        let lines = u32::try_from(content.split(|&b| b == b'\n').count()).unwrap();
         let specific = if *media_type == "text" {
             SpecificFields::Text {
                 subtype: string(subtype),
-                number_of_lines: u32::try_from(content.split(|&b| b == b'\n').count()).unwrap(),
+                number_of_lines: lines,
             }
+        } else if (*media_type, *subtype) == ("message", "rfc822") {
+            forwarded_fields(content, lines)
         } else {
             SpecificFields::Basic {
                 r#type: string(media_type),
@@ -281,6 +321,9 @@ impl FakeBody {
     /// This part's own headers, each ending in CRLF.
     fn headers(&self, id: &str) -> String {
         match self {
+            Self::Part {
+                headerless: true, ..
+            } => String::new(),
             Self::Part {
                 media_type,
                 subtype,
@@ -371,6 +414,31 @@ impl FakeBody {
     pub fn mime(&self, path: &[NonZeroU32]) -> Option<String> {
         let (node, id) = self.node(path)?;
         Some(format!("{}\r\n", node.headers(&id)))
+    }
+}
+
+/// The structure of the Message `raw` sent as an attachment, its envelope
+/// carrying the subject alone.
+fn forwarded_fields(raw: &[u8], lines: u32) -> SpecificFields<'static> {
+    let parsed = MessageParser::default().parse(raw).unwrap();
+    let subject = parsed
+        .header_raw("Subject")
+        .map(|s| IString::try_from(s.trim().to_owned()).unwrap());
+    SpecificFields::Message {
+        envelope: Box::new(Envelope {
+            date: NString(None),
+            subject: NString(subject),
+            from: vec![],
+            sender: vec![],
+            reply_to: vec![],
+            to: vec![],
+            cc: vec![],
+            bcc: vec![],
+            in_reply_to: NString(None),
+            message_id: NString(None),
+        }),
+        body_structure: Box::new(FakeBody::eml(raw).structure()),
+        number_of_lines: lines,
     }
 }
 

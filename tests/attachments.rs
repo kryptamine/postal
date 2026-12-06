@@ -104,7 +104,8 @@ fn a_message_with_attachments_is_marked_and_lists_them_under_the_header() {
 }
 
 // Names outside ASCII come as RFC 2231 parameters, whole or in numbered
-// segments, or as RFC 2047 encoded words; the RFC 2231 one wins.
+// segments, or as RFC 2047 encoded words; the RFC 2231 one wins. Only the
+// first segment names a charset, so quotes in a later one are kept.
 #[test]
 fn an_encoded_file_name_is_shown_decoded() {
     let names = mixed(vec![
@@ -113,16 +114,55 @@ fn an_encoded_file_name_is_shown_decoded() {
             .disposition_param("filename*", "utf-8''%D0%BE%D1%82%D1%87%D1%91%D1%82.pdf"),
         FakeBody::file("text", "csv")
             .disposition_param("filename*0*", "utf-8''%E2%82%AC%20rates")
-            .disposition_param("filename*1", ".csv"),
+            .disposition_param("filename*1", " for 'Q1' and 'Q2'.csv"),
         FakeBody::file("image", "png")
             .disposition_param("filename", "=?UTF-8?B?0L/Qu9Cw0L0ucG5n?="),
     ]);
     let server = FakeImap::start(vec![message("Ada", "Names", 18, names)]);
     let home = Home::for_server(&server);
     let mut t = postal(&home, 120);
-    t.wait_until(|s| shown(s, "отчёт.pdf 6 B · € rates.csv 6 B · план.png 6 B"))
+    t.wait_until(|s| {
+        shown(
+            s,
+            "отчёт.pdf 6 B · € rates for 'Q1' and 'Q2'.csv 6 B · план.png 6 B",
+        )
+    })
+    .unwrap();
+    quit(t);
+}
+
+// A Message forwarded as an attachment often has no file name: its own
+// subject names it.
+#[test]
+fn a_forwarded_message_is_listed_by_its_subject() {
+    let forwarded = "From: Bob <bob@example.com>\r\nSubject: Q3 figures\r\n\r\nThe numbers.\r\n";
+    let body = mixed(vec![FakeBody::forwarded(forwarded)]);
+    let server = FakeImap::start(vec![message("Ada", "Fwd", 18, body)]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| shown(s, "Q3 figures")).unwrap();
+    quit(t);
+}
+
+// A text file sent with the Message is listed, never read as its body nor
+// downloaded with it.
+#[test]
+fn an_attached_text_file_stays_out_of_the_body() {
+    let body = mixed(vec![
+        FakeBody::text("plain", "7bit", "Words of the file")
+            .attached()
+            .disposition_param("filename", "notes.txt"),
+    ]);
+    let server = FakeImap::start(vec![message("Ada", "Notes", 18, body)]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    let screen = t
+        .snapshot_after(|s| body_shown(s) && s.contains("notes.txt"))
         .unwrap();
     quit(t);
+    assert!(!screen.contains("Words of the file"), "{screen}");
+    let commands = server.commands();
+    assert!(!commands.iter().any(|c| c.contains("[2]")), "{commands:#?}");
 }
 
 // An image the HTML shows by `cid:` is part of the text, not a file sent

@@ -11,7 +11,7 @@ use support::{
     editor::sending,
     fake_autoconfig::{self, FakeAutoconfig},
     fake_dns::FakeDns,
-    fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage},
+    fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage},
     fake_smtp::{FakeSmtp, SMTP_PASSWORD},
     home::Home,
     quit, wait_for,
@@ -260,6 +260,25 @@ fn a_refused_password_keeps_the_servers_for_the_next_try() {
     assert!(t.wait_exit().unwrap().success());
 }
 
+// A busy server says nothing of the password: telling the user it was
+// wrong would send them to retype a right one.
+#[test]
+fn a_busy_server_at_sign_in_is_not_called_a_refused_password() {
+    let (server, smtp) = (minimal(), FakeSmtp::start());
+    let home = seeded();
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    fill_servers(&mut t, &server, smtp.port, &SignIns::default());
+    server.fail(Outage::Throttled);
+    type_password(&mut t, APP_PASSWORD);
+    let screen = t.snapshot_after(|s| s.contains("Sign-in failed")).unwrap();
+    assert!(
+        !screen.contains("refused the address or the password"),
+        "{screen}"
+    );
+    assert!(!home.secret_path().exists());
+}
+
 // No IDLE: new mail comes by NOOP. No MOVE: a copy, `\Deleted` and
 // `UID EXPUNGE`, to the Folder SPECIAL-USE alone marks Trash.
 #[test]
@@ -328,6 +347,27 @@ fn a_lost_secret_asks_again_at_the_servers_written() {
     // The SMTP password left blank is the one stored, not dropped.
     let kept = fs::read_to_string(&smtp_secret).unwrap();
     assert_eq!(kept.trim_end(), SMTP_PASSWORD);
+}
+
+// Without an SMTP username, SMTP signs in as the Account: a password kept
+// for one is stale and goes.
+#[test]
+fn an_smtp_password_without_its_username_is_dropped_on_signing_in_again() {
+    let server = minimal();
+    let home = signed_in(&server, 1);
+    fs::remove_file(home.secret_path()).unwrap();
+    let smtp_secret = home.secret_path_of(&format!("smtp:{EMAIL}"));
+    fs::write(&smtp_secret, format!("{SMTP_PASSWORD}\n")).unwrap();
+    fs::set_permissions(&smtp_secret, fs::Permissions::from_mode(0o600)).unwrap();
+    let mut t = spawn(&home, &[]);
+    t.wait_until(|s| s.contains(&format!("Servers for {EMAIL}")))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    type_password(&mut t, APP_PASSWORD);
+
+    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    quit(t);
+    assert!(!smtp_secret.exists());
 }
 
 #[test]

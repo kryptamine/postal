@@ -16,6 +16,7 @@ use termlens::{Key, Screen, Terminal};
 
 const ARCHIVE: &str = "Archive";
 const ALL_MAIL: &str = "[Gmail]/All Mail";
+const SAVED: &str = "Saved";
 
 /// The Message List's columns beside the Preview at 120 columns.
 const LIST: usize = 42;
@@ -155,7 +156,8 @@ fn u_moves_a_moved_thread_back() {
 fn e_archives_to_the_folder_with_the_archive_role() {
     let server = server();
     server.without_gmail();
-    server.add_folder(ARCHIVE, &["\\Archive"], vec![]);
+    // Named otherwise: only its special use says it is the archive.
+    server.add_folder(SAVED, &["\\Archive"], vec![]);
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
 
@@ -167,11 +169,11 @@ fn e_archives_to_the_folder_with_the_archive_role() {
         hint_line(&screen).contains("archived · u to undo"),
         "{screen}"
     );
-    wait_for(|| server.subjects(ARCHIVE) == ["Newest"]);
+    wait_for(|| server.subjects(SAVED) == ["Newest"]);
 
     t.send(Key::Char('u')).unwrap();
     t.wait_until(|s| list(s).contains("Newest")).unwrap();
-    wait_for(|| server.subjects(ARCHIVE).is_empty() && server.subjects(INBOX).len() == 3);
+    wait_for(|| server.subjects(SAVED).is_empty() && server.subjects(INBOX).len() == 3);
     quit(t);
 }
 

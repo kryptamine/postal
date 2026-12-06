@@ -91,6 +91,10 @@ pub enum Refusal {
     /// Every `FETCH` of a body or a section of one, `NO [OVERQUOTA]` as
     /// Gmail answers once the day's download is spent.
     OverQuota,
+    Append,
+    /// Every `EXAMINE` or `SELECT` of the Folder of this name, answered as
+    /// Gmail does a client over its bandwidth.
+    Open(&'static str),
 }
 
 struct Stored {
@@ -947,6 +951,11 @@ fn respond(server: &mut Server, command: Command<'static>, inbox: &mut Inbox, op
         body @ (CommandBody::List { .. } | CommandBody::Status { .. }) => {
             let status = answer_folders(server, tag, body, inbox);
             server.enqueue_status(status);
+        }
+        CommandBody::Examine { .. } | CommandBody::Select { .. } if matches!(inbox.refusal, Some(Refusal::Open(name)) if name == folder.name) =>
+        {
+            let text = "Account exceeded command or bandwidth limits";
+            server.enqueue_status(Status::no(tag, None, text).unwrap());
         }
         CommandBody::Examine { .. } | CommandBody::Select { .. } => {
             examine(server, folder, tag, opened.writable);

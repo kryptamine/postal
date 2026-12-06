@@ -67,8 +67,8 @@ fn b_opens_the_html_part_with_scripts_forbidden() {
     );
 }
 
-// An inline image shows offline; one whose id another's starts with stays
-// whole.
+// An inline image shows offline, each with its own bytes from the one
+// fetch of them all; one whose id another's starts with stays whole.
 #[test]
 fn inline_images_are_embedded() {
     let html = "<img src=\"cid:logo\"><img src=\"cid:logo2\">";
@@ -77,7 +77,7 @@ fn inline_images_are_embedded() {
         vec![
             FakeBody::text("html", "7bit", html),
             FakeBody::file("image", "png").inline("logo"),
-            FakeBody::file("image", "gif").inline("logo2"),
+            FakeBody::file("image", "gif").lines(1).inline("logo2"),
         ],
     );
     let page = opened(related, &[Key::Char('B')]);
@@ -85,10 +85,8 @@ fn inline_images_are_embedded() {
         page.contains("<img src=\"data:image/png;base64,AAECAwQF\">"),
         "{page}"
     );
-    assert!(
-        page.contains("<img src=\"data:image/gif;base64,AAECAwQF\">"),
-        "{page}"
-    );
+    let gif = format!("<img src=\"data:image/gif;base64,{}\">", "A".repeat(76));
+    assert!(page.contains(&gif), "{page}");
 }
 
 // Plain mail has no markup of its own: its text must not be read as HTML.

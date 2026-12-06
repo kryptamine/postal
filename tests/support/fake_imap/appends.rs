@@ -6,7 +6,7 @@ use imap_next::imap_types::{
     response::Status,
 };
 
-use super::{Inbox, code, mailbox_name};
+use super::{Inbox, Refusal, code, mailbox_name};
 
 /// Records the Message an `APPEND` carries, with its Folder; it is not
 /// added to that Folder's Messages.
@@ -18,6 +18,10 @@ pub(super) fn append(command: Command<'static>, inbox: &mut Inbox) -> Status<'st
     else {
         return Status::bad(tag, None, "not faked").unwrap();
     };
+
+    if inbox.refusal == Some(Refusal::Append) {
+        return Status::no(tag, None, "Internal error").unwrap();
+    }
 
     let folder = mailbox_name(&mailbox);
     if inbox.folder(&folder).is_none() {

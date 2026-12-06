@@ -15,7 +15,7 @@ use std::{
 use mail_parser::MessageParser;
 use support::{
     editor::SendingEditor,
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
+    fake_imap::{EMAIL, FakeImap, FakeMessage, Refusal},
     fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
@@ -137,6 +137,25 @@ fn a_message_sent_while_smtp_is_down_waits_in_the_outbox_until_it_is_back() {
     assert_eq!(files(&home.outbox_dir()), Vec::<PathBuf>::new());
 }
 
+// The Outbox is retried when a Folder shows, not ahead of every Folder
+// Picker or Mark Read: each would wait out SMTP's timeouts first.
+#[test]
+fn opening_the_folder_picker_does_not_retry_the_outbox() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    smtp.down();
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = sent(&home, &editor);
+    t.wait_until(|s| listed(s) && s.contains("1 outbox"))
+        .unwrap();
+    let tried = smtp.turned_away();
+    imap.clear_commands();
+
+    t.send(Key::Char('f')).unwrap();
+    wait_for(|| imap.commands().iter().any(|c| c.starts_with("LIST")));
+    quit(t);
+    assert_eq!(smtp.turned_away(), tried);
+}
+
 #[test]
 fn a_message_left_in_the_outbox_is_sent_after_a_restart() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
@@ -205,6 +224,24 @@ fn a_message_smtp_accepted_is_never_sent_again_after_its_copy_fails() {
     assert_eq!(message_id(&appended[0].1), message_id(&received[0].data));
 }
 
+// A refused copy is the server's to keep refusing: the Message SMTP took
+// leaves the Outbox, where retrying would only meet the refusal again.
+#[test]
+fn a_refused_copy_in_sent_leaves_the_message_sent() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    imap.without_gmail();
+    imap.add_folder("Sent", &["\\Sent"], Vec::new());
+    imap.refuse(Refusal::Append);
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let t = sent(&home, &editor);
+    wait_for(|| smtp.received().len() == 1 && files(&home.outbox_dir()).is_empty());
+    quit(t);
+
+    assert_eq!(imap.appended(), Vec::<(String, String)>::new());
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(log.contains("saving a copy to Sent was refused"), "{log}");
+}
+
 // A wake drops the connection to start a fresh one. Dropped while SMTP
 // had the Message, it would leave it claimed, and the next connection
 // sends it again.
@@ -248,6 +285,30 @@ fn a_send_to_a_silent_server_gives_up_and_waits_in_the_outbox() {
     quit(t);
 }
 
+// A large Message is given time to upload on top of the patience: a
+// slow line must not cut it short and send it again.
+#[test]
+fn a_large_message_has_longer_than_the_patience_to_go_out() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    smtp.stall(Duration::from_secs(2));
+    // Three seconds of upload at the slowest rate allowed.
+    let large = format!("{WRITTEN}{}\n", "x".repeat(3 * 64 * 1024));
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(&large));
+    let t = home
+        .terminal()
+        .size(100, 30)
+        .env("EDITOR", editor.command())
+        .env("POSTAL_SEND_DELAY", "0")
+        .env("POSTAL_SMTP_PATIENCE", "1")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    let mut t = send(t);
+    t.wait_until(|s| s.contains("Sent")).unwrap();
+    quit(t);
+    assert_eq!(smtp.received().len(), 1);
+    assert_eq!(files(&home.outbox_dir()), Vec::<PathBuf>::new());
+}
+
 fn held(screen: &Screen) -> bool {
     screen.contains("u to undo")
 }
@@ -264,6 +325,23 @@ fn a_held_message_reaches_smtp_once_its_window_is_over() {
     quit(t);
     assert_eq!(smtp.received().len(), 1);
     assert_eq!(files(&home.outbox_dir()), Vec::<PathBuf>::new());
+}
+
+// New mail ends the IDLE and the sync after it flushes the Outbox, which
+// must leave a Message still held.
+#[test]
+fn a_held_message_stays_through_a_flush_inside_its_window() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "3"));
+    t.wait_until(held).unwrap();
+    imap.deliver(FakeMessage::new("Bob", "Lunch", "2024-11-19T09:00:00Z"));
+    t.wait_until(|s| s.contains("Lunch")).unwrap();
+    assert!(smtp.received().is_empty(), "sent inside the window");
+
+    t.wait_until(|s| s.contains("Sent") && !held(s)).unwrap();
+    quit(t);
+    assert_eq!(smtp.received().len(), 1);
 }
 
 #[test]

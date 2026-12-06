@@ -16,7 +16,7 @@ use support::{
     query::{self, Form},
     wait_for,
 };
-use termlens::{Key, Terminal};
+use termlens::{Key, Signal, Terminal};
 
 fn spawn(home: &Home, browser: &Browser, args: &[&str]) -> Terminal {
     // Tall enough for the `?` popup to reach the App group, which lists `L`.
@@ -177,6 +177,22 @@ fn ctrl_c_in_the_login_flow_returns_to_the_tui_signed_out() {
     assert!(t.wait_exit().unwrap().success());
 }
 
+// Between sessions no event loop answers a SIGTERM, so it quits at once.
+#[test]
+fn a_sigterm_in_the_login_flow_quits() {
+    let server = FakeImap::start(hello());
+    let home = Home::for_server(&server);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    sign_out(&mut t, &server);
+    t.send(Key::Char('L')).unwrap();
+    consent(&browser);
+
+    t.signal(Signal::Term).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert!(t.screen().contains("postal: quit on SIGTERM"));
+}
+
 /// An Account signed in with OAuth: its secret is the refresh token.
 fn oauth_account(server: &FakeImap, oauth: &FakeOAuth) -> Home {
     let home = Home::new(&format!(
@@ -186,6 +202,25 @@ fn oauth_account(server: &FakeImap, oauth: &FakeOAuth) -> Home {
     ));
     fs::write(home.secret_path(), format!("{REFRESH_TOKEN}\n")).unwrap();
     home
+}
+
+// A token service that answers with an error is up but failing, which
+// the status says as such rather than as the network being down.
+#[test]
+fn a_failing_token_service_shows_an_error_and_is_retried() {
+    let server = FakeImap::start(hello());
+    let oauth = FakeOAuth::start();
+    oauth.down();
+    let home = oauth_account(&server, &oauth);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    t.wait_until(|s| s.contains("error · retry in")).unwrap();
+
+    oauth.up();
+    t.wait_until(|s| s.contains("Hello") && !s.contains("retry in"))
+        .unwrap();
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
 }
 
 // A refused access token is no outage: retrying it would only be refused again.

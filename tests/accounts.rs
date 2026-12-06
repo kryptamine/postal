@@ -221,6 +221,29 @@ fn compose_in_all_inboxes_goes_out_from_the_account_of_the_selected_thread() {
 }
 
 /// Message `n` of one Account, `n` hours and `minutes` after the epoch.
+// Every Account flushes the Outbox as its sync starts: a Message naming
+// one is left by the rest, though only its own server can take it now.
+#[test]
+fn a_message_waiting_for_its_account_is_left_by_the_other() {
+    let two = two();
+    two.smtp.1.down();
+    let mut t = sending_postal(&two);
+    t.wait_until(|s| s.contains("Alpha news") && s.contains("Bravo notes"))
+        .unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| s.contains("Body of Bravo notes")).unwrap();
+    t.send(Key::Char('c')).unwrap();
+    t.wait_until(|s| s.contains("1 outbox")).unwrap();
+    quit(t);
+
+    let idles = |server: &FakeImap| server.commands().iter().filter(|c| *c == "IDLE").count();
+    let before = idles(&two.first);
+    let t = postal(&two);
+    wait_for(|| idles(&two.first) > before);
+    quit(t);
+    assert!(two.smtp.0.received().is_empty());
+}
+
 fn hourly(account: &str, n: i64, minutes: i64) -> FakeMessage {
     let date = chrono::DateTime::UNIX_EPOCH
         + chrono::Duration::hours(n)

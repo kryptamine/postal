@@ -263,6 +263,22 @@ fn an_id_postal_never_handed_out_is_refused() {
     }
 }
 
+// The Cache keeps each Thread's root hashed: a build that hashed another
+// way, or kept the angle brackets, would split every Thread already held.
+#[test]
+fn a_thread_without_gmail_is_named_alike_by_every_build() {
+    let server = FakeImap::start(vec![
+        from_ada("Weekly notes", "2024-11-17T09:00:00Z", "First notes")
+            .message_id("<notes@example.com>"),
+    ]);
+    server.without_gmail();
+    let home = Home::for_server(&server);
+    assert!(postal(&home, &["folder", "sync"]).status.success());
+
+    let listed = json(&home, &["message", "list"]);
+    assert_eq!(listed[0]["thread"], "tr4j165vtsd87328erk");
+}
+
 #[test]
 fn a_cache_of_another_schema_is_refused_as_none() {
     let server = FakeImap::start(inbox());
@@ -338,6 +354,32 @@ fn a_plain_part_carrying_html_is_shown_as_text() {
     }
 }
 
+// A part may come with no header at all: its blank line alone ends the
+// header, and the first line after it is already the text.
+#[test]
+fn a_part_with_no_header_keeps_its_first_line() {
+    let body = FakeBody::multipart(
+        "mixed",
+        vec![
+            FakeBody::headerless("First line\r\nSecond line"),
+            FakeBody::plain("Signature"),
+        ],
+    );
+    let server = FakeImap::start(vec![
+        from_ada("Bare", "2024-11-17T09:00:00Z", "").body(body),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
+    t.wait_until(|s| s.contains("Second line")).unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+
+    let listed = json(&home, &["message", "list"]);
+    let id = listed[0]["message"].as_str().unwrap();
+    let shown = json(&home, &["message", "show", id]);
+    assert_eq!(shown[0]["body"], "First line\nSecond line");
+}
+
 #[test]
 fn a_space_that_ends_an_encoded_word_stays_in_the_subject() {
     // iCloud's SMTP splits a subject so, between "290" and the next word.
@@ -352,6 +394,22 @@ fn a_space_that_ends_an_encoded_word_stays_in_the_subject() {
 
     let listed = json(&home, &["message", "list"]);
     assert_eq!(text(&listed, "subject"), ["Re: Тест 290 письмо"]);
+}
+
+// mail-parser ends a field at a line break that is no fold, which would
+// drop the rest of a subject sent with one.
+#[test]
+fn a_line_break_in_a_subject_keeps_what_follows() {
+    let server = FakeImap::start(vec![FakeMessage::new(
+        "Ada",
+        "Part one\nPart two",
+        "2024-11-18T09:00:00Z",
+    )]);
+    let home = Home::for_server(&server);
+    assert!(postal(&home, &["folder", "sync"]).status.success());
+
+    let listed = json(&home, &["message", "list"]);
+    assert_eq!(text(&listed, "subject"), ["Part one Part two"]);
 }
 
 #[test]

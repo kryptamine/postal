@@ -28,6 +28,8 @@ struct Grants {
     expires_in: u64,
     /// The refresh token is refused with `invalid_grant`.
     revoked: bool,
+    /// Every request is answered `temporarily_unavailable`.
+    down: bool,
     /// Each refresh hands back `ROTATED_TOKEN`, as Microsoft does.
     rotating: bool,
     /// The payload of the ID token.
@@ -54,6 +56,7 @@ impl FakeOAuth {
             scope: format!("{MAIL_SCOPE} openid https://www.googleapis.com/auth/userinfo.email"),
             expires_in: 3599,
             revoked: false,
+            down: false,
             rotating: false,
             claims: format!(r#"{{"email":"{EMAIL}","email_verified":true}}"#),
             requests: Vec::new(),
@@ -104,6 +107,15 @@ impl FakeOAuth {
         self.grants.lock().unwrap().revoked = true;
     }
 
+    /// Answers as a Provider whose token service is down, until `up`.
+    pub fn down(&self) {
+        self.grants.lock().unwrap().down = true;
+    }
+
+    pub fn up(&self) {
+        self.grants.lock().unwrap().down = false;
+    }
+
     /// Each form posted to the token endpoint, in order.
     pub fn requests(&self) -> Vec<Form> {
         self.grants.lock().unwrap().requests.clone()
@@ -146,6 +158,11 @@ fn answer(stream: TcpStream, grants: &Mutex<Grants>) {
 fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
     let (scope, expires_in, revoked, rotating, claims) = {
         let grants = grants.lock().unwrap();
+        if grants.down {
+            let json = r#"{"error":"temporarily_unavailable"}"#;
+            return ("503 Service Unavailable", json.to_owned());
+        }
+
         (
             grants.scope.clone(),
             grants.expires_in,
