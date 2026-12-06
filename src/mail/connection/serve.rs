@@ -35,15 +35,14 @@ pub async fn serve(
     let synced = sync(cache, Steering::new(asked), sender, &send, report);
     let mut pending = Pending::new(requested);
     let fetched = bodies(config, sender.sign_in, cache, &mut pending, &send);
-    match futures::future::try_join(synced, fetched).await {
-        Err(error) if error.signed_out() => {
-            pending.fail_oneshots(&send);
-            send(Update::FetchLink(FetchLink::Down));
-            tracing::warn!("{}: {error}", config.email);
-            Ok(())
-        }
-        result => result.map(drop),
+    // `retry` gives up only on an Account signed out.
+    if let Err(error) = futures::future::try_join(synced, fetched).await {
+        pending.fail_oneshots(&send);
+        send(Update::FetchLink(FetchLink::Down));
+        tracing::warn!("{}: {error}", config.email);
     }
+
+    Ok(())
 }
 
 /// The second connection, kept open for the bodies the Preview asks for:
