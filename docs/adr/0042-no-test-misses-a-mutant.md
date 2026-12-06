@@ -7,15 +7,19 @@ asserting its edges: a `<` for a `<=`, a dropped branch, an error mapped
 to `Ok(())`. `cargo-mutants` makes those changes one at a time and reports
 each one the suite still passes: a missed mutant.
 
-The bar is zero missed mutants, held two ways:
+The bar is zero missed mutants, held three ways:
 
-- **`make mutants-diff` is part of `make check`.** It mutates only the
-  lines the branch changed against `main`, uncommitted ones included, so
-  new code arrives with no missed mutant. It writes to `target/mutants.out`
-  and leaves `mutants.out/` to a layer run.
+- **`make mutants-diff` runs by hand before a pull request** that changes
+  `src/`. It mutates only the lines the branch changed against `main`,
+  uncommitted ones included, so new code arrives with no missed mutant. It
+  writes to `target/mutants.out` and leaves `mutants.out/` to a layer run.
 - **The code already there is swept a layer at a time**, about two hours of
   `cargo mutants` each, one issue per sweep. A whole run is some 6,900
   mutants, more than a day on one machine.
+- **Once every layer is at zero, the layers are run again in full** now and
+  then, without `--iterate`. A diff run mutates only changed lines, so a
+  weakened test or a change nearby can let a mutant of an untouched line
+  through; only a full run sees it.
 
 A missed mutant is one of three things, and each has one answer:
 
@@ -46,5 +50,9 @@ run again with `--jobs 1`.
 - **`#[mutants::skip]` on the code.** Adds the `mutants` crate as a
   dependency of the binary for an attribute; `exclude_re` keeps the reason
   in one file.
+- **`make mutants-diff` in `make check`.** Each mutant rebuilds and runs
+  the whole suite: 19 mutants took five minutes, a feature's branch tens of
+  minutes on every check. Periodic full runs, as rust-bitcoin holds its
+  bar weekly, catch the same gaps a little later.
 - **Mutate only in review, by hand.** What the repository did until now:
   `make mutants` ran on a file now and then, and nothing held the result.
