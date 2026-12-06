@@ -163,7 +163,10 @@ fn a_send_under_way_finishes_before_the_move_and_goes_out_once() {
     let before = idles();
 
     let mut second = postal(&home, &editor.command());
-    moved_here(&mut second);
+    second.wait_until(|s| s.contains(ASKED)).unwrap();
+    // The editor closed before the Send: the lock says so.
+    assert!(!second.screen().contains("the editor or the pager"));
+    second.send(Key::Char('y')).unwrap();
     let text = left(&mut first);
     assert!(text.contains("postal moved to"), "{text}");
     second.wait_until(listed).unwrap();
@@ -254,7 +257,10 @@ fn a_tui_that_does_not_answer_is_offered_to_be_forced_out() {
     second.send(Key::Char('y')).unwrap();
     second.wait_until(listed).unwrap();
     assert!(!alive(&mut stuck));
-    quit(second);
+    // The terminal named for the holder it killed claims no move later.
+    second.signal(Signal::Term).unwrap();
+    let text = left(&mut second);
+    assert!(text.contains("postal: quit on SIGTERM"), "{text}");
 }
 
 // A folder sync may run inside a long-lived `postal mcp`, which a signal

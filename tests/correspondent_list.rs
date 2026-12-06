@@ -15,6 +15,7 @@ use support::{
     fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
+    picker::{picked, picker},
     quit, wait_for,
 };
 use tempfile::TempDir;
@@ -463,6 +464,71 @@ fn every_message_in_all_mail_is_learnt_and_then_only_what_arrives() {
     assert_eq!(
         addresses(&home),
         ["erin@example.com", "bob@example.com", "dora@example.com"]
+    );
+}
+
+// A batch that reaches Message 1 ends the walk: a step after it would
+// only ask for envelopes below the first.
+#[test]
+fn all_mail_of_exactly_one_batch_is_read_in_one_step() {
+    let mail = (1..=100)
+        .map(|n| {
+            from(
+                "Bob",
+                "bob@example.com",
+                &format!("Note {n}"),
+                "2024-03-03T09:00:00Z",
+            )
+        })
+        .collect();
+    let imap = FakeImap::start(mail);
+    imap.add_all_mail(ALL_MAIL);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Note 100")).unwrap();
+    wait_for(|| log_says(&home, &format!("read every envelope of {ALL_MAIL}")));
+    quit(t);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(
+        !log.contains(&format!("from 0 Messages of {ALL_MAIL}")),
+        "{log}"
+    );
+}
+
+// A Message is known by its `Message-ID`: a copy in another Folder is the
+// same Message, which must not count twice towards its sender's rank.
+#[test]
+fn a_message_in_two_folders_counts_once() {
+    let at = "2024-03-03T09:00:00Z";
+    let note = |id| from("Ann", "ann@example.com", "Note", at).message_id(id);
+    let imap = FakeImap::start(vec![
+        note("<note@example.com>"),
+        from("Bob", "bob@example.com", "One", at).message_id("<one@example.com>"),
+        from("Bob", "bob@example.com", "Two", at).message_id("<two@example.com>"),
+    ]);
+    imap.without_gmail();
+    // Under another UID there, after Carl's.
+    let carl = from("Carl", "carl@example.com", "Hi", at).message_id("<hi@example.com>");
+    imap.add_folder("Archive", &[], vec![carl, note("<note@example.com>")]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Two")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| !picker(s).is_empty()).unwrap();
+    t.send_str("archive").unwrap();
+    t.wait_until(|s| {
+        picker(s).first().is_some_and(|q| q.ends_with("archive")) && !picked(s).is_empty()
+    })
+    .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Carl")).unwrap();
+    quit(t);
+
+    assert_eq!(
+        addresses(&home),
+        ["bob@example.com", "ann@example.com", "carl@example.com"]
     );
 }
 

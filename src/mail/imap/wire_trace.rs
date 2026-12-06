@@ -156,3 +156,33 @@ fn literal(line: &[u8]) -> Option<(usize, usize)> {
 
     Some((start, size))
 }
+
+// Unit-tested directly: each literal form and escape is a line no fake
+// server sends, and only the trace would show it handled wrong.
+#[cfg(test)]
+mod tests {
+    use super::{literal, quoted_sections};
+
+    #[test]
+    fn a_literal_is_found_in_each_form() {
+        assert_eq!(literal(b"* 1 FETCH (BODY[] {42}"), Some((18, 42)));
+        assert_eq!(literal(b"A3 APPEND INBOX {310+}"), Some((16, 310)));
+        assert_eq!(literal(b"* 2 FETCH (BINARY[1] ~{7}"), Some((21, 7)));
+        assert_eq!(literal(b"{5}"), Some((0, 5)));
+    }
+
+    #[test]
+    fn braces_without_a_count_are_no_literal() {
+        for line in [&b"x {}"[..], b"x {5a}", b"x {+5}", b"x {5} y"] {
+            assert_eq!(literal(line), None, "{}", String::from_utf8_lossy(line));
+        }
+    }
+
+    #[test]
+    fn a_quoted_section_ends_at_its_unescaped_quote() {
+        assert_eq!(
+            quoted_sections(br#"* 1 FETCH (BODY[1] "a \"b\" c" UID 5)"#),
+            b"* 1 FETCH (BODY[1] <9 bytes> UID 5)"
+        );
+    }
+}

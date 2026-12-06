@@ -301,3 +301,33 @@ fn the_link_to_join_an_invitation_by_opens_from_its_card() {
     browser.wait_for(&[MEET]);
     quit(t);
 }
+
+// Some senders name the calendar part `application/ics`: the card reads it
+// all the same.
+#[test]
+fn an_invitation_sent_as_application_ics_shows_its_card() {
+    let calendar = format!(
+        "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:sync@example.com\r\n\
+         DTSTART:20241120T140000Z\r\nDTEND:20241120T150000Z\r\nSUMMARY:Sync\r\n\
+         DESCRIPTION:Join with Google Meet: {MEET}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+    );
+    let ics = FakeBody::Part {
+        media_type: "application",
+        subtype: "ics",
+        charset: Some("utf-8"),
+        encoding: "7bit",
+        content: calendar.into_bytes(),
+        disposition: None,
+        params: Vec::new(),
+        id: None,
+        headerless: false,
+    };
+    let body = FakeBody::multipart("mixed", vec![FakeBody::plain("Talk soon."), ics]);
+    let date = "2024-11-18T09:00:00Z";
+    let invitation = FakeMessage::new("Ada Lovelace", "Invitation: Sync", date).body(body);
+    let (_server, home, browser) = start(vec![invitation]);
+    let mut t = postal(&home, &browser);
+    t.wait_until(|s| s.contains(&format!("Join       {MEET}")) && s.contains("Talk soon."))
+        .unwrap();
+    quit(t);
+}

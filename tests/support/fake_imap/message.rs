@@ -149,7 +149,7 @@ impl FakeMessage {
             let field = self.headers.get(start..end - 2)?;
             let (field_name, value) = field.split_once(':')?;
             if field_name.eq_ignore_ascii_case(name) {
-                return Some(value.trim_start());
+                return Some(value.strip_prefix(' ').unwrap_or(value));
             }
 
             start = end;

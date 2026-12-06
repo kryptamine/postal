@@ -35,7 +35,8 @@ fn message(sender: &'static str, (subject, body): (&str, &str), date: &str) -> F
 fn conversation() -> Vec<FakeMessage> {
     vec![
         message("Alice", ("Trip plans", "Where to?"), "2024-03-01T09:00:00Z").in_thread(0),
-        message("Carol", ("Newsletter", "This week"), "2024-03-02T09:00:00Z"),
+        message("Carol", ("Newsletter", "This week"), "2024-03-02T09:00:00Z")
+            .message_id("<news@example.com>"),
         message(
             "Me",
             ("Re: Trip plans", "The coast"),
@@ -318,12 +319,14 @@ fn without_gmail_each_message_is_a_row_of_its_own() {
 }
 
 /// Alice asks; Bob answers her and Dave answers Bob, both carrying
-/// `References`; Erin answers her with `In-Reply-To` alone. Carol is apart.
+/// `References`, Dave's folded from its first line; Erin answers her with
+/// `In-Reply-To` alone. Carol is apart, under an ID of her own.
 fn referencing() -> Vec<FakeMessage> {
     let asked = "<trip@example.com>";
     vec![
         message("Alice", ("Trip plans", "Where to?"), "2024-03-01T09:00:00Z").message_id(asked),
-        message("Carol", ("Newsletter", "This week"), "2024-03-02T09:00:00Z"),
+        message("Carol", ("Newsletter", "This week"), "2024-03-02T09:00:00Z")
+            .message_id("<news@example.com>"),
         message(
             "Bob",
             ("Re: Trip plans", "The coast"),
@@ -338,7 +341,10 @@ fn referencing() -> Vec<FakeMessage> {
             "2024-03-04T09:00:00Z",
         )
         .header("In-Reply-To", "<bob@example.com>")
-        .header("References", "<trip@example.com>\r\n <bob@example.com>"),
+        .header(
+            "References",
+            "\r\n <trip@example.com>\r\n <bob@example.com>",
+        ),
         message("Erin", ("Re: Trip plans", "Me too"), "2024-03-05T09:00:00Z")
             .header("In-Reply-To", asked),
     ]
