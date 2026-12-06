@@ -17,16 +17,17 @@ You need Rust 1.89+ and a C++17 compiler; Neovim for the plugin's checks.
 
 ```sh
 make          # list the targets
-make check    # lint, cargo deny, tests, mutants on the diff, the Neovim check
+make check    # lint, cargo deny, tests, the Neovim check
 make install  # a release build where a user has it
 ```
 
-`make check` needs `cargo-nextest`, `cargo-mutants`, `cargo-deny`,
+`make check` needs `cargo-nextest`, `cargo-deny`,
 `clang-format`, `clang-tidy`, `stylua` and `nvim` on `PATH`. A change to
 `landing/` also needs `make landing` (Node and pnpm).
 
-`make mutants-diff`, part of `make check`, mutates the lines a branch
-changed and fails on any change no test notices; `make mutants FILE=src/...`
+`make mutants-diff` (needs `cargo-mutants`), run before a pull request
+that changes `src/`, mutates the lines a branch changed and fails on any
+change no test notices; `make mutants FILE=src/...`
 does the same for a whole file, and `make coverage` (`cargo-llvm-cov`) shows
 the lines no test runs. See
 [ADR 0042](docs/adr/0042-no-test-misses-a-mutant.md).

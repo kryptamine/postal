@@ -112,10 +112,9 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 	@test -n "$(FILE)" || { echo "usage: make mutants FILE=src/mail/connection/backoff.rs"; exit 1; }
 	cargo mutants --file $(FILE)
 
-# Mutates only the lines this branch changed, uncommitted ones included,
-# and writes to target/ so a layer run in mutants.out/ is kept (ADR 0042).
-# A diff config such as mnemonicPrefix renames a/ and b/, which cargo-mutants
-# needs to find the files. Three jobs: each mutant builds and runs the suite.
+# Run by hand before a pull request, not in check: each mutant rebuilds and
+# runs the suite (ADR 0042). Writes to target/ to keep a layer's mutants.out/.
+# cargo-mutants needs a/ and b/, which a config such as mnemonicPrefix renames.
 mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
 	@mkdir -p target
 	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base main HEAD) > target/mutants.diff
@@ -140,4 +139,4 @@ landing: ## lint, type-check and build the landing page
 landing-dev: ## serve the landing page at http://localhost:4321, reloading on edits
 	cd landing && pnpm install --frozen-lockfile && pnpm dev
 
-check: lint deny test mutants-diff nvim ## the gate before a commit
+check: lint deny test nvim ## the gate before a commit
