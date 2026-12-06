@@ -42,10 +42,10 @@ struct Edge
 struct Side
 {
     const border& b;
-    bool across;
-    int at, from, to;
-    bool met_from, met_to;
-    bool round_from, round_to;
+    bool across{};
+    int at{}, from{}, to{};
+    bool met_from{}, met_to{};
+    bool round_from{}, round_to{};
 };
 
 Stroke stroke_of(border_style s)
