@@ -45,4 +45,16 @@ exclude_re = [
     # Equivalent: one command is in flight at a time, and IDLE reads its own
     # completion, so every tagged answer `run` reads is its command's.
     'imap/tagged\.rs:.*replace match guard \*done == tag with true in run',
+    # IDLE's ten minutes and the Inbox's two: a test cannot wait them out,
+    # and tests set the poll by `POSTAL_INBOX_POLL`.
+    'watch/idle\.rs:\d+:\d+: replace \* with \+$',
+    'watch/inbox_poll\.rs:\d+:\d+: replace \* with \+$',
+    # Equivalent: a flush before a hold ends sends nothing, and an IDLE that
+    # runs to its end comes back quiet, which flushes anyway.
+    'watch/idle\.rs:.*replace <= with > in sends',
+    # Equivalent: with nothing unsent, a flush finds nothing; what SMTP took
+    # is copied to Sent by the flush every connection starts with.
+    'watch/idle\.rs:.*replace > with >= in sends',
+    # The system resolver answers on port 53, which no fake DNS can bind.
+    'discover/srv\.rs:.*replace system_resolver -> Option<SocketAddr> with None',
 ]
