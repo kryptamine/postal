@@ -253,3 +253,47 @@ fn q_and_esc_close_a_draft_opened_from_local_drafts_and_keep_it() {
 
     quit(t);
 }
+
+// A Draft its editor removed cannot be read back: no preview of what it
+// was stays, and its Send sends nothing.
+#[test]
+fn a_draft_its_editor_removed_closes_and_sends_nothing() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    quit(kept(&home));
+
+    let mut t = launch(&home, |_| sending("rm"));
+    t.wait_until(listed).unwrap();
+    open_local(&mut t);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| previewed(s) && s.contains("Hi Bob"))
+        .unwrap();
+    t.send(Key::Char('e')).unwrap();
+    t.wait_until(|s| s.contains("could not read the Draft") && !previewed(s))
+        .unwrap();
+    quit(t);
+    assert!(smtp.received().is_empty());
+}
+
+// A title wider than its pane is cut short of the corner, which stays.
+#[test]
+fn a_pane_title_too_wide_keeps_its_corner() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    let mut t = home
+        .terminal()
+        .size(15, 20)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("too sm")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("local").unwrap();
+    t.wait_until(|s| picked(s).first().is_some_and(|f| f.starts_with("Local Dr")))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.row_text(0).starts_with("┌ Local"))
+        .unwrap();
+    assert_eq!(screen.row_text(0), "┌ Local Drafts┐", "{screen}");
+    quit(t);
+}

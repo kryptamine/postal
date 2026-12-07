@@ -1,0 +1,25 @@
+---
+source: tests/settings.rs
+expression: popup_rows(&screen)
+---
+┌ Settings ────────────┐
+│                      │
+│  Accounts   Icons    │
+│ ──────────────────── │
+│                      │
+│ Accounts             │
+│ the Accounts Postal… │
+│                      │
+│  ▸ me@examp… Google  │
+│      Signature none  │
+│    + Add account     │
+│                      │
+│                      │
+│                      │
+│                      │
+│                      │
+│                      │
+│ ↑↓ select  tab sect… │
+│      esc close       │
+│                      │
+└──────────────────────┘

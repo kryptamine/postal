@@ -32,6 +32,19 @@ fn a_statement_on_a_light_terminal() {
     insta::assert_snapshot!(screen.with_styles());
 }
 
+// A mid-grey terminal is read channel by channel: text moves toward black,
+// which stands further from it than white does.
+#[test]
+fn a_statement_on_a_grey_terminal() {
+    let run = Run {
+        background: (128, 128, 128),
+        ..DEFAULT
+    };
+
+    let screen = preview(fixture("statement"), &run, "Never share");
+    insta::assert_snapshot!(screen.with_styles());
+}
+
 // `v` switches every HTML Preview to the text View and back.
 #[test]
 fn v_switches_between_the_rendered_and_the_text_view() {

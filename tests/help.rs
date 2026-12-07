@@ -129,12 +129,61 @@ fn the_help_popup_scrolls_to_its_last_group() {
         .snapshot_after(|s| s.contains("settings and Accounts"))
         .unwrap();
     assert!(!screen.contains("next / previous Message"), "{screen}");
+    // At the bottom the thumb ends on the body's last row.
+    let thumb = |row: u16| screen.row_text(row).contains('▐');
+    assert!(thumb(18) && !thumb(4), "{screen}");
     t.send(Key::Char('g')).unwrap();
     t.wait_until(|s| s.contains("next / previous Message"))
         .unwrap();
     t.send_str("jjj").unwrap();
     t.wait_until(|s| !s.contains("Navigate") && popup_open(s))
         .unwrap();
+    quit_from_help(t);
+}
+
+/// The popup's body rows, the scrollbar left out, as drawn at 80x24.
+fn body(screen: &Screen) -> Vec<String> {
+    (4..19)
+        .map(|row| {
+            let text = screen.row_text(row);
+            let inside = text.split('│').nth(2).unwrap_or_default();
+            inside.replace('▐', "").trim().to_owned()
+        })
+        .collect()
+}
+
+// Each scrolling key moves the body by its own step and back: a row, or
+// half the body's height.
+#[test]
+fn the_help_popup_scrolls_by_a_row_and_by_half_its_height() {
+    let server = FakeImap::start(two_messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, (80, 24));
+    t.wait_until(|s| loaded(s) && settled(s)).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    let rows = body(&t.snapshot_after(popup_open).unwrap());
+    let mut top_after = |key: Key, row: usize| {
+        t.send(key).unwrap();
+        t.wait_until(|s| body(s)[0] == rows[row]).unwrap();
+    };
+
+    top_after(Key::Ctrl('j'), 1);
+    top_after(Key::Ctrl('k'), 0);
+    top_after(Key::Char('j'), 1);
+    top_after(Key::Char('k'), 0);
+    top_after(Key::Down, 1);
+    top_after(Key::Up, 0);
+    top_after(Key::Ctrl('d'), 7);
+    top_after(Key::Ctrl('u'), 0);
+    top_after(Key::PageDown, 7);
+    top_after(Key::PageUp, 0);
+    // A Ctrl key scrolls even while the filter is typed, rather than typing.
+    top_after(Key::Char('/'), 0);
+    top_after(Key::Ctrl('d'), 7);
+    let screen = t.screen();
+    assert!(!screen.contains("/d"), "{screen}");
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains("to filter by key")).unwrap();
     quit_from_help(t);
 }
 
@@ -235,6 +284,10 @@ fn a_toast_takes_the_right_slot_for_three_seconds() {
     let line = hint_line(&screen);
     assert!(line.trim_end().ends_with("not downloaded"), "{line}");
     assert!(line.contains("?: help"), "{line}");
+    // A notice, not an error: it takes the plain style, not the red.
+    let col = u16::try_from(line.find("not downloaded").unwrap()).unwrap();
+    let style = screen.cell(screen.rows() - 1, col).unwrap().style();
+    assert_eq!(style.fg, termlens::Color::Default, "{style:?}");
 
     let shown = std::time::Instant::now();
     t.wait_until(|s| !hint_line(s).contains("not downloaded"))
@@ -242,4 +295,25 @@ fn a_toast_takes_the_right_slot_for_three_seconds() {
     assert!(shown.elapsed() > Duration::from_secs(2), "gone too soon");
     server.release();
     quit(t);
+}
+
+// One body row is enough to draw the keys; a row less says the terminal is
+// too small.
+#[test]
+fn the_help_popup_draws_down_to_one_body_row() {
+    let server = FakeImap::start(two_messages());
+    let home = Home::for_server(&server);
+    for (rows, fits) in [(10, true), (9, false)] {
+        let mut t = postal(&home, (80, rows));
+        t.wait_until(loaded).unwrap();
+        t.send(Key::Char('?')).unwrap();
+        let screen = t
+            .snapshot_after(|s| {
+                s.contains(" Help ") && (s.contains("esc close") || s.contains("small"))
+            })
+            .unwrap();
+        assert_eq!(screen.contains("to filter by key"), fits, "{screen}");
+        assert_eq!(screen.contains("terminal too small"), !fits, "{screen}");
+        quit_from_help(t);
+    }
 }

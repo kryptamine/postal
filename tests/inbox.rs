@@ -378,3 +378,26 @@ fn colours_unless_no_color_is_set() {
         assert_eq!(style.bg, termlens::Color::Default, "colour at {row},{col}");
     }
 }
+
+// A terminal that reports key releases sends two events a key; and a Ctrl
+// chord is a key of its own. Neither moves the selection as `j` or `↓` does.
+#[test]
+fn a_key_release_and_a_ctrl_arrow_move_nothing() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(loaded).unwrap();
+    wait_selected(&mut t, "Newest");
+
+    // `j` released, then `↓` with Ctrl, as the kitty and xterm protocols write them.
+    t.send_str("\x1b[106;1:3u").unwrap();
+    t.send_str("\x1b[1;5B").unwrap();
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains(" Help ")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains(" Help ")).unwrap();
+    assert_eq!(selected_subject(&t.screen()).as_deref(), Some("Newest"));
+    t.send(Key::Char('j')).unwrap();
+    wait_selected(&mut t, "Second newest");
+    quit(t);
+}
