@@ -80,14 +80,16 @@ fn kinds() -> Vec<FakeMessage> {
             FakeBody::text(
                 "plain",
                 "quoted-printable",
-                "Caf=E9 au lait, a soft line br=\r\neak and =3D sign\r\n",
+                // No line break at the end: the last two octets are text.
+                "Caf=E9 au lait, a soft line br=\r\neak and =3D sign",
             )
             .charset("iso-8859-1"),
         ),
         message(
             "Base64",
             4,
-            FakeBody::text("plain", "base64", base64_lines("Grüße aus Köln")),
+            // Its base64 ends in `/`, a digit like any letter.
+            FakeBody::text("plain", "base64", base64_lines("Grüße aus Köln?")),
         ),
         message("Alternative", 3, alternative_with_attachment()),
         message(
@@ -111,7 +113,7 @@ const SNIPPETS: [(&str, &str); 5] = [
         "Quoted printable",
         "Café au lait, a soft line break and = sign",
     ),
-    ("Base64", "Grüße aus Köln"),
+    ("Base64", "Grüße aus Köln?"),
     // A plain part wins over an HTML one, wherever each sits.
     ("Alternative", "The plain twin"),
 ];
@@ -164,7 +166,8 @@ fn shows_a_snippet_for_each_kind_of_text_part() {
 }
 
 // Some senders put HTML into the plain part: its markup must not reach the
-// card, nor touch the plain words and bracketed links before it.
+// card, nor touch the plain words and bracketed links before it, even one
+// that starts with an element's name.
 #[test]
 fn a_plain_part_carrying_html_shows_its_text() {
     let server = FakeImap::start(vec![
@@ -175,6 +178,11 @@ fn a_plain_part_carrying_html_shows_its_text() {
                 "Tom & Jerry, 2 < 3.\r\n\r\n<!DOCTYPE html><HTML><head><style>p { color: red }\
                  </style></head><body><p>Hi&nbsp;there</p></body></html>\r\n",
             ),
+        ),
+        message(
+            "Tags in plain",
+            3,
+            FakeBody::plain("Ask <p.smith@example.com>.\r\n<p>Hi &lt;3 &apos;all&apos;</p>\r\n"),
         ),
         message(
             "Fragment in plain",
@@ -189,6 +197,8 @@ fn a_plain_part_carrying_html_shows_its_text() {
     let mut t = postal(&home, &[]);
     t.wait_until(|s| {
         snippet(s, "Document in plain").as_deref() == Some("Tom & Jerry, 2 < 3. Hi there")
+            && snippet(s, "Tags in plain").as_deref()
+                == Some("Ask <p.smith@example.com>. Hi <3 'all'")
             && snippet(s, "Fragment in plain").as_deref()
                 == Some("See <https://example.com/>, ask <me@example.com>. Hello you")
     })

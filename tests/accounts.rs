@@ -7,6 +7,7 @@ use crate::support;
 use std::{fs, os::unix::fs::PermissionsExt};
 
 use support::{
+    card::selected_subject,
     editor::{saved, sending},
     fake_body::FakeBody,
     fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage},
@@ -176,6 +177,36 @@ fn every_run_starts_in_all_inboxes_with_each_accounts_rows_by_arrival() {
             .unwrap()
     };
     assert!(row("Alpha news") < row("Bravo notes"), "{screen:?}");
+    quit(t);
+}
+
+// Picking All Inboxes while it shows changes nothing: shown anew, the list
+// would lose the selection to its first row.
+#[test]
+fn picking_all_inboxes_again_keeps_the_selection() {
+    let two = two();
+    let mut t = postal(&two);
+    t.wait_until(|s| s.contains("Alpha news") && s.contains("Bravo notes"))
+        .unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| selected_subject(s).as_deref() == Some("Bravo notes"))
+        .unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| {
+        picked(s)
+            .first()
+            .is_some_and(|r| r.starts_with("All Inboxes"))
+    })
+    .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| picker(s).is_empty()).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    let screen = t.screen();
+    assert_eq!(
+        selected_subject(&screen).as_deref(),
+        Some("Bravo notes"),
+        "{screen}"
+    );
     quit(t);
 }
 

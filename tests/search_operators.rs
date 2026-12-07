@@ -107,8 +107,49 @@ fn each_operator_narrows_the_search_alone_and_with_words() {
         ("engine invoice", &[draft, invoice]),
         // An unknown operator is searched as words.
         ("invoice:1042", &[invoice]),
+        // A known one whose value means nothing is no term at all.
+        ("invoice has:pdf", &[draft, invoice]),
+        ("invoice in:", &[draft, invoice]),
+        ("invoice -account:", &[draft, invoice]),
+        ("invoice account:nobody", &[]),
     ] {
         finds(&mut t, query, found);
+    }
+
+    quit(t);
+}
+
+// A week is seven days: `newer:2w` reaches back fourteen.
+#[test]
+fn weeks_count_seven_days_each() {
+    let ago = |days| {
+        let at = chrono::Utc::now() - chrono::Duration::days(days);
+        at.to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    };
+    let server = FakeImap::start(vec![
+        message("Ada", "Ten days old", &ago(10), "Recent words"),
+        message("Bob", "A month old", &ago(30), "Older words"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Recent words") && s.contains("Older words"))
+        .unwrap();
+
+    t.send(Key::Char('/')).unwrap();
+    for (query, found, gone) in [
+        ("newer:2w", "Ten days old", "A month old"),
+        ("older:2w", "A month old", "Ten days old"),
+    ] {
+        t.send_str(query).unwrap();
+        let screen = t
+            .snapshot_after(|s| hint_line(s).contains(query) && !list(s).contains(gone))
+            .unwrap();
+        assert!(list(&screen).contains(found), "{query}\n{screen}");
+        for _ in query.chars() {
+            t.send(Key::Backspace).unwrap();
+        }
+
+        t.wait_until(|s| hint_line(s).trim() == "/").unwrap();
     }
 
     quit(t);

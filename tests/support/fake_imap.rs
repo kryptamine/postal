@@ -43,7 +43,7 @@ use fetch::{answer_fetch, contains};
 pub use message::FakeMessage;
 pub use stall::Stall;
 use stall::{wait_unless_command_stalled, wait_unless_stalled};
-use store::store;
+use store::refused_or_stored;
 
 pub const EMAIL: &str = "me@example.com";
 /// The OAuth access token `AUTHENTICATE XOAUTH2` accepts.
@@ -92,6 +92,10 @@ pub enum Refusal {
     /// Gmail answers once the day's download is spent.
     OverQuota,
     Append,
+    /// Every `UID STORE`, of a flag or of `\Deleted` ahead of an expunge.
+    Store,
+    /// Every `STATUS` of the Folder of this name.
+    Status(&'static str),
     /// Every `EXAMINE` or `SELECT` of the Folder of this name, answered as
     /// Gmail does a client over its bandwidth.
     Open(&'static str),
@@ -126,6 +130,9 @@ struct Folder {
     messages: Vec<Stored>,
     /// Gmail's All Mail: every delivery but to Trash and Spam lands here too.
     mirrors: bool,
+    /// Messages delivered and expunged since the last announcement, which
+    /// it tells as an `EXISTS` and an `EXPUNGE` each.
+    fleeting: u32,
 }
 
 impl Folder {
@@ -138,6 +145,7 @@ impl Folder {
             highest_modseq: Some(1),
             messages: Vec::new(),
             mirrors: false,
+            fleeting: 0,
         }
     }
 
@@ -377,6 +385,33 @@ impl FakeImap {
         let stored = inbox.stored(uid);
         stored.modseq = modseq;
         stored.message.seen = seen;
+        drop(state);
+    }
+
+    /// As `set_seen` of `uid` and `deliver` of `message` at once, so one
+    /// IDLE announces both; the new Message's UID.
+    pub fn set_seen_and_deliver(&self, uid: u32, seen: bool, message: FakeMessage) -> u32 {
+        let mut state = self.inbox.lock().unwrap();
+        let msgid = state.next_msgid;
+        state.next_msgid += 1;
+        let inbox = state.inbox();
+        let modseq = inbox.bump();
+        let stored = inbox.stored(uid);
+        stored.modseq = modseq;
+        stored.message.seen = seen;
+        let new = inbox.push(msgid, message);
+        drop(state);
+        new
+    }
+
+    /// A Message that reaches the Inbox and is expunged before an idling
+    /// client hears of it, as a server-side filter may.
+    pub fn deliver_fleeting(&self) {
+        let mut state = self.inbox.lock().unwrap();
+        let inbox = state.inbox();
+        inbox.uid_next += 1;
+        inbox.bump();
+        inbox.fleeting += 1;
         drop(state);
     }
 
@@ -825,13 +860,20 @@ fn tick(
     cut: u64,
     selected: Option<&str>,
 ) -> bool {
-    let inbox = inbox.lock().unwrap();
+    let mut inbox = inbox.lock().unwrap();
     if inbox.cut != cut {
         return false;
     }
 
-    if let Some(folder) = selected.and_then(|selected| inbox.folder(selected)) {
+    let folder =
+        selected.and_then(|selected| inbox.folders.iter_mut().find(|f| f.name == selected));
+    if let Some(folder) = folder {
         announce(server, view, folder);
+        for _ in 0..std::mem::take(&mut folder.fleeting) {
+            let past = u32::try_from(view.len() + 1).unwrap();
+            server.enqueue_data(Data::Exists(past));
+            server.enqueue_data(Data::Expunge(NonZeroU32::new(past).unwrap()));
+        }
     }
 
     drop(inbox);
@@ -847,12 +889,13 @@ fn seen(folder: &Folder) -> Vec<(u32, bool)> {
         .collect()
 }
 
-/// Tells an idling client what changed since its `view`, as a server does:
-/// expunges lowest first, each renumbering the rest, then flags without the
-/// UID, then the new count. Only a change of `\Seen` is announced.
+/// Tells an idling client what changed since its `view`, as Gmail does:
+/// expunges lowest first, each renumbering the rest, flags without the UID,
+/// then the count, after an expunge too. Only a change of `\Seen` is told.
 fn announce(server: &mut Server, view: &mut Vec<(u32, bool)>, folder: &Folder) {
     let now = seen(folder);
     let current: HashMap<_, _> = now.iter().copied().collect();
+    let held = view.len();
     let mut index = 0;
     while index < view.len() {
         if current.contains_key(&view[index].0) {
@@ -883,7 +926,7 @@ fn announce(server: &mut Server, view: &mut Vec<(u32, bool)>, folder: &Folder) {
     let last = view.last().map_or(0, |&(uid, _)| uid);
     let before = view.len();
     view.extend(now.into_iter().filter(|&(uid, _)| uid > last));
-    if view.len() > before {
+    if view.len() > before || before < held {
         server.enqueue_data(Data::Exists(u32::try_from(view.len()).unwrap()));
     }
 }
@@ -931,7 +974,7 @@ fn selected_folder<'a>(
 
 fn respond(server: &mut Server, command: Command<'static>, inbox: &mut Inbox, opened: &Opened) {
     if let CommandBody::Store { .. } = command.body {
-        server.enqueue_status(store(inbox, command, opened));
+        server.enqueue_status(refused_or_stored(inbox, command, opened));
         return;
     }
 
@@ -1016,6 +1059,10 @@ fn answer_folders(
     let Some(folder) = inbox.folder(&mailbox_name(&mailbox)) else {
         return Status::no(tag, Some(code("NONEXISTENT")), "Unknown Mailbox").unwrap();
     };
+
+    if matches!(inbox.refusal, Some(Refusal::Status(name)) if name == folder.name) {
+        return Status::no(tag, None, "Internal error").unwrap();
+    }
 
     let unseen = folder.messages.iter().filter(|m| !m.message.seen).count();
     let items = item_names.iter().filter_map(|name| match name {

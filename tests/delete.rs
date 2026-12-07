@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
     picker::{picked, picker, wait_picked},
     quit, wait_for,
@@ -340,6 +340,47 @@ fn a_second_backspace_in_trash_deletes_forever() {
         ]
     );
     assert_eq!(moves(&server), Vec::<String>::new());
+}
+
+// An erase the server refuses takes the Message back, on the same
+// connection: tried again, it would be refused again.
+#[test]
+fn a_refused_erase_brings_the_message_back() {
+    let (server, home) = trashed();
+    let mut t = in_trash(&server, &home);
+    server.refuse(Refusal::Store);
+
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| hint_line(s).contains("Backspace again"))
+        .unwrap();
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| logged(&home, "erasing in [Gmail]/Trash was refused"));
+    t.wait_until(|s| list(s).contains("Junked")).unwrap();
+    quit(t);
+    assert!(!logged(&home, "retrying in"));
+    assert_eq!(server.subjects(TRASH), ["Junked"]);
+}
+
+// A connection lost during an erase leaves it to the next connection: it
+// was asked for, and nothing refused it.
+#[test]
+fn an_erase_cut_off_is_made_after_reconnecting() {
+    let (server, home) = trashed();
+    let mut t = in_trash(&server, &home);
+    server.stall(Stall::Store);
+
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| hint_line(s).contains("Backspace again"))
+        .unwrap();
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| !erases(&server).is_empty());
+    server.fail(Outage::Offline);
+    server.release();
+    t.wait_until(|s| s.contains("offline")).unwrap();
+
+    server.recover();
+    wait_for(|| server.subjects(TRASH).is_empty());
+    quit(t);
 }
 
 // The second press must name what the first asked about, or a move

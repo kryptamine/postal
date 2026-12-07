@@ -8,7 +8,7 @@ use support::{
     fake_imap::{EMAIL, FakeImap},
     home::Home,
     search::{
-        above, hint_line, list, message, messages, quit, ready, selected_subject, show,
+        above, hint_line, list, message, messages, postal, quit, ready, selected_subject, show,
         wait_selected,
     },
     wait_for,
@@ -403,6 +403,37 @@ fn a_query_finds_a_sent_message_by_its_recipients_and_no_other() {
         t.wait_until(|s| list(s).contains("Quarterly")).unwrap();
     }
 
+    quit(t);
+}
+
+// Each word ranks on its own: as one run of letters, `DraftReport` would
+// fail the case on a card that has both words the other way round.
+#[test]
+fn the_words_of_a_query_rank_in_any_order() {
+    let server = FakeImap::start(vec![
+        message(
+            "Ada",
+            "Report Draft",
+            "2024-03-02T09:00:00Z",
+            "Notes on the report",
+        ),
+        message("Bob", "Lunch", "2024-03-01T09:00:00Z", "Noon?"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Notes on the report") && s.contains("Noon?"))
+        .unwrap();
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("Draft Report").unwrap();
+    let screen = t
+        .snapshot_after(|s| {
+            hint_line(s).contains("Draft Report")
+                && !list(s).contains("Lunch")
+                && (list(s).contains("Report Draft") || s.contains("no matches"))
+        })
+        .unwrap();
+    assert!(list(&screen).contains("Report Draft"), "{screen}");
     quit(t);
 }
 

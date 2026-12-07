@@ -454,10 +454,15 @@ fn the_hint_line_shows_how_far_the_index_is_while_a_search_is_open() {
     let screen = t
         .snapshot_after(|s| hint_line(s).contains(" of 601)"))
         .unwrap();
-    assert!(
-        hint_line(&screen).contains("/zeppelin  search index "),
-        "{screen}"
-    );
+    let hint = hint_line(&screen);
+    let (percent, indexed) = hint
+        .split_once("/zeppelin  search index ")
+        .and_then(|(_, rest)| rest.split_once("% ("))
+        .and_then(|(percent, rest)| Some((percent, rest.split_once(" of ")?.0)))
+        .unwrap_or_else(|| panic!("{screen}"));
+    let indexed: usize = indexed.replace(',', "").parse().unwrap();
+    // Rounded down, so 100 shows only once every body is in.
+    assert_eq!(percent, (indexed * 100 / 601).to_string(), "{screen}");
 
     server.release();
     t.wait_until(|s| hint_line(s).contains("/zeppelin") && !hint_line(s).contains("index"))

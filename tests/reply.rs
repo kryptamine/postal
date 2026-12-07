@@ -15,6 +15,7 @@ use support::{
     fake_oauth,
     fake_smtp::{FakeSmtp, Received},
     home::Home,
+    search::show,
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -358,6 +359,74 @@ fn a_reply_to_a_message_whose_body_was_evicted_fetches_it_first() {
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
     assert!(drafts(&home)[0].contains("> Line one"));
+}
+
+// The answered body is required: its refusal ends the wait, the reason
+// logged, where a neighbour's would only be skipped.
+#[test]
+fn a_reply_to_a_refused_body_says_why_it_cannot_open() {
+    let (imap, _smtp, home) = evicted();
+    imap.refuse_body(FIRST_UID);
+    let mut t = postal(&home, "true");
+    t.wait_until(|s| listed(s) && s.contains("My answer"))
+        .unwrap();
+    imap.clear_commands();
+    t.send(Key::Char('r')).unwrap();
+    t.wait_until(|s| s.contains("could not fetch the Message"))
+        .unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert!(drafts(&home).is_empty(), "no Draft without the body");
+    let log = std::fs::read_to_string(home.log_path()).unwrap();
+    assert!(
+        log.contains("fetching the bodies to reply to failed"),
+        "{log}"
+    );
+    // A refusal of one body alone is final: asked again, it is refused again.
+    let body = format!("UID FETCH {FIRST_UID} (UID BODY.PEEK[HEADER]");
+    let asked = imap.commands().into_iter().filter(|c| c.starts_with(&body));
+    assert_eq!(asked.count(), 1);
+}
+
+// A Search's Thread may hold Messages of several Folders, each body
+// fetched from its own: asked of one Folder, the other's would never come.
+#[test]
+fn a_reply_waits_for_bodies_from_each_folder_of_its_thread() {
+    let bob = FakeMessage::new("Bob", "Re: Weekly notes", "2024-11-20T09:00:00Z")
+        .body(FakeBody::plain("Count me in"))
+        .in_thread(0);
+    let imap = FakeImap::start(vec![from_ada(plain()), bob]);
+    imap.add_folder("Archive", &[], vec![mine()]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let mut t = postal(&home, "true");
+    t.wait_until(|s| s.contains("Count me in")).unwrap();
+    show(&mut t, "archive", " Archive · ", "My answer");
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    // Bob's, answered, stays cached; Ada's and the one in Archive go.
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let bob = imap.msgid(FIRST_UID + 1).cast_signed();
+    cache
+        .execute("DELETE FROM body WHERE key != ?1", [bob])
+        .unwrap();
+    drop(cache);
+
+    imap.clear_commands();
+    let mut t = postal(&home, "true");
+    t.wait_until(|s| s.contains("Count me in")).unwrap();
+    // Until the fetch connection is up, a Reply opens on what is cached.
+    wait_for(|| imap.commands().iter().any(|c| c == "EXAMINE \"INBOX\""));
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("weekly").unwrap();
+    t.wait_until(|s| s.contains("Re: Weekly notes")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Char('r')).unwrap();
+    t.wait_until(saved).unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert!(imap.commands().iter().any(|c| c == "EXAMINE \"Archive\""));
+    assert_eq!(drafts(&home).len(), 1);
 }
 
 // A Reply's in-flight request dies with the fetch connection and must be

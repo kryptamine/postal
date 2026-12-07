@@ -180,6 +180,87 @@ fn a_flag_change_updates_unread_and_the_count() {
     assert_eq!(card(&screen, "Alice"), Some(false), "{screen}");
 }
 
+// Flags announced with new mail are taken in for the rows held before it:
+// the fetch of the new rows reads only theirs.
+#[test]
+fn a_flag_change_announced_with_new_mail_is_taken_in() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| card(s, "Bob") == Some(false)).unwrap();
+
+    server.clear_commands();
+    let new = message("Erin", "Brand new", "2024-06-01T00:00:00Z");
+    server.set_seen_and_deliver(FIRST_UID + 1, false, new);
+    let screen = t
+        .snapshot_after(|s| s.contains("Brand new") && card(s, "Bob") == Some(true))
+        .unwrap();
+    wait_for(|| idles(&server) > 0);
+    quit(t);
+    assert_eq!(card(&screen, "Erin"), Some(false), "{screen}");
+    // Taken in from the announcement, with no resync to find it.
+    let commands = server.commands();
+    assert!(
+        !commands.iter().any(|c| c.starts_with("SELECT")),
+        "{commands:#?}"
+    );
+}
+
+// A Message expunged in the burst that announced it was never cached:
+// its number is one past the rows held, and there is nothing to take out.
+#[test]
+fn a_message_gone_before_it_was_fetched_changes_nothing() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+
+    server.deliver_fleeting();
+    wait_for(|| idles(&server) > 1);
+    server.deliver(message("Erin", "Brand new", "2024-06-01T00:00:00Z"));
+    let screen = t.snapshot_after(|s| s.contains("Brand new")).unwrap();
+    quit(t);
+    for kept in ["Alice", "Bob", "Carol", "Dave"] {
+        assert!(screen.contains(kept), "{kept}: {screen}");
+    }
+
+    let log = std::fs::read_to_string(home.log_path()).unwrap();
+    assert!(!log.contains("retrying in"), "{log}");
+}
+
+// A cached row expunged while older Messages lie past the Cache is found
+// past them: counted from the first cached row, another would go.
+#[test]
+fn an_expunge_past_older_messages_takes_out_its_own_row() {
+    let messages = (0..503)
+        .map(|i| {
+            let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(i);
+            FakeMessage::new("Sender", &format!("Message {}", i + 1), &date.to_rfc3339())
+        })
+        .collect();
+    let server = FakeImap::start(messages);
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Message 503 ")).unwrap();
+
+    server.clear_commands();
+    server.expunge(FIRST_UID + 501);
+    let screen = t
+        .snapshot_after(|s| !s.contains("Message 502 ") && s.contains("Message 503 "))
+        .unwrap();
+    wait_for(|| idles(&server) > 0);
+    quit(t);
+    assert!(screen.contains("Message 501 "), "{screen}");
+    // Neither a resync nor, on the `EXISTS` after it, a fetch of new rows.
+    let commands = server.commands();
+    assert!(
+        !commands
+            .iter()
+            .any(|c| c.starts_with("SELECT") || c.contains(":* (UID FLAGS")),
+        "{commands:#?}"
+    );
+}
+
 // Messages older than the Cache still count in the sequence numbers: an
 // expunge among them shifts every cached row's number down by one.
 #[test]

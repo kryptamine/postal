@@ -103,6 +103,38 @@ fn a_message_with_attachments_is_marked_and_lists_them_under_the_header() {
     quit(t);
 }
 
+// A Thread is marked for a file any of its Messages carries, one in
+// another Folder too.
+#[test]
+fn a_file_in_another_folder_marks_the_thread() {
+    let server = FakeImap::start(vec![
+        message("Bob", "Lunch", 17, FakeBody::plain("Noon?")),
+        message(
+            "Ada",
+            "Contract",
+            18,
+            FakeBody::plain("Draft attached soon"),
+        )
+        .in_thread(0),
+    ]);
+    let filed = message("Ada", "Re: Contract", 16, contract()).in_thread(0);
+    server.add_folder("Archive", &[], vec![filed]);
+    server.add_all_mail("[Gmail]/All Mail");
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| s.contains("Draft attached soon")).unwrap();
+    assert_eq!(marker(&t.screen(), "Ada").as_deref(), Some(""));
+    // Reading the Thread brings its Message in Archive through All Mail.
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('q')).unwrap();
+    let screen = t
+        .snapshot_after(|s| marker(s, "Ada").as_deref() == Some(MARKER))
+        .unwrap();
+    assert_eq!(marker(&screen, "Bob").as_deref(), Some(""), "{screen}");
+    quit(t);
+}
+
 // Names outside ASCII come as RFC 2231 parameters, whole or in numbered
 // segments, or as RFC 2047 encoded words; the RFC 2231 one wins. Only the
 // first segment names a charset, so quotes in a later one are kept.
