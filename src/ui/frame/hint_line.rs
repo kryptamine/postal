@@ -94,7 +94,7 @@ impl StatefulWidget for HintLine<'_> {
         let end = match (self.hints, self.query) {
             // The last hint needs no gap after it.
             (Hints::Fixed(hints), _) => self
-                .fitting(buf, row, room + usize::from(GAP), hints.iter())
+                .fitting(buf, (row.x, row), room + usize::from(GAP), hints.iter())
                 .min(row.right()),
             (Hints::Keys(_), Some(query)) if self.typing() => {
                 let (end, at) = self.query(buf, row.x, row, query);
@@ -149,16 +149,15 @@ impl HintLine<'_> {
         matches!(self.hints, Hints::Keys(mode) if mode.typing())
     }
 
-    /// Draws from the start of `row` each of `hints` that fits `left` columns
-    /// with a gap after it; returns where the next would go.
+    /// Draws from `x` on `row` each of `hints` that fits `left` columns with
+    /// a gap after it; returns where the next would go.
     fn fitting<'h>(
         &self,
         buf: &mut Buffer,
-        row: Rect,
+        (mut x, row): (u16, Rect),
         mut left: usize,
         hints: impl Iterator<Item = &'h Hint>,
     ) -> u16 {
-        let mut x = row.x;
         for hint in hints {
             let needed = width(hint) + usize::from(GAP);
             if needed > left {
@@ -193,13 +192,7 @@ impl HintLine<'_> {
         let left = room.saturating_sub(used + width(&HELP_HINT));
         let signed_out = self.status.needs_sign_in();
         let hints = layer::bindings(mode, signed_out).filter_map(|b| b.hint.as_ref());
-        let rest = Rect {
-            x,
-            width: row.right().saturating_sub(x),
-            ..row
-        };
-
-        x = self.fitting(buf, rest, left, hints);
+        x = self.fitting(buf, (x, row), left, hints);
         self.hint(buf, x.min(row.right()), row, &HELP_HINT)
     }
 
@@ -283,11 +276,10 @@ fn grouped(into: &mut StackStr<96>, n: usize) {
 }
 
 /// The row inside the line's one-column margins.
-fn row(area: Rect) -> Rect {
+const fn row(area: Rect) -> Rect {
     Rect {
         x: area.x.saturating_add(1),
         width: area.width.saturating_sub(2),
-        height: area.height.min(1),
         ..area
     }
 }

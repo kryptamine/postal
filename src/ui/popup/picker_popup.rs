@@ -85,11 +85,7 @@ impl PickerPopup<'_> {
             let folder = match row {
                 Row::Folder(folder) => folder,
                 Row::Heading(address) => {
-                    let heading = Rect {
-                        y,
-                        height: 1,
-                        ..list
-                    };
+                    let heading = Rect { y, ..list };
                     truncate::draw(buf, heading, address, self.theme.title);
                     continue;
                 }
@@ -103,16 +99,7 @@ impl PickerPopup<'_> {
             };
 
             buf.set_style(row, style);
-            self.folder(
-                buf,
-                Rect {
-                    y,
-                    height: 1,
-                    ..list
-                },
-                folder,
-                style,
-            );
+            self.folder(buf, Rect { y, ..list }, folder, style);
         }
 
         // Leave a blank column between right-aligned counts and the thumb.
