@@ -45,9 +45,3 @@ impl fmt::Display for Address {
         f.write_str(self.as_str())
     }
 }
-
-impl fmt::Debug for Address {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str(self.as_str())
-    }
-}
