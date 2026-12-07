@@ -57,4 +57,15 @@ exclude_re = [
     'watch/idle\.rs:.*replace > with >= in sends',
     # The system resolver answers on port 53, which no fake DNS can bind.
     'discover/srv\.rs:.*replace system_resolver -> Option<SocketAddr> with None',
+    # Distinct modifier bits: `|` and `^` set the same ones.
+    'frame/theme\.rs:.*replace \| with \^ in Theme::from_env',
+    # With a padding of 1, `2 + 2 * PADDING` and `2 * 2 * PADDING` are both 4.
+    'popup/picker_popup\.rs:\d+:45: replace \+ with \* in inner',
+    # A check at compile time: skipped, it only lets a broken table build.
+    'keymap/panes\.rs:\d+:\d+: replace < with ==$',
+    # Equivalent: the layers of one rank, the two hint modes, open only from
+    # the panes, so never over each other.
+    'popup/over\.rs:.*replace < with <= in Over::open',
+    # Only a panic reaches the hook, and no input makes Postal panic.
+    'terminal/panic_hook\.rs:.*replace != with == in install',
 ]
