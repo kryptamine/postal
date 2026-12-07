@@ -1,0 +1,108 @@
+---
+source: tests/settings.rs
+expression: "shots.join(\"\\n\\n\")"
+---
+┌ Settings ───────────────────────────────┐
+│                                         │
+│  Accounts   Icons   Notify   Name   Sen │
+│ ─────────────────────────────────────── │
+│                                         │
+│ Accounts                                │
+│ the Accounts Postal signs in to, each … │
+│                                         │
+│  ▸ me@example.com               Google  │
+│      Signature                    none  │
+│    + Add account                        │
+│                                         │
+│                                         │
+│                                         │
+│                                         │
+│ Unlink me@example.com and delete its C… │
+│ ↑↓ select  tab section  L sign in  d u… │
+│                esc close                │
+│                                         │
+└─────────────────────────────────────────┘
+
+┌ Settings ───────────────────────────────┐
+│                                         │
+│  Accounts   Icons   Notify   Name   Sen │
+│ ─────────────────────────────────────── │
+│                                         │
+│ Icons                                   │
+│ Nerd Font glyphs or plain symbols, and… │
+│                                         │
+│  ▸ auto ✓  Nerd Font in Ghostty, WezT…  │
+│    nerd    always Nerd Font glyphs      │
+│    none    plain symbols                │
+│    an avatar beside each card       on  │
+│                                         │
+│                                         │
+│                                         │
+│                                         │
+│ ↑↓ select  tab section                  │
+│           ↵ apply   esc close           │
+│                                         │
+└─────────────────────────────────────────┘
+
+┌ Settings ───────────────────────────────┐
+│                                         │
+│  Icons   Notify   Name   Send   Mailto  │
+│ ─────────────────────────────────────── │
+│                                         │
+│ Mailto                                  │
+│ whether a mailto: link in another app … │
+│                                         │
+│  ▸ Postal opens mailto: links       on  │
+│    terminal ✓  a link opens Postal in…  │
+│    ghostty     in Ghostty               │
+│    kitty       in kitty                 │
+│    wezterm     in WezTerm               │
+│    iterm2      in iTerm2                │
+│                                         │
+│                                         │
+│ ↑↓ select  tab section                  │
+│           ↵ remove   esc close          │
+│                                         │
+└─────────────────────────────────────────┘
+
+┌ Settings ───────────────────────────────┐
+│                                         │
+│  Icons   Notify   Name   Send   Mailto  │
+│ ─────────────────────────────────────── │
+│                                         │
+│ Mailto                                  │
+│ whether a mailto: link in another app … │
+│                                         │
+│    terminal ✓  a link opens Postal in…  │
+│    ghostty     in Ghostty               │
+│    kitty       in kitty                 │
+│    wezterm     in WezTerm               │
+│    iterm2      in iTerm2                │
+│  ▸ own command                    none  │
+│                                         │
+│                                         │
+│ ↑↓ select  tab section                  │
+│            ↵ edit   esc close           │
+│                                         │
+└─────────────────────────────────────────┘
+
+┌ Settings ───────────────────────────────┐
+│                                         │
+│  Icons   Notify   Name   Send   Mailto  │
+│ ─────────────────────────────────────── │
+│                                         │
+│ Mailto                                  │
+│ whether a mailto: link in another app … │
+│                                         │
+│    terminal    a link opens Postal in…  │
+│    ghostty     in Ghostty               │
+│    kitty       in kitty                 │
+│    wezterm     in WezTerm               │
+│    iterm2      in iTerm2                │
+│  ▸ own command /usr/local/bin/a-termi…  │
+│                                         │
+│                                         │
+│ ↑↓ select  tab section                  │
+│            ↵ edit   esc close           │
+│                                         │
+└─────────────────────────────────────────┘

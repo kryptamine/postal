@@ -400,3 +400,64 @@ fn tab_enters_the_menu_where_j_and_k_go_round_it() {
     t.wait_until(|s| ends(s, "/from:j")).unwrap();
     quit(t);
 }
+
+// The operators of a typed Query stand out from its words, and the cursor
+// waits after it; a hint line with no room for either shows no cursor.
+#[test]
+fn the_query_line_marks_its_operators_and_holds_the_cursor() {
+    let server = FakeImap::start(people());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Engine notes")).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("from:ada engine").unwrap();
+    let screen = t
+        .snapshot_after(|s| {
+            hint_line(s).contains("/from:ada engine") && list(s).contains("Engine notes")
+        })
+        .unwrap();
+    let row = screen.rows() - 1;
+    let line = hint_line(&screen);
+    let start = u16::try_from(line.find("from:").unwrap()).unwrap();
+    let marked: String = line
+        .chars()
+        .zip(0..)
+        .filter(|&(_, col)| screen.cell(row, col).unwrap().style().bold)
+        .map(|(c, _)| c)
+        .collect();
+    assert_eq!(marked, "/from:", "{line}");
+    let end = start + u16::try_from("from:ada engine".len()).unwrap();
+    assert_eq!(screen.cursor(), (row, end, true), "{screen}");
+    quit(t);
+
+    let mut t = home
+        .terminal()
+        .size(3, 10)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.row_text(s.rows() - 1).contains('?'))
+        .unwrap();
+    t.send(Key::Char('/')).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.row_text(s.rows() - 1).contains('/'))
+        .unwrap();
+    assert!(!screen.cursor().2, "{screen}");
+    quit(t);
+
+    // A Query wider than its line shows its end, a column left for the cursor.
+    let mut t = home
+        .terminal()
+        .size(20, 10)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Ada")).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("abcdefghijklmnopqrstuvwxyz").unwrap();
+    let screen = t.snapshot_after(|s| hint_line(s).contains('z')).unwrap();
+    assert_eq!(
+        hint_line(&screen).trim_end(),
+        " /klmnopqrstuvwxyz",
+        "{screen}"
+    );
+    quit(t);
+}

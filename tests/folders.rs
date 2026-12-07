@@ -112,7 +112,11 @@ fn the_picker_lists_special_use_folders_first_then_the_rest_with_their_counts() 
         "{screen}"
     );
     // The Query stands apart from the Folders.
-    assert!(picker(&screen)[1].chars().all(|c| c == '─'), "{screen}");
+    let rule = &picker(&screen)[1];
+    assert!(
+        !rule.is_empty() && rule.chars().all(|c| c == '─'),
+        "{screen}"
+    );
 
     // IDLE gives way to the listing, and comes back after it. The shown
     // Folder's count is its own, never a `STATUS`.
@@ -498,4 +502,102 @@ fn a_folder_named_in_modified_utf7_shows_decoded_and_opens_by_its_server_name() 
         server.commands()
     );
     quit(t);
+}
+
+/// A Folder for each case a picker row draws: a special-use one named
+/// apart from its role, names whose case and byte orders differ, and one
+/// too long for the box beside its counts.
+fn crowded() -> (FakeImap, Home) {
+    let server = FakeImap::start(vec![
+        message("Alice", "Inbox newest", "2024-03-01T09:00:00Z").unread(),
+    ]);
+    server.add_folder(
+        "Papierkorb",
+        &["\\Trash"],
+        vec![message("Eve", "Thrown away", "2024-01-01T09:00:00Z")],
+    );
+    server.add_folder("Zeta", &[], vec![]);
+    server.add_folder("alpha", &[], vec![]);
+    server.add_folder(
+        "A folder whose name runs past the box",
+        &[],
+        vec![message("Carol", "Long", "2024-02-01T09:00:00Z").unread()],
+    );
+    let home = Home::for_server(&server);
+    let config = std::fs::read_to_string(home.config_path()).unwrap();
+    std::fs::write(home.config_path(), format!("icons = \"nerd\"\n{config}")).unwrap();
+    (server, home)
+}
+
+fn opened(home: &Home, size: (u16, u16)) -> (Terminal, Screen) {
+    let mut t = home
+        .terminal()
+        .size(size.0, size.1)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Inbox newest")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    let screen = t
+        .snapshot_after(|s| picker(s).iter().any(|r| r.contains("1 / 1")) && s.contains("Trash"))
+        .unwrap();
+    (t, screen)
+}
+
+// Every row fits: the selection spans the box, a long label is cut before
+// its counts, Trash is found by its role, and names sort by letter.
+#[test]
+fn the_picker_draws_each_row_inside_its_box() {
+    let (_server, home) = crowded();
+    let (mut t, screen) = opened(&home, (50, 16));
+    insta::assert_snapshot!(screen.with_styles());
+
+    t.send_str("trash").unwrap();
+    t.wait_until(|s| picked(s).len() == 1 && s.contains("Trash"))
+        .unwrap();
+    t.send_str("zzz").unwrap();
+    t.wait_until(|s| s.contains("no matches")).unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.wait_until(|s| picked(s).len() == 6).unwrap();
+    // Four down and two back up, with `^n`, `^p` and the arrows, is Trash.
+    t.send(Key::Ctrl('n')).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Ctrl('n')).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Up).unwrap();
+    t.send(Key::Ctrl('p')).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Thrown away")).unwrap();
+    quit(t);
+}
+
+// More rows than fit: the selection stops short of the scrollbar, and the
+// hint line drops the picker's last key rather than cut it.
+#[test]
+fn a_scrolled_picker_leaves_its_scrollbar_clear() {
+    let (_server, home) = crowded();
+    let (t, screen) = opened(&home, (30, 10));
+    insta::assert_snapshot!(screen.with_styles());
+    quit(t);
+}
+
+// The box keeps its Query down to three rows, and draws only its border
+// below that.
+#[test]
+fn the_picker_draws_its_query_down_to_three_rows() {
+    let (_server, home) = crowded();
+    for (rows, query) in [(4, true), (3, false)] {
+        let mut t = home
+            .terminal()
+            .size(50, rows)
+            .spawn(env!("CARGO_BIN_EXE_postal"))
+            .unwrap();
+        t.wait_until(|s| s.contains("Folders") || s.contains("Inbox"))
+            .unwrap();
+        t.send(Key::Char('f')).unwrap();
+        let screen = t.snapshot_after(|s| s.contains("┌ Folders")).unwrap();
+        assert_eq!(screen.contains("> "), query, "{screen}");
+        // The rule under the Query never takes the bottom border's row.
+        assert!(screen.row_text(rows - 2).contains("└──"), "{screen}");
+        quit(t);
+    }
 }

@@ -491,3 +491,111 @@ fn narrow_settings_scrolls_tabs_and_keeps_row_labels() {
         .unwrap();
     quit(t);
 }
+
+/// The popup's rows, from its title to its bottom border.
+fn popup_rows(screen: &termlens::Screen) -> String {
+    let rows: Vec<_> = (0..screen.rows()).map(|r| screen.row_text(r)).collect();
+    let top = rows.iter().position(|r| r.contains("┌ Settings")).unwrap();
+    let col = rows[top].chars().position(|c| c == '┌').unwrap_or(0);
+    let bottom = (top + 1..rows.len())
+        .find(|&r| rows[r].chars().nth(col) == Some('└'))
+        .unwrap();
+    rows[top..=bottom].join("\n")
+}
+
+// What a narrow box keeps in view: the question below the list, tabs
+// scrolled as far left as still shows the chosen one, values and details
+// cut short of the border, and the selected row.
+#[test]
+fn narrow_settings_lays_out_each_tab() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    // A home whose preferences name a postal: Postal is the mailto: handler.
+    // `defaults` finds no preferences under a symlink, as `/var` is on macOS.
+    let user = tempfile::tempdir().unwrap();
+    let user_home = user.path().canonicalize().unwrap();
+    let preferences = user_home.join("Library/Preferences");
+    fs::create_dir_all(&preferences).unwrap();
+    fs::write(
+        preferences.join("dev.postalmail.mailto.plist"),
+        "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<plist version=\"1.0\"><dict>\
+         <key>postal</key><string>/usr/local/bin/postal</string></dict></plist>\n",
+    )
+    .unwrap();
+    let mut t = home
+        .terminal()
+        .size(43, 21)
+        .env("HOME", &user_home)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("Settings") && s.contains("esc close"))
+        .unwrap();
+    let mut shots = Vec::new();
+    let mut shot = |t: &mut Terminal, shown: &str| {
+        let screen = t.snapshot_after(|s| s.contains(shown)).unwrap();
+        shots.push(popup_rows(&screen));
+    };
+
+    t.send(Key::Char('d')).unwrap();
+    shot(&mut t, "Unlink me");
+    t.send(Key::Char('n')).unwrap();
+    t.wait_until(|s| !s.contains("Unlink me")).unwrap();
+    t.send(Key::Tab).unwrap();
+    shot(&mut t, "apply");
+    for _ in 0..4 {
+        t.send(Key::Tab).unwrap();
+    }
+
+    // The tab opens on the terminal in effect, under the handler's row.
+    t.send(Key::Char('k')).unwrap();
+    shot(&mut t, "remove");
+    for _ in 0..9 {
+        t.send(Key::Char('j')).unwrap();
+    }
+
+    shot(&mut t, "▸ own command");
+    t.send(Key::Enter).unwrap();
+    t.send_str("/usr/local/bin/a-terminal-launcher").unwrap();
+    t.send(Key::Enter).unwrap();
+    shot(&mut t, "/usr/local/bin/a");
+    // `?` lists the keys of Settings over it.
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains(" Help ") && s.contains("unlink the Acc"))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains(" Help ")).unwrap();
+    quit(t);
+    insta::assert_snapshot!(shots.join("\n\n"));
+}
+
+// A box only just wide or tall enough draws its tabs; one row shorter it
+// says the terminal is too small.
+#[test]
+fn settings_draws_down_to_its_least_size() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    for (size, fits) in [((24, 30), true), ((80, 16), true), ((80, 15), false)] {
+        let mut t = home
+            .terminal()
+            .size(size.0, size.1)
+            .spawn(env!("CARGO_BIN_EXE_postal"))
+            .unwrap();
+        t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+        t.send(Key::Char(',')).unwrap();
+        let screen = t
+            .snapshot_after(|s| {
+                s.contains("Settings") && (s.contains("esc") || s.contains("small"))
+            })
+            .unwrap();
+        assert_eq!(screen.contains("Accounts"), fits, "{screen}");
+        assert_eq!(screen.contains("terminal too small"), !fits, "{screen}");
+        if size.0 == 24 {
+            // The address gives way to its provider, cut with an ellipsis.
+            insta::assert_snapshot!(popup_rows(&screen));
+        }
+
+        quit(t);
+    }
+}

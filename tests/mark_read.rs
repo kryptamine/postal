@@ -74,6 +74,36 @@ fn a_dwell_on_an_unread_thread_marks_it_read() {
     );
 }
 
+// The Folder Picker over the Preview holds the Dwell: the Message is
+// marked once the picker closes, not while it covers the body.
+#[test]
+fn no_dwell_runs_under_the_folder_picker() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z").unread(),
+    ]);
+    server.stall(Stall::Body);
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("POSTAL_DWELL", "0.2")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Newest") && s.contains("Loading"))
+        .unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| !picker(s).is_empty()).unwrap();
+    server.release();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    std::thread::sleep(Duration::from_secs(1));
+    assert!(stores(&server).is_empty(), "{:?}", stores(&server));
+
+    t.send(Key::Esc).unwrap();
+    wait_for(|| server.seen(INBOX, FIRST_UID + 1));
+    quit(t);
+}
+
 // Another client's change the server sends with the answer to a Mark Read
 // was dropped, and IDLE never sent it again: the row kept its old flag.
 #[test]

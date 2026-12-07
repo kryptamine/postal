@@ -331,3 +331,20 @@ fn an_invitation_sent_as_application_ics_shows_its_card() {
         .unwrap();
     quit(t);
 }
+
+// Labels sit where the old width laid the text out: a resize drops them.
+#[test]
+fn a_resize_ends_hint_mode() {
+    let (_server, home, browser) = start(vec![html("Two links", 18, &two_links())]);
+    let mut t = postal(&home, &browser);
+    t.wait_until(|s| s.contains("│ Read the notes and the agenda"))
+        .unwrap();
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(|s| s.contains("Read athe notes and sthe agenda"))
+        .unwrap();
+
+    t.resize(110, 30).unwrap();
+    t.wait_until(|s| s.cols() == 110 && s.contains("Read the notes and the agenda"))
+        .unwrap();
+    quit(t);
+}

@@ -160,7 +160,27 @@ fn the_picker_lists_all_inboxes_first_then_a_section_per_account_and_local_draft
     let rows = picked(&screen);
     assert_eq!([&*rows[1], &*rows[3]], [EMAIL, OTHER], "{rows:?}");
     assert!(rows[2].starts_with("Inbox") && rows[4].starts_with("Inbox"));
+
+    // The selection past a heading lands on the Inbox under it, not on it.
+    t.send(Key::Down).unwrap();
+    let screen = t.snapshot_after(|s| reversed(s, "Inbox")).unwrap();
+    assert!(!reversed(&screen, EMAIL), "{screen}");
     quit(t);
+}
+
+/// Whether the first picker row starting with `text` is drawn in reverse.
+fn reversed(screen: &Screen, text: &str) -> bool {
+    let rows = picker(screen);
+    let Some(at) = rows.iter().position(|r| r.starts_with(text)) else {
+        return false;
+    };
+    let top = (0..screen.rows())
+        .find(|&r| screen.row_text(r).contains("┌ Folders"))
+        .unwrap();
+    let left = screen.row_text(top).chars().position(|c| c == '┌').unwrap();
+    let row = top + 1 + u16::try_from(at).unwrap();
+    let col = u16::try_from(left + 2).unwrap();
+    screen.cell(row, col).unwrap().style().reverse
 }
 
 #[test]
