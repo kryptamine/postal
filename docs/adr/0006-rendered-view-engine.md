@@ -257,7 +257,8 @@ element helpers.
   `58⁴⁶ €`, not `5846 €`, a price a hundred times too high. These changed
   61 of 473 cached mails.
 
-Eleven changes to litehtml, all recorded in `vendor/litehtml/VENDORED.md`.
+Postal changes litehtml in a few places, all recorded in
+`vendor/litehtml/VENDORED.md`.
 `document::rebuild_render_tree` is public: the boxes are built from the
 computed styles inside `createFromString`, before the snap, and must be built
 again after it. A block inside an inline-block no longer splits the inline
