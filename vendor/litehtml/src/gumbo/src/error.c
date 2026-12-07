@@ -30,12 +30,15 @@
 // Prints a formatted message to a StringBuffer.  This automatically resizes the
 // StringBuffer as necessary to fit the message.  Returns the number of bytes
 // written.
+static int print_message(GumboParser* parser, GumboStringBuffer* output,
+    const char* format, ...) GUMBO_PRINTF(3, 4);
+
 static int print_message(
     GumboParser* parser, GumboStringBuffer* output, const char* format, ...) {
   va_list args;
   int remaining_capacity = output->capacity - output->length;
   va_start(args, format);
-  int bytes_written = vsnprintf(
+  int bytes_written = vsnprintf( /* flawfinder: ignore */
       output->data + output->length, remaining_capacity, format, args);
   va_end(args);
 #ifdef _MSC_VER
@@ -47,7 +50,7 @@ static int print_message(
     // no way to smartly resize the buffer.
     gumbo_string_buffer_reserve(parser, output->capacity * 2, output);
     va_start(args, format);
-    int result = vsnprintf(
+    int result = vsnprintf( /* flawfinder: ignore */
         output->data + output->length, remaining_capacity, format, args);
     va_end(args);
     return result == -1 ? 0 : result;
@@ -64,7 +67,7 @@ static int print_message(
         parser, output->capacity + bytes_written, output);
     remaining_capacity = output->capacity - output->length;
     va_start(args, format);
-    bytes_written = vsnprintf(
+    bytes_written = vsnprintf( /* flawfinder: ignore */
         output->data + output->length, remaining_capacity, format, args);
     va_end(args);
   }

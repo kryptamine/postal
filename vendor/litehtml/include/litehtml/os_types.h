@@ -9,7 +9,7 @@
 #else
 
 #define t_itoa(value, buffer, size, radix) snprintf(buffer, size, "%d", value)
-#define t_snprintf(s, n, format, ...)      snprintf(s, n, format, __VA_ARGS__)
+#define t_snprintf(s, n, format, ...)      snprintf(s, n, format, __VA_ARGS__) /* flawfinder: ignore */
 
 #endif
 

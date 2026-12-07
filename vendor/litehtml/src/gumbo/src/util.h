@@ -49,9 +49,16 @@ void* gumbo_parser_allocate(
 // config options.
 void gumbo_parser_deallocate(struct GumboInternalParser* parser, void* ptr);
 
+// Postal: the compiler checks the format of every call to a printf wrapper.
+#if defined(__GNUC__)
+#define GUMBO_PRINTF(f, a) __attribute__((format(printf, f, a)))
+#else
+#define GUMBO_PRINTF(f, a)
+#endif
+
 // Debug wrapper for printf, to make it easier to turn off debugging info when
 // required.
-void gumbo_debug(const char* format, ...);
+void gumbo_debug(const char* format, ...) GUMBO_PRINTF(1, 2);
 
 #ifdef __cplusplus
 }

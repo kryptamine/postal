@@ -12,7 +12,7 @@ namespace litehtml
         std::string family;                    // Font Family
         pixel_t     size;                      // Font size in pixels, not rounded (14pt is 18.67px)
         font_style  style = font_style_normal; // Font stype, see the enum font_style
-        int         weight;                    // Font weight.
+        int         weight = 400;              // Font weight.
         int         decoration_line =
             text_decoration_line_none;   // Decoration line. A bitset of flags of the enum text_decoration_line
         css_length decoration_thickness; // Decoration line thickness in pixels. See predefined values in

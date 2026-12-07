@@ -601,8 +601,8 @@ namespace litehtml
         struct column_contribution
         {
             std::shared_ptr<render_item> item;
-            int                          first;
-            int                          last;
+            int                          first = 0;
+            int                          last  = 0;
         };
         std::vector<column_contribution> column_items;
         std::function<void(const std::shared_ptr<render_item>&, int, int, int, const grid_track_list&, int)>

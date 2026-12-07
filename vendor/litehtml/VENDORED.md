@@ -5,7 +5,7 @@ Vendored from https://github.com/litehtml/litehtml at commit
 (with the bundled gumbo in `src/gumbo/`) and `LICENSE`. Built by `build.rs`.
 See `docs/adr/0006-rendered-view-engine.md`.
 
-Ten changes, marked `Postal:` in the source:
+Eleven changes, marked `Postal:` in the source unless said otherwise:
 
 - `document::rebuild_render_tree` is public in
   `include/litehtml/document.h`, so `cpp/cell_grid.cpp` can rebuild the boxes
@@ -53,6 +53,16 @@ Ten changes, marked `Postal:` in the source:
   the spec says: it tested the start index against -1, never true, and
   took the rest of the declaration as the encoding. Unreachable from
   Postal, which passes UTF-8 as certain; kept for static analysers.
+- What cppcheck and flawfinder flag, for the CASA scan, with no change in
+  behaviour: default initialisers for the fields cppcheck finds without one
+  (`css_grid.h`, `css_properties.h`, `css_selector.h`,
+  `document_container.h`, `font_description.h`, `encodings.cpp`,
+  `render_grid.cpp`; unmarked, one line each); gumbo's `strcpy` becomes a
+  `memcpy` of the measured size (`util.c`); its printf wrappers carry a
+  `format` attribute, and the `vsnprintf` calls with a checked format say
+  `flawfinder: ignore` (`util.h`, `error.c`, `os_types.h`); and
+  `get_current_template_insertion_mode` reads the mode as an `intptr_t`
+  before the cast (`parser.c`).
 
 To update, replace these directories from a newer commit, apply the changes
 again and update the hash.
