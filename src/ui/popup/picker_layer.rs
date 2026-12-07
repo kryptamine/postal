@@ -6,7 +6,7 @@ use crate::{
     ui::exit::Exit,
     ui::frame::theme::Theme,
     ui::input::field::{self, Stroke},
-    ui::input::keymap::{self, Hint},
+    ui::input::keymap::Hint,
     ui::input::step::Steer,
     ui::input::step::Step,
     ui::popup::folder_picker::{FolderPicker, Purpose},
@@ -32,10 +32,6 @@ pub const HINTS: &[Hint] = &[
 
 /// The Folder Picker takes every key; every character is the Query's.
 pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
-    if !keymap::pressed(key) {
-        return Act::Stay;
-    }
-
     let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
     match key.code {
         KeyCode::Char('n') if ctrl => picker.down(),

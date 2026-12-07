@@ -4,7 +4,7 @@ use crate::{
     compose::recipients::Recipients,
     ui::input::field::{self, Change, Stroke},
     ui::input::keymap::Outside,
-    ui::input::keymap::{Action, Binding, By, Direction, Hint, Key, Move, Scroll, pressed},
+    ui::input::keymap::{Action, Binding, By, Direction, Hint, Key, Move, Scroll},
     ui::input::wanted::Purpose,
     ui::state::mode::Mode,
 };
@@ -693,10 +693,6 @@ pub fn pane_bindings() -> impl Iterator<Item = &'static Binding> + Clone {
 /// The first row acting in `mode` that binds `key`; while the Query is
 /// typed, any other character goes into it, and `Ctrl-U` clears it.
 pub fn action(key: KeyEvent, mode: Mode) -> Option<Action> {
-    if !pressed(key) {
-        return None;
-    }
-
     let change = match field::stroke(key) {
         Some(Stroke::Change(change)) if mode.typing() => Some(change),
         _ => None,

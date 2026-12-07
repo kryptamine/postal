@@ -8,7 +8,7 @@ use crate::{
     ui::drafts::draft_preview::DraftPreview,
     ui::exit::Exit,
     ui::frame::theme::Theme,
-    ui::input::keymap::{self, Binding, Hint, Key},
+    ui::input::keymap::{Binding, Hint, Key},
     ui::input::step::{Drafting, Step},
     ui::popup::layer_act::Act,
     ui::preview::previews::Previews,
@@ -190,10 +190,6 @@ pub fn lay_out(
 }
 
 const fn draft(key: KeyEvent) -> Option<DraftKey> {
-    if !keymap::pressed(key) {
-        return None;
-    }
-
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         return match key.code {
             KeyCode::Char('c') => Some(DraftKey::Quit),
@@ -213,10 +209,6 @@ const fn draft(key: KeyEvent) -> Option<DraftKey> {
 }
 
 const fn queued(key: KeyEvent) -> Option<QueuedKey> {
-    if !keymap::pressed(key) {
-        return None;
-    }
-
     match key.code {
         KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
             Some(QueuedKey::Quit)
