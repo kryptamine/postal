@@ -116,7 +116,6 @@ impl FolderPicker {
         folders.extend(all_inboxes);
         folders.push(Shown::LocalDrafts);
         let section = |shown: &Shown| match shown {
-            _ if self.headings.is_empty() => 0,
             Shown::AllInboxes { .. } => 0,
             Shown::LocalDrafts => self.headings.len() + 1,
             Shown::Folder(folder) => folder.account.place() + 1,

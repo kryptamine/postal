@@ -244,7 +244,5 @@ fn key_cell(buf: &mut Buffer, (mut x, y): (u16, u16), right: u16, keys: &[Key], 
 }
 
 fn cell(buf: &mut Buffer, (x, y): (u16, u16), right: u16, text: &str, style: Style) {
-    if x < right {
-        buf.set_stringn(x, y, text, usize::from(right - x), style);
-    }
+    buf.set_stringn(x, y, text, usize::from(right.saturating_sub(x)), style);
 }

@@ -32,7 +32,7 @@ pub fn split(area: Rect, mode: Mode) -> Panes {
 
     let hint = Rect {
         y: body.bottom(),
-        height: area.height - body.height,
+        height: area.height.min(1),
         ..area
     };
 
