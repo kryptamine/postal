@@ -15,12 +15,12 @@ namespace litehtml
     struct list_marker
     {
         std::string     image;
-        const char*     baseurl;
-        list_style_type marker_type;
+        const char*     baseurl     = nullptr;
+        list_style_type marker_type = list_style_type_none;
         web_color       color;
         position        pos;
-        int             index;
-        uint_ptr        font;
+        int             index = 0;
+        uint_ptr        font  = 0;
     };
 
     enum mouse_event

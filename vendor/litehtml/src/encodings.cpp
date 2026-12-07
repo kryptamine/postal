@@ -7518,8 +7518,8 @@ namespace litehtml
     // https://encoding.spec.whatwg.org/encodings.json
     struct
     {
-        const char* name;
-        encoding    coding;
+        const char* name   = nullptr;
+        encoding    coding = encoding::null;
     } labels[] = {
         {"unicode-1-1-utf-8",   encoding::utf_8         },
         {"unicode11utf8",       encoding::utf_8         },

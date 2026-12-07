@@ -40,8 +40,9 @@ void gumbo_parser_deallocate(GumboParser* parser, void* ptr) {
 }
 
 char* gumbo_copy_stringz(GumboParser* parser, const char* str) {
-  char* buffer = gumbo_parser_allocate(parser, strlen(str) + 1);
-  strcpy(buffer, str);
+  size_t size = strlen(str) + 1;
+  char* buffer = gumbo_parser_allocate(parser, size);
+  memcpy(buffer, str, size);
   return buffer;
 }
 
@@ -51,7 +52,7 @@ void gumbo_debug(const char* format, ...) {
 #ifdef GUMBO_DEBUG
   va_list args;
   va_start(args, format);
-  vprintf(format, args);
+  vprintf(format, args); /* flawfinder: ignore */
   va_end(args);
   fflush(stdout);
 #endif

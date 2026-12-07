@@ -63,15 +63,15 @@ namespace litehtml
         struct segment
         {
             std::vector<grid_track_size>          pattern;
-            size_t                                end;
+            size_t                                end = 0;
             std::vector<std::vector<std::string>> line_names;
             grid_repeat_kind                      repeat_kind = grid_repeat_kind::fixed;
         };
         struct name_segment
         {
             std::vector<std::vector<std::string>> pattern;
-            size_t                                count;
-            bool                                  auto_fill;
+            size_t                                count     = 0;
+            bool                                  auto_fill = false;
         };
 
       public:
