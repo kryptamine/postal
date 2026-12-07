@@ -310,7 +310,6 @@ pub fn preview(screen: &mut Screen, path: PathBuf, notes: DraftNotes) {
             screen.over.open(preview);
         }
         Err(error) => {
-            screen.over.close::<DraftPreview>();
             tracing::error!("reading the Draft failed: {error}");
             screen.toast = Some(Toast::error("could not read the Draft"));
         }

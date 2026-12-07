@@ -241,8 +241,8 @@ fn counted_all_inboxes(folders: &[Folder]) -> Shown {
     }
 }
 
-/// All Inboxes first, then the server's Folders in their own order, Local
-/// Drafts right after the Drafts role.
+/// All Inboxes first, then the Folders in the order the Cache lists them,
+/// Local Drafts right after the Drafts role.
 fn order(a: &Shown, b: &Shown) -> Ordering {
     let rank = |shown: &Shown| match shown {
         Shown::AllInboxes { .. } => (false, None, false),
@@ -250,10 +250,7 @@ fn order(a: &Shown, b: &Shown) -> Ordering {
         Shown::LocalDrafts => (false, Some(Role::Drafts), true),
     };
 
-    match (a, b) {
-        (Shown::Folder(a), Shown::Folder(b)) => a.order(b),
-        _ => rank(a).cmp(&rank(b)),
-    }
+    rank(a).cmp(&rank(b))
 }
 
 /// A special-use Folder answers to its label as well as to its path.

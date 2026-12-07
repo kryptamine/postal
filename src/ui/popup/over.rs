@@ -64,8 +64,4 @@ impl Over {
         let at = self.0.iter().position(|layer| K::of(layer).is_some())?;
         K::into_kind(self.0.remove(at))
     }
-
-    pub fn close<K: Kind>(&mut self) {
-        self.take::<K>();
-    }
 }
