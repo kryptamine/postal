@@ -10,7 +10,7 @@ use crate::{
     ui::drafts::local_drafts_pane::LocalDraftsPane,
     ui::exit::Exit,
     ui::frame::theme::Theme,
-    ui::input::keymap::{self, Binding, Hint, Key},
+    ui::input::keymap::{Binding, Hint, Key},
     ui::input::step::{Drafting, Steer, Step},
     ui::popup::layer_act::Act,
     ui::state::mode::Mode,
@@ -144,10 +144,6 @@ fn open(path: PathBuf, queued: bool) -> Act {
 }
 
 const fn local(key: KeyEvent) -> Option<LocalKey> {
-    if !keymap::pressed(key) {
-        return None;
-    }
-
     if key.modifiers.contains(KeyModifiers::CONTROL) {
         return match key.code {
             KeyCode::Char('c') => Some(LocalKey::Quit),
