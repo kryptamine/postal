@@ -528,6 +528,34 @@ fn srv_records_fill_the_form_without_an_autoconfig() {
     );
 }
 
+// What else a DNS server sends is passed over: a query reflected back, a
+// CNAME ahead of the SRV records, and an answer with no record at all.
+#[test]
+fn srv_records_are_read_past_what_else_the_answer_holds() {
+    let (_http, dns, home) = published();
+    dns.reflect();
+    dns.alias("_imaps._tcp.example.com", "imaps.example.net");
+    // Read as an SRV record, the CNAME would rank first at priority 1641.
+    dns.add(
+        "_imaps._tcp.example.com",
+        &[(2000, 0, 993, "imap.srv.test")],
+    );
+    dns.add("_submissions._tcp.example.com", &[]);
+    dns.add(
+        "_submission._tcp.example.com",
+        &[(0, 0, 587, "smtp.srv.test")],
+    );
+
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    t.wait_until(|s| s.contains("imap.srv.test") && s.contains("smtp.srv.test"))
+        .unwrap();
+    leave(t);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(log.contains("no autoconfig at"), "{log}");
+    assert!(!log.contains("no SRV records"), "{log}");
+}
+
 #[test]
 fn a_server_published_alone_keeps_the_guess_for_the_other() {
     let (_http, dns, home) = published();
@@ -543,6 +571,36 @@ fn a_server_published_alone_keeps_the_guess_for_the_other() {
             && s.contains("smtp.example.com")
     })
     .unwrap();
+    leave(t);
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    assert!(log.contains("no autoconfig at"), "{log}");
+    assert!(!log.contains("no servers published"), "{log}");
+}
+
+// Only an entry Postal can reach is taken: no IMAP in plaintext but to a
+// loopback host, and no host with a placeholder left unfilled.
+#[test]
+fn an_autoconfig_entry_postal_cannot_use_is_passed_over() {
+    let (http, _dns, home) = published();
+    let own = client_config(&[
+        incoming("imap.%REALNAME%.test", 993, "SSL", "%EMAILADDRESS%"),
+        incoming("plain.example.net", 143, "plain", "%EMAILADDRESS%"),
+        incoming("imap.own.test", 993, "SSL", "%EMAILADDRESS%"),
+        outgoing("smtps.own.test", 465, "SSL", "%EMAILADDRESS%"),
+    ]);
+    http.publish_own("example.com", &own);
+
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    let screen = t
+        .snapshot_after(|s| {
+            s.contains("Published for the domain")
+                && s.contains("imap.own.test")
+                && s.contains("smtps.own.test")
+        })
+        .unwrap();
+    assert!(!screen.contains("REALNAME"), "{screen}");
+    assert!(!screen.contains("plain.example.net"), "{screen}");
     leave(t);
 }
 

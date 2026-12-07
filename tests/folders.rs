@@ -6,7 +6,7 @@ use crate::support;
 use support::{
     card::selected_subject,
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FakeImap, FakeMessage, Refusal},
     home::Home,
     picker::{picked, picker, wait_picked},
     quit, wait_for,
@@ -137,6 +137,30 @@ fn the_picker_lists_special_use_folders_first_then_the_rest_with_their_counts() 
     );
     assert!(title(&screen).contains(" Inbox · "), "{screen}");
     quit(t);
+}
+
+// A Folder the server will not count is only left uncounted: the rest are
+// counted on the same connection.
+#[test]
+fn a_refused_count_leaves_that_folder_uncounted() {
+    let server = gmail();
+    server.refuse(Refusal::Status("Work"));
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('f')).unwrap();
+    let screen = t
+        .snapshot_after(|s| picked(s).iter().any(|row| row == "Work/Clients 1 / 1"))
+        .unwrap();
+    assert!(picked(&screen).iter().any(|row| row == "Work"), "{screen}");
+    wait_for(|| idles(&server) > 1);
+    quit(t);
+    let log = std::fs::read_to_string(home.log_path()).unwrap();
+    assert!(
+        log.contains("counting the Messages of Work was refused"),
+        "{log}"
+    );
+    assert!(!log.contains("retrying in"), "{log}");
 }
 
 // A long list stays in a box of bounded height on a tall terminal, and

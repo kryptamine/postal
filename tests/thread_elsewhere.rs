@@ -5,7 +5,7 @@ use crate::support;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage, Outage, Stall},
+    fake_imap::{FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
     quit, wait_for,
 };
@@ -161,6 +161,28 @@ fn idle_resumes_on_the_shown_folder_after_the_thread_is_fetched() {
     t.wait_until(|s| s.contains(" Inbox ") && s.contains("Noon?"))
         .unwrap();
     quit(t);
+}
+
+// A Thread All Mail refuses to fetch is read from the shown Folder alone,
+// on the same connection: fetched again, it would be refused again.
+#[test]
+fn a_refused_thread_reads_the_shown_folder_alone() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    server.refuse(Refusal::FetchIn("[Gmail]/All Mail"));
+
+    t.send(Key::Enter).unwrap();
+    t.wait_until(reading).unwrap();
+    let logged = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| logged().contains("fetching Thread"));
+    wait_for(|| idles(&server) > 1);
+    let screen = t.snapshot_after(|_| true).unwrap();
+    quit(t);
+    assert!(screen.row_text(0).contains(" 1/1 "), "{screen}");
+    let log = logged();
+    assert!(log.contains("was refused"), "{log}");
+    assert!(!log.contains("retrying in"), "{log}");
 }
 
 // Without a connection, Reading shows what the Cache holds of the shown

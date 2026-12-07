@@ -150,6 +150,47 @@ fn new_mail_in_the_inbox_notifies_while_another_folder_shows() {
     assert_eq!(notifier.notified().len(), 1);
 }
 
+// A look that finds the Inbox as the Cache left it resyncs nothing: each
+// would read the Inbox anew every poll.
+#[test]
+fn a_look_at_an_unchanged_inbox_resyncs_nothing() {
+    let server = inbox();
+    server.add_folder(
+        "Work",
+        &[],
+        vec![message("Carol", "Quarterly plan", "2024-01-15T12:00:00Z")],
+    );
+    let home = home(&server, Some("always"));
+    let notifier = Notifier::new();
+    let mut t = idling(
+        &server,
+        builder(&home, &notifier).env("POSTAL_INBOX_POLL", "1"),
+    );
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("Work").unwrap();
+    t.snapshot_after(|s| matches!(&picked(s)[..], [work] if work.starts_with("Work")))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Quarterly plan") && !s.contains("Weekly notes"))
+        .unwrap();
+
+    server.clear_commands();
+    let looks = || {
+        let commands = server.commands();
+        commands
+            .iter()
+            .filter(|c| c.starts_with("STATUS \"INBOX\""))
+            .count()
+    };
+    wait_for(|| looks() >= 2);
+    quit(t);
+    let commands = server.commands();
+    assert!(
+        !commands.iter().any(|c| c == "SELECT \"INBOX\""),
+        "{commands:#?}"
+    );
+}
+
 // Mail that came while Postal was closed is found by the first sync, and
 // older mail by a Backfill: neither is news.
 #[test]

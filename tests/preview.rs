@@ -411,6 +411,9 @@ fn a_refused_body_says_why_and_keeps_the_connection() {
     );
     // Its Snippet is refused too, and that cost no connection either.
     assert!(!log.contains("retrying in"), "{log}");
+    // A UID shows in the log as its bare number.
+    let named = format!("fetching the bodies of [{}] was refused", FIRST_UID + 2);
+    assert!(log.contains(&named), "{log}");
 }
 
 // One refused body among the neighbours costs only that one: the others

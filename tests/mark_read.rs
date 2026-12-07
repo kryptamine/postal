@@ -7,7 +7,7 @@ use std::time::Duration;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
     picker::{picked, picker},
     quit, wait_for,
@@ -308,6 +308,50 @@ fn a_mark_the_server_took_is_not_sent_again() {
         [format!("UID STORE {} {UNREAD}", FIRST_UID + 1)]
     );
     assert!(server.seen(INBOX, FIRST_UID + 1));
+}
+
+// A mark the server refuses is dropped: sent again, it would be refused
+// again, on a new connection each time.
+#[test]
+fn a_refused_mark_is_dropped_on_the_same_connection() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.refuse(Refusal::Store);
+    t.send(Key::Char('U')).unwrap();
+    let logged = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| logged().contains("storing flags in INBOX was refused"));
+    wait_for(|| server.commands().iter().filter(|c| *c == "IDLE").count() > 1);
+    quit(t);
+    let log = logged();
+    assert!(!log.contains("retrying in"), "{log}");
+    assert_eq!(stores(&server).len(), 1);
+}
+
+// A connection lost while a mark is stored leaves it queued, for the next
+// connection to send.
+#[test]
+fn a_mark_cut_off_is_sent_again_after_reconnecting() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.stall(Stall::Store);
+    t.send(Key::Char('U')).unwrap();
+    wait_for(|| !stores(&server).is_empty());
+    server.fail(Outage::Offline);
+    server.release();
+    t.wait_until(|s| s.contains("offline")).unwrap();
+    assert!(server.seen(INBOX, FIRST_UID + 1));
+
+    server.recover();
+    wait_for(|| !server.seen(INBOX, FIRST_UID + 1));
+    quit(t);
 }
 
 // A mark made offline waits in the Cache, across a restart, and the resync

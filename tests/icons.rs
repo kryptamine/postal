@@ -190,3 +190,30 @@ fn nerd_marks_a_thread_answered_on_the_server_or_by_a_sent_reply() {
     assert_eq!(answered(&screen), ["Bob", "Cy"], "{screen}");
     quit(t);
 }
+
+// A Thread answered in another Folder is answered too.
+#[test]
+fn nerd_marks_a_thread_answered_in_another_folder() {
+    let imap = FakeImap::start(vec![
+        FakeMessage::new("Cy", "Old plans", "2024-11-18T09:00:00Z").in_thread(0),
+        FakeMessage::new("Bob", "Lunch", "2024-11-17T09:00:00Z"),
+    ]);
+    let filed = FakeMessage::new("Cy", "Plans", "2024-11-16T09:00:00Z")
+        .in_thread(0)
+        .answered();
+    imap.add_folder("Archive", &[], vec![filed]);
+    imap.add_all_mail("[Gmail]/All Mail");
+    let smtp = FakeSmtp::start();
+    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let mut t = postal(&home, None);
+    let screen = t
+        .snapshot_after(|s| s.contains("Lunch") && s.contains("Old plans"))
+        .unwrap();
+    assert!(answered(&screen).is_empty(), "{screen}");
+    // Reading the Thread brings its Message in Archive through All Mail.
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('q')).unwrap();
+    t.wait_until(|s| answered(s) == ["Cy"]).unwrap();
+    quit(t);
+}

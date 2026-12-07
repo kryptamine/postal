@@ -270,6 +270,36 @@ fn a_move_made_offline_reaches_the_server_on_the_next_run() {
     assert!(!list(&screen).contains("Newest"), "{screen}");
 }
 
+// One pass makes every queued move: each goes to its own role's Folder,
+// and on Gmail an Archive Folder, where one is listed, beats All Mail.
+#[test]
+fn an_archive_and_a_delete_made_offline_each_reach_their_folder() {
+    let server = server();
+    server.add_folder(ARCHIVE, &["\\Archive"], vec![]);
+    server.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
+    server.add_all_mail(ALL_MAIL);
+    let home = Home::for_server(&server);
+    quit(ready(&server, &home));
+    server.fail(Outage::Offline);
+
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    t.send(Key::Char('e')).unwrap();
+    t.wait_until(|s| !list(s).contains("Newest") && s.contains("Body of Middle"))
+        .unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| !list(s).contains("Middle")).unwrap();
+    quit(t);
+
+    server.recover();
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Oldest")).unwrap();
+    wait_for(|| server.subjects(INBOX) == ["Oldest"]);
+    quit(t);
+    assert_eq!(server.subjects(ARCHIVE), ["Newest"]);
+    assert_eq!(server.subjects("[Gmail]/Trash"), ["Middle"]);
+}
+
 // All Mail never loses what an Archive's Undo copies back to the Inbox.
 #[test]
 fn after_a_gmail_archive_is_undone_all_mail_still_lists_the_message() {

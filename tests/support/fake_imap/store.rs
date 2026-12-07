@@ -7,16 +7,25 @@ use imap_next::imap_types::{
     response::Status,
 };
 
-use super::{Inbox, Opened, Stored, fetch::fetched};
+use super::{Inbox, Opened, Refusal, Stored, fetch::fetched};
 
-/// Applies a `UID STORE` of `\Seen` or `\Answered` to the Folder `opened`, and
-/// `\Seen` to each copy of its Messages in other Folders, as Gmail shares it;
-/// refused unless it was `SELECT`ed.
-pub(super) fn store(
+/// A plain `NO` while `FakeImap::refuse` refuses every `STORE`, else `store`.
+pub(super) fn refused_or_stored(
     inbox: &mut Inbox,
     command: Command<'static>,
     opened: &Opened,
 ) -> Status<'static> {
+    if inbox.refusal == Some(Refusal::Store) {
+        return Status::no(Some(command.tag), None, "Internal error").unwrap();
+    }
+
+    store(inbox, command, opened)
+}
+
+/// Applies a `UID STORE` of `\Seen` or `\Answered` to the Folder `opened`, and
+/// `\Seen` to each copy of its Messages in other Folders, as Gmail shares it;
+/// refused unless it was `SELECT`ed.
+fn store(inbox: &mut Inbox, command: Command<'static>, opened: &Opened) -> Status<'static> {
     let tag = Some(command.tag);
     let CommandBody::Store {
         sequence_set,

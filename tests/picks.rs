@@ -193,6 +193,33 @@ fn picks_past_the_window_are_archived_whole() {
     assert_eq!(server.subjects(INBOX), Vec::<String>::new());
 }
 
+// A Thread above the Picks can have a Message that arrived between
+// theirs: read with them, it must not be archived with them.
+#[test]
+fn a_message_between_the_picks_of_a_thread_not_picked_stays() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Oldest", "2024-03-01T09:00:00Z"),
+        message("Carol", "Plans", "2024-03-02T09:00:00Z").in_thread(0),
+        message("Bob", "Middle", "2024-03-03T09:00:00Z"),
+        message("Carol", "Re: Plans", "2024-03-04T09:00:00Z").in_thread(0),
+    ]);
+    server.add_folder(ARCHIVE, &["\\Archive"], vec![]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Re: Plans");
+
+    t.send_str("jJ").unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("2 picked"))
+        .unwrap();
+    assert_eq!(picked(&screen), ["Bob", "Alice"], "{screen}");
+    t.send(Key::Char('e')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("2 archived"))
+        .unwrap();
+    wait_for(|| server.subjects(ARCHIVE).len() == 2);
+    quit(t);
+    assert_eq!(server.subjects(INBOX), ["Plans", "Re: Plans"]);
+}
+
 #[test]
 fn u_on_the_picks_marks_them_read_while_any_is_unread_else_unread() {
     let [oldest, middle, newest] = three();
