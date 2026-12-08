@@ -184,20 +184,11 @@ fn whom_a_send_went_to_is_listed_at_once() {
     );
 }
 
-#[test]
-fn a_drafts_account_ranks_its_correspondents_first() {
-    let first = FakeImap::start(vec![from(
-        "Alice",
-        "alice@example.com",
-        "Alpha",
-        "2024-11-18T09:00:00Z",
-    )]);
-    let second = FakeImap::start(vec![from(
-        "Bob",
-        "bob@example.com",
-        "Bravo",
-        "2024-11-17T09:00:00Z",
-    )]);
+/// One Account at a Gmail-like server holding `first`, the other at an
+/// iCloud-like one holding `second`, synced until `shown` shows.
+fn two(first: Vec<FakeMessage>, second: Vec<FakeMessage>, shown: [&str; 2]) -> Home {
+    let first = FakeImap::start(first);
+    let second = FakeImap::start(second);
     second.as_icloud();
     let smtp = FakeSmtp::start();
     let home = Home::new(&format!(
@@ -214,9 +205,22 @@ fn a_drafts_account_ranks_its_correspondents_first() {
     fs::write(&secret, format!("{APP_PASSWORD}\n")).unwrap();
     fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
     let (mut t, _editor) = postal(&home, "");
-    t.wait_until(|s| s.contains("Alpha") && s.contains("Bravo"))
+    t.wait_until(|s| shown.iter().all(|row| s.contains(row)))
         .unwrap();
     quit(t);
+    home
+}
+
+#[test]
+fn a_drafts_account_ranks_its_correspondents_first() {
+    let alice = from(
+        "Alice",
+        "alice@example.com",
+        "Alpha",
+        "2024-11-18T09:00:00Z",
+    );
+    let bob = from("Bob", "bob@example.com", "Bravo", "2024-11-17T09:00:00Z");
+    let home = two(vec![alice], vec![bob], ["Alpha", "Bravo"]);
 
     let addresses = |args: &[&str]| -> Vec<String> {
         listed(&home, args).into_iter().map(|(a, _, _)| a).collect()
@@ -249,6 +253,54 @@ fn a_drafts_account_ranks_its_correspondents_first() {
         table.starts_with(&format!("Alice <alice@example.com>  {EMAIL}\n")),
         "{table}"
     );
+}
+
+// A Draft of an Account no longer set up favours none: each Correspondent
+// is named by the Account that knows them best, a tie by the first address.
+#[test]
+fn a_draft_of_a_gone_account_names_the_account_that_knows_each_best() {
+    let at = "2024-11-17T09:00:00Z";
+    let bob = |subject| from("Bob", "bob@example.com", subject, at);
+    let carol = |subject| from("Carol", "carol@example.com", subject, at);
+    let first = vec![bob("Alpha"), carol("Carols first")];
+    let second = vec![bob("Bravo"), bob("Charlie"), carol("Carols second")];
+    let home = two(first, second, ["Alpha", "Charlie"]);
+    let drafts = home.drafts_dir();
+    fs::create_dir_all(&drafts).unwrap();
+    let draft = drafts.join("1.eml");
+    fs::write(&draft, "To: \nSubject: \n\n").unwrap();
+    fs::write(drafts.join("1.json"), "{\"account\":\"gone@example.com\"}").unwrap();
+
+    let output = list(&home, &["--draft", draft.to_str().unwrap(), "--json"]);
+    let rows: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    let account = |address: &str| {
+        let row = rows.iter().find(|row| row["address"] == address).unwrap();
+        row["account"].as_str().unwrap().to_owned()
+    };
+    assert_eq!(account("bob@example.com"), OTHER);
+    assert_eq!(account("carol@example.com"), EMAIL);
+}
+
+// A Correspondent's weight halves every 90 days: two old messages count
+// for less than one of yesterday.
+#[test]
+fn a_recent_correspondent_ranks_above_one_seen_more_long_ago() {
+    let now = chrono::Utc::now();
+    let ago = |days: i64| {
+        (now - chrono::Duration::days(days)).to_rfc3339_opts(chrono::SecondsFormat::Secs, true)
+    };
+    let imap = FakeImap::start(vec![
+        from("Bob", "bob@example.com", "Old one", &ago(181)),
+        from("Bob", "bob@example.com", "Old two", &ago(181)),
+        from("Alice", "alice@example.com", "Recent", &ago(1)),
+    ]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let (mut t, _editor) = postal(&home, "");
+    t.wait_until(|s| s.contains("Old two")).unwrap();
+    quit(t);
+
+    assert_eq!(addresses(&home), ["alice@example.com", "bob@example.com"]);
 }
 
 #[test]

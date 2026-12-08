@@ -388,6 +388,30 @@ fn save_writes_the_picked_attachment_beside_a_file_of_its_name() {
     );
 }
 
+// Only a taken name tries the next number: a directory refusing every
+// name ends the Save with the reason, rather than numbering for ever.
+#[test]
+fn a_save_the_download_directory_refuses_says_why() {
+    let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
+    let home = Home::for_server(&server);
+    let downloads = tempfile::tempdir().unwrap();
+    fs::set_permissions(downloads.path(), fs::Permissions::from_mode(0o500)).unwrap();
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("XDG_DOWNLOAD_DIR", downloads.path())
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("s photo.jpg")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    let refused = t.wait_until(|s| s.contains("Permission denied"));
+    fs::set_permissions(downloads.path(), fs::Permissions::from_mode(0o700)).unwrap();
+    refused.unwrap();
+    quit(t);
+}
+
 fn save_photo_on_desktop(home_dir: &Path, user_dirs: &str) {
     let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
     let home = Home::for_server(&server);

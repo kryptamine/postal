@@ -274,6 +274,20 @@ fn a_signed_out_account_fails_the_sync() {
     assert_eq!(rows[0]["outcome"], "signed-out");
 }
 
+// A server that stops taking the Account's sign-in is a sign-out, which
+// only the TUI can answer, not an outage to retry.
+#[test]
+fn a_refused_sign_in_reports_the_account_signed_out() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    imap.fail(Outage::Revoked);
+
+    let output = postal(&home, &["folder", "sync", "--json"]);
+    assert_eq!(output.status.code(), Some(1));
+    let rows: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(rows[0]["outcome"], "signed-out");
+}
+
 // An agent or a cron job tells an outage from success by the exit code alone.
 #[test]
 fn a_server_outage_fails_the_sync() {

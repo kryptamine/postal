@@ -109,7 +109,11 @@ fn a_listing_names_each_thread_and_message_for_the_commands_that_show_them() {
     assert_eq!(ada["messages"], 2);
     assert_eq!(ada["unread"], true);
     assert_eq!(ada["snippet"], "Second notes");
-    assert_eq!(ada["senders"][0], "Ada Lovelace <ada@example.com>");
+    // Ada wrote both Messages, and is named once.
+    assert_eq!(
+        ada["senders"],
+        serde_json::json!(["Ada Lovelace <ada@example.com>"])
+    );
     assert_eq!(ada["date"], "2024-11-18T09:00:00+00:00");
 
     let thread = ada["thread"].as_str().unwrap();
@@ -163,10 +167,12 @@ fn a_folder_is_named_by_its_role_or_its_name() {
     let table = String::from_utf8(postal(&home, &["folder", "list"]).stdout).unwrap();
     assert!(!table.contains('&'), "{table}");
     let line = |name: &str| table.lines().find(|l| l.starts_with(name)).unwrap();
-    assert!(line("INBOX").ends_with("  3 messages, 1 unread"), "{table}");
-    assert!(
-        line("[Gmail]/Sent Mail").ends_with("  1 message"),
-        "{table}"
+    // One Account heads nothing; a role is named where the name is not it.
+    assert!(table.starts_with("INBOX"), "{table}");
+    assert_eq!(line("INBOX"), "INBOX (Inbox)  3 messages, 1 unread");
+    assert_eq!(
+        line("[Gmail]/Sent Mail"),
+        "[Gmail]/Sent Mail (Sent)  1 message"
     );
     for folder in ["архив", "&BBAEQARFBDgEMg-"] {
         assert!(
@@ -270,6 +276,7 @@ fn a_thread_without_gmail_is_named_alike_by_every_build() {
     let server = FakeImap::start(vec![
         from_ada("Weekly notes", "2024-11-17T09:00:00Z", "First notes")
             .message_id("<notes@example.com>"),
+        FakeMessage::new("Bob", "Invoice 1042", "2024-11-16T09:00:00Z"),
     ]);
     server.without_gmail();
     let home = Home::for_server(&server);
@@ -277,6 +284,16 @@ fn a_thread_without_gmail_is_named_alike_by_every_build() {
 
     let listed = json(&home, &["message", "list"]);
     assert_eq!(listed[0]["thread"], "tr4j165vtsd87328erk");
+    // A Message with no `Message-ID` is a Thread alone, named by its own key.
+    let lone = listed[1]["thread"].as_str().unwrap();
+    assert!(lone.starts_with("tl"), "{lone}");
+    for (thread, subject) in [
+        ("tr4j165vtsd87328erk", "Weekly notes"),
+        (lone, "Invoice 1042"),
+    ] {
+        let shown = json(&home, &["thread", "show", thread]);
+        assert_eq!(text(&shown, "subject"), [subject]);
+    }
 }
 
 #[test]

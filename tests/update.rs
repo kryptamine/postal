@@ -168,6 +168,41 @@ fn update_keeps_the_binary_when_the_release_does_not_run() {
     installed.assert_kept(&output, "does not run here");
 }
 
+// A release that runs but names another version is not the one expected.
+#[test]
+fn update_keeps_the_binary_when_the_release_names_another_version() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", "#!/bin/sh\necho 'postal 98.0.0'\n");
+    let installed = Installed::at("bin");
+
+    let output = installed.update(&releases);
+
+    installed.assert_kept(&output, "does not run here");
+}
+
+// A real archive is megabytes: the download cap must not cut one short.
+#[test]
+fn update_takes_an_archive_of_megabytes() {
+    let releases = FakeReleases::start();
+    // Noise, so gzip leaves the archive about as large as the script.
+    let mut state = 1_u64;
+    let noise: String = (0..1_000_000)
+        .map(|_| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1);
+            char::from(b'a' + u8::try_from(state >> 59).unwrap())
+        })
+        .collect();
+    releases.publish("v99.0.0", &format!("{NEW}# {noise}\n"));
+    let installed = Installed::at("bin");
+
+    let output = installed.update(&releases);
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(installed.version(), "postal 99.0.0\n");
+}
+
 // A build from source belongs to cargo: replacing it would hide the checkout's changes.
 #[test]
 fn update_leaves_a_cargo_install_to_cargo() {

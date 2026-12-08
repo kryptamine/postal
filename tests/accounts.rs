@@ -390,6 +390,49 @@ fn with_one_account_no_header_names_it() {
     quit(t);
 }
 
+// With several Accounts, `postal folder list` heads each one's Folders.
+#[test]
+fn folder_list_heads_the_folders_of_each_account() {
+    let two = two();
+    two.first.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
+    let mut t = postal(&two);
+    t.wait_until(|s| s.contains("Alpha news") && s.contains("Bravo notes"))
+        .unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(both_listed).unwrap();
+    quit(t);
+
+    let output = two
+        .home
+        .command(env!("CARGO_BIN_EXE_postal"))
+        .args(["folder", "list"])
+        .output()
+        .unwrap();
+    let table = String::from_utf8(output.stdout).unwrap();
+    // Counts arrive as each Folder is counted; the names and roles do not move.
+    let names: Vec<_> = table
+        .lines()
+        .map(|l| l.split("  ").next().unwrap())
+        .collect();
+    assert_eq!(
+        names,
+        [
+            EMAIL,
+            "INBOX (Inbox)",
+            "[Gmail]/Trash (Trash)",
+            "",
+            OTHER,
+            "INBOX (Inbox)",
+            "Sent Messages (Sent)",
+            "Drafts",
+            "Archive",
+            "Junk (Spam)",
+            "Deleted Messages (Trash)",
+        ],
+        "{table}"
+    );
+}
+
 #[test]
 fn a_delete_goes_to_the_trash_of_the_messages_account() {
     let two = two();

@@ -123,3 +123,28 @@ fn a_secret_other_users_can_read_is_refused() {
     assert!(stderr.contains(&secret.display().to_string()), "{stderr}");
     assert!(stderr.contains("chmod 600"), "{stderr}");
 }
+
+#[test]
+fn a_terminal_of_the_wrong_kind_says_what_it_takes() {
+    let home = Home::new(&format!(
+        "{VALID_HEAD}terminal = 5\n[secrets]\nstore = \"file\"\n"
+    ));
+    let stderr = failure(&home);
+    assert!(
+        stderr.contains("a terminal's name, or a table with its `command`"),
+        "{stderr}"
+    );
+}
+
+// A config Postal cannot read is not one it may start without.
+#[test]
+fn an_unreadable_config_names_the_path() {
+    let home = Home::new(&format!("{VALID_HEAD}[secrets]\nstore = \"file\"\n"));
+    fs::set_permissions(home.config_path(), fs::Permissions::from_mode(0o000)).unwrap();
+    let stderr = failure(&home);
+    assert!(
+        stderr.contains(&home.config_path().display().to_string()),
+        "{stderr}"
+    );
+    assert!(stderr.contains("Permission denied"), "{stderr}");
+}
