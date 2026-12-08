@@ -76,6 +76,18 @@ fn a_first_run_signs_in_then_opens_the_inbox() {
     assert!(config.contains(&format!("email = \"{EMAIL}\"")), "{config}");
 }
 
+// No config at all is a first run too, not a config to fix.
+#[test]
+fn a_first_run_without_a_config_offers_the_providers() {
+    let home = Home::new("");
+    fs::remove_file(home.config_path()).unwrap();
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &[]);
+    t.wait_until(|s| s.contains("Google (Gmail)")).unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_exit().unwrap();
+}
+
 #[test]
 fn a_missing_secret_signs_in_again_as_the_account() {
     let server = FakeImap::start(hello());

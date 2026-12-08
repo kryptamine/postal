@@ -168,6 +168,66 @@ fn a_build_without_the_launcher_says_so_and_installs_nothing() {
     assert!(!scratch.path().join("Applications").exists());
 }
 
+/// A `Postal.app` in `home`'s `~/Applications` whose launcher writes each
+/// argument it is given, NUL ended, to `home/launcher.args`.
+#[cfg(target_os = "macos")]
+fn installed_app(home: &Path) -> PathBuf {
+    let dir = home.join("Applications/Postal.app/Contents/MacOS");
+    fs::create_dir_all(&dir).unwrap();
+    let launcher = dir.join("postal-mailto");
+    let args = home.join("launcher.args");
+    let script = format!(
+        "#!/bin/sh\nfor a; do printf '%s\\0' \"$a\"; done > '{}'\n",
+        args.display()
+    );
+    fs::write(&launcher, script).unwrap();
+    fs::set_permissions(&launcher, fs::Permissions::from_mode(0o755)).unwrap();
+    args
+}
+
+// The app hands the links back to the handler before it, then goes.
+#[cfg(target_os = "macos")]
+#[test]
+fn remove_unregisters_the_app_and_deletes_it() {
+    let scratch = tempfile::tempdir().unwrap();
+    let args = installed_app(scratch.path());
+    let home = home("");
+    let output = ran(postal(&home, scratch.path())
+        .env("HOME", scratch.path())
+        .args(["setup-mailto", "--remove"]));
+
+    let app = scratch.path().join("Applications/Postal.app");
+    let said = String::from_utf8(output.stdout).unwrap();
+    assert!(
+        said.starts_with(&format!("removed {}:", app.display())),
+        "{said}"
+    );
+    assert!(!app.exists());
+    assert_eq!(fs::read_to_string(args).unwrap(), "unregister\0");
+}
+
+// A removal the system refuses is reported, not taken for a handler gone.
+#[cfg(target_os = "macos")]
+#[test]
+fn a_refused_removal_says_why() {
+    let scratch = tempfile::tempdir().unwrap();
+    installed_app(scratch.path());
+    let applications = scratch.path().join("Applications");
+    fs::set_permissions(&applications, fs::Permissions::from_mode(0o500)).unwrap();
+    let home = home("");
+    let output = postal(&home, scratch.path())
+        .env("HOME", scratch.path())
+        .args(["setup-mailto", "--remove"])
+        .output()
+        .unwrap();
+    fs::set_permissions(&applications, fs::Permissions::from_mode(0o700)).unwrap();
+
+    assert!(!output.status.success(), "{output:?}");
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains("Permission denied"), "{stderr}");
+    assert!(applications.join("Postal.app").exists());
+}
+
 #[cfg(target_os = "linux")]
 #[test]
 fn on_linux_a_desktop_entry_runs_postal_on_the_link_in_a_terminal() {

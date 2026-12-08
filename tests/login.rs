@@ -5,6 +5,7 @@ use crate::support;
 
 use std::{
     fs,
+    io::{Read, Write},
     os::unix::fs::PermissionsExt,
     time::{Duration, Instant},
 };
@@ -14,7 +15,7 @@ use base64::{
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
 };
 use support::{
-    browser::{Browser, follow_redirect},
+    browser::{Browser, follow_redirect, landing},
     fake_imap::{ACCESS_TOKEN, EMAIL, FakeImap, Outage, xoauth2},
     fake_oauth::{CODE, FakeOAuth, REFRESH_TOKEN},
     home::Home,
@@ -64,9 +65,24 @@ fn consent_url(browser: &Browser) -> String {
 
 /// Plays the user granting access: Google redirects with the code.
 fn grant(consent: &Form) -> String {
+    follow_redirect(&consent["redirect_uri"], &granted(consent))
+}
+
+/// The query Google redirects with once the user granted access.
+fn granted(consent: &Form) -> String {
     let code = CODE.replace('/', "%2F");
-    let granted = format!("code={code}&state={}&scope=email", consent["state"]);
-    follow_redirect(&consent["redirect_uri"], &granted)
+    format!("code={code}&state={}&scope=email", consent["state"])
+}
+
+/// What `host` answers a request that ends before its head does.
+fn cut_off(host: &str) -> String {
+    let mut cut = std::net::TcpStream::connect(host).unwrap();
+    cut.write_all(b"GET /?code=cut").unwrap();
+    cut.shutdown(std::net::Shutdown::Write).unwrap();
+    cut.set_read_timeout(Some(Duration::from_secs(5))).unwrap();
+    let mut answer = String::new();
+    cut.read_to_string(&mut answer).unwrap();
+    answer
 }
 
 /// Asserts the login failed with `message` and left the seeded config alone.
@@ -244,7 +260,9 @@ fn a_granted_consent_writes_config_and_refresh_token() {
     let status = follow_redirect(&consent["redirect_uri"], &forged);
     assert!(status.contains("404"), "{status}");
 
-    assert!(grant(&consent).contains("200"));
+    let page = landing(&consent["redirect_uri"], &granted(&consent));
+    assert!(page.starts_with("HTTP/1.1 200"), "{page}");
+    assert!(page.contains("You're signed in"), "{page}");
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
         .unwrap();
     assert!(t.wait_exit().unwrap().success());
@@ -281,6 +299,29 @@ fn a_granted_consent_writes_config_and_refresh_token() {
     assert!(t.wait_exit().unwrap().success());
 }
 
+// A request cut off before its head ends is answered, not waited on, and
+// the redirect after it still signs in.
+#[test]
+fn a_request_cut_off_is_answered_and_the_redirect_still_lands() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let home = seeded(&server, &oauth);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &["login"]);
+    choose_google(&mut t);
+    let consent = query::of_url(&consent_url(&browser));
+    // 32 random bytes, base64url: a state no other page can guess.
+    assert_eq!(consent["state"].len(), 43);
+    let host = consent["redirect_uri"].strip_prefix("http://").unwrap();
+    let answer = cut_off(host);
+    assert!(answer.starts_with("HTTP/1.1 404"), "{answer}");
+
+    assert!(grant(&consent).contains("200"));
+    t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
+        .unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}
+
 #[test]
 fn a_denied_consent_names_the_refusal() {
     let server = FakeImap::start(Vec::new());
@@ -292,7 +333,8 @@ fn a_denied_consent_names_the_refusal() {
     choose_google(&mut t);
     let consent = query::of_url(&consent_url(&browser));
     let denied = format!("error=access_denied&state={}", consent["state"]);
-    follow_redirect(&consent["redirect_uri"], &denied);
+    let page = landing(&consent["redirect_uri"], &denied);
+    assert!(page.contains("Sign-in did not go through"), "{page}");
 
     assert_failed_writing_nothing(&mut t, &home, &seed, "refused the sign-in: access_denied");
     assert_eq!(
@@ -727,7 +769,8 @@ fn a_failed_sign_in_is_shown_and_tried_again() {
     choose_google(&mut t);
     let consent = query::of_url(&consent_url(&browser));
     let denied = format!("error=access_denied&state={}", consent["state"]);
-    follow_redirect(&consent["redirect_uri"], &denied);
+    let page = landing(&consent["redirect_uri"], &denied);
+    assert!(page.contains("Sign-in did not go through"), "{page}");
     t.wait_until(|s| s.contains("Sign-in failed") && s.contains("access_denied"))
         .unwrap();
     assert_eq!(home.secret(), None);

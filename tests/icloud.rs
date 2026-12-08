@@ -138,6 +138,30 @@ fn an_app_specific_password_signs_in_and_is_written() {
     assert!(logins(&server).iter().all(|user| user == LOGIN_USER));
 }
 
+// The address and its Provider lead the file, ahead of keys written before.
+#[test]
+fn a_login_writes_the_address_and_the_provider_first() {
+    let server = icloud();
+    let home = seeded(&server);
+    let seed = fs::read_to_string(home.config_path()).unwrap();
+    fs::write(home.config_path(), format!("name = \"Zoë\"\n{seed}")).unwrap();
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
+    let mut t = spawn(&home, &browser, &editor, &["login"]);
+    choose_icloud(&mut t);
+    t.wait_until(|s| s.contains("Your iCloud address:"))
+        .unwrap();
+    t.send_str(EMAIL).unwrap();
+    t.send(Key::Enter).unwrap();
+    type_password(&mut t, APP_PASSWORD);
+    t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))
+        .unwrap();
+    assert!(t.wait_exit().unwrap().success());
+
+    let config = fs::read_to_string(home.config_path()).unwrap();
+    let head = format!("email = \"{EMAIL}\"\nprovider = \"icloud\"\nname = \"Zoë\"\n");
+    assert!(config.starts_with(&head), "{config}");
+}
+
 // iCloud wants the whole address for a custom domain.
 #[test]
 fn the_whole_address_signs_in_where_the_name_part_is_refused() {

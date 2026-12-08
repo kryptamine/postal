@@ -77,6 +77,12 @@ impl Browser {
 /// Plays the browser after Google's consent screen: requests Postal's
 /// `redirect_uri` with `query`, and returns the status line.
 pub fn follow_redirect(redirect_uri: &str, query: &str) -> String {
+    let response = landing(redirect_uri, query);
+    response.lines().next().unwrap_or_default().to_owned()
+}
+
+/// As [`follow_redirect`], returning the whole response: the page lands too.
+pub fn landing(redirect_uri: &str, query: &str) -> String {
     let host = redirect_uri.strip_prefix("http://").unwrap();
     let mut stream = TcpStream::connect(host).unwrap();
     write!(
@@ -86,5 +92,5 @@ pub fn follow_redirect(redirect_uri: &str, query: &str) -> String {
     .unwrap();
     let mut response = String::new();
     stream.read_to_string(&mut response).unwrap();
-    response.lines().next().unwrap_or_default().to_owned()
+    response
 }

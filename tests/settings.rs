@@ -261,6 +261,41 @@ fn a_change_keeps_the_comments() {
     quit(t);
 }
 
+// A config Postal cannot read is never written over with the change alone.
+#[test]
+fn a_change_to_an_unreadable_config_fails_and_keeps_it() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let before = config(&home);
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    fs::set_permissions(home.config_path(), fs::Permissions::from_mode(0o000)).unwrap();
+    t.send(Key::Tab).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Enter).unwrap();
+    // The error names the config, cut to the popup's width.
+    t.wait_until(|s| s.contains("postal/con") && s.contains("auto ✓"))
+        .unwrap();
+    quit(t);
+    fs::set_permissions(home.config_path(), fs::Permissions::from_mode(0o600)).unwrap();
+    assert_eq!(config(&home), before);
+}
+
+// A config gone since the start is written anew, holding the change.
+#[test]
+fn a_change_to_a_removed_config_writes_it_anew() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    fs::remove_file(home.config_path()).unwrap();
+    t.send(Key::Tab).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Enter).unwrap();
+    wait_for(|| fs::read_to_string(home.config_path()).is_ok_and(|c| c == "icons = \"nerd\"\n"));
+    quit(t);
+}
+
 // Dotfiles keep `config.toml` as a link, and a mode set by hand is the
 // user's: a change replaced the link with a file readable by everyone.
 #[test]
@@ -311,6 +346,10 @@ fn a_refused_store_switch_changes_nothing() {
     assert_eq!(config(&home), before);
     assert!(home.secret_path().exists());
     quit(t);
+    // Undoing the copy asks the keychain too, and its refusal is logged.
+    let log = fs::read_to_string(home.log_path()).unwrap();
+    let refused = format!("{EMAIL}: keychain unavailable");
+    assert!(log.contains(&refused), "{log}");
 }
 
 // A link opens Postal in the terminal chosen, or in a program of the
@@ -433,6 +472,30 @@ fn unlinking_an_account_forgets_it() {
         .unwrap();
     assert_eq!(left, 0);
     assert!(!correspondents(&home).contains("bob@example.com"));
+    quit(t);
+}
+
+// A secret left behind would sign the Account in again: an unlink that
+// cannot delete it says so.
+#[test]
+fn an_unlink_that_cannot_delete_the_secret_fails() {
+    let first = inbox();
+    let second = FakeImap::start(vec![]);
+    let home = two(&first, &second);
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    let secrets = home.secret_path_of(OTHER).parent().unwrap().to_owned();
+    fs::set_permissions(&secrets, fs::Permissions::from_mode(0o500)).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.send(Key::Char('d')).unwrap();
+    t.wait_until(|s| s.contains(&format!("Unlink {OTHER}")))
+        .unwrap();
+    t.send(Key::Char('y')).unwrap();
+    let failed = format!("unlinking {OTHER}: ");
+    wait_for(|| fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(&failed)));
+    fs::set_permissions(&secrets, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(home.secret_path_of(OTHER).exists());
     quit(t);
 }
 
