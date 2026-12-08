@@ -511,7 +511,7 @@ fn narrow_settings_lays_out_each_tab() {
     let server = inbox();
     let home = Home::for_server(&server);
     // A home whose preferences name a postal: Postal is the mailto: handler.
-    // `defaults` finds no preferences under a symlink, as `/var` is on macOS.
+    // `defaults` reads no preferences under `/var`; `/private/var` works.
     let user = tempfile::tempdir().unwrap();
     let user_home = user.path().canonicalize().unwrap();
     let preferences = user_home.join("Library/Preferences");
