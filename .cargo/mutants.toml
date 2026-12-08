@@ -68,4 +68,22 @@ exclude_re = [
     'popup/over\.rs:.*replace < with <= in Over::open',
     # Only a panic reaches the hook, and no input makes Postal panic.
     'terminal/panic_hook\.rs:.*replace != with == in install',
+    # Distinct bits: `bits << 5` leaves the low five clear for the digit.
+    'cli/ids\.rs:.*replace \| with \^ in decode',
+    # Linux's mailto: handler and Contacts stand-in, compiled on macOS only
+    # for the lints; tests/setup_mailto.rs runs the handler on Linux.
+    'account/handler_desktop\.rs:',
+    'account/contacts\.rs:.*replace source -> Box<dyn Source>',
+    'account/contacts\.rs:.*replace <impl Source for Nobody>::people',
+    # The system's Contacts: the boundary a test fakes (contacts_fake.rs).
+    'account/address_book\.rs:',
+    # A directory's sync shows only after a power loss.
+    'account/atomic_file\.rs:.*replace sync_dir -> io::Result<\(\)> with Ok\(\(\)\)',
+    # Runs only in a build carrying Postal.app, and a test build carries none.
+    'account/handler_app\.rs:.*replace register ->',
+    'account/postal_app\.rs:.*replace == with != in current',
+    'account/postal_app\.rs:.*replace (stamp|digest) ->',
+    # Login's five minutes for the browser: a test cannot wait them out, and
+    # tests set `redirect-timeout`.
+    'oauth/endpoints\.rs:\d+:\d+: replace \* with \+$',
 ]
