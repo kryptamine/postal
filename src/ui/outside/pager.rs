@@ -20,14 +20,9 @@ pub fn page(text: &[u8]) -> io::Result<()> {
         .stdin(Stdio::piped())
         .spawn()?;
     if let Some(mut stdin) = child.stdin.take() {
-        // A pager quit before reading everything closes the pipe early.
-        match stdin.write_all(text) {
-            Err(error) if error.kind() != io::ErrorKind::BrokenPipe => {
-                child.wait().ok();
-                return Err(error);
-            }
-            _ => {}
-        }
+        // A pager quit before reading everything closes the pipe early: a
+        // pipe fails no other way, and how the pager exits says the rest.
+        stdin.write_all(text).ok();
     }
 
     let status = child.wait()?;

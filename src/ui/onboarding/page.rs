@@ -113,32 +113,29 @@ impl Widget for Page<'_> {
                 height: inner.bottom() - y,
                 ..inner
             };
-            y = draw(self.theme, row, rest, buf);
+            draw(self.theme, row, rest, buf);
+            y = y.saturating_add(row.height(text_width));
         }
     }
 }
 
-/// Draws `row` at the top of `area`; returns the row under it.
-fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) -> u16 {
+/// Draws `row` at the top of `area`, cut at its bottom.
+fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) {
     let width = usize::from(area.width);
-    let mut y = area.y;
+    let (x, y) = (area.x, area.y);
     match *row {
-        Row::Blank => y += 1,
+        Row::Blank => {}
         Row::Text(text, style) => {
-            for line in wrap::wrap(text, width) {
-                if y < area.bottom() {
-                    buf.set_stringn(area.x, y, line, width, style);
-                    y += 1;
-                }
+            for (line, y) in wrap::wrap(text, width).into_iter().zip(y..area.bottom()) {
+                buf.set_stringn(x, y, line, width, style);
             }
         }
         Row::Url(url) => {
             // Every byte of a consent URL is ASCII, one column wide.
-            let mut rest = url;
-            while !rest.is_empty() && y < area.bottom() {
-                let (line, after) = rest.split_at(rest.len().min(width.max(1)));
-                buf.set_stringn(area.x, y, line, width, theme.link);
-                (rest, y) = (after, y + 1);
+            let lines = url.as_bytes().chunks(width.max(1));
+            for (line, y) in lines.zip(y..area.bottom()) {
+                let line = std::str::from_utf8(line).unwrap_or_default();
+                buf.set_stringn(x, y, line, width, theme.link);
             }
         }
         Row::Choice(label, selected) => {
@@ -149,23 +146,13 @@ fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) -> u16 {
             };
             let line = Rect { height: 1, ..area };
             buf.set_style(line, style);
-            buf.set_stringn(area.x + 1, y, label, width.saturating_sub(1), style);
-            y += 1;
+            buf.set_stringn(x + 1, y, label, width.saturating_sub(1), style);
         }
-        Row::Field(value) => {
-            field(theme, value, Rect { y, ..area }, buf);
-            y += 1;
-        }
-        Row::Masked(length) => {
-            field(theme, &DOT.repeat(length), Rect { y, ..area }, buf);
-            y += 1;
-        }
-        Row::Entry(ref row) => {
-            entry(theme, row, Rect { y, ..area }, buf);
-            y += 1;
-        }
+        Row::Field(value) => field(theme, value, area, buf),
+        Row::Masked(length) => field(theme, &DOT.repeat(length), area, buf),
+        Row::Entry(ref row) => entry(theme, row, area, buf),
         Row::Hints(hints) => {
-            let mut x = area.x;
+            let mut x = x;
             for &(key, action) in hints {
                 let needed = key.width() + 1 + action.width();
                 let room = usize::from(area.right().saturating_sub(x));
@@ -174,16 +161,13 @@ fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) -> u16 {
                 }
 
                 x = buf.set_stringn(x, y, key, room, theme.key).0;
-                let room = usize::from(area.right().saturating_sub(x + 1));
-                x = buf.set_stringn(x + 1, y, action, room, theme.muted).0;
+                x = buf
+                    .set_stringn(x + 1, y, action, action.width(), theme.muted)
+                    .0;
                 x = x.saturating_add(3).min(area.right());
             }
-
-            y += 1;
         }
     }
-
-    y
 }
 
 /// The steps of a sign-in by password; empty for the rest.
@@ -341,7 +325,6 @@ fn entry(theme: &Theme, row: &Entry<'_>, area: Rect, buf: &mut Buffer) {
     let value = Rect {
         x: area.x.saturating_add(label_width),
         width: area.width.saturating_sub(LABEL),
-        height: 1,
         ..area
     };
 
@@ -351,10 +334,8 @@ fn entry(theme: &Theme, row: &Entry<'_>, area: Rect, buf: &mut Buffer) {
             buf.set_stringn(value.x, value.y, text, value.width.into(), theme.key);
         }
         Shown::Choice(security) => {
-            if value.width > 2 {
-                let room = usize::from(value.width - 2);
-                buf.set_stringn(value.x + 2, value.y, security.label(), room, Style::new());
-            }
+            let room = usize::from(value.width.saturating_sub(2));
+            buf.set_stringn(value.x + 2, value.y, security.label(), room, Style::new());
         }
         Shown::Text("") | Shown::Dots(0) if !focused => {
             let room = value.width.into();
