@@ -108,7 +108,12 @@ impl Widget for Page<'_> {
                 break;
             }
 
-            y = draw(self.theme, row, Rect { y, ..inner }, buf);
+            let rest = Rect {
+                y,
+                height: inner.bottom() - y,
+                ..inner
+            };
+            y = draw(self.theme, row, rest, buf);
         }
     }
 }

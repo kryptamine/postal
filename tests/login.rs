@@ -783,3 +783,34 @@ fn a_failed_sign_in_is_shown_and_tried_again() {
     assert!(t.wait_exit().unwrap().success());
     assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
 }
+
+// A consent URL taller than the box is cut at its last row, inside the
+// border, rather than drawn past the terminal's bottom.
+#[test]
+fn a_consent_url_taller_than_the_terminal_is_cut_inside_the_box() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let home = seeded(&server, &oauth);
+    let browser = Browser::new();
+    let mut t = home
+        .terminal()
+        .size(60, 9)
+        .env("PATH", browser.path())
+        .args(["login"])
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    choose_google(&mut t);
+    let screen = t.snapshot_after(|s| s.contains("http://")).unwrap();
+    assert!(screen.row_text(5).starts_with("│  http://"), "{screen}");
+    assert!(
+        screen.row_text(6).contains("apps.googleusercontent"),
+        "{screen}"
+    );
+    assert_eq!(
+        screen.row_text(7),
+        format!("│{}│", " ".repeat(58)),
+        "{screen}"
+    );
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_exit().unwrap();
+}
