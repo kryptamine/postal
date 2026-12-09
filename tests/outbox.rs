@@ -8,6 +8,7 @@ use crate::support;
 
 use std::{
     fs,
+    os::unix::fs::PermissionsExt,
     path::{Path, PathBuf},
     time::Duration,
 };
@@ -427,5 +428,66 @@ fn local_drafts_shows_how_long_a_held_send_has_left() {
             .any(|left| row.contains(left)),
         "{row}"
     );
+    quit(t);
+}
+
+/// Sets the mode of `dir`.
+fn chmod(dir: &Path, mode: u32) {
+    fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+}
+
+// SMTP's claim renames the Message: an Undo while it goes out finds it
+// gone, so it neither comes back as a Draft nor goes out twice.
+#[test]
+fn u_while_smtp_has_the_message_takes_nothing_back() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    smtp.stall(Duration::from_secs(3));
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "0.3"));
+    wait_for(|| {
+        files(&home.outbox_dir())
+            .iter()
+            .any(|f| f.extension().is_some_and(|e| e == "sending"))
+    });
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| s.contains("Sent")).unwrap();
+    quit(t);
+    assert_eq!(smtp.received().len(), 1);
+    assert_eq!(files(&home.drafts_dir()), Vec::<PathBuf>::new());
+}
+
+// A Drafts directory that refuses the Message is no Send already gone.
+#[test]
+fn u_the_drafts_refuse_says_the_send_could_not_be_taken_back() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "3"));
+    t.wait_until(held).unwrap();
+    chmod(&home.drafts_dir(), 0o500);
+    t.send(Key::Char('u')).unwrap();
+    let shown = t.wait_until(|s| s.contains("could not take the Send back"));
+    chmod(&home.drafts_dir(), 0o700);
+    shown.unwrap();
+    quit(t);
+}
+
+// An Outbox that refuses the claim leaves the Message where it is and
+// says why in the log, rather than passing it over as taken back.
+#[test]
+fn a_claim_the_outbox_refuses_is_logged() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "1"));
+    t.wait_until(held).unwrap();
+    chmod(&home.outbox_dir(), 0o500);
+    let logged = std::panic::catch_unwind(|| {
+        wait_for(|| {
+            fs::read_to_string(home.log_path())
+                .is_ok_and(|log| log.contains("failed: Permission denied"))
+        });
+    });
+    chmod(&home.outbox_dir(), 0o700);
+    assert!(logged.is_ok());
+    assert!(smtp.received().is_empty());
     quit(t);
 }

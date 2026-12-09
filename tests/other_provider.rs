@@ -616,9 +616,12 @@ fn esc_skips_a_lookup_to_the_guess() {
     choose_other(&mut t);
     t.wait_until(|s| s.contains(&format!("Looking up the servers for {EMAIL}")))
         .unwrap();
+    let skipped = std::time::Instant::now();
     t.send(Key::Esc).unwrap();
     t.wait_until(|s| s.contains("Guessed from the domain") && s.contains("imap.example.com"))
         .unwrap();
+    // Sooner than the lookup's own four seconds would give up.
+    assert!(skipped.elapsed() < std::time::Duration::from_secs(3));
     leave(t);
 }
 
@@ -655,6 +658,119 @@ fn an_address_without_an_at_says_why_enter_stays() {
         .unwrap();
     t.send(Key::Ctrl('u')).unwrap();
     t.wait_until(|s| !s.contains("an address has an @"))
+        .unwrap();
+    leave(t);
+}
+
+// The box sits in the middle of a wide terminal, the focused field shows
+// the cursor and an empty one its placeholder; Up from the first field
+// wraps to the last.
+#[test]
+fn the_server_form_draws_each_field_as_focused_or_blank() {
+    let home = seeded();
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    let screen = t
+        .snapshot_after(|s| s.contains("smtp.example.com"))
+        .unwrap();
+    insta::assert_snapshot!("guessed", screen);
+
+    t.send(Key::Up).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("SMTP password   ▏"))
+        .unwrap();
+    assert!(
+        screen.contains("IMAP server     imap.example.com "),
+        "{screen}"
+    );
+    t.send_str("pw").unwrap();
+    t.wait_until(|s| s.contains("SMTP password   ••▏")).unwrap();
+    // Left, the password shows its dots with no cursor.
+    t.send(Key::Tab).unwrap();
+    t.wait_until(|s| s.contains("SMTP password   •• ") && s.contains("imap.example.com▏"))
+        .unwrap();
+    leave(t);
+}
+
+// Narrow, the text wraps, a choice's label is cut at the edge, and a hint
+// that does not fit is left out whole.
+#[test]
+fn a_narrow_server_form_wraps_and_leaves_out_what_does_not_fit() {
+    let home = seeded();
+    let mut t = home
+        .terminal()
+        .size(30, 30)
+        .args(["login"])
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    choose_other(&mut t);
+    t.wait_until(|s| s.contains("smtp.exa")).unwrap();
+    // To SMTP security, then on to STARTTLS, unfocused.
+    for _ in 0..6 {
+        t.send(Key::Tab).unwrap();
+    }
+
+    t.send(Key::Right).unwrap();
+    t.send(Key::Tab).unwrap();
+    let screen = t.snapshot_after(|s| s.contains("587")).unwrap();
+    insta::assert_snapshot!("narrow", screen);
+    leave(t);
+
+    let mut t = home
+        .terminal()
+        .size(39, 30)
+        .args(["login"])
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    choose_other(&mut t);
+    let screen = t
+        .snapshot_after(|s| s.contains("smtp.example.com"))
+        .unwrap();
+    let hints = (0..screen.rows())
+        .map(|row| screen.row_text(row))
+        .find(|row| row.contains("Tab field"))
+        .unwrap();
+    assert_eq!(hints.trim(), "│  Tab field   ←→ change              │");
+    leave(t);
+}
+
+// SMTP's port follows the security while it is the other's usual port,
+// and a host not on loopback is offered no plaintext.
+#[test]
+fn smtp_security_moves_the_port_and_offers_no_plaintext_off_loopback() {
+    let home = seeded();
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    t.wait_until(|s| s.contains("smtp.example.com")).unwrap();
+    for _ in 0..6 {
+        t.send(Key::Tab).unwrap();
+    }
+
+    t.send(Key::Right).unwrap();
+    t.wait_until(|s| s.contains("‹ STARTTLS ›") && s.contains("587"))
+        .unwrap();
+    t.send(Key::Right).unwrap();
+    t.wait_until(|s| s.contains("‹ TLS ›") && s.contains("465"))
+        .unwrap();
+    leave(t);
+}
+
+#[test]
+fn the_server_form_refuses_an_empty_host_and_port_zero() {
+    let home = seeded();
+    let mut t = spawn(&home, &["login"]);
+    choose_other(&mut t);
+    t.wait_until(|s| s.contains("smtp.example.com")).unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("a server is a host name, with no spaces"))
+        .unwrap();
+
+    t.send_str("imap.example.com").unwrap();
+    t.send(Key::Tab).unwrap();
+    retype(&mut t, "0");
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("a port is a number from 1 to 65535"))
         .unwrap();
     leave(t);
 }

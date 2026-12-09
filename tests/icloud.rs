@@ -342,3 +342,71 @@ fn without_idle_a_noop_takes_in_new_mail() {
     assert!(commands.iter().any(|c| c == "NOOP"), "{commands:#?}");
     assert!(!commands.iter().any(|c| c == "IDLE"), "{commands:#?}");
 }
+
+// Enter on an empty password says why it stays, under the help that wraps
+// to the box.
+#[test]
+fn an_empty_password_is_refused_with_a_reason() {
+    let server = icloud();
+    let home = seeded(&server);
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
+    let mut t = home
+        .terminal()
+        .size(60, 30)
+        .env("PATH", browser.path())
+        .env("EDITOR", editor.command())
+        .args(["login"])
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    choose_icloud(&mut t);
+    t.wait_until(|s| s.contains("Your iCloud address:"))
+        .unwrap();
+    t.send_str(EMAIL).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("App-specific password:"))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("type the password"))
+        .unwrap();
+    insta::assert_snapshot!(screen);
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_exit().unwrap();
+    assert_eq!(logins(&server), Vec::<String>::new());
+}
+
+// In a short terminal the help is cut at the box's last row, which stays
+// blank inside the border.
+#[test]
+fn the_password_help_is_cut_inside_a_short_box() {
+    let server = icloud();
+    let home = seeded(&server);
+    let (browser, editor) = (Browser::new(), SendingEditor::new(WRITTEN));
+    let mut t = home
+        .terminal()
+        .size(60, 7)
+        .env("PATH", browser.path())
+        .env("EDITOR", editor.command())
+        .args(["login"])
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    // Too short to show iCloud, third on the list.
+    t.wait_until(|s| s.contains("Google (Gmail)")).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Your iCloud address:"))
+        .unwrap();
+    t.send_str(EMAIL).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("iCloud takes an app-specific"))
+        .unwrap();
+    assert_eq!(
+        screen.row_text(5),
+        format!("│{}│", " ".repeat(58)),
+        "{screen}"
+    );
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_exit().unwrap();
+}

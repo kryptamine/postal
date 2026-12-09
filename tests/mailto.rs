@@ -145,6 +145,18 @@ fn a_line_break_in_a_link_header_adds_no_header_to_the_draft() {
     );
 }
 
+// RFC 6068 has a link name each header once: a second subject or body is
+// passed over, not written over the first.
+#[test]
+fn a_link_s_second_subject_and_body_are_passed_over() {
+    let (opened, _) =
+        composed_beside("mailto:bob@example.com?subject=First&body=Hi&subject=Second&body=Bye");
+    assert_eq!(
+        opened,
+        format!("To: bob@example.com\nCc: \nSubject: First\n\nHi\n\n{SIGNATURE}")
+    );
+}
+
 // A link from a web page must not choose the sender, attach a file or
 // send a hidden copy.
 #[test]

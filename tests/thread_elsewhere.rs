@@ -5,7 +5,7 @@ use crate::support;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage, Outage, Refusal, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
     quit, wait_for,
 };
@@ -31,6 +31,11 @@ fn message(sender: &'static str, (subject, body): (&str, &str), date: &str) -> F
 /// Thread 0: the Account asks in Sent, Bob answers in the Inbox, and Eve's
 /// reply lies in Trash. Carol's lone Message sits in the Inbox beside it.
 fn gmail() -> FakeImap {
+    gmail_sending(FakeBody::plain("The coast?"))
+}
+
+/// As `gmail`, the Account's Message in Sent of `body`.
+fn gmail_sending(body: FakeBody) -> FakeImap {
     let server = FakeImap::start(vec![
         message("Carol", ("Newsletter", "This week"), "2024-03-01T08:00:00Z"),
         FakeMessage::new("Bob", "Re: Trip plans", "2024-03-03T09:00:00Z")
@@ -41,7 +46,8 @@ fn gmail() -> FakeImap {
         "[Gmail]/Sent Mail",
         &["\\Sent"],
         vec![
-            message("Me", ("Trip plans", "The coast?"), "2024-03-02T09:00:00Z")
+            FakeMessage::new("Me", "Trip plans", "2024-03-02T09:00:00Z")
+                .body(body)
                 .in_thread(0)
                 .sent_by_me(),
         ],
@@ -247,4 +253,92 @@ fn a_search_match_reads_the_messages_of_its_thread_elsewhere() {
     t.send(Key::Char('g')).unwrap();
     t.wait_until(|s| s.contains("The coast?")).unwrap();
     quit(t);
+}
+
+/// Reading Bob's Thread, on the Account's Message, which the Thread alone
+/// finds; `$EDITOR` leaves a Draft as it opened.
+fn on_the_sent_message(server: &FakeImap, home: &Home) -> Terminal {
+    let mut t = home
+        .terminal()
+        .size(100, 20)
+        .env("EDITOR", "true")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Count me in")).unwrap();
+    wait_for(|| idles(server) > 0);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('p')).unwrap();
+    t.wait_until(|s| s.contains("▎me  Trip plans") || s.contains("▎me  The coast?"))
+        .unwrap();
+    t
+}
+
+fn drafts(home: &Home) -> usize {
+    std::fs::read_dir(home.drafts_dir()).map_or(0, |entries| {
+        entries
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .path()
+                    .extension()
+                    .is_some_and(|x| x == "eml")
+            })
+            .count()
+    })
+}
+
+// A Message the Thread alone finds has no Folder to fetch from: it is
+// forwarded from the Cache, unless it attaches files the Cache lacks.
+#[test]
+fn a_message_found_with_its_thread_forwards_from_the_cache() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = on_the_sent_message(&server, &home);
+    t.send(Key::Char('F')).unwrap();
+    t.wait_until(|s| s.contains("Saved to Drafts")).unwrap();
+    quit(t);
+    assert_eq!(drafts(&home), 1);
+}
+
+#[test]
+fn a_message_found_with_its_thread_that_attaches_files_forwards_from_its_folder() {
+    let body = FakeBody::multipart(
+        "mixed",
+        vec![
+            FakeBody::plain("The coast?"),
+            FakeBody::file("application", "pdf").disposition_param("filename", "map.pdf"),
+        ],
+    );
+    let server = gmail_sending(body);
+    let home = Home::for_server(&server);
+    let mut t = on_the_sent_message(&server, &home);
+    t.send(Key::Char('F')).unwrap();
+    t.wait_until(|s| s.contains("open the Message from its Folder"))
+        .unwrap();
+    quit(t);
+    assert_eq!(drafts(&home), 0);
+}
+
+// Its body gone from the Cache, such a Message is not downloaded, and no
+// wait for a body no Folder can bring starts.
+#[test]
+fn a_reply_to_a_message_found_with_its_thread_and_not_downloaded_says_so() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = on_the_sent_message(&server, &home);
+    let bob = server.msgid(FIRST_UID + 1).cast_signed();
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    cache
+        .execute("DELETE FROM body WHERE key != ?1", [bob])
+        .unwrap();
+    drop(cache);
+
+    t.send(Key::Char('r')).unwrap();
+    // Back on Bob, the screen has taken the key after `r`.
+    t.send(Key::Char('n')).unwrap();
+    let screen = t.snapshot_after(|s| s.contains("▎From    Bob")).unwrap();
+    assert!(!screen.contains("fetching"), "{screen}");
+    quit(t);
+    assert_eq!(drafts(&home), 0);
 }

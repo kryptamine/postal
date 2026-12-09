@@ -1,0 +1,30 @@
+---
+source: tests/other_provider.rs
+expression: screen
+---
+size: 30x30  cursor: hidden
+
+
+
+
+┌ Postal ────────────────────┐
+│                            │
+│  Servers for               │
+│  me@example.com            │
+│                            │
+│  Guessed from the domain:  │
+│  check them.               │
+│                            │
+│  IMAP server     imap.exa  │
+│  IMAP port       993       │
+│  IMAP security     TLS     │
+│  IMAP username   (the add  │
+│  SMTP server     smtp.exa  │
+│  SMTP port       587       │
+│  SMTP security     STARTT  │
+│  SMTP username   ▏         │
+│  SMTP password   (as IMAP  │
+│                            │
+│  Tab field   ←→ change     │
+│                            │
+└────────────────────────────┘

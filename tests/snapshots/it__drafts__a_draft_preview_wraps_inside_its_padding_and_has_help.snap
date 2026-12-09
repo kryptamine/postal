@@ -1,0 +1,25 @@
+---
+source: tests/drafts.rs
+expression: screen
+---
+size: 40x20  cursor: hidden
+┌ Draft ───────────────────────────────┐
+│ From    me@example.com               │
+│ To      bob@example.com              │
+│ Subject Long                         │
+│                                      │
+│ word word word word word word word   │
+│ word word word                       │
+│ xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx │
+│ xxxxxxxxxxxxxxxxxxxxxxxx             │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+│                                      │
+└──────────────────────────────────────┘
+ y send  e edit  q keep  ?: help

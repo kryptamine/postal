@@ -246,6 +246,24 @@ fn a_terminal_that_shows_notifications_gets_its_own_escape() {
     assert_eq!(notifier.notified(), Vec::<String>::new());
 }
 
+// tmux drops an OSC it is not told to pass on, whatever terminal is
+// outside it: inside tmux the OS shows the notification.
+#[test]
+fn inside_tmux_a_terminal_that_shows_notifications_leaves_them_to_the_os() {
+    let server = inbox();
+    let home = home(&server, Some("always"));
+    let notifier = Notifier::new();
+    let t = idling(
+        &server,
+        builder(&home, &notifier)
+            .env("TERM_PROGRAM", "WezTerm")
+            .env("TMUX", "/tmp/tmux-501/default,1,0"),
+    );
+
+    last(&server, &notifier, &[]);
+    quit(t);
+}
+
 // Settings changes `notify` in `config.toml`, and the running TUI follows.
 #[test]
 fn notify_set_in_settings_takes_effect_at_once() {

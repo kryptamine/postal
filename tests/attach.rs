@@ -217,6 +217,20 @@ fn files_over_25_mb_together_are_refused_before_sending() {
     assert!(smtp.received().is_empty());
 }
 
+// Gmail's limit is the most it takes: files adding up to exactly 25 MB go.
+#[test]
+fn files_of_exactly_25_mb_together_are_sendable() {
+    let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
+    let half = fs::File::create(desk.path().join("half.bin")).unwrap();
+    half.set_len(25 * 1024 * 1024 / 2).unwrap();
+    desk.write("To: bob@example.com\nSubject: Halves\nAttach: half.bin\nAttach: half.bin\n\nHi\n");
+    let home = home(&imap, &smtp);
+    let mut t = composed(&home, &desk);
+    t.wait_until(|s| s.contains("Sent")).unwrap();
+    quit(t);
+    assert_eq!(smtp.received().len(), 1);
+}
+
 #[test]
 fn a_refused_message_goes_back_to_the_drafts_with_its_attach_lines() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
