@@ -36,6 +36,8 @@ pub struct HintLine<'a> {
     pub status: Status,
     /// The address of the Account `status` is of, with several.
     pub account: Option<&'a str>,
+    /// Mail was updated just now; it gives way to hints that need the room.
+    pub fresh: bool,
     /// The Messages in the Outbox not yet accepted.
     pub outbox: usize,
     pub hints: Hints,
@@ -69,7 +71,7 @@ impl StatefulWidget for HintLine<'_> {
             return;
         }
 
-        let status = self.status_text();
+        let status = self.status_text(self.status.text(self.now).as_str());
         // Written only while a held Send counts down.
         let countdown;
         let (right, style) = match self.toast.map(|toast| (toast, &toast.text)) {
@@ -104,6 +106,11 @@ impl StatefulWidget for HintLine<'_> {
             (Hints::Keys(mode), _) => self.hints(buf, row, room, mode),
         };
 
+        let room = usize::from(row.right().saturating_sub(end.saturating_add(GAP)));
+        let fresh = (self.fresh && self.toast.is_none() && !self.typing())
+            .then(|| self.status_text("updated just now"))
+            .filter(|text| text.as_str().width() <= room);
+        let right = fresh.as_ref().map_or(right, StackStr::as_str);
         if !right.is_empty() {
             let width = u16::try_from(right.width()).unwrap_or(u16::MAX);
             let at = row
@@ -118,9 +125,8 @@ impl StatefulWidget for HintLine<'_> {
 }
 
 impl HintLine<'_> {
-    /// The Status, then the Outbox count while it is not empty.
-    fn status_text(&self) -> StackStr<200> {
-        let status = self.status.text(self.now);
+    /// `status`, then the Outbox count while it is not empty.
+    fn status_text(&self, status: &str) -> StackStr<200> {
         let mut text = StackStr::new();
         // Every text fits, so the writes cannot fail; an address too long is left out.
         if let Some(icon) = status_icon(self.theme.icons, self.status) {
@@ -131,13 +137,9 @@ impl HintLine<'_> {
             write!(text, "{account} · ").ok();
         }
 
-        text.write_str(status.as_str()).ok();
+        text.write_str(status).ok();
         if self.outbox > 0 {
-            let gap = if status.as_str().is_empty() {
-                ""
-            } else {
-                " · "
-            };
+            let gap = if status.is_empty() { "" } else { " · " };
 
             write!(text, "{gap}{} outbox", self.outbox).ok();
         }

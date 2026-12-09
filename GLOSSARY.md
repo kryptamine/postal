@@ -129,7 +129,7 @@ The desktop's notice of new Unread mail in an Inbox while Postal runs, one per b
 _Avoid_: alert, toast, popup
 
 **Status**:
-The connection state in the right slot of the hint line, silent while live: syncing (the first fetch or a Backfill), fetching what a Reply or a Forward waits on, connecting, or a countdown to the next reconnect. With more than one Account, it shows the worst state among them, named by its address. A Toast covers it while shown.
+The connection state in the right slot of the hint line: syncing (the first fetch or a Backfill), updating, fetching what a Reply or a Forward waits on, connecting, or a countdown to the next reconnect. With more than one Account, it shows the worst state among them, named by its address only when the user must act on it (offline, IMAP closed, signed out). Once every Account is live it says `updated just now` for ten seconds, unless the hints need the room. A Toast covers it while shown.
 _Avoid_: indicator, banner, connection bar
 
 **Hint mode**:

@@ -1,3 +1,5 @@
+use tokio::time::Instant;
+
 use crate::{
     cache::Cache,
     domain::body_key::BodyKey,
@@ -59,7 +61,7 @@ pub fn apply(
                 preview.laid(laid);
             }
         }
-        Update::Status(status) => ui.screen.statuses[account] = status,
+        Update::Status(status) => ui.screen.set_status(account, status, Instant::now()),
         Update::Backfill(Backfill::Fetching { done, total }) => {
             ui.screen.backfill = Some(Status::Syncing { done, total });
         }
