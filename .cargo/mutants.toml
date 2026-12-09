@@ -42,6 +42,7 @@ exclude_re = [
     'connection/wake\.rs:.*replace > with >= in jumped',
     # Equivalent: a hold ends at one instant, which no flush meets exactly.
     'outbox/outbox_flush\.rs:.*replace > with >= in submit',
+    'compose/outbox\.rs:.*replace > with >= in Outbox::next_hold',
     # Equivalent: one command is in flight at a time, and IDLE reads its own
     # completion, so every tagged answer `run` reads is its command's.
     'imap/tagged\.rs:.*replace match guard \*done == tag with true in run',
@@ -61,6 +62,12 @@ exclude_re = [
     'frame/theme\.rs:.*replace \| with \^ in Theme::from_env',
     # With a padding of 1, `2 + 2 * PADDING` and `2 * 2 * PADDING` are both 4.
     'popup/picker_popup\.rs:\d+:45: replace \+ with \* in inner',
+    # With a padding of 2, `2 * PADDING` and `2 + PADDING` are both 4, and
+    # with one of 1, `2 * (1 + PADDING)` and `2 + (1 + PADDING)` are too.
+    'onboarding/page\.rs:\d+:53: replace \* with \+ in <impl Widget for Page',
+    'drafts/draft_pane\.rs:\d+:33: replace \* with \+ in text_width',
+    # Equivalent: HTML laid out while the plain text shows is never drawn.
+    'drafts/draft_preview\.rs:\d+:37: replace \|\| with && in DraftPreview::wanted',
     # A check at compile time: skipped, it only lets a broken table build.
     'keymap/panes\.rs:\d+:\d+: replace < with ==$',
     # Equivalent: the layers of one rank, the two hint modes, open only from
