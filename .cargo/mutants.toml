@@ -40,9 +40,11 @@ exclude_re = [
     'connection/backoff\.rs:.*replace \+ with \* in Backoff::next',
     # Equivalent: the clocks part by exactly the jump only at one instant.
     'connection/wake\.rs:.*replace > with >= in jumped',
-    # Equivalent: a hold ends at one instant, which no flush meets exactly.
+    # Equivalent: a hold or `updated just now` ends at one instant, which no
+    # flush or frame meets exactly.
     'outbox/outbox_flush\.rs:.*replace > with >= in submit',
     'compose/outbox\.rs:.*replace > with >= in Outbox::next_hold',
+    'state/screen\.rs:.*replace < with <= in Screen::(fresh|changes_at)',
     # Equivalent: one command is in flight at a time, and IDLE reads its own
     # completion, so every tagged answer `run` reads is its command's.
     'imap/tagged\.rs:.*replace match guard \*done == tag with true in run',
