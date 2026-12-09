@@ -478,3 +478,37 @@ fn settings_edit_a_signature_file_in_place() {
     assert_eq!(fs::read_to_string(home.config_path()).unwrap(), before);
     quit(t);
 }
+
+// A signature file not yet written signs nothing so far: the editor opens
+// on nothing, and what it leaves is the file.
+#[test]
+fn settings_write_a_signature_file_not_yet_there() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let file = home.config_path().with_file_name("signature.txt");
+    let editor = Editor::new();
+    let mut t = postal(&home, &editor.command());
+    settings(&mut t);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Zoë Example")).unwrap();
+    assert_eq!(editor.opened(), "");
+    assert_eq!(fs::read_to_string(&file).unwrap(), TYPED);
+    quit(t);
+}
+
+// A file that is there but does not read is said, and never edited over.
+#[test]
+fn settings_refuse_to_edit_a_signature_file_that_does_not_read() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let file = home.config_path().with_file_name("signature.txt");
+    fs::write(&file, "Old\n").unwrap();
+    fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();
+    let editor = Editor::new();
+    let mut t = postal(&home, &editor.command());
+    settings(&mut t);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Permission denied")).unwrap();
+    assert!(!editor.opened_path().exists());
+    quit(t);
+}

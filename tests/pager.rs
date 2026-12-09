@@ -87,3 +87,31 @@ fn the_default_pager_waits_though_less_would_quit_on_one_screen() {
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }
+
+// A pager that fails is logged; one that exits cleanly is not.
+#[test]
+fn only_a_pager_that_fails_is_logged() {
+    let server = FakeImap::start(vec![message(HTML)]);
+    let home = Home::for_server(&server);
+    let dir = tempfile::tempdir().unwrap();
+    let done = dir.path().join("done");
+    for (status, failed) in [(0, false), (3, true)] {
+        let pager = format!("cat > /dev/null; touch '{}'; exit {status}", done.display());
+        let mut t = home
+            .terminal()
+            .env("PAGER", &pager)
+            .spawn(env!("CARGO_BIN_EXE_postal"))
+            .unwrap();
+        t.wait_until(previewed).unwrap();
+        t.send(Key::Char('|')).unwrap();
+        support::wait_for(|| done.exists());
+        t.wait_until(previewed).unwrap();
+        t.send(Key::Ctrl('c')).unwrap();
+        assert!(t.wait_exit().unwrap().success());
+        std::fs::remove_file(&done).unwrap();
+        // Each start begins the log anew.
+        let log = std::fs::read_to_string(home.log_path()).unwrap();
+        assert_eq!(log.contains("exited with exit status: 3"), failed, "{log}");
+        assert_eq!(log.contains("exited with"), failed, "{log}");
+    }
+}

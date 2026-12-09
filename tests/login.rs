@@ -661,8 +661,11 @@ fn refused_by_the_keychain(
     let mut t = spawn_with(&home, &browser, &["login"], &locked);
     choose_google(&mut t);
     grant(&query::of_url(&consent_url(&browser)));
-    t.wait_until(|s| s.contains("the test locked the keychain"))
+    let screen = t
+        .snapshot_after(|s| s.contains("the test locked the keychain"))
         .unwrap();
+    // The first refusal counts no tries.
+    assert!(!screen.contains("Tried"), "{screen}");
     (home, seed, browser, t)
 }
 
@@ -811,6 +814,49 @@ fn a_consent_url_taller_than_the_terminal_is_cut_inside_the_box() {
         format!("│{}│", " ".repeat(58)),
         "{screen}"
     );
+    t.send(Key::Ctrl('c')).unwrap();
+    t.wait_exit().unwrap();
+}
+
+/// Whether the row showing `label` is drawn reversed, as the choice is.
+fn chosen(screen: &termlens::Screen, label: &str) -> bool {
+    (0..screen.rows()).any(|row| {
+        let text = screen.row_text(row);
+        text.find(label).is_some_and(|at| {
+            let col = text.char_indices().take_while(|&(i, _)| i < at).count();
+            screen
+                .cell(row, u16::try_from(col).unwrap())
+                .unwrap()
+                .style()
+                .reverse
+        })
+    })
+}
+
+// A key with Ctrl is no letter: Ctrl-Q neither quits nor moves.
+#[test]
+fn the_provider_list_moves_by_arrow_and_k_and_passes_over_ctrl_keys() {
+    let server = FakeImap::start(Vec::new());
+    let oauth = FakeOAuth::start();
+    let home = seeded(&server, &oauth);
+    let browser = Browser::new();
+    let mut t = spawn(&home, &browser, &["login"]);
+    let screen = t.snapshot_after(|s| s.contains("Google (Gmail)")).unwrap();
+    assert!(screen.contains("│   Google (Gmail)  "), "{screen}");
+    assert!(chosen(&screen, "Google (Gmail)"), "{screen}");
+
+    t.send(Key::Ctrl('q')).unwrap();
+    t.send(Key::Down).unwrap();
+    t.wait_until(|s| chosen(s, "Microsoft") && !chosen(s, "Google"))
+        .unwrap();
+    t.send(Key::Up).unwrap();
+    t.wait_until(|s| chosen(s, "Google") && !chosen(s, "Microsoft"))
+        .unwrap();
+    t.send(Key::Down).unwrap();
+    t.wait_until(|s| chosen(s, "Microsoft")).unwrap();
+    t.send(Key::Char('k')).unwrap();
+    t.wait_until(|s| chosen(s, "Google") && !chosen(s, "Microsoft"))
+        .unwrap();
     t.send(Key::Ctrl('c')).unwrap();
     t.wait_exit().unwrap();
 }

@@ -335,6 +335,40 @@ fn evicted() -> (FakeImap, FakeSmtp, Home) {
     (imap, smtp, home)
 }
 
+// A Compose drops a Reply still waiting for its body: the body that comes
+// after opens no Draft over the user's.
+#[test]
+fn a_compose_drops_a_reply_still_waiting_for_its_body() {
+    let (imap, _smtp, home) = evicted();
+    let ada = imap.msgid(FIRST_UID).cast_signed();
+    let mut t = postal(&home, "true");
+    t.wait_until(|s| listed(s) && s.contains("My answer"))
+        .unwrap();
+    imap.stall(Stall::Body);
+    t.send(Key::Char('r')).unwrap();
+    t.wait_until(|s| s.contains("fetching the Message…"))
+        .unwrap();
+    // Left as the template, the Compose keeps no Draft.
+    t.send(Key::Char('c')).unwrap();
+    t.wait_until(|s| listed(s) && !s.contains("fetching the Message…"))
+        .unwrap();
+
+    imap.release();
+    wait_for(|| bodies(&home).contains(&ada));
+    // Two round trips through the folder picker: the body's news is in.
+    for _ in 0..2 {
+        t.send(Key::Char('f')).unwrap();
+        t.wait_until(|s| s.contains("Local Drafts")).unwrap();
+        t.send(Key::Esc).unwrap();
+        t.wait_until(|s| listed(s) && !s.contains("Local Drafts"))
+            .unwrap();
+    }
+
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert_eq!(drafts(&home), Vec::<String>::new());
+}
+
 #[test]
 fn a_reply_to_a_message_whose_body_was_evicted_fetches_it_first() {
     let (imap, _smtp, home) = evicted();

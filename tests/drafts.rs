@@ -5,7 +5,7 @@
 
 use crate::support;
 
-use std::{fs, path::PathBuf};
+use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 use support::{
     editor::{saved, sending},
@@ -190,13 +190,26 @@ fn an_outbox_message_shows_read_only_with_its_last_error() {
     assert!(screen.contains("SMTP: "), "{screen}");
     assert!(!screen.contains("y send"), "{screen}");
 
-    // Read-only: no key sends, edits or discards it.
+    // Read-only: no key sends, edits or discards it, and Ctrl-Q is no `q`.
+    t.send(Key::Ctrl('q')).unwrap();
     for key in ['y', 'e', 'd'] {
         t.send(Key::Char(key)).unwrap();
     }
 
+    // Still the Outbox Message: the help lists its keys.
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("back to Local Drafts"))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains(" Outbox ") && s.contains("Hi Bob"))
+        .unwrap();
+
     t.send(Key::Char('q')).unwrap();
     t.wait_until(|s| local(s) && !s.contains("Hi Bob")).unwrap();
+    // Ctrl-C quits from the Outbox Message as from anywhere.
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains(" Outbox ") && s.contains("Hi Bob"))
+        .unwrap();
     quit(t);
     assert_eq!(drafts(&home), Vec::<PathBuf>::new());
     assert!(smtp.received().is_empty());
@@ -295,5 +308,210 @@ fn a_pane_title_too_wide_keeps_its_corner() {
         .snapshot_after(|s| s.row_text(0).starts_with("┌ Local"))
         .unwrap();
     assert_eq!(screen.row_text(0), "┌ Local Drafts┐", "{screen}");
+    quit(t);
+}
+
+/// Four Drafts written straight to disk, `Draft 4` the newest; the second
+/// newest attaches a file.
+fn four_drafts(home: &Home) {
+    fs::create_dir_all(home.drafts_dir()).unwrap();
+    for n in 1..=4 {
+        let attach = if n == 3 {
+            "Attach: /tmp/report.pdf\n"
+        } else {
+            ""
+        };
+        let text = format!("To: bob{n}@example.com\nSubject: Draft {n}\n{attach}\nHi\n");
+        fs::write(home.drafts_dir().join(format!("{n}.eml")), text).unwrap();
+    }
+}
+
+/// Whether the cell at `row`, `col` is drawn reversed, as the selected row is.
+fn reversed(screen: &Screen, row: u16, col: u16) -> bool {
+    screen.cell(row, col).unwrap().style().reverse
+}
+
+// Three rows fit: moving past them scrolls the selected row into sight, and
+// the highlight stops short of the border.
+#[test]
+fn j_and_k_move_through_local_drafts_which_scroll_to_the_selected() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    four_drafts(&home);
+    let mut t = home
+        .terminal()
+        .size(60, 6)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Ada Lovelace")).unwrap();
+    open_local(&mut t);
+    let screen = t.snapshot_after(|s| s.contains("Draft 4")).unwrap();
+    assert_eq!(
+        screen.row_text(1),
+        "│ Draft   bob4@example.com   Draft 4                       │"
+    );
+    assert_eq!(
+        screen.row_text(2),
+        "│ Draft   bob3@example.com   Draft 3                 + 1   │"
+    );
+    assert!(
+        reversed(&screen, 1, 1) && !reversed(&screen, 1, 0),
+        "{screen}"
+    );
+    assert!(!reversed(&screen, 2, 1), "{screen}");
+
+    for key in [Key::Char('j'), Key::Down, Key::Char('j')] {
+        t.send(key).unwrap();
+    }
+
+    let screen = t
+        .snapshot_after(|s| s.row_text(3).contains("Draft 1"))
+        .unwrap();
+    assert!(screen.row_text(1).contains("Draft 3"), "{screen}");
+    assert!(
+        reversed(&screen, 3, 1) && !reversed(&screen, 1, 1),
+        "{screen}"
+    );
+
+    t.send(Key::Char('k')).unwrap();
+    t.send(Key::Up).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| previewed(s) && s.contains("report.pdf"))
+        .unwrap();
+    t.send(Key::Char('q')).unwrap();
+    t.wait_until(|s| local(s) && !previewed(s)).unwrap();
+    t.send(Key::Char('q')).unwrap();
+    t.wait_until(|s| !local(s) && s.contains("Ada Lovelace"))
+        .unwrap();
+    quit(t);
+}
+
+// Narrower than a row's kind, the pane cuts every cell at its padding:
+// neither the kind nor the count of files attached runs over the border.
+#[test]
+fn local_drafts_too_narrow_cut_their_cells_at_the_border() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    four_drafts(&home);
+    let mut t = home
+        .terminal()
+        .size(8, 8)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("termin")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("local").unwrap();
+    t.wait_until(|s| s.contains("L…")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.row_text(0).starts_with("┌ Loc"))
+        .unwrap();
+    assert_eq!(screen.row_text(1), "│ Dra… │", "{screen}");
+    assert_eq!(screen.row_text(2), "│ Dra… │", "{screen}");
+    quit(t);
+}
+
+// A directory Postal cannot read is no empty list: Local Drafts says it
+// could not list, for the Drafts and the Outbox alike.
+#[test]
+fn local_drafts_that_cannot_be_read_say_so() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    for dir in [home.drafts_dir(), home.outbox_dir()] {
+        fs::create_dir_all(&dir).unwrap();
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
+        let mut t = postal(&home);
+        t.wait_until(listed).unwrap();
+        t.send(Key::Char('f')).unwrap();
+        t.send_str("local").unwrap();
+        t.wait_until(|s| picked(s).first().is_some_and(|f| f == "Local Drafts"))
+            .unwrap();
+        t.send(Key::Enter).unwrap();
+        let said = t.wait_until(|s| s.contains("could not list Local Drafts"));
+        fs::set_permissions(&dir, fs::Permissions::from_mode(0o700)).unwrap();
+        said.unwrap();
+        quit(t);
+    }
+}
+
+// The notes go first: notes that cannot be removed keep the Draft whole.
+#[test]
+fn a_draft_whose_notes_cannot_be_removed_is_not_discarded() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    let mut t = kept(&home);
+    open_local(&mut t);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| previewed(s) && s.contains("Hi Bob"))
+        .unwrap();
+    let draft = drafts(&home).pop().unwrap();
+    fs::create_dir(draft.with_extension("json")).unwrap();
+
+    t.send(Key::Char('d')).unwrap();
+    t.wait_until(|s| s.contains("could not discard the Draft") && previewed(s))
+        .unwrap();
+    quit(t);
+    assert_eq!(drafts(&home), vec![draft]);
+}
+
+// A Reply to another Message of the same Account is a Draft of its own.
+#[test]
+fn a_reply_to_another_message_writes_a_draft_of_its_own() {
+    let imap = FakeImap::start(vec![
+        FakeMessage {
+            from_address: "ada@example.com",
+            ..FakeMessage::new("Ada Lovelace", "Weekly notes", "2024-11-18T09:00:00Z")
+        }
+        .header("Message-ID", "<notes@example.com>"),
+        FakeMessage {
+            from_address: "bob@example.com",
+            ..FakeMessage::new("Bob Example", "Lunch", "2024-11-19T09:00:00Z")
+        }
+        .header("Message-ID", "<lunch@example.com>"),
+    ]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let mut t = postal(&home);
+    t.wait_until(|s| listed(s) && s.contains("Lunch")).unwrap();
+    t.send(Key::Char('r')).unwrap();
+    t.wait_until(saved).unwrap();
+    // The toast gone, the next one tells the second editor has returned.
+    t.wait_until(|s| !saved(s)).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| s.contains("Subject Weekly notes"))
+        .unwrap();
+    t.send(Key::Char('r')).unwrap();
+    t.wait_until(saved).unwrap();
+    assert_eq!(drafts(&home).len(), 2);
+    quit(t);
+}
+
+// A Draft's long line wraps inside the pane's padding, and `?` opens the
+// help on the preview's keys.
+#[test]
+fn a_draft_preview_wraps_inside_its_padding_and_has_help() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    fs::create_dir_all(home.drafts_dir()).unwrap();
+    let long = format!("{} {}", "word ".repeat(10), "x".repeat(60));
+    let text = format!("To: bob@example.com\nSubject: Long\n\n{long}\n");
+    fs::write(home.drafts_dir().join("1.eml"), text).unwrap();
+    let mut t = home
+        .terminal()
+        .size(40, 20)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Ada Lovelace")).unwrap();
+    open_local(&mut t);
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains(" Draft ") && s.contains("word"))
+        .unwrap();
+    insta::assert_snapshot!(screen);
+
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("send the Draft")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains("send the Draft")).unwrap();
     quit(t);
 }

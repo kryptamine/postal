@@ -397,3 +397,30 @@ fn compose_works_from_reading_too() {
     quit(t);
     assert_eq!(drafts(&home).len(), 1);
 }
+
+// The editor's plain exit saves and its Send sends: neither is a failure
+// for the log, which names only an editor that failed.
+#[test]
+fn only_an_editor_that_fails_is_logged() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    let editor = Editor::writing(WRITTEN);
+    let failing = format!("{} \"$1\"; exit 3; :", editor.command());
+    for (command, failed) in [
+        (editor.command(), false),
+        (editor.sends(), false),
+        (failing, true),
+    ] {
+        let mut t = postal(&home, &command);
+        t.wait_until(listed).unwrap();
+        t.send(Key::Char('c')).unwrap();
+        t.wait_until(|s| (saved(s) || s.contains("Sent")) && listed(s))
+            .unwrap();
+        quit(t);
+        // Each start begins the log anew.
+        let log = fs::read_to_string(home.log_path()).unwrap();
+        let warned = log.contains("exited with exit status: 3");
+        assert_eq!(log.contains("exited with"), failed, "{log}");
+        assert_eq!(warned, failed, "{log}");
+    }
+}

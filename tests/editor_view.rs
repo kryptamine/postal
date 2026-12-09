@@ -115,3 +115,49 @@ fn line_ends_are_the_editors() {
     assert!(!text.contains('\r'), "{text:?}");
     assert!(text.ends_with("\n\nDear Ada,\n\nSee you.\n"), "{text:?}");
 }
+
+// A file in the way that cannot be removed is not written over: the
+// toast says why, and no editor opens on it.
+#[test]
+fn a_message_file_in_the_way_is_said_and_not_opened() {
+    use std::{fs, os::unix::fs::PermissionsExt};
+
+    let message = FakeMessage::new("Ada Lovelace", "Weekly notes", "2024-11-18T09:00:00Z")
+        .body(FakeBody::plain("Hello"));
+    let server = FakeImap::start(vec![message]);
+    let home = Home::for_server(&server);
+    let dir = tempfile::tempdir().unwrap();
+    let record = dir.path().join("path");
+    let editor = format!("sh -c 'printf %s \"$1\" > {}' sh", record.display());
+    let launch = || {
+        let mut t = home
+            .terminal()
+            .env("EDITOR", Path::new(&editor))
+            .spawn(env!("CARGO_BIN_EXE_postal"))
+            .unwrap();
+        t.wait_until(previewed).unwrap();
+        t.send(Key::Char('E')).unwrap();
+        t
+    };
+
+    let mut t = launch();
+    support::wait_for(|| record.exists());
+    t.wait_until(main_screen).unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    let path = std::path::PathBuf::from(fs::read_to_string(&record).unwrap());
+    fs::remove_file(&record).unwrap();
+
+    // A writable file in a directory that keeps it.
+    let account = path.parent().unwrap();
+    fs::create_dir_all(account).unwrap();
+    fs::write(&path, "in the way").unwrap();
+    fs::set_permissions(account, fs::Permissions::from_mode(0o500)).unwrap();
+    let mut t = launch();
+    let said = t.wait_until(|s| s.contains("Permission denied"));
+    fs::set_permissions(account, fs::Permissions::from_mode(0o700)).unwrap();
+    said.unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert!(!record.exists());
+}
