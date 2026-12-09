@@ -1,3 +1,5 @@
+use std::{sync::LazyLock, time::Duration};
+
 use tokio::time::Instant;
 
 use crate::{
@@ -22,6 +24,14 @@ use crate::{
     ui::state::undo_stack::UndoStack,
 };
 
+/// How long `updated just now` shows once every Account is live. Tests set
+/// `POSTAL_FRESH` in seconds: 0 keeps it out of a snapshot taken at any moment.
+static FRESH: LazyLock<Duration> = LazyLock::new(|| {
+    let set = std::env::var("POSTAL_FRESH").ok();
+    let test = set.and_then(|secs| Duration::try_from_secs_f64(secs.parse().ok()?).ok());
+    test.unwrap_or(Duration::from_secs(10))
+});
+
 /// What the main screen shows over and beside the panes.
 #[derive(Default)]
 pub struct Screen {
@@ -30,7 +40,9 @@ pub struct Screen {
     pub help: Option<Help>,
     pub toast: Option<Toast>,
     /// Each Account's sync connection's.
-    pub statuses: PerAccount<Status>,
+    statuses: PerAccount<Status>,
+    /// When every Account last came back live from a resync or a connect.
+    updated: Option<Instant>,
     /// A page of older Messages under way on the fetch connection.
     pub backfill: Option<Status>,
     /// How far each Account's search index is from every Message.
@@ -112,9 +124,33 @@ impl Screen {
             .unwrap_or_else(|| self.showing.mode())
     }
 
+    pub const fn statuses(&self) -> &PerAccount<Status> {
+        &self.statuses
+    }
+
+    /// Sets `account`'s Status, and when it leaves every Account live, `now`
+    /// as when mail was last updated: a Live always follows another Status.
+    pub fn set_status(&mut self, account: AccountId, status: Status, now: Instant) {
+        self.statuses[account] = status;
+        if self.statuses.values().all(|&s| s == Status::Live) {
+            self.updated = Some(now);
+        }
+    }
+
+    /// Whether `updated just now` shows at `now`.
+    pub fn fresh(&self, now: Instant) -> bool {
+        self.fresh_until().is_some_and(|until| now < until)
+    }
+
+    /// When `updated just now` goes, while nothing else takes the Status's place.
+    fn fresh_until(&self) -> Option<Instant> {
+        let live = self.status().0 == Status::Live;
+        self.updated.map(|at| at + *FRESH).filter(|_| live)
+    }
+
     /// The worst sync connection's Status, with its Account when there are
-    /// several; while all are live or only updating, a Reply's or a Forward's
-    /// fetch, else the backfill's.
+    /// several and only the user can act on it; while all are live or only
+    /// updating, a Reply's or a Forward's fetch, else the backfill's.
     pub fn status(&self) -> (Status, Option<AccountId>) {
         let worst = self
             .statuses
@@ -127,7 +163,10 @@ impl Screen {
                 (Status::Fetching, None)
             }
             (Some(Status::Live | Status::Updating) | None, Some(backfill)) => (backfill, None),
-            (Some(status), _) => (status, named.filter(|_| status != Status::Live)),
+            (Some(status), _) => {
+                let acted_on = status.warns() || status.needs_sign_in();
+                (status, named.filter(|_| acted_on))
+            }
             (None, None) => (Status::Live, None),
         }
     }
@@ -152,8 +191,9 @@ impl Screen {
         }
     }
 
-    /// When the Toast goes or counts down, the Status's countdown ticks or
-    /// the Dwell ends, whichever is first; `None` while none will.
+    /// When the Toast goes or counts down, the Status's countdown ticks,
+    /// `updated just now` goes or the Dwell ends, whichever is first; `None`
+    /// while none will.
     pub fn changes_at(&self, now: Instant) -> Option<Instant> {
         let toast = self.toast.as_ref().map(|toast| toast.until);
         let countdown = self.toast.as_ref().and_then(|toast| toast.ticks_at(now));
@@ -162,6 +202,7 @@ impl Screen {
             toast,
             countdown,
             self.status().0.ticks_at(now),
+            self.fresh_until().filter(|&until| now < until),
             self.dwell.due(),
             contacts,
         ]

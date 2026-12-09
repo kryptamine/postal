@@ -10,12 +10,14 @@ use support::{
     card::selected_subject,
     editor::{saved, sending},
     fake_body::FakeBody,
-    fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage},
+    fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
     picker::{picked, picker},
-    quit, wait_for,
+    quit,
+    search::hint_line,
+    wait_for,
 };
 use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
@@ -640,6 +642,29 @@ fn the_status_names_the_account_in_the_worst_state() {
     two.second.fail(Outage::Offline);
     let mut t = postal(&two);
     t.wait_until(|s| s.contains("Alpha news") && s.contains(&format!("{OTHER} · offline")))
+        .unwrap();
+    quit(t);
+}
+
+// One Account's sync under way is no news worth its address: only a
+// state the user must act on names the Account.
+#[test]
+fn a_sync_names_no_account_and_ends_in_updated_just_now() {
+    let two = two();
+    two.second.stall(Stall::Fetch);
+    let mut t = two
+        .home
+        .terminal()
+        .size(120, 30)
+        .env("POSTAL_FRESH", "10")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("syncing 0/1"))
+        .unwrap();
+    assert!(!hint_line(&screen).contains(OTHER), "{screen}");
+    two.second.release();
+    t.wait_until(|s| hint_line(s).contains("updated just now"))
         .unwrap();
     quit(t);
 }

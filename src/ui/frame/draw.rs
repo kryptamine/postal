@@ -88,11 +88,13 @@ fn hint_line<'a>(
     keys: Mode,
 ) -> HintLine<'a> {
     let (status, account) = screen.status();
+    let now = Instant::now();
     HintLine {
         theme,
         toast: screen.toast.as_ref(),
         status,
         account: account.map(|account| accounts.email(account).as_str()),
+        fresh: screen.fresh(now),
         outbox: screen.outbox(),
         hints: hints(screen, keys),
         query: view
@@ -107,7 +109,7 @@ fn hint_line<'a>(
         } else {
             0
         },
-        now: Instant::now(),
+        now,
     }
 }
 

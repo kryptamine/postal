@@ -335,6 +335,28 @@ fn ctrl_r_resyncs_the_shown_folder() {
     assert!(select.is_some() && select < idle, "{commands:#?}");
 }
 
+// Fresh mail is news for a moment only: the slot falls silent again.
+#[test]
+fn updated_just_now_goes_after_a_while() {
+    // All read: no Dwell redraws the screen when the text should go.
+    let read = vec![message("Alice", "Newest", "2024-05-10T08:30:00Z")];
+    let server = FakeImap::start(read);
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        // Past the first sync's background work, so only the fade redraws.
+        .env("POSTAL_FRESH", "6")
+        .timeout(Duration::from_secs(15))
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| hint_line(s).contains("updated just now"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Body of Newest") && !hint_line(s).contains("updated"))
+        .unwrap();
+    quit(t);
+}
+
 // ^r answers at once in the hint line, though a resync with nothing new
 // changes nothing on screen.
 #[test]

@@ -4,7 +4,7 @@ use tokio::time::Instant;
 
 use crate::{mail::connection::outage::Outage, render::stack_str::StackStr};
 
-/// The connection state in the hint line's right slot; silent when live.
+/// The connection state in the hint line's right slot; empty when live.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
 pub enum Status {
     #[default]

@@ -58,6 +58,8 @@ impl Home {
             .env("TZ", "UTC")
             // A Send leaves at once; the hold has its own tests.
             .env("POSTAL_SEND_DELAY", "0")
+            // `updated just now` never shows; its tests set their own time.
+            .env("POSTAL_FRESH", "0")
             .envs(coverage())
             .timeout(Duration::from_secs(10))
     }

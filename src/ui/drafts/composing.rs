@@ -150,7 +150,7 @@ pub fn reply(
     }
 
     let live = fetch.link(message.account) == FetchLink::Live;
-    let signed_out = screen.statuses[message.account] == Status::SignedOut;
+    let signed_out = screen.statuses()[message.account] == Status::SignedOut;
     match raw {
         Some(raw) if parts.complete() || !live => answer(tty, screen, &raw, &reply, world),
         None if message.folder.is_none() => {

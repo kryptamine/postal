@@ -50,7 +50,7 @@ pub fn forward(
         return open(tty, screen, &message, &[], world);
     }
 
-    if screen.statuses[message.account] == Status::SignedOut {
+    if screen.statuses()[message.account] == Status::SignedOut {
         screen.toast = Some(Toast::new("not downloaded · signed out"));
         return Ok(());
     }
