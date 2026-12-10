@@ -297,12 +297,12 @@ impl Search {
         Some((messages, thread, Matched::new(&self.units, ascii)))
     }
 
-    /// The index among `threads` of the Thread shown at `row`.
+    /// The index among `threads` of the Thread shown at `row`, which may be
+    /// past their end.
     fn thread(&self, row: usize) -> Option<usize> {
-        let all = || (row < self.threads.len()).then_some(row);
         self.hits
             .as_ref()
-            .map_or_else(all, |hits| hits.get(row).copied())
+            .map_or(Some(row), |hits| hits.get(row).copied())
     }
 
     fn rematch(&mut self) {
