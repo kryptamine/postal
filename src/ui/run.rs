@@ -17,7 +17,6 @@ use crate::{
     mail::routes::Routes,
     mail::status::Status,
     mail::steering::Ask,
-    mail::sync,
     mail::update::Update,
     ui::alloc_count,
     ui::drafts::awaiting,
@@ -76,7 +75,7 @@ enum Woken {
     /// The screen changes on its own: a Toast goes, a Dwell ends.
     Due,
     Leaving,
-    Finished(Result<(), sync::Error>),
+    Finished,
     Update(Option<(AccountId, Update)>),
     /// A desktop opener exited, with the Toast that says how.
     Opened(Toast),
@@ -110,7 +109,7 @@ pub async fn run(
     previews: &mut Previews,
     background: Background<
         '_,
-        impl Future<Output = Result<(), sync::Error>>,
+        impl Future<Output = ()>,
         impl Stream<Item = (AccountId, Update)> + Unpin,
     >,
 ) -> Result<Exit, Error> {
@@ -154,7 +153,7 @@ pub async fn run(
         let woken = tokio::select! {
             () = tokio::time::sleep_until(change.unwrap_or_else(Instant::now)), if change.is_some() => Woken::Due,
             () = held::woken() => Woken::Leaving,
-            result = &mut work, if !work.is_terminated() => Woken::Finished(result),
+            () = &mut work, if !work.is_terminated() => Woken::Finished,
             update = updates.next(), if model.listening => Woken::Update(update),
             toast = model.openers.exited() => Woken::Opened(toast),
             event = model.tty.events.next() => Woken::Input(event),
@@ -174,12 +173,11 @@ impl Model<'_> {
     fn woke(&mut self, woken: Woken, text: Option<Rect>) -> Result<Option<Exit>, Error> {
         let exit = match woken {
             Woken::Due => expire(&mut self.ui, self.world).map(|()| None),
-            Woken::Leaving => Ok(None),
+            Woken::Leaving | Woken::Finished => Ok(None),
             Woken::Update(None) => {
                 self.listening = false;
                 Ok(None)
             }
-            Woken::Finished(result) => finished(result).map(|()| None),
             Woken::Update(Some((account, update))) => self.arrive(account, update).map(|()| None),
             Woken::Opened(toast) => {
                 self.ui.screen.toast_unless_held(toast);
@@ -313,16 +311,5 @@ fn survive(step: Result<Option<Exit>, Error>, screen: &mut Screen) -> Result<Opt
             Ok(None)
         }
         step => step,
-    }
-}
-
-/// The background work's end; signed out, the screen stays usable.
-fn finished(result: Result<(), sync::Error>) -> Result<(), Error> {
-    match result {
-        Err(error) if error.signed_out() => {
-            tracing::warn!("{error}");
-            Ok(())
-        }
-        result => Ok(result?),
     }
 }

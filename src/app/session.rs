@@ -1,6 +1,6 @@
 use std::{error::Error, path::Path, time::Duration};
 
-use futures::TryFutureExt;
+use futures::FutureExt;
 
 use crate::{
     account::config::Config,
@@ -83,7 +83,7 @@ pub async fn session(
     let mut theme = Theme::from_env(background, Icons::choose(shared.icons), shared.avatars);
     let mut previews = Previews::start(configs, sender, theme.mail_look());
     let background = Background {
-        work: futures::future::try_join_all(works).map_ok(drop),
+        work: futures::future::join_all(works).map(drop),
         updates,
         fetch,
         asks: Routes::new(asks.into_iter().collect()),
