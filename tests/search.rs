@@ -5,7 +5,7 @@
 use crate::support;
 
 use support::{
-    fake_imap::{EMAIL, FakeImap},
+    fake_imap::{EMAIL, FakeImap, Stall},
     home::Home,
     search::{
         above, hint_line, list, message, messages, postal, quit, ready, selected_subject, show,
@@ -301,6 +301,48 @@ fn a_search_finds_messages_in_every_cached_folder_but_trash() {
         .snapshot_after(|s| !list(s).contains("Holiday") && list(s).contains("Invoice 1042"))
         .unwrap();
     assert_eq!(list(&screen).matches("Invoice 1042").count(), 1, "{screen}");
+    quit(t);
+}
+
+// A match's Thread in Reading spans Folders: the cursor's body is asked
+// of its own Folder, not of the next unfolded Message's.
+#[test]
+fn reading_a_match_fetches_the_cursor_s_body_from_its_folder() {
+    let mut inbox = messages();
+    inbox.push(
+        message("Bob", "Re: Trip", "2024-06-03T09:00:00Z", "Count me in")
+            .in_thread(9)
+            .unread(),
+    );
+    let server = FakeImap::start(inbox);
+    let mut sent = vec![
+        message("Me", "Trip", "2023-01-01T09:00:00Z", "Shall we go?")
+            .in_thread(9)
+            .unread(),
+    ];
+    // Newer ones, so the Preview of Sent never fetches the Trip's body.
+    for day in 1..=5 {
+        let date = format!("2024-02-{day:02}T09:00:00Z");
+        sent.push(message("Me", &format!("Note {day}"), &date, "Noted"));
+    }
+
+    server.add_folder("[Gmail]/Sent Mail", &["\\Sent"], sent);
+    server.stall(Stall::Index);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    show(&mut t, "sent", " Sent · ", "Note 5");
+    show(&mut t, "inbox", " Inbox · ", "Holiday photos");
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("trip").unwrap();
+    wait_selected(&mut t, "Re: Trip");
+    // The first ends the Query, the second reads.
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| {
+        s.contains(" 1/2 ") && s.contains("Shall we go?") && s.contains("Count me in")
+    })
+    .unwrap();
     quit(t);
 }
 

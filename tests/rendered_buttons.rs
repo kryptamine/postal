@@ -3,8 +3,10 @@
 
 use crate::support;
 
-use support::rendered::{DEFAULT, Run, at, bg, fg, frames, html, page, pane, preview};
-use termlens::Color;
+use support::rendered::{
+    DEFAULT, Run, at, bg, fg, frames, html, page, pane, preview, quit, started,
+};
+use termlens::{Color, Key};
 
 // litehtml split an inline around a block inside it even through an
 // inline-block, which cut a link-wrapped button's box in two empty halves.
@@ -157,6 +159,27 @@ fn a_rounded_button_has_round_ends_in_a_nerd_font() {
     );
     let plain = preview(body(), &DEFAULT, "Launch App");
     assert!(!plain.contains("\u{e0b6}"), "{}", plain.text());
+}
+
+// Choosing Nerd Font icons in Settings lays the Preview out again: the
+// ends of a button are glyphs of the font.
+#[test]
+fn a_nerd_font_chosen_in_settings_rounds_a_shown_button() {
+    let body = page("a-rounded-button-has-round-ends-in-a-nerd-font");
+    let (mut t, _server) = started(body, &DEFAULT);
+    t.wait_until(|s| pane(s).iter().any(|row| row.contains("Launch App")))
+        .unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("Secrets")).unwrap();
+    t.send(Key::Tab).unwrap();
+    t.wait_until(|s| s.contains("auto ✓")).unwrap();
+    t.send(Key::Down).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("nerd ✓")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains("Secrets") && s.contains("\u{e0b6}"))
+        .unwrap();
+    quit(t);
 }
 
 // The 1, 2, 3 of a mail's steps sat on squares of fill that read as

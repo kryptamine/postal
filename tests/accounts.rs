@@ -202,6 +202,50 @@ fn every_run_starts_in_all_inboxes_with_each_accounts_rows_by_arrival() {
     quit(t);
 }
 
+// In All Inboxes the bodies of the selection's neighbours are asked only
+// of their own Account: another's UIDs mean other Messages there.
+#[test]
+fn all_inboxes_asks_each_server_for_its_own_bodies_alone() {
+    let body = |text: &str| FakeBody::plain(text);
+    let two = two_with(
+        vec![FakeMessage::new("Alice", "Alpha news", "2024-03-03T09:00:00Z").body(body("Alpha"))],
+        vec![
+            FakeMessage::new("Bob", "Bravo notes", "2024-03-01T09:00:00Z").body(body("Bravo")),
+            FakeMessage::new("Cid", "Charlie notes", "2024-03-02T09:00:00Z").body(body("Charlie")),
+        ],
+    );
+    let mut t = postal(&two);
+    t.wait_until(|s| s.contains("Alpha news") && s.contains("Bravo notes"))
+        .unwrap();
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| s.contains(" 1/3 ") && s.contains("│ Alpha"))
+        .unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| s.contains(" 2/3 ") && s.contains("│ Charlie"))
+        .unwrap();
+    quit(t);
+
+    // Each body once, from its own server: the first holds UID 101 alone.
+    let bodies = |server: &FakeImap| -> Vec<String> {
+        let commands = server.commands();
+        let fetches = commands.iter().filter(|c| c.contains("BODY.PEEK[HEADER]"));
+        fetches
+            .flat_map(|c| {
+                c.split(' ')
+                    .nth(2)
+                    .unwrap()
+                    .split(',')
+                    .map(str::to_owned)
+                    .collect::<Vec<_>>()
+            })
+            .collect()
+    };
+    assert_eq!(bodies(&two.first), ["101"]);
+    let mut second = bodies(&two.second);
+    second.sort_unstable();
+    assert_eq!(second, ["101", "102"]);
+}
+
 // Picking All Inboxes while it shows changes nothing: shown anew, the list
 // would lose the selection to its first row.
 #[test]

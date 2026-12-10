@@ -96,24 +96,35 @@ fn a_one_letter_label_opens_its_url() {
 }
 
 // Past nine links the labels take two letters, all of them, so no label
-// is the start of another.
+// is the start of another; a first letter no label starts with cancels.
 #[test]
 fn a_two_letter_label_opens_its_url() {
     let mut body = String::new();
-    for i in 0..12 {
-        write!(body, "<a href=\"https://example.com/{i}\">link {i}</a><br>").ok();
+    for i in 0..20 {
+        let end = if i % 2 == 1 { "<br>" } else { " " };
+        write!(
+            body,
+            "<a href=\"https://example.com/{i}\">link {i}</a>{end}"
+        )
+        .ok();
     }
 
-    let (_server, home, browser) = start(vec![html("Twelve links", 18, &body)]);
+    let (_server, home, browser) = start(vec![html("Twenty links", 18, &body)]);
     let mut t = postal(&home, &browser);
-    t.wait_until(|s| s.contains("link 11")).unwrap();
+    t.wait_until(|s| s.contains("link 19")).unwrap();
+
+    let labelled = |s: &Screen| s.contains("aalink 0") && s.contains("dslink 19");
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(labelled).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("link 0") && !s.contains("aalink 0"))
+        .unwrap();
 
     t.send(Key::Char('o')).unwrap();
-    t.wait_until(|s| s.contains("aalink 0") && s.contains("sdlink 11"))
-        .unwrap();
-    t.send(Key::Char('s')).unwrap();
+    t.wait_until(labelled).unwrap();
     t.send(Key::Char('d')).unwrap();
-    browser.wait_for(&["https://example.com/11"]);
+    t.send(Key::Char('s')).unwrap();
+    browser.wait_for(&["https://example.com/19"]);
     t.wait_until(|s| s.contains("link 0") && !s.contains("aalink 0"))
         .unwrap();
     quit(t);
@@ -162,8 +173,9 @@ fn a_key_that_is_no_label_cancels_and_is_consumed() {
     let unlabelled = |s: &Screen| s.contains(" 1/2 ") && s.contains("│ Read the notes");
     t.wait_until(unlabelled).unwrap();
 
-    // `j` is in the label alphabet, but no label here is `j`.
-    for cancel in [Key::Char('j'), Key::Esc, Key::Char('q')] {
+    // `d` and `j` are in the label alphabet, but no label here is either:
+    // `d` comes right after the last.
+    for cancel in [Key::Char('d'), Key::Char('j'), Key::Esc, Key::Char('q')] {
         t.send(Key::Char('o')).unwrap();
         t.wait_until(labelled).unwrap();
         t.send(cancel).unwrap();
@@ -266,6 +278,22 @@ fn a_label_covers_its_link_in_the_rendered_view() {
 
     t.send(Key::Char('a')).unwrap();
     browser.wait_for(&[NOTES]);
+    quit(t);
+}
+
+// Words right before a link are not blank: its label covers the link's
+// start, not the last letter of the words.
+#[test]
+fn a_label_never_covers_the_words_before_its_link() {
+    let body = format!("<p>See:<a href=\"{NOTES}\">the notes</a></p>");
+    let (_server, home, browser) = start(vec![html("Tight", 18, &body)]);
+    let mut t = spawn(&home, &browser);
+    // The Preview's line, not the Snippet's.
+    t.wait_until(|s| s.contains("│  See:the notes")).unwrap();
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(|s| s.contains("│  See:ahe notes")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.contains("│  See:the notes")).unwrap();
     quit(t);
 }
 

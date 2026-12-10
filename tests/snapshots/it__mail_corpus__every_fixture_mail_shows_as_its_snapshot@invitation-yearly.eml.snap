@@ -1,0 +1,32 @@
+---
+source: tests/mail_corpus.rs
+description: "A yearly rule of an interval of one reads as yearly, and names each weekday it falls on and the place of a day in the year, the 11th not 11st. Its link to join is the one to a subdomain of a video call host."
+input_file: tests/fixtures/invitation-yearly.eml
+---
+── rendered ──
+From    Alice Doe <alice@example.com>  Thu, 3 Dec 2026 09:30
+To      me@example.com
+Subject Invitation: Fair days
+
+Invitation Fair days
+When       Tue, 15 Jun 2027 08:30–16:00 (09:30–17:00 Europe/London)
+Repeats    yearly on Tue, Fri, the 3rd Sat, the 11th Mon
+Join       https://acme.zoom.us/j/42
+Organizer  Alice Doe <alice@example.com>
+You        accepted
+
+The fair, every year.
+
+── text ──
+From    Alice Doe <alice@example.com>  Thu, 3 Dec 2026 09:30
+To      me@example.com
+Subject Invitation: Fair days
+
+Invitation Fair days
+When       Tue, 15 Jun 2027 08:30–16:00 (09:30–17:00 Europe/London)
+Repeats    yearly on Tue, Fri, the 3rd Sat, the 11th Mon
+Join       https://acme.zoom.us/j/42
+Organizer  Alice Doe <alice@example.com>
+You        accepted
+
+The fair, every year.

@@ -3,10 +3,12 @@
 
 use crate::support;
 
+use std::fmt::Write;
+
 use support::{
     browser::Browser,
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
     quit,
 };
@@ -364,6 +366,12 @@ fn the_next_message_pushes_a_pinned_header_up() {
         .snapshot_after(|s| s.row_text(1).contains("To") && s.row_text(4).contains("From    Bob"))
         .unwrap();
     insta::assert_snapshot!(screen);
+
+    // Two rows on, the window starts on the blank row between the two.
+    t.send(Key::Char('j')).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| s.row_text(2).contains("From    Bob"))
+        .unwrap();
     quit(t);
 }
 
@@ -531,6 +539,173 @@ fn a_message_that_joins_the_open_thread_unfolds_marked_new() {
     quit(t);
 }
 
+// A subject or a sender too long for its row is cut with `…` short of what
+// follows it: the border before the place, the date of a folded Message.
+#[test]
+fn a_long_subject_and_sender_are_cut_short_of_what_follows() {
+    const SUBJECT: &str = "Plans for the long weekend away by the sea with everyone we know";
+    let message = |sender: &'static str, body: &str, day: u32| {
+        let date = format!("2024-03-{day:02}T09:00:00Z");
+        FakeMessage::new(sender, SUBJECT, &date)
+            .body(FakeBody::plain(body))
+            .in_thread(0)
+    };
+    let server = FakeImap::start(vec![
+        message(
+            "Bartholomew Montgomery-Fitzwilliam of Little Snoring on the Marsh",
+            "Ada asks",
+            1,
+        ),
+        message("Dee", "Dee settles it", 4),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(80, 30)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Dee settles it")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t.snapshot_after(|s| s.contains(" 2/2 ")).unwrap();
+    assert!(screen.row_text(0).ends_with("· Ba… ─ 2/2 ┐"), "{screen}");
+    assert!(
+        screen.row_text(1).ends_with("on the Mar…  2024-03-01 │"),
+        "{screen}"
+    );
+    quit(t);
+}
+
+// Too narrow for them, the place and `new below` are cut at the corners,
+// which stay.
+#[test]
+fn a_pane_too_narrow_for_its_labels_keeps_its_corners() {
+    let server = FakeImap::start(vec![long("Ada", 1), long("Bob", 2)]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Bob 01")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains(" 1/2 ") && s.contains("Ada 01"))
+        .unwrap();
+    server.deliver(long("Cid", 3));
+    t.wait_until(|s| s.contains(" 1/3 ")).unwrap();
+
+    t.resize(6, 10).unwrap();
+    t.wait_until(|s| s.row_text(0) == "┌ 1/3┐" && s.row_text(8) == "└ new┘")
+        .unwrap();
+    t.resize(100, 16).unwrap();
+    t.wait_until(|s| s.contains(" 1/3 ")).unwrap();
+    quit(t);
+}
+
+// A jump to a Message below the window scrolls only as far as shows it
+// whole, at the bottom, rather than to its top.
+#[test]
+fn a_jump_down_brings_a_short_message_up_to_the_bottom_row() {
+    let short = FakeMessage::new("Dee", "Long", "2024-03-02T09:00:00Z")
+        .body(FakeBody::plain("Dee settles it"))
+        .in_thread(0)
+        .unread();
+    let server = FakeImap::start(vec![long("Ada", 1), short, long("Cid", 3)]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Cid 01")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains(" 1/3 ") && s.contains("Ada 01"))
+        .unwrap();
+    t.send(Key::Char('n')).unwrap();
+    let screen = t.snapshot_after(|s| s.contains(" 2/3 ")).unwrap();
+    assert!(screen.row_text(13).contains("Dee settles it"), "{screen}");
+    assert!(screen.row_text(10).contains("From    Dee"), "{screen}");
+    quit(t);
+}
+
+// A Message whose body is on its way holds a row for its placeholder
+// under its header, so the next one starts below it.
+#[test]
+fn a_body_still_loading_holds_a_row_under_its_header() {
+    let server = FakeImap::start(vec![
+        reply("Ada", "Ada asks", 1).unread(),
+        reply("Dee", "Dee settles it", 4).unread(),
+    ]);
+    server.stall(Stall::Body);
+    let home = Home::for_server(&server);
+    let browser = Browser::new();
+    let mut t = tall(&home, &browser);
+    t.wait_until(|s| s.contains("Dee settles it")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains(" 1/2 ") && s.contains("From    Dee"))
+        .unwrap();
+    let (ada, dee) = (
+        row_of(&screen, "From    Ada"),
+        row_of(&screen, "From    Dee"),
+    );
+    assert!(screen.row_text(dee - 2).contains("Loading…"), "{screen}");
+    assert_eq!(dee - ada, 5, "{screen}");
+    server.release();
+    quit(t);
+}
+
+// Scrolled under its pinned header, a Message's links are labelled from
+// the first row the header leaves, as many as the window shows.
+#[test]
+fn links_under_a_pinned_header_are_labelled_from_its_rule() {
+    let mut links = String::new();
+    for n in 1..=40 {
+        write!(
+            links,
+            "<a href=\"https://example.com/{n}\">link {n:02}</a><br>"
+        )
+        .ok();
+    }
+
+    let message = FakeMessage::new("Ada", "Links", "2024-11-18T09:00:00Z")
+        .body(FakeBody::text("html", "7bit", links));
+    let server = FakeImap::start(vec![message]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("link 01")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| reading(s) && s.contains("link 01"))
+        .unwrap();
+    for _ in 0..10 {
+        t.send(Key::Char('j')).unwrap();
+    }
+
+    t.wait_until(|s| s.contains("link 11") && !s.contains("link 01"))
+        .unwrap();
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(|s| s.row_text(4).contains("aank 11") && s.row_text(13).contains("sank 20"))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| s.row_text(4).contains("link 11")).unwrap();
+    quit(t);
+}
+
+// A narrow header drops `new` before the date, and the date before the
+// sender: each needs its own width again beside the label.
+#[test]
+fn the_new_mark_and_then_the_date_give_way_as_the_header_narrows() {
+    for (cols, dated, new) in [(80, true, true), (58, true, false), (50, false, false)] {
+        let server = FakeImap::start(conversation(false));
+        let home = Home::for_server(&server);
+        let mut t = home
+            .terminal()
+            .size(cols, 30)
+            .spawn(env!("CARGO_BIN_EXE_postal"))
+            .unwrap();
+        t.wait_until(|s| s.contains("Dee settles it")).unwrap();
+        t.send(Key::Enter).unwrap();
+        t.wait_until(|s| s.contains(" 4/4 ")).unwrap();
+        server.deliver(reply("Eve", "Eve has news", 5).unread());
+        let screen = t.snapshot_after(|s| s.contains("Eve has news")).unwrap();
+        let from = screen.row_text(row_of(&screen, "From    Eve"));
+        assert_eq!(from.contains("Tue, 5 Mar 2024 09:00"), dated, "{screen}");
+        assert_eq!(from.contains(" new "), new, "{screen}");
+        quit(t);
+    }
+}
+
 // Joining below the window, the new Message keeps the reader's place, and
 // the border says it is there until it shows.
 #[test]
@@ -543,6 +718,8 @@ fn a_message_that_joins_below_the_window_is_named_on_the_border() {
     t.wait_until(|s| s.contains(" 1/2 ") && s.contains("Ada 01"))
         .unwrap();
 
+    // Bob's Message is below the window too, but was there all along.
+    assert!(!t.screen().contains("new below"), "{}", t.screen());
     server.deliver(long("Cid", 3));
     let screen = t.snapshot_after(|s| s.contains(" 1/3 ")).unwrap();
     let bottom = screen.row_text(screen.rows() - 2);
