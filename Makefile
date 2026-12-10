@@ -11,14 +11,9 @@ DIST := postal-$(TARGET)
 # The keychain grants an item to the signing team and this identifier: once
 # changed, every user allows access again. See docs/adr/0029.
 IDENTIFIER := dev.postalmail.postal
-INSTALLED := $(or $(CARGO_INSTALL_ROOT),$(CARGO_HOME),$(HOME)/.cargo)/bin/postal
 # The mailto: launcher a macOS postal carries (docs/adr/0034), built here and
 # never on a user's machine; none for Linux.
-APP := target/$(TARGET)/launcher/Postal.app
 LAUNCHER := $(if $(filter %-apple-darwin,$(TARGET)),$(abspath target/$(TARGET)/launcher/Postal.zip))
-ICON := assets/brand/postal-app-icon-macos-1024.png
-ICONSET := target/$(TARGET)/launcher/AppIcon.iconset
-SWIFT_TARGET := $(subst aarch64,arm64,$(firstword $(subst -, ,$(TARGET))))-apple-macos13.0
 
 help: ## list every target
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-13s %s\n", $$1, $$2}'
@@ -43,22 +38,8 @@ media: demo-build ## record the landing page's videos from demo/tapes with VHS
 stills: demo-build ## shoot the landing page's screenshots in your Ghostty (macOS)
 	demo/stills.sh
 
-# A Developer ID signs the build as a release, so the keychain stops asking
-# after each rebuild; else it stays ad-hoc. A postal first on PATH elsewhere is
-# replaced too, by a rename that keeps a running one on the file it opened.
 install: $(if $(LAUNCHER),launcher) ## install a release postal in ~/.cargo/bin and over the one on PATH
-	POSTAL_LAUNCHER=$(LAUNCHER) cargo install --path . --locked --force
-	@if security find-identity -v -p codesigning 2>/dev/null | grep -q 'Developer ID Application'; then \
-		codesign --force --sign 'Developer ID Application' --identifier $(IDENTIFIER) \
-			--options runtime $(INSTALLED); \
-	fi
-	@echo "postal: $(INSTALLED)"
-	@found=$$(command -v postal); \
-	if [ -n "$$found" ] && [ "$$(realpath "$$found")" != "$$(realpath $(INSTALLED))" ]; then \
-		target=$$(realpath "$$found"); \
-		cp $(INSTALLED) "$$target.new" && mv -f "$$target.new" "$$target" && \
-		echo "postal: $$target"; \
-	fi
+	@scripts/install-local.sh "$(LAUNCHER)" $(IDENTIFIER)
 
 # install.sh reads the binary from $(DIST)/postal in this archive.
 # SIGN, when set, is run on the binary and the identifier before it is packed.
@@ -71,18 +52,8 @@ dist: ## pack the release archive of postal for TARGET
 	tar -czf dist/$(DIST).tar.gz -C dist $(DIST)
 	cd dist && shasum -a 256 $(DIST).tar.gz > $(DIST).tar.gz.sha256
 
-# SIGN, when set, signs and notarizes the app as it does the binary; else ad-hoc.
 launcher: ## build the macOS mailto: launcher postal carries
-	rm -rf $(dir $(APP)) && mkdir -p $(APP)/Contents/MacOS $(APP)/Contents/Resources $(ICONSET)
-	cp macos/Info.plist $(APP)/Contents/
-	for size in 16 32 128 256 512; do \
-		sips -z $$size $$size $(ICON) --out $(ICONSET)/icon_$${size}x$${size}.png >/dev/null && \
-		sips -z $$((size * 2)) $$((size * 2)) $(ICON) --out $(ICONSET)/icon_$${size}x$${size}@2x.png >/dev/null || exit 1; \
-	done
-	iconutil -c icns $(ICONSET) -o $(APP)/Contents/Resources/AppIcon.icns
-	swiftc -O -target $(SWIFT_TARGET) macos/*.swift -o $(APP)/Contents/MacOS/postal-mailto
-	$(if $(SIGN),$(SIGN) $(APP) dev.postalmail.app,codesign --force --sign - $(APP))
-	ditto -c -k --keepParent $(APP) $(LAUNCHER)
+	@SIGN=$(SIGN) scripts/launcher.sh $(TARGET) $(LAUNCHER)
 
 fmt: ## format the Rust, the C++ and the Lua
 	cargo fmt
