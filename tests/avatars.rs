@@ -35,6 +35,7 @@ fn inbox() -> FakeImap {
         from("Bob", "bob@example.com", "Lunch", 17),
         from("", "carol.ng@example.org", "Minutes", 16),
         from("Ada", "Ada@Lovelace.org", "More notes", 15),
+        from("山田太郎", "yamada@example.jp", "Office move", 14),
     ])
 }
 
@@ -52,7 +53,7 @@ fn tint(screen: &Screen, sender: &str) -> Color {
 }
 
 fn loaded(screen: &Screen) -> bool {
-    screen.contains("More notes")
+    screen.contains("Office move")
 }
 
 // Two words give their first letters, one word its first two, and no
@@ -69,6 +70,9 @@ fn a_card_starts_with_its_senders_initials() {
     assert_eq!(tile(&screen, "Ada Lovelace"), shown(" AL "), "{screen}");
     assert_eq!(tile(&screen, "Bob"), shown(" BO "), "{screen}");
     assert_eq!(tile(&screen, "carol.ng"), shown(" CN "), "{screen}");
+    // Two wide letters fill the tile exactly.
+    let wide = tile(&screen, "山田太郎").unwrap();
+    assert!(wide[1].starts_with("山田 "), "{screen}");
 
     let ada = card::row_of(&screen, "Ada Lovelace").unwrap();
     assert_eq!(screen.cell(ada + 1, 2).unwrap().contents(), "●", "{screen}");

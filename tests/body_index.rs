@@ -421,6 +421,27 @@ fn a_match_in_a_body_alone_comes_after_one_on_the_card() {
     quit(t);
 }
 
+// An uppercase letter makes the match on the card case-sensitive; a match
+// in the body alone, which the card does not show, still counts.
+#[test]
+fn an_uppercase_query_still_finds_a_match_in_a_body_alone() {
+    let server = FakeImap::start(vec![
+        FakeMessage::new("Sender", "Lunch", "2024-03-02T09:00:00Z")
+            .body(FakeBody::plain(&past_the_snippet("zeppelinword"))),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = started(&server, &home);
+    wait_for(|| found(&home, "zeppelinword") == ["Lunch"]);
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("Zeppelinword").unwrap();
+    t.wait_until(|s| {
+        s.row_text(s.rows() - 1).contains("/Zeppelinword") && list(s).contains("Lunch")
+    })
+    .unwrap();
+    quit(t);
+}
+
 #[test]
 fn new_mail_arrives_by_idle_during_the_body_pass() {
     let server = FakeImap::start(messages(100));

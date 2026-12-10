@@ -113,6 +113,16 @@ fn scrolling_logs_nothing_at_the_default_level() {
     );
 }
 
+// One `-v` stops short of the wire trace, the level that carries headers.
+#[test]
+fn one_v_logs_debug_but_not_the_wire_trace() {
+    let server = FakeImap::start(messages());
+    let home = Home::for_server(&server);
+    let log = run(&server, &home, &["-v"], &[], &[]);
+    assert!(log.contains(" DEBUG "), "{log}");
+    assert!(!log.contains("C: "), "{log}");
+}
+
 #[test]
 fn postal_log_overrides_the_flags() {
     let server = FakeImap::start(messages());
@@ -177,6 +187,27 @@ fn an_error_before_the_screen_is_logged_and_names_the_log() {
         log.contains(&home.config_path().display().to_string()),
         "{log}"
     );
+}
+
+// A log that cannot be moved aside is not overwritten: it may hold the run
+// that went wrong.
+#[test]
+fn a_log_that_cannot_be_moved_aside_stops_postal() {
+    let home = Home::new("");
+    let log = home.log_path();
+    fs::create_dir_all(log.with_extension("log.1").join("kept")).unwrap();
+    fs::write(&log, "the last run\n").unwrap();
+    let output = Command::new(env!("CARGO_BIN_EXE_postal"))
+        .env_clear()
+        .envs(support::home::coverage())
+        .env("XDG_STATE_HOME", home.xdg_state_home())
+        .env("XDG_CACHE_HOME", home.xdg_cache_home())
+        .output()
+        .unwrap();
+    assert!(!output.status.success());
+    let stderr = String::from_utf8(output.stderr).unwrap();
+    assert!(stderr.contains(&log.display().to_string()), "{stderr}");
+    assert_eq!(fs::read_to_string(&log).unwrap(), "the last run\n");
 }
 
 #[test]

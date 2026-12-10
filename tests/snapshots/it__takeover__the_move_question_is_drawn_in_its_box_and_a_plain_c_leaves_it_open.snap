@@ -1,0 +1,27 @@
+---
+source: tests/takeover.rs
+expression: screen.with_styles()
+---
+size: 60x12  cursor: hidden
+
+
+          ┌ Postal ─────────────────────────────┐
+          │                                     │
+          │ Postal is open in another terminal. │
+          │ Move it here?                       │
+          │                                     │
+          │ y move here · n quit                │
+          │                                     │
+          └─────────────────────────────────────┘
+
+
+
+styles:
+2: 10 dim; 11-18 fg=4 bold; 19-48 dim
+3: 10 dim; 48 dim
+4: 10 dim; 12-46 bold; 48 dim
+5: 10 dim; 12-24 bold; 48 dim
+6: 10 dim; 48 dim
+7: 10 dim; 12-31 dim; 48 dim
+8: 10 dim; 48 dim
+9: 10-48 dim

@@ -272,6 +272,67 @@ fn the_menu_suggests_what_the_last_word_can_become() {
     quit(t);
 }
 
+// The menu's left edge is by the word it completes; longer than its box, it
+// shows the selection and a scrollbar; with no room for one row, no menu.
+#[test]
+fn the_menu_sits_by_its_word_and_scrolls_to_the_selection() {
+    let server = FakeImap::start(people());
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(90, 6)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Ada")).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("engine from:").unwrap();
+    t.wait_until(|s| s.contains("ada@lovelace.org")).unwrap();
+    // Shift-Tab first takes the last suggestion.
+    t.send(Key::BackTab).unwrap();
+    let screen = t.snapshot_after(|s| ends(s, "olga@example.org")).unwrap();
+    insta::assert_snapshot!(screen.with_styles());
+
+    t.resize(90, 3).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.rows() == 3 && ends(s, "olga@example.org"))
+        .unwrap();
+    insta::assert_snapshot!("the_menu_without_room", screen.with_styles());
+    quit(t);
+}
+
+#[test]
+fn the_menu_finds_people_by_a_word_of_their_name_and_lists_every_folder() {
+    let server = FakeImap::start(people());
+    server.add_folder(
+        "Project X",
+        &[],
+        vec![message(
+            "Linus",
+            "Kernel plan",
+            "2024-05-01T09:00:00Z",
+            "Merge window",
+        )],
+    );
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Bernoulli")).unwrap();
+    show(&mut t, "proj", " Project X · ", "Kernel plan");
+    show(&mut t, "inbox", " Inbox · ", "Engine notes");
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("from:smir").unwrap();
+    t.wait_until(|s| ends(s, "from:smir") && s.contains("│ olga@example.org"))
+        .unwrap();
+    for _ in 0.."smir".len() {
+        t.send(Key::Backspace).unwrap();
+    }
+
+    t.send_str(" in:").unwrap();
+    t.wait_until(|s| ends(s, "in:") && s.contains("│ Inbox ") && s.contains("│ Project X"))
+        .unwrap();
+    quit(t);
+}
+
 #[test]
 fn a_folder_with_a_space_is_written_quoted() {
     let server = FakeImap::start(people());

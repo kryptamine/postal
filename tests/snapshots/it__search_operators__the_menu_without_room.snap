@@ -1,0 +1,13 @@
+---
+source: tests/search_operators.rs
+expression: screen.with_styles()
+---
+size: 90x3  cursor: 2,30
+┌─────────────────────────────┐┌ Inbox ──────────────────────────────────────────────────┐
+└─────────────────────────────┘└─────────────────────────────────────────────────────────┘
+ /engine from:olga@example.org
+
+styles:
+0: 0-31 dim; 32-38 fg=4 bold; 39-89 dim
+1: 0-89 dim
+2: 1 fg=3 bold; 9-13 fg=3 bold

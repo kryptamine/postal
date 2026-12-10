@@ -196,6 +196,31 @@ fn senders_that_do_not_fit_keep_the_first_and_the_last() {
     );
 }
 
+// Four names that fill their row exactly are all shown; a letter more and
+// only the first and the last are.
+#[test]
+fn senders_that_just_fit_are_all_shown() {
+    let thread = |id, last, day| {
+        ["A", "B", "C", last].map(|sender| {
+            message(
+                sender,
+                ("Plan", "Agreed"),
+                &format!("2024-03-{day}T09:00:00Z"),
+            )
+            .in_thread(id)
+        })
+    };
+    let server =
+        FakeImap::start([thread(0, "Dxxxxxx", "02"), thread(1, "Dxxxxxxx", "01")].concat());
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Agreed");
+    let screen = t
+        .snapshot_after(|s| card(s, "A … Dxxxxxxx (4)").is_some())
+        .unwrap();
+    quit(t);
+    assert!(card(&screen, "A, B, C, Dxxxxxx (4)").is_some(), "{screen}");
+}
+
 #[test]
 fn a_search_finds_a_thread_by_a_reply_sender() {
     let server = FakeImap::start(conversation());
