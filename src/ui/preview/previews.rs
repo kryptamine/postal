@@ -245,10 +245,10 @@ impl Previews {
                         request.neighbours.push(message.uid);
                     }
                 }
-                None if self.link.is_some() => {
+                // `here` needs an Account, so its link is known, and not live.
+                None => {
                     self.waiting.insert(message.uid);
                 }
-                None => {}
             }
         }
 
