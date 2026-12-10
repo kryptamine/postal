@@ -283,6 +283,72 @@ fn a_folder_sync_holding_the_lock_is_waited_for_and_never_signalled() {
     quit(second);
 }
 
+// A Postal too old to name itself in the lock is waited for, as a sync is.
+#[test]
+fn an_older_postal_holding_the_lock_is_waited_for() {
+    let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
+    let home = home(&imap, &smtp);
+    let mut old = holder(&home, "old");
+
+    let mut second = postal(&home, &editor.command());
+    second
+        .wait_until(|s| s.contains("Waiting for another Postal to quit"))
+        .unwrap();
+    assert!(second.wait_exit_for(Duration::from_millis(500)).is_err());
+    assert!(alive(&mut old));
+    old.kill().unwrap();
+    old.wait().unwrap();
+    second.wait_until(listed).unwrap();
+    quit(second);
+}
+
+#[test]
+fn esc_gives_up_waiting_for_the_lock() {
+    let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
+    let home = home(&imap, &smtp);
+    let mut sync = holder(&home, "sync");
+
+    let mut second = postal(&home, &editor.command());
+    second
+        .wait_until(|s| s.contains("Waiting for a folder sync to finish"))
+        .unwrap();
+    second.send(Key::Esc).unwrap();
+    assert!(second.wait_exit().unwrap().success());
+    assert!(alive(&mut sync));
+    sync.kill().unwrap();
+    sync.wait().unwrap();
+}
+
+// The question stays inside its box, down to a box too short for its keys,
+// and a `c` without Ctrl does not answer it.
+#[test]
+fn the_move_question_is_drawn_in_its_box_and_a_plain_c_leaves_it_open() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = home(&imap, &smtp);
+    let mut stuck = holder(&home, "tui");
+
+    let mut t = (home.terminal())
+        .size(60, 12)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    let screen = t.snapshot_after(|s| s.contains(ASKED)).unwrap();
+    insta::assert_snapshot!(screen.with_styles());
+
+    t.resize(60, 6).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains(ASKED) && s.row_text(5).trim_start().starts_with('└'))
+        .unwrap();
+    assert!(!screen.contains("y move here"), "{screen}");
+
+    t.send(Key::Char('c')).unwrap();
+    assert!(t.wait_exit_for(Duration::from_millis(500)).is_err());
+    t.send(Key::Char('n')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    assert!(alive(&mut stuck));
+    stuck.kill().unwrap();
+    stuck.wait().unwrap();
+}
+
 // A SIGTERM from elsewhere, a shutdown or `kill`, must not claim a move.
 #[test]
 fn a_sigterm_no_takeover_sent_quits_without_naming_a_terminal() {

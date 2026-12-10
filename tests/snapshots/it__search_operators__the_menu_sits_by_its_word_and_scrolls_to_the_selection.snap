@@ -1,0 +1,19 @@
+---
+source: tests/search_operators.rs
+expression: screen.with_styles()
+---
+size: 90x6  cursor: 5,30
+┌───────────┌────────────────────────────────────┐───────────────────────────────────────┐
+│           │ ada@lovelace.org     Ada           │                                       │
+│         no│ grace@navy.mil       Grace        ▐│                                       │
+│           │ olga@example.org     Olga Smirno… ▐│                                       │
+└───────────└────────────────────────────────────┘───────────────────────────────────────┘
+ /engine from:olga@example.org
+
+styles:
+0: 0-89 dim
+1: 0 dim; 12 dim; 35-37 dim; 49 dim; 89 dim
+2: 0 dim; 12 dim; 35-39 dim; 48-49 dim; 89 dim
+3: 0 dim; 12 dim; 13-34 fg=4 reverse; 35-46 fg=4 dim reverse; 47 fg=4 reverse; 48-49 dim; 89 dim
+4: 0-89 dim
+5: 1 fg=3 bold; 9-13 fg=3 bold

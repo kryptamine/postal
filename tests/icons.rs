@@ -152,7 +152,8 @@ fn nerd_marks_an_outbox_message_and_an_outage() {
     quit(t);
 }
 
-// A sync waiting on the server still moves on screen.
+// A sync waiting on the server still moves on screen, step by step: an icon
+// redrawn only by the sync's own news, about a second apart, skips steps.
 #[test]
 fn nerd_turns_the_icon_of_a_sync_under_way() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
@@ -162,12 +163,28 @@ fn nerd_turns_the_icon_of_a_sync_under_way() {
     let turning = |s: &Screen| {
         let hint = s.row_text(s.rows() - 1);
         hint.contains("syncing")
-            .then(|| hint.chars().find(|c| SPINNER.contains(c)))
+            .then(|| {
+                hint.chars()
+                    .find_map(|c| SPINNER.iter().position(|&g| g == c))
+            })
             .flatten()
     };
-    let first = turning(&t.snapshot_after(|s| turning(s).is_some()).unwrap());
-    t.wait_until(|s| turning(s).is_some_and(|glyph| Some(glyph) != first))
-        .unwrap();
+    let (mut last, mut steps) = (None, 0);
+    t.wait_until(|s| {
+        let glyph = turning(s);
+        if glyph != last {
+            let next = last.map(|at| (at + 1) % SPINNER.len());
+            steps = if glyph.is_some() && glyph == next {
+                steps + 1
+            } else {
+                0
+            };
+            last = glyph;
+        }
+
+        steps >= 3
+    })
+    .unwrap();
     imap.release();
     quit(t);
 }

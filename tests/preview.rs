@@ -309,6 +309,86 @@ fn scrolls_half_a_page_and_back_to_the_top_on_another_message() {
     quit(t);
 }
 
+// New mail in another Thread leaves the Preview as scrolled; a reply in the
+// Thread shown brings it back to the top, on the new Message.
+#[test]
+fn new_mail_keeps_the_preview_scrolled_unless_it_joins_the_thread_shown() {
+    let lines: Vec<_> = (1..=40).map(|n| format!("Line {n}")).collect();
+    let long = FakeBody::plain(&lines.join("\r\n"));
+    let server = FakeImap::start(vec![
+        message("Sender", "Short", 1, FakeBody::plain("Short body")),
+        message("Sender", "Long", 2, long).in_thread(7),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 80);
+    t.wait_until(|s| top(s).starts_with("From") && s.row_text(18).contains("Line 1"))
+        .unwrap();
+    wait_for(|| idling(&server));
+    t.send(Key::Ctrl('d')).unwrap();
+    wait_top(&mut t, "Line 8");
+
+    server.deliver(message("Other", "Lunch", 3, FakeBody::plain("Lunch?")));
+    let screen = t.snapshot_after(|s| s.contains("Lunch")).unwrap();
+    assert_eq!(
+        screen.row_text(18).trim_matches(['│', ' ']),
+        "Line 8",
+        "{screen}"
+    );
+
+    let replies: Vec<_> = (1..=40).map(|n| format!("Reply {n}")).collect();
+    let reply = message(
+        "Other",
+        "Re: Long",
+        4,
+        FakeBody::plain(&replies.join("\r\n")),
+    );
+    server.deliver(reply.in_thread(7));
+    wait_top(&mut t, "Reply 1");
+    quit(t);
+}
+
+// An edit of the Query that keeps the same match selected leaves the
+// Preview as scrolled; one that selects another shows that one's top.
+#[test]
+fn a_query_edit_keeps_the_preview_scrolled_on_the_same_match() {
+    let lines = |word: &str| {
+        let lines: Vec<_> = (1..=40).map(|n| format!("{word} {n}")).collect();
+        FakeBody::plain(&lines.join("\r\n"))
+    };
+    let server = FakeImap::start(vec![
+        message("Sender", "Other", 1, lines("Row")),
+        message("Sender", "Longer", 2, lines("Line")),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 80);
+    t.wait_until(|s| top(s).starts_with("From") && s.row_text(18).contains("Line 1"))
+        .unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("long").unwrap();
+    t.wait_until(|s| hint_line(s).contains("/long")).unwrap();
+    t.send(Key::Ctrl('d')).unwrap();
+    wait_top(&mut t, "Line 8");
+
+    t.send_str("e").unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("/longe"))
+        .unwrap();
+    assert_eq!(
+        screen.row_text(18).trim_matches(['│', ' ']),
+        "Line 8",
+        "{screen}"
+    );
+
+    for _ in 0.."longe".len() {
+        t.send(Key::Backspace).unwrap();
+    }
+
+    t.send_str("other").unwrap();
+    t.wait_until(|s| hint_line(s).contains("/other")).unwrap();
+    wait_top(&mut t, "Row 1");
+    quit(t);
+}
+
 fn hint_line(screen: &Screen) -> String {
     screen.row_text(screen.rows() - 1)
 }

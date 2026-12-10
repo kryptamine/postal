@@ -328,6 +328,21 @@ fn a_held_message_reaches_smtp_once_its_window_is_over() {
     assert_eq!(files(&home.outbox_dir()), Vec::<PathBuf>::new());
 }
 
+// A countdown standing still would not say how long `u` has left. Its last
+// seconds come after the sync's spare work, whose steps redraw the screen too.
+#[test]
+fn a_held_send_counts_its_seconds_down() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let (home, editor) = (home(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "8"));
+    for left in ["sent in 3s", "sent in 2s", "sent in 1s"] {
+        t.wait_until(|s| s.contains(left)).unwrap();
+    }
+
+    t.wait_until(|s| s.contains("Sent") && !held(s)).unwrap();
+    quit(t);
+}
+
 // New mail ends the IDLE and the sync after it flushes the Outbox, which
 // must leave a Message still held.
 #[test]

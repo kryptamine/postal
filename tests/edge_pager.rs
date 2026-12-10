@@ -2,7 +2,7 @@ use crate::support;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
     picker::{picked, picker},
     quit, wait_for,
@@ -194,6 +194,55 @@ fn the_last_page_says_nothing_is_below() {
         "{:#?}",
         server.commands()
     );
+}
+
+// A page of older mail is asked for once the selection nears the end of
+// the Message List, not while it is still far from it.
+#[test]
+fn an_older_page_waits_until_the_selection_nears_the_end() {
+    let server = FakeImap::start(messages(700));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    place(&mut t, "1/500");
+    wait_for(|| idles(&server) > 0);
+    let lookup = format!("UID FETCH {} UID", FIRST_UID + 200);
+    for _ in 0..10 {
+        t.send(Key::Char('j')).unwrap();
+    }
+
+    place(&mut t, "11/500");
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!sent(&server, &lookup), "{:#?}", server.commands());
+
+    t.send(Key::Char('G')).unwrap();
+    place(&mut t, "500/700");
+    wait_for(|| sent(&server, &lookup));
+    quit(t);
+}
+
+// The end reached says nothing of the same Folder made anew under another
+// UIDVALIDITY: its newest rows stop short of the end, and the end pages again.
+#[test]
+fn a_folder_made_anew_after_its_end_was_reached_pages_again() {
+    let server = FakeImap::start(messages(700));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    place(&mut t, "1/500");
+    wait_for(|| idles(&server) > 0);
+    t.send(Key::Char('G')).unwrap();
+    place(&mut t, "500/700");
+    t.send(Key::Char('G')).unwrap();
+    place(&mut t, "700/700");
+
+    server.fail(Outage::Offline);
+    server.renumber(messages(700));
+    server.clear_commands();
+    server.recover();
+    wait_for(|| cached(&home, "INBOX", "min(uid)") == 201);
+    t.send(Key::Char('G')).unwrap();
+    wait_for(|| sent(&server, &format!("FETCH 1:200 {ITEMS}")));
+    wait_for(|| cached(&home, "INBOX", "count(*)") == 700);
+    quit(t);
 }
 
 // The count goes on from the pages already written, so it does not fall

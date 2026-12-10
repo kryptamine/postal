@@ -111,6 +111,23 @@ fn backspace_moves_the_selected_thread_to_trash_and_selects_the_next() {
 }
 
 // Deleting the bottom row leaves the selection on the row above it.
+// With no Thread to take, Backspace says nothing: the reason it may give,
+// a Message only in another Folder, is the cursor's in Reading.
+#[test]
+fn backspace_in_an_empty_folder_says_nothing() {
+    let server = FakeImap::start(Vec::new());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Inbox is empty")).unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    let screen = t.snapshot_after(|s| s.contains("┌ Help ")).unwrap();
+    assert!(!hint_line(&screen).contains("another Folder"), "{screen}");
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains("┌ Help ")).unwrap();
+    quit(t);
+}
+
 #[test]
 fn deleting_the_last_row_selects_the_one_above() {
     let server = server();

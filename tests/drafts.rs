@@ -224,9 +224,12 @@ fn backspace_discards_a_draft_in_local_drafts_and_u_brings_it_back() {
     open_local(&mut t);
     t.wait_until(|s| s.contains("Café plans")).unwrap();
 
+    // The list reads the disk again at once, not on its next timed look.
     t.send(Key::Backspace).unwrap();
-    t.wait_until(|s| s.contains("Discarded · u undo") && s.contains("no Drafts"))
+    let screen = t
+        .snapshot_after(|s| s.contains("Discarded · u undo"))
         .unwrap();
+    assert!(screen.contains("no Drafts"), "{screen}");
     assert_eq!(drafts(&home), Vec::<PathBuf>::new());
 
     t.send(Key::Char('u')).unwrap();

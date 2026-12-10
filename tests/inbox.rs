@@ -1,6 +1,7 @@
 use crate::support;
 
 use chrono::{Datelike, Utc};
+use support::fake_body::FakeBody;
 use support::{
     card::selected_subject,
     fake_imap::{FakeImap, FakeMessage, Outage, Stall},
@@ -132,6 +133,30 @@ fn heads_each_date_group_and_keeps_the_top_one_in_view() {
     // A key read with `Esc` in one go is taken for Alt and the Esc is lost.
     t.wait_until(|s| s.contains("Dave")).unwrap();
     quit(t);
+}
+
+// Exactly tall enough for two cards and the rule between their groups, the
+// list shows both; a row shorter, the selected card alone, its group named
+// in the border and no rule above it.
+#[test]
+fn keeps_the_selected_card_whole_at_the_edge_of_fitting() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    for (rows, top) in [
+        (21, ["┌─ 2024 ─", "│   ▄▄▄▄ Dave"]),
+        (20, ["┌─ 2023 ─", "│   ▄▄▄▄ Bob"]),
+    ] {
+        let mut t = postal_with(&home, (80, rows), &[]);
+        t.wait_until(loaded).unwrap();
+        t.send(Key::Char('G')).unwrap();
+        let screen = t
+            .snapshot_after(|s| selected_subject(s).as_deref() == Some("Oldest"))
+            .unwrap();
+        assert!(screen.row_text(0).starts_with(top[0]), "{screen}");
+        assert!(screen.row_text(1).starts_with(top[1]), "{screen}");
+        assert!(screen.contains("Oldest"), "{screen}");
+        quit(t);
+    }
 }
 
 #[test]
@@ -399,5 +424,33 @@ fn a_key_release_and_a_ctrl_arrow_move_nothing() {
     assert_eq!(selected_subject(&t.screen()).as_deref(), Some("Newest"));
     t.send(Key::Char('j')).unwrap();
     wait_selected(&mut t, "Second newest");
+    quit(t);
+}
+
+// A subject too long for its card is cut short of the attachment mark.
+#[test]
+fn a_long_subject_stops_at_the_attachment_mark() {
+    let server = FakeImap::start(vec![
+        FakeMessage::new(
+            "Ada",
+            "Engine notes on the analytical engine and its numbers",
+            "2024-04-01T09:00:00Z",
+        )
+        .body(FakeBody::multipart(
+            "mixed",
+            vec![
+                FakeBody::plain("Bernoulli numbers for the engine"),
+                FakeBody::file("application", "pdf").disposition_param("filename", "notes.pdf"),
+            ],
+        )),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal_with(&home, (50, 20), &[]);
+    let screen = t.snapshot_after(loaded).unwrap();
+    assert_eq!(
+        screen.row_text(2),
+        "│    AD  Engine notes on the analytical engin… + │",
+        "{screen}"
+    );
     quit(t);
 }
