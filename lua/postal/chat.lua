@@ -242,8 +242,16 @@ function Chat:give_up(why)
 	self.ended = true
 end
 
+-- An agent's `message` is often a bare "Internal error", the cause in
+-- `data.details`.
 function Chat:fail_to_start(failed)
-	self.pane:notice("The agent failed to start: " .. tostring(failed.message))
+	local why = tostring(failed.message)
+	local details = type(failed.data) == "table" and failed.data.details
+	if type(details) == "string" then
+		why = why .. ": " .. details
+	end
+
+	self.pane:notice("The agent failed to start: " .. why)
 	self:stop()
 end
 

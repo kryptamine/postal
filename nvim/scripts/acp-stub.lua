@@ -5,9 +5,10 @@
 -- turn tries to write, then reads it and says its subject.
 local log = arg[1]
 local locked = log == "locked"
+local broken = log == "broken"
 
 local function record(message)
-	if not locked then
+	if not locked and not broken then
 		local file = assert(io.open(log, "a"))
 		file:write(vim.json.encode(message), "\n")
 		file:close()
@@ -206,6 +207,9 @@ while true do
 		})
 	elseif message.method == "session/new" and locked then
 		send({ id = message.id, error = { code = -32000, message = "Authentication required" } })
+	elseif message.method == "session/new" and broken then
+		local details = "Invalid permissions.defaultMode: auto."
+		send({ id = message.id, error = { code = -32603, message = "Internal error", data = { details = details } } })
 	elseif message.method == "session/new" then
 		mcp.start(message.params.mcpServers[1])
 		mcp.call("initialize", { protocolVersion = "2025-06-18", capabilities = vim.empty_dict() })
