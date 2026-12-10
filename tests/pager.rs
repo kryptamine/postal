@@ -115,3 +115,14 @@ fn only_a_pager_that_fails_is_logged() {
         assert_eq!(log.contains("exited with"), failed, "{log}");
     }
 }
+
+// The copy reaches the terminal raw: an escape in a plain body would be a
+// command to it, retitling the window or restyling the words after it.
+#[test]
+fn a_control_character_in_a_plain_body_never_reaches_the_pager() {
+    let body = FakeBody::plain("Ring\u{1b}]2;owned\u{7} the bell\r\n");
+    let message = FakeMessage::new("Ada Lovelace", "Bell", "2024-11-18T09:00:00Z").body(body);
+    let copy = support::pager::paged(message, &[Key::Char('|')], true);
+    let copy = String::from_utf8(copy).unwrap();
+    assert!(copy.contains("Ring]2;owned the bell"), "{copy:?}");
+}

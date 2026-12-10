@@ -456,3 +456,77 @@ fn a_box_narrower_than_its_words_keeps_them_off_the_next() {
         screen.text()
     );
 }
+
+// A mail's shades of one colour are one accent, in the shade it uses most,
+// a red either side of 0° too; shades of two colours stay apart.
+#[test]
+fn shades_of_one_colour_read_as_one() {
+    let body = page("shades-of-one-colour-read-as-one");
+    let screen = preview(body, &DEFAULT, "Dusk");
+    let ink = |text| {
+        let (row, col) = at(&screen, text);
+        fg(&screen, row, col)
+    };
+
+    for (most, other) in [("Rose", "Ember"), ("Grass", "Mint"), ("Lake", "Dusk")] {
+        assert_eq!(ink(other), ink(most), "{other}\n{}", screen.with_styles());
+    }
+
+    assert_ne!(ink("Rose"), ink("Grass"), "{}", screen.with_styles());
+    assert_ne!(ink("Grass"), ink("Lake"), "{}", screen.with_styles());
+}
+
+// White is the ink of a control's fill, not of a section's: coloured text
+// on a fill left in place keeps its colour.
+#[test]
+fn coloured_text_on_a_kept_fill_keeps_its_colour() {
+    let body = page("coloured-text-on-a-kept-fill-keeps-its-colour");
+    let screen = preview(body, &DEFAULT, "Short bar");
+    let (row, col) = at(&screen, "Long bar");
+    assert!(matches!(bg(&screen, row, col), Color::Rgb(..)));
+    assert_ne!(
+        fg(&screen, row, col),
+        Color::Rgb(255, 255, 255),
+        "{}",
+        screen.with_styles()
+    );
+}
+
+// A link in a colour of its own already stands out from the prose: only
+// one in plain ink is underlined.
+#[test]
+fn a_coloured_link_in_prose_is_not_underlined() {
+    let body = page("a-coloured-link-in-prose-is-not-underlined");
+    let screen = preview(body, &DEFAULT, "now");
+    let (row, col) = at(&screen, "blue link");
+    assert!(
+        !screen.cell(row, col).unwrap().style().underline,
+        "{}",
+        screen.with_styles()
+    );
+}
+
+// A wide glyph's second cell is no glyph of its own: a plain link of wide
+// characters in prose is underlined like any other.
+#[test]
+fn a_link_of_wide_characters_in_prose_is_underlined() {
+    let body = page("a-link-of-wide-characters-in-prose-is-underlined");
+    let screen = preview(body, &DEFAULT, "today");
+    let (row, col) = at(&screen, "日本語");
+    assert!(
+        screen.cell(row, col).unwrap().style().underline,
+        "{}",
+        screen.with_styles()
+    );
+}
+
+// Only a band of colour is drawn once for two like rows; two like lines of
+// text are both the mail's.
+#[test]
+fn two_like_lines_in_a_row_both_show() {
+    let body = page("two-like-lines-in-a-row-both-show");
+    let screen = preview(body, &DEFAULT, "The end");
+    let rows = pane(&screen);
+    let same = rows.iter().filter(|r| r.contains("Same line")).count();
+    assert_eq!(same, 2, "{}", rows.join("\n"));
+}

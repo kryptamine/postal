@@ -1,0 +1,40 @@
+---
+source: tests/rendered_frames.rs
+assertion_line: 338
+expression: "pane(&screen).join(\"\\n\")"
+---
+──────────────────────────────────────────────────────────────────────────
+Band line 0                                                              │
+Band line 1                                                              │
+Band line 2                                                              │
+Band line 3                                                              │
+Band line 4                                                              │
+Band line 5                                                              │
+Band line 6                                                              │
+Band line 7                                                              │
+Band line 8                                                              │
+Band line 9                                                              │
+Band line 10                                                             │
+Band line 11                                                             │
+White line 0
+White line 1
+White line 2
+White line 3
+White line 4
+White line 5
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+──────────────────────────────────────────────────────────────────────────
