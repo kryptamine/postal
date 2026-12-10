@@ -73,6 +73,30 @@ exclude_re = [
     # Skipped: a spinner turning too fast still turns, and a test of its rate
     # would race the clock.
     'state/spinner\.rs:.*replace / with % in steps',
+    # Built only with the `alloc-count` feature, which the suite leaves off;
+    # tests/frame_allocations.rs runs it by hand.
+    'ui/alloc_count\.rs:',
+    # A `File` holds no buffer, so its `flush` writes nothing.
+    'logging/capped_file\.rs:.*replace <impl Write for CappedFile>::flush',
+    # The log's 10 MB cap against 1 MB: a test fills neither through a pty, and
+    # tests set `POSTAL_LOG_CAP`.
+    'logging/mod\.rs:\d+:21: replace \* with \+$',
+    # Equivalent: the rows' buffer is handed back only for its capacity.
+    'list/folder_list\.rs:.*replace FolderList::take_rows -> Vec<ThreadRow> with vec!\[\]',
+    # Equivalent: these change only how often the window is read again; any
+    # window a screen either side of the selection shows the same rows.
+    'list/folder_list\.rs:\d+:59: replace \+ with \* in around',
+    'list/folder_list\.rs:.*replace \* with \+ in around',
+    'list/folder_list\.rs:\d+:62: replace \+ with [-*] in around',
+    # Equivalent: with the selection on the top row, both keep that row on top.
+    'list/inbox_view\.rs:.*replace < with <= in InboxView::scroll_list',
+    # Equivalent: Accounts tied at the edge are paged one after the other; the
+    # tie picks only which goes first.
+    'list/all_inboxes\.rs:.*replace > with >= in read',
+    # Equivalent: each only adds a wake on which the countdown reads the same.
+    'state/toast\.rs:.*replace && with \|\| in Toast::ticks_at',
+    'state/toast\.rs:.*replace > with >= in Toast::ticks_at',
+    'state/toast\.rs:\d+:57: replace - with \+ in Toast::ticks_at',
     # A check at compile time: skipped, it only lets a broken table build.
     'keymap/panes\.rs:\d+:\d+: replace < with ==$',
     # Equivalent: the layers of one rank, the two hint modes, open only from
