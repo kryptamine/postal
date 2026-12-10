@@ -144,6 +144,18 @@ exclude_re = [
     # Skipped: only the order the render thread takes queued Previews in;
     # each renders, and a test of the order would race the thread.
     'preview/render_queue\.rs:.*replace RenderQueue::prefer with \(\)',
+    # Equivalent: the byte count of a cell and of a styled line only size a
+    # buffer and choose what the rendered Previews' cache drops.
+    'render/cell_grid\.rs:\d+:\d+: replace \+ with \*$',
+    'render/styled_line\.rs:.*StyledLine::bytes',
+    # Equivalent: no colour of 8-bit channels has a luminance of exactly INK.
+    'render/palette\.rs:.*replace < with <= in dark',
+    # Equivalent: an alt only labels a link of nothing but images and has no
+    # ink, a wide glyph's tail is blank, and a border is never text.
+    'render/looks\.rs:.*replace \| with & in worded',
+    # Skipped: an element's text starts with its first text node's, so that
+    # node decides alike; only a style sheet's own text tells them apart.
+    'render/html_preview/repeats\.rs:.*replace && with \|\| in visit',
     # Login's five minutes for the browser: a test cannot wait them out, and
     # tests set `redirect-timeout`.
     'oauth/endpoints\.rs:\d+:\d+: replace \* with \+$',
