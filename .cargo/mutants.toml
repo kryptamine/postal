@@ -70,6 +70,9 @@ exclude_re = [
     'drafts/draft_pane\.rs:\d+:33: replace \* with \+ in text_width',
     # Equivalent: HTML laid out while the plain text shows is never drawn.
     'drafts/draft_preview\.rs:\d+:37: replace \|\| with && in DraftPreview::wanted',
+    # Skipped: a spinner turning too fast still turns, and a test of its rate
+    # would race the clock.
+    'state/spinner\.rs:.*replace / with % in steps',
     # A check at compile time: skipped, it only lets a broken table build.
     'keymap/panes\.rs:\d+:\d+: replace < with ==$',
     # Equivalent: the layers of one rank, the two hint modes, open only from
