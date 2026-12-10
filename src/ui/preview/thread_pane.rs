@@ -76,7 +76,7 @@ impl StatefulWidget for ThreadPane<'_> {
                 let y = text.y + u16::try_from(row - window.start).unwrap_or(u16::MAX);
                 let line = Rect::new(text.x, y, text.width, 1);
                 self.row(buf, line, (&placed, reading), row - placed.top);
-                if at_cursor && text.x > area.x + 1 {
+                if at_cursor {
                     buf.set_string(text.x - 1, y, CURSOR, self.theme.title);
                 }
             }
