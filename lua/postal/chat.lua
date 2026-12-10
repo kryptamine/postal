@@ -242,16 +242,10 @@ function Chat:give_up(why)
 	self.ended = true
 end
 
--- An agent's `message` is often a bare "Internal error", the cause in
--- `data.details`.
-function Chat:fail_to_start(failed)
-	local why = tostring(failed.message)
-	local details = type(failed.data) == "table" and failed.data.details
-	if type(details) == "string" then
-		why = why .. ": " .. details
-	end
-
-	self.pane:notice("The agent failed to start: " .. why)
+--- Ends a chat whose agent refused to start, given the `agentInfo` it
+--- named itself with, if it got that far.
+function Chat:fail_to_start(failed, info)
+	self.pane:notice(requirements.failed(config.options.agents[self.name], failed, info))
 	self:stop()
 end
 
@@ -277,7 +271,7 @@ function Chat:begin(cwd)
 			if refusal and refusal.code == acp.AUTH_REQUIRED then
 				self:sign_in()
 			elseif refusal then
-				self:fail_to_start(refusal)
+				self:fail_to_start(refusal, agent.agentInfo)
 			else
 				self.session = session.sessionId
 				self:next()

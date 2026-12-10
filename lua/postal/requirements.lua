@@ -33,6 +33,30 @@ function M.agent(name, spec)
 		)
 end
 
+local function unscoped(name)
+	return type(name) == "string" and name:match("^@[^/]+/(.+)$") or nil
+end
+
+--- What to say when agent `spec` fails to start with ACP error `failed`,
+--- given the `agentInfo` it named itself with in `initialize`, if any.
+function M.failed(spec, failed, info)
+	local why = "The agent failed to start: " .. tostring(failed.message)
+	-- Often a bare "Internal error", the cause in `data.details`.
+	local details = type(failed.data) == "table" and failed.data.details
+	if type(details) == "string" then
+		why = why .. ": " .. details
+	end
+
+	-- The same package under an old scope is a release from before it moved.
+	local name = info and info.name
+	local moved = spec.npx and name ~= spec.npx and unscoped(name) and unscoped(name) == unscoped(spec.npx)
+	if not moved then
+		return why
+	end
+
+	return ("%s\nThis is %s, now %s: npm install -g %s"):format(why, name, spec.npx, spec.npx)
+end
+
 --- What a failed `postal thread show` run by `cmd` means for the user.
 function M.thread(cmd, stderr)
 	if vim.fn.executable(cmd) == 0 then

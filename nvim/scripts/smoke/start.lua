@@ -26,23 +26,40 @@ end
 
 vim.cmd("bwipeout! " .. locked_buf)
 
--- An agent refusing a session shows the cause it gives beside a bare
--- "Internal error", which alone says nothing to fix
-local broken = drafts .. "/4.eml"
-vim.fn.writefile({ "To: bob@example.com", "", "hi" }, broken)
-home()
-vim.cmd.edit(broken)
-local broken_buf = vim.api.nvim_get_current_buf()
-vim.cmd("PostalAgent broken")
-local broken_pane = vim.api.nvim_get_current_buf()
-local cause = "The agent failed to start: Internal error: Invalid permissions.defaultMode: auto."
-if not vim.wait(10000, function()
-	return said(broken_pane):find(cause, 1, true) ~= nil
-end) then
-	fail("no cause shown: " .. vim.inspect(said(broken_pane)))
+--- The pane of agent `name` once it refused a session, saying why.
+local function refused(name, draft)
+	local file = drafts .. "/" .. draft .. ".eml"
+	vim.fn.writefile({ "To: bob@example.com", "", "hi" }, file)
+	home()
+	vim.cmd.edit(file)
+	local buf = vim.api.nvim_get_current_buf()
+	vim.cmd("PostalAgent " .. name)
+	local pane = vim.api.nvim_get_current_buf()
+	-- The cause beside a bare "Internal error", which alone says nothing to fix
+	local cause = "The agent failed to start: Internal error: Invalid permissions.defaultMode: auto."
+	if not vim.wait(10000, function()
+		return said(pane):find(cause, 1, true) ~= nil
+	end) then
+		fail("no cause shown: " .. vim.inspect(said(pane)))
+	end
+
+	local text = said(pane)
+	vim.cmd("bwipeout! " .. buf)
+	return text
 end
 
-vim.cmd("bwipeout! " .. broken_buf)
+-- An old release from before its package moved scope names the new one
+local moved = "This is @old-scope/acp-stub, now @new-scope/acp-stub: npm install -g @new-scope/acp-stub"
+local moved_said = refused("moved", 4)
+if not moved_said:find(moved, 1, true) then
+	fail("no hint for a moved package: " .. vim.inspect(moved_said))
+end
+
+-- An agent naming itself unlike its package is not told to install anything
+local foreign_said = refused("foreign", 5)
+if foreign_said:find("npm install", 1, true) then
+	fail("a hint for an agent that only names itself otherwise: " .. vim.inspect(foreign_said))
+end
 
 -- An agent off PATH says what to do, in the pane and in an error
 s.notified = {}
