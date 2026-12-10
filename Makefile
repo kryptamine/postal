@@ -43,8 +43,7 @@ install: $(if $(LAUNCHER),launcher) ## install a release postal in ~/.cargo/bin 
 
 # install.sh reads the binary from $(DIST)/postal in this archive.
 # SIGN, when set, is run on the binary and the identifier before it is packed.
-dist: ## pack the release archive of postal for TARGET
-	$(if $(LAUNCHER),$(MAKE) launcher TARGET=$(TARGET) SIGN=$(SIGN))
+dist: $(if $(LAUNCHER),launcher) ## pack the release archive of postal for TARGET
 	POSTAL_LAUNCHER=$(LAUNCHER) cargo build --release --locked --target $(TARGET)
 	rm -rf dist/$(DIST) && mkdir -p dist/$(DIST)
 	cp target/$(TARGET)/release/postal LICENSE THIRD_PARTY_LICENSES.md README.md dist/$(DIST)/
