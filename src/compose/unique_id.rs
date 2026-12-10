@@ -1,6 +1,6 @@
 use std::{fmt::Write, time::SystemTime};
 
-use ring::rand::{SecureRandom, SystemRandom};
+use aws_lc_rs::rand::{SecureRandom, SystemRandom};
 
 /// The time in milliseconds, a dot, and 8 random bytes in hex: unique
 /// enough to name a Draft's file or a Message without a counter.

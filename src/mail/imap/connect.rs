@@ -8,7 +8,7 @@ use tokio::{
 };
 use tokio_rustls::{
     TlsConnector,
-    rustls::{ClientConfig, RootCertStore, crypto::ring, pki_types::ServerName},
+    rustls::{ClientConfig, RootCertStore, crypto::aws_lc_rs, pki_types::ServerName},
 };
 
 use super::Error;
@@ -54,12 +54,7 @@ pub async fn connect(imap: &Imap) -> Result<Box<dyn Transport>, Error> {
         return Ok(Box::new(tcp));
     }
 
-    #[expect(
-        deprecated,
-        reason = "ring lacks post-quantum key exchange; only aws-lc-rs has it"
-    )]
-    let provider = ring::default_provider();
-    let config = ClientConfig::builder_with_provider(Arc::new(provider))
+    let config = ClientConfig::builder_with_provider(Arc::new(aws_lc_rs::default_provider()))
         .with_safe_default_protocol_versions()
         .map_err(|e| connect_error(io::Error::other(e)))?
         .with_root_certificates(RootCertStore {
