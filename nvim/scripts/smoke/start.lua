@@ -26,6 +26,24 @@ end
 
 vim.cmd("bwipeout! " .. locked_buf)
 
+-- An agent refusing a session shows the cause it gives beside a bare
+-- "Internal error", which alone says nothing to fix
+local broken = drafts .. "/4.eml"
+vim.fn.writefile({ "To: bob@example.com", "", "hi" }, broken)
+home()
+vim.cmd.edit(broken)
+local broken_buf = vim.api.nvim_get_current_buf()
+vim.cmd("PostalAgent broken")
+local broken_pane = vim.api.nvim_get_current_buf()
+local cause = "The agent failed to start: Internal error: Invalid permissions.defaultMode: auto."
+if not vim.wait(10000, function()
+	return said(broken_pane):find(cause, 1, true) ~= nil
+end) then
+	fail("no cause shown: " .. vim.inspect(said(broken_pane)))
+end
+
+vim.cmd("bwipeout! " .. broken_buf)
+
 -- An agent off PATH says what to do, in the pane and in an error
 s.notified = {}
 vim.notify = function(msg)
