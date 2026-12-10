@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.19.0](https://github.com/kryptamine/postal/compare/v0.18.2...v0.19.0) (2026-12-10)
+
+
+### Features
+
+* **ui:** one sync status for every account, then updated just now ([a58d1aa](https://github.com/kryptamine/postal/commit/a58d1aa7f6984226091f43aa29c7a2a0bc291c84)), closes [#359](https://github.com/kryptamine/postal/issues/359)
+* **ui:** say updating in the hint line while a resync runs ([d8d9dbf](https://github.com/kryptamine/postal/commit/d8d9dbf442a4f09b3d61d209da6a736e492ff26e))
+* **ui:** turn the sync icon while a sync is under way ([89a3b2e](https://github.com/kryptamine/postal/commit/89a3b2edb42f11821835e317f01899facdc356d8)), closes [#361](https://github.com/kryptamine/postal/issues/361)
+
+
+### Bug Fixes
+
+* **cli:** name one account for a correspondent known alike to two ([889c051](https://github.com/kryptamine/postal/commit/889c0514eed4f716949a1cd8ea0d03caaa2a0c8c)), closes [#337](https://github.com/kryptamine/postal/issues/337)
+* **litehtml:** check the bounds of the xml encoding sniff ([aa5708b](https://github.com/kryptamine/postal/commit/aa5708b731d57d436b6f4651869debea6263ed23)), closes [#106](https://github.com/kryptamine/postal/issues/106)
+* **litehtml:** clear what cppcheck and flawfinder flag in the vendored code ([9ab549b](https://github.com/kryptamine/postal/commit/9ab549bd1b546075d0dc819670008512c523b3ce)), closes [#106](https://github.com/kryptamine/postal/issues/106)
+* **nvim:** name the package to install when an old agent fails ([693dbc1](https://github.com/kryptamine/postal/commit/693dbc16e7ef42c4e3e5878fca2f905c7dec2d8f))
+* **nvim:** show the cause an agent gives when it fails to start ([e5e4162](https://github.com/kryptamine/postal/commit/e5e41622ea2ea725aac9c518370ccbd7196a1fc4))
+* **sync:** rest the body pass on a spent download quota ([bb914d6](https://github.com/kryptamine/postal/commit/bb914d6ef37c6088f4c61f91010ec856e5e9dc11)), closes [#343](https://github.com/kryptamine/postal/issues/343)
+* **ui:** cut an Onboarding row at the box, not past the terminal ([6795c4b](https://github.com/kryptamine/postal/commit/6795c4baa09585df81fa94ddefd7e6f6919782d6)), closes [#338](https://github.com/kryptamine/postal/issues/338)
+
 ## [0.18.2](https://github.com/kryptamine/postal/compare/v0.18.1...v0.18.2) (2026-12-02)
 
 
