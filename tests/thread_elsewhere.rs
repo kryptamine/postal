@@ -233,6 +233,42 @@ fn a_server_without_gmail_is_not_searched_for_the_thread() {
 
 // A Search's match keeps the Messages its Thread has elsewhere, each
 // once: the reply in Sent, a Folder no sync has read, stays in its stack.
+// At a Message the Thread alone found, which has no Folder, a body the
+// stack still lacks is asked of the shown Folder.
+#[test]
+fn at_a_message_found_with_its_thread_new_mail_comes_from_the_shown_folder() {
+    let server = gmail();
+    server.stall(Stall::Index);
+    let home = Home::for_server(&server);
+    // Tall enough for the whole stack, so no scroll moves the cursor.
+    let mut t = home
+        .terminal()
+        .size(100, 80)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Count me in")).unwrap();
+    wait_for(|| idles(&server) > 0);
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    t.send(Key::Char('p')).unwrap();
+    t.send(Key::Char(' ')).unwrap();
+    t.wait_until(|s| s.row_text(0).contains(" 1/2 ") && s.contains("The coast?"))
+        .unwrap();
+
+    server.deliver(
+        message(
+            "Cid",
+            ("Re: Trip plans", "Cid joins"),
+            "2024-03-04T09:00:00Z",
+        )
+        .in_thread(0)
+        .unread(),
+    );
+    t.wait_until(|s| s.row_text(0).contains(" 1/3 ") && s.contains("Cid joins"))
+        .unwrap();
+    quit(t);
+}
+
 #[test]
 fn a_search_match_reads_the_messages_of_its_thread_elsewhere() {
     let server = gmail();

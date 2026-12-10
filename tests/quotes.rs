@@ -162,6 +162,70 @@ fn a_line_above_the_quote_wrapped_in_two_goes_whole() {
     quit(t);
 }
 
+// A client wraps at 72 columns: a line above the one naming whom the quote
+// is of, with room left there for its first word, was not broken off it.
+#[test]
+fn a_line_with_room_for_the_next_word_stays_above_the_quote() {
+    // 69 columns, a space and `On` make 72.
+    let plain = "Sounds good\r\n\
+        Then we can take a train down to the coast and walk back by the shore\r\n\
+        On Mon, 4 Mar 2024 at 09:00, Bob <bob@example.com> wrote:\r\n\
+        > Where to?\r\n";
+    let (mut t, _server) = shown(reply(FakeBody::plain(plain)));
+    let screen = t.snapshot_after(|s| preview(s).contains(CUT)).unwrap();
+    assert!(preview(&screen).contains("Then we can take"), "{screen}");
+    assert!(!preview(&screen).contains("wrote:"), "{screen}");
+    quit(t);
+}
+
+// One column short of the room for `wrote:`, the line was broken there.
+#[test]
+fn a_line_one_column_short_of_the_next_word_goes_with_the_quote() {
+    // 66 columns, a space and `wrote:` make 73.
+    let plain = "Sounds good\r\n\r\n\
+        On Mon, 4 March 2024 at 9:00, Bartholomew Montgomery <bart@ex.com>\r\n\
+        wrote:\r\n\
+        > Where to?\r\n";
+    let (mut t, _server) = shown(reply(FakeBody::plain(plain)));
+    let screen = t.snapshot_after(|s| preview(s).contains(CUT)).unwrap();
+    assert!(preview(&screen).contains("Sounds good"), "{screen}");
+    assert!(!preview(&screen).contains("Bartholomew"), "{screen}");
+    quit(t);
+}
+
+// A comment before the quote is skipped whole, and a bare `<` in the
+// Reply's own words opens no tag.
+#[test]
+fn a_comment_and_a_bare_angle_bracket_leave_the_quote_found() {
+    let html = "<div>Sounds good, 2 < 3</div>\
+        <div>On Mon, 4 Mar 2024 at 09:00, Bob &lt;bob@example.com&gt; wrote:</div>\
+        <!--x--><blockquote>Where to?</blockquote>";
+    let (mut t, _server) = shown(reply(FakeBody::text("html", "7bit", html)));
+    let screen = t.snapshot_after(|s| preview(s).contains(CUT)).unwrap();
+    assert!(preview(&screen).contains("Sounds good, 2 < 3"), "{screen}");
+    assert!(!preview(&screen).contains("Where to?"), "{screen}");
+    quit(t);
+}
+
+// One bold label beside an address is the Reply's own words: Outlook's
+// header has three.
+#[test]
+fn a_bold_label_with_an_address_is_no_outlook_header() {
+    let html = "<p><b>Note:</b> write to help@example.com</p><p>Agreed</p>\
+        <p><b>From:</b> Bob &lt;bob@example.com&gt;<br><b>Sent:</b> Monday<br>\
+        <b>To:</b> Ada<br><b>Subject:</b> Plans</p><p>Where to?</p>";
+    let message = FakeMessage::new("Ada", "RE: Plans", "2024-03-05T09:00:00Z")
+        .body(FakeBody::text("html", "7bit", html))
+        .header("References", "<plans@example.com>");
+    let (mut t, _server) = shown(message);
+    let screen = t.snapshot_after(|s| preview(s).contains(CUT)).unwrap();
+    let pane = preview(&screen);
+    assert!(pane.contains("help@example.com"), "{screen}");
+    assert!(pane.contains("Agreed"), "{screen}");
+    assert!(!pane.contains("Sent:"), "{screen}");
+    quit(t);
+}
+
 // Outlook wraps the quoted mail in no element and names what it answers
 // in `References` alone: its header block is where the quote starts.
 #[test]

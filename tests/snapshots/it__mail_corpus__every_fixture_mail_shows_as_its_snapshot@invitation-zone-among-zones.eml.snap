@@ -1,0 +1,28 @@
+---
+source: tests/mail_corpus.rs
+description: "Of two VTIMEZONEs the one the event names is read: a negative offset to the second, its one yearly rule in force since the autumn before the event."
+input_file: tests/fixtures/invitation-zone-among-zones.eml
+---
+── rendered ──
+From    Erin Vale <erin@fabrikam.com>  Tue, 1 Dec 2026 12:00
+To      me@example.com
+Subject Island call
+
+Invitation Island call
+When       Thu, 15 Jul 2027 12:30–13:30 (10:00–11:00 UTC-02:30:15)
+Organizer  Erin Vale <erin@fabrikam.com>
+You        not answered yet
+
+Talk in the summer.
+
+── text ──
+From    Erin Vale <erin@fabrikam.com>  Tue, 1 Dec 2026 12:00
+To      me@example.com
+Subject Island call
+
+Invitation Island call
+When       Thu, 15 Jul 2027 12:30–13:30 (10:00–11:00 UTC-02:30:15)
+Organizer  Erin Vale <erin@fabrikam.com>
+You        not answered yet
+
+Talk in the summer.

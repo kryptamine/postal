@@ -105,6 +105,27 @@ fn a_message_with_attachments_is_marked_and_lists_them_under_the_header() {
 
 // A Thread is marked for a file any of its Messages carries, one in
 // another Folder too.
+// A size of 1024 KB once rounded reads as megabytes, and megabytes round
+// to the nearest tenth, up from 2.15 MB.
+#[test]
+fn a_size_past_a_thousand_kilobytes_reads_in_tenths_of_a_megabyte() {
+    // 1,048,572 octets, 1024 KB rounded, and 2,264,895, 2.16 MB.
+    let files = mixed(vec![
+        FakeBody::file("application", "zip")
+            .lines(18_396)
+            .disposition_param("filename", "logs.zip"),
+        FakeBody::file("video", "mp4")
+            .lines(39_735)
+            .disposition_param("filename", "demo.mp4"),
+    ]);
+    let server = FakeImap::start(vec![message("Ada", "Files", 18, files)]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| shown(s, "logs.zip 1.0 MB · demo.mp4 2.2 MB"))
+        .unwrap();
+    quit(t);
+}
+
 #[test]
 fn a_file_in_another_folder_marks_the_thread() {
     let server = FakeImap::start(vec![
@@ -242,9 +263,38 @@ fn a_line_too_narrow_for_every_attachment_counts_the_rest() {
     let screen = t.snapshot_after(|s| shown(s, listed)).unwrap();
     assert!(!screen.contains("file-4"), "{screen}");
     t.send(Key::Char('a')).unwrap();
-    t.wait_until(|s| s.contains("more (")).unwrap();
+    t.wait_until(|s| s.contains("+4 more (d, f, g, h)"))
+        .unwrap();
     t.send(Key::Esc).unwrap();
     t.wait_until(|s| !s.contains("more (")).unwrap();
+    quit(t);
+}
+
+// Files that fill the line to its last column all show; one column less,
+// or the room their hint labels take, and the last is counted instead.
+#[test]
+fn attachments_that_just_fit_the_line_all_show() {
+    let names = ["aaaaaaaaaaaaa.pdf", "bbbbbbbbbbbbb.pdf", "cccccccccccc.pdf"];
+    let files = names
+        .iter()
+        .map(|name| FakeBody::file("application", "pdf").disposition_param("filename", name))
+        .collect();
+    let server = FakeImap::start(vec![message("Ada", "Files", 18, mixed(files))]);
+    let home = Home::for_server(&server);
+    // At 80 columns the line has 68, as many as the three take.
+    let all = "aaaaaaaaaaaaa.pdf 6 B · bbbbbbbbbbbbb.pdf 6 B · cccccccccccc.pdf 6 B │";
+    let mut t = postal(&home, 80);
+    t.wait_until(|s| shown(s, all)).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("a aaaaaaaaaaaaa.pdf 6 B · s bbbbbbbbbbbbb.pdf 6 B · +1 more (d)"))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| shown(s, all)).unwrap();
+    quit(t);
+
+    let mut t = postal(&home, 79);
+    t.wait_until(|s| shown(s, "aaaaaaaaaaaaa.pdf 6 B · bbbbbbbbbbbbb.pdf 6 B · +1 more"))
+        .unwrap();
     quit(t);
 }
 
@@ -585,6 +635,44 @@ fn a_saved_name_never_leaves_the_download_directory() {
         .collect();
     assert_eq!(saved, ["_.._evil.pdf"]);
     assert!(!root.path().join("evil.pdf").exists());
+}
+
+// In Reading each unfolded Message lists its files under its header, and
+// only the one at the cursor takes labels.
+#[test]
+fn reading_lists_each_message_s_files_and_labels_the_cursor_s() {
+    let server = FakeImap::start(vec![
+        message("Ada", "Contract", 17, contract())
+            .in_thread(0)
+            .unread(),
+        message("Bob", "Contract", 18, contract())
+            .in_thread(0)
+            .unread(),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let listed = "report.pdf 56 KB · photo.jpg 6 B";
+    let screen = t
+        .snapshot_after(|s| s.contains(" 1/2 ") && s.text().matches(listed).count() == 2)
+        .unwrap();
+    // Right under From and To, with the blank row before the body.
+    for sender in ["From    Ada", "From    Bob"] {
+        let from = (0..screen.rows())
+            .find(|&row| screen.row_text(row).contains(sender))
+            .unwrap();
+        assert!(screen.row_text(from + 2).contains(listed), "{screen}");
+    }
+
+    t.send(Key::Char('s')).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains("a report.pdf 56 KB · s photo.jpg 6 B"))
+        .unwrap();
+    assert_eq!(screen.text().matches("a report.pdf").count(), 1, "{screen}");
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains("a report.pdf")).unwrap();
+    quit(t);
 }
 
 // Attachment labels belong to the Message they were laid out on: once

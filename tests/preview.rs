@@ -173,6 +173,38 @@ fn selecting_a_row_fetches_it_and_its_neighbours() {
     );
 }
 
+// In Reading the cursor's body is the selection: fetched alone and first,
+// the other unfolded ones after it.
+#[test]
+fn reading_fetches_the_body_at_the_cursor_first() {
+    let messages = (1..=3)
+        .map(|day| {
+            let body = FakeBody::plain(&format!("Body number {day}"));
+            message("Sender", "Plans", day, body).in_thread(0).unread()
+        })
+        .collect();
+    let server = FakeImap::start(messages);
+    // The body index would fetch them first.
+    server.stall(Stall::Index);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 3)).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| {
+        s.contains(" 1/3 ") && s.contains("Body number 1") && s.contains("Body number 2")
+    })
+    .unwrap();
+    quit(t);
+
+    let commands = server.commands();
+    let fetches: Vec<_> = commands.iter().filter(|c| c.contains(BODY)).collect();
+    assert_eq!(
+        fetches,
+        [&uid_fetch("103"), &uid_fetch("101"), &uid_fetch("102")],
+        "{commands:#?}"
+    );
+}
+
 #[test]
 fn a_server_without_gmail_extensions_keys_bodies_by_uid() {
     let server = FakeImap::start(six());
