@@ -298,7 +298,6 @@ fn glyph(outside: &[bool], at: usize, width: usize) -> Option<&'static str> {
     let beside = |side: usize| outside[SIDES[side](at, width)];
     Some(match (beside(0), beside(1), beside(2), beside(3)) {
         (true, true, _, _) => "─",
-        (_, _, true, true) => "│",
         (true, _, true, _) => "┌",
         (true, _, _, true) => "┐",
         (_, true, true, _) => "└",

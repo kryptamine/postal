@@ -86,22 +86,15 @@ pub fn stack(dom: &RcDom, table: &Handle) {
     dom::replace(dom, table, paragraphs);
 }
 
-/// The rows of `table` itself, not of a table inside it.
+/// The rows of `table` itself, not of a table inside it. The parser puts
+/// every row in a `tbody`, even one written straight in the table.
 fn rows(table: &Handle) -> Vec<Handle> {
-    let mut rows = Vec::new();
-    for child in dom::children(table) {
-        match name(&child) {
-            Some("tr") => rows.push(child),
-            Some("thead" | "tbody" | "tfoot") => rows.extend(
-                dom::children(&child)
-                    .into_iter()
-                    .filter(|row| name(row) == Some("tr")),
-            ),
-            _ => {}
-        }
-    }
-
-    rows
+    dom::children(table)
+        .into_iter()
+        .filter(|child| matches!(name(child), Some("thead" | "tbody" | "tfoot")))
+        .flat_map(|group| dom::children(&group))
+        .filter(|row| name(row) == Some("tr"))
+        .collect()
 }
 
 fn cells(row: &Handle) -> Vec<Handle> {
