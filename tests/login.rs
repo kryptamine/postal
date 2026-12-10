@@ -10,6 +10,7 @@ use std::{
     time::{Duration, Instant},
 };
 
+use aws_lc_rs::digest::{SHA256, digest};
 use base64::{
     Engine,
     engine::general_purpose::{STANDARD, URL_SAFE_NO_PAD},
@@ -273,8 +274,8 @@ fn a_granted_consent_writes_config_and_refresh_token() {
     assert_eq!(exchange["grant_type"], "authorization_code");
     assert_eq!(exchange["code"], CODE);
     assert_eq!(exchange["redirect_uri"], consent["redirect_uri"]);
-    let digest = ring::digest::digest(&ring::digest::SHA256, exchange["code_verifier"].as_bytes());
-    assert_eq!(URL_SAFE_NO_PAD.encode(digest), consent["code_challenge"]);
+    let challenge = digest(&SHA256, exchange["code_verifier"].as_bytes());
+    assert_eq!(URL_SAFE_NO_PAD.encode(challenge), consent["code_challenge"]);
 
     assert_eq!(home.secret().as_deref(), Some(REFRESH_TOKEN));
     let mode = fs::metadata(home.secret_path())

@@ -82,7 +82,7 @@ fn stamp() -> Result<PathBuf, xdg::NoHome> {
 }
 
 fn digest() -> String {
-    ring::digest::digest(&ring::digest::SHA256, LAUNCHER)
+    aws_lc_rs::digest::digest(&aws_lc_rs::digest::SHA256, LAUNCHER)
         .as_ref()
         .iter()
         .fold(String::new(), |mut hex, byte| {

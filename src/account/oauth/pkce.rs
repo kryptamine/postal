@@ -1,10 +1,10 @@
 use std::io;
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-use ring::{
+use aws_lc_rs::{
     digest,
     rand::{SecureRandom, SystemRandom},
 };
+use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 
 /// RFC 7636: the verifier stays with Postal, the challenge goes in the
 /// consent URL.

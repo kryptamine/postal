@@ -1,6 +1,6 @@
 use std::{error::Error, fmt::Write, time::Duration};
 
-use ring::digest::{SHA256, digest};
+use aws_lc_rs::digest::{SHA256, digest};
 
 use crate::cli::version::Version;
 
