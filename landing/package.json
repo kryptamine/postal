@@ -44,5 +44,5 @@
     "typescript-eslint": "^8.73.0"
   },
   "private": true,
-  "packageManager": "pnpm@12.21.0"
+  "packageManager": "pnpm@12.27.0"
 }
