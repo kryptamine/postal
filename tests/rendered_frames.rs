@@ -87,6 +87,14 @@ fn a_border_round_the_whole_mail_is_not_drawn() {
     let (row, col) = at(&screen, "Band");
     assert_eq!(bg(&screen, row, col), Color::Default);
     assert_eq!(frames(&screen), 0, "{}", screen.text());
+    // Where the border ran, nothing of it is left, not even its colour.
+    let (row, col) = at(&screen, "Body");
+    assert_eq!(
+        fg(&screen, row, col - 1),
+        Color::Default,
+        "{}",
+        screen.with_styles()
+    );
     assert!(
         !pane(&screen).iter().any(|r| r.contains('│')),
         "{}",
@@ -309,4 +317,93 @@ fn two_rules_that_touch_are_one() {
     let row = |text: &str| rows.iter().position(|r| r.contains(text)).unwrap();
     assert_eq!(row("Second") - row("First"), 2, "{}", rows.join("\n"));
     assert_eq!(row("Fourth") - row("Third"), 2, "{}", rows.join("\n"));
+}
+
+/// Whether any cell of the Preview keeps a fill of the mail's.
+fn filled(screen: &termlens::Screen) -> bool {
+    (4..39).any(|row| (44..118).any(|col| matches!(bg(screen, row, col), Color::Rgb(..))))
+}
+
+// A light tint only a few steps from the page is the page: a frame round it
+// would box a block the reader sees no edge of.
+#[test]
+fn a_tint_near_the_page_is_no_card() {
+    let body = page("a-tint-near-the-page-is-no-card");
+    let screen = preview(body, &DEFAULT, "Page words after");
+    assert!(screen.contains("Tinted card"), "{}", screen.text());
+    assert_eq!(frames(&screen), 0, "{}", screen.text());
+}
+
+// Full width but two thirds of a short mail, a dark band is a section of
+// it, not its page.
+#[test]
+fn a_dark_band_over_most_of_a_short_mail_is_framed() {
+    let body = page("a-dark-band-over-most-of-a-short-mail-is-framed");
+    let screen = preview(body, &DEFAULT, "White line 5");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+// Text on all four edges moves each out a cell, and where two moved edges
+// meet the frame turns round the corner left between them.
+#[test]
+fn a_frame_turns_round_text_on_every_edge() {
+    let body = page("a-frame-turns-round-text-on-every-edge");
+    let screen = preview(body, &DEFAULT, "Below");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+// A fill with a notch is a drawing, whichever side the notch opens on: it
+// keeps its colour rather than a frame round a box it does not fill.
+#[test]
+fn a_fill_with_a_notch_stays_a_fill() {
+    for name in [
+        "a-fill-shaped-like-an-arch-stays-a-fill",
+        "a-fill-open-on-one-side-stays-a-fill",
+    ] {
+        let screen = preview(page(name), &DEFAULT, "Below");
+        assert!(filled(&screen), "{name}\n{}", screen.with_styles());
+        assert_eq!(frames(&screen), 0, "{name}\n{}", screen.text());
+    }
+}
+
+// Text right above the card holds its top edge in place: the edge goes,
+// and the sides still run up to the top row.
+#[test]
+fn an_edge_held_by_text_keeps_the_sides_of_its_frame() {
+    let body = page("an-edge-held-by-text-keeps-the-sides-of-its-frame");
+    let screen = preview(body, &DEFAULT, "Below");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+// The spaces of a line of text are the mail's too: an edge does not step
+// out over them.
+#[test]
+fn an_edge_steps_out_past_blank_cells_only() {
+    let body = page("an-edge-steps-out-past-blank-cells-only");
+    let screen = preview(body, &DEFAULT, "Below");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+// A row with words beside a card's top edge is no edge of a frame: the
+// blank row under it is not the card's padding to drop.
+#[test]
+fn a_card_beside_text_keeps_its_top_padding() {
+    let body = page("a-card-beside-text-keeps-its-top-padding");
+    let screen = preview(body, &DEFAULT, "Below");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+#[test]
+fn a_section_with_text_only_at_its_right_gets_a_frame() {
+    let body = page("a-section-with-text-only-at-its-right-gets-a-frame");
+    let screen = preview(body, &DEFAULT, "Below");
+    assert_eq!(frames(&screen), 1, "{}", screen.text());
+}
+
+// Words beside a box are not in it: the box still shows nothing.
+#[test]
+fn an_empty_box_beside_text_gets_no_frame() {
+    let body = page("an-empty-box-beside-text-gets-no-frame");
+    let screen = preview(body, &DEFAULT, "Below");
+    assert_eq!(frames(&screen), 0, "{}", screen.text());
 }

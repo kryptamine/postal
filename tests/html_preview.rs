@@ -10,6 +10,7 @@ use support::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     quit,
+    rendered::page,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -193,4 +194,143 @@ fn the_preview_stopped_on_is_rendered_before_those_scrolled_past() {
     let waited = stopped.elapsed();
     assert!(waited < Duration::from_secs(3), "{waited:?}\n{screen}");
     quit(t);
+}
+
+/// The Preview's rows right of the list, trailing blanks cut.
+fn pane(screen: &Screen) -> Vec<String> {
+    screen
+        .rect_text(43.., ..)
+        .lines()
+        .map(|line| line.trim_end().to_owned())
+        .collect()
+}
+
+// Mail hides a preheader in more ways than `display:none`; a style that
+// only resembles one, a half opacity or a lone `overflow`, still shows.
+#[test]
+fn text_hidden_by_any_style_mail_uses_is_left_out() {
+    let body = page("text-hidden-by-any-style-mail-uses-is-left-out");
+    let screen = preview(body, (120, 20), "The end");
+    let text = pane(&screen).join("\n");
+    for ghost in ["Ghost one", "Ghost two", "Ghost three"] {
+        assert!(!text.contains(ghost), "{ghost}\n{text}");
+    }
+
+    for shown in ["Shown one", "Shown two", "Shown three"] {
+        assert!(text.contains(shown), "{shown}\n{text}");
+    }
+}
+
+// A tracking pixel says nothing, by attribute or by style; a picture sized
+// by its style is no pixel.
+#[test]
+fn a_linked_tracking_pixel_shows_no_alt() {
+    let body = page("a-linked-tracking-pixel-shows-no-alt");
+    let screen = preview(body, (120, 20), "The end");
+    let text = pane(&screen).join("\n");
+    assert!(!text.contains("[Tracker]"), "{text}");
+    assert!(!text.contains("[Beacon]"), "{text}");
+    assert!(text.contains("[Hero]"), "{text}");
+}
+
+// Only a link of nothing but pictures can repeat a caption: one with words
+// of its own stays, whatever follows it.
+#[test]
+fn a_link_with_words_is_kept_before_a_caption_like_its_picture() {
+    let body = page("a-link-with-words-is-kept-before-a-caption-like-its-picture");
+    let screen = preview(body, (120, 20), "The end");
+    let text = pane(&screen).join("\n");
+    assert!(text.contains("Shop the range"), "{text}");
+}
+
+// A table of one row lays the mail out, as columns do: each cell reads as
+// a block of its own.
+#[test]
+fn the_cells_of_a_one_row_table_stack() {
+    let body = page("the-cells-of-a-one-row-table-stack");
+    let screen = preview(body, (120, 20), "The end");
+    let rows = pane(&screen);
+    assert!(
+        rows.iter()
+            .any(|r| r.contains("Alpha cell") && !r.contains("Beta cell")),
+        "{}",
+        rows.join("\n")
+    );
+    assert!(
+        rows.iter().any(|r| r.contains("Beta cell")),
+        "{}",
+        rows.join("\n")
+    );
+}
+
+// The `[alt]` of each picture in a cell takes room on its line too: a row
+// of them leaves the table too wide for its columns.
+#[test]
+fn pictures_in_a_data_table_count_towards_its_width() {
+    let body = page("pictures-in-a-data-table-count-towards-its-width");
+    let screen = preview(body, (120, 30), "The end");
+    let text = pane(&screen).join("\n");
+    assert!(text.contains("Item: Book"), "{text}");
+}
+
+#[test]
+fn an_ordered_list_numbers_its_items() {
+    let body = page("an-ordered-list-numbers-its-items");
+    let screen = preview(body, (120, 20), "The end");
+    let text = pane(&screen).join("\n");
+    assert!(text.contains("1. First step"), "{text}");
+    assert!(text.contains("2. Second step"), "{text}");
+}
+
+// An image is its alt in brackets, muted below the mail's own words.
+#[test]
+fn the_alt_of_a_linked_image_is_muted() {
+    let body = page("the-alt-of-a-linked-image-is-muted");
+    let screen = preview(body, (120, 20), "Words");
+    let style = |text| {
+        let (row, col) = find(&screen, text);
+        screen.cell(row, col).unwrap().style().dim
+    };
+    assert!(style("[Logo]"), "{}", screen.with_styles());
+    assert!(!style("Words"), "{}", screen.with_styles());
+}
+
+// Text a mail hides takes no room in a data table either: hidden, it
+// leaves the columns narrow enough to stay side by side.
+#[test]
+fn hidden_text_in_a_data_table_takes_no_width() {
+    let body = page("hidden-text-in-a-data-table-takes-no-width");
+    let screen = preview(body, (120, 20), "The end");
+    let text = pane(&screen).join("\n");
+    assert!(text.contains("Book"), "{text}");
+    assert!(!text.contains("Item: Book"), "{text}");
+}
+
+/// The row and column where `text` starts, right of the list.
+fn find(screen: &Screen, text: &str) -> (u16, u16) {
+    (0..screen.rows())
+        .find_map(|row| {
+            let line: Vec<char> = screen.row_text(row).chars().collect();
+            let needle: Vec<char> = text.chars().collect();
+            let col = (43..line.len()).find(|&c| line[c..].starts_with(&needle))?;
+            Some((row, u16::try_from(col).unwrap()))
+        })
+        .unwrap_or_else(|| panic!("no {text:?} in\n{}", screen.text()))
+}
+
+// A line of code too long for the pane goes on below, and stays code.
+#[test]
+fn a_wrapped_line_of_preformatted_code_stays_code() {
+    let body = page("a-wrapped-line-of-preformatted-code-stays-code");
+    let screen = preview(body, (120, 20), "The end");
+    let (first, start) = find(&screen, "token00");
+    let (wrapped, end) = find(&screen, "wrapend");
+    assert!(wrapped > first, "{}", screen.text());
+    let style = |row, col| screen.cell(row, col).unwrap().style().fg;
+    assert_eq!(
+        style(wrapped, end),
+        style(first, start),
+        "{}",
+        screen.with_styles()
+    );
 }
