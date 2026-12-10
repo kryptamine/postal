@@ -7,7 +7,7 @@ use std::fs;
 
 use support::{
     editor::sending,
-    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage},
+    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage, Stall},
     fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
@@ -19,6 +19,7 @@ use termlens::{Key, Screen, Terminal};
 const OUTBOX: &str = "\u{f048a}";
 const OFFLINE: &str = "\u{f0319}";
 const ANSWERED: &str = "\u{f045a}";
+const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
 
 fn home(icons: &str, imap: &FakeImap, smtp: &FakeSmtp) -> Home {
     Home::new(&format!(
@@ -148,6 +149,26 @@ fn nerd_marks_an_outbox_message_and_an_outage() {
         hint.contains(&format!("{OFFLINE} offline · retry in"))
     })
     .unwrap();
+    quit(t);
+}
+
+// A sync waiting on the server still moves on screen.
+#[test]
+fn nerd_turns_the_icon_of_a_sync_under_way() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    imap.stall(Stall::Fetch);
+    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let mut t = postal(&home, None);
+    let turning = |s: &Screen| {
+        let hint = s.row_text(s.rows() - 1);
+        hint.contains("syncing")
+            .then(|| hint.chars().find(|c| SPINNER.contains(c)))
+            .flatten()
+    };
+    let first = turning(&t.snapshot_after(|s| turning(s).is_some()).unwrap());
+    t.wait_until(|s| turning(s).is_some_and(|glyph| Some(glyph) != first))
+        .unwrap();
+    imap.release();
     quit(t);
 }
 

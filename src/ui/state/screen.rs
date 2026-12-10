@@ -20,6 +20,7 @@ use crate::{
     ui::state::dwell::Dwell,
     ui::state::mode::Mode,
     ui::state::showing::Showing,
+    ui::state::spinner,
     ui::state::toast::Toast,
     ui::state::undo_stack::UndoStack,
 };
@@ -191,17 +192,20 @@ impl Screen {
         }
     }
 
-    /// When the Toast goes or counts down, the Status's countdown ticks,
-    /// `updated just now` goes or the Dwell ends, whichever is first; `None`
-    /// while none will.
+    /// When the Toast goes or counts down, the Status's countdown ticks or
+    /// its icon turns, `updated just now` goes or the Dwell ends, whichever
+    /// is first; `None` while none will.
     pub fn changes_at(&self, now: Instant) -> Option<Instant> {
         let toast = self.toast.as_ref().map(|toast| toast.until);
         let countdown = self.toast.as_ref().and_then(|toast| toast.ticks_at(now));
         let contacts = self.contacts_check.due(now);
+        let status = self.status().0;
+        let turn = spinner::turns(status).then(|| spinner::next(now));
         [
             toast,
             countdown,
-            self.status().0.ticks_at(now),
+            status.ticks_at(now),
+            turn,
             self.fresh_until().filter(|&until| now < until),
             self.dwell.due(),
             contacts,
