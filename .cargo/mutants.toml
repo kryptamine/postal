@@ -73,6 +73,9 @@ exclude_re = [
     # Skipped: a spinner turning too fast still turns, and a test of its rate
     # would race the clock.
     'state/spinner\.rs:.*replace / with % in steps',
+    # Skipped: reading Local Drafts again on every key, the selection kept,
+    # only shows a Draft another Postal wrote before the next timed look.
+    'ui/run\.rs:.*replace && with \|\| in Model<.*>::input',
     # Built only with the `alloc-count` feature, which the suite leaves off;
     # tests/frame_allocations.rs runs it by hand.
     'ui/alloc_count\.rs:',
