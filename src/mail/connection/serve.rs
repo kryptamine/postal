@@ -29,7 +29,7 @@ pub async fn serve(
     requested: UnboundedReceiver<Request>,
     sender: Sender<'_>,
     send: impl Fn(Update),
-) -> Result<(), Error> {
+) {
     let config = sender.outgoing.config;
     let report = |status| send(Update::Status(status));
     let synced = sync(cache, Steering::new(asked), sender, &send, report);
@@ -41,8 +41,6 @@ pub async fn serve(
         send(Update::FetchLink(FetchLink::Down));
         tracing::warn!("{}: {error}", config.email);
     }
-
-    Ok(())
 }
 
 /// The second connection, kept open for the bodies the Preview asks for:
