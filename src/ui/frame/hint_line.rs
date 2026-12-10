@@ -21,6 +21,7 @@ use crate::{
     ui::list::search::LIMIT,
     ui::popup::layer,
     ui::state::mode::Mode,
+    ui::state::spinner,
     ui::state::toast::{Text, Toast},
     ui::widgets::{input, truncate},
 };
@@ -129,7 +130,7 @@ impl HintLine<'_> {
     fn status_text(&self, status: &str) -> StackStr<200> {
         let mut text = StackStr::new();
         // Every text fits, so the writes cannot fail; an address too long is left out.
-        if let Some(icon) = status_icon(self.theme.icons, self.status) {
+        if let Some(icon) = status_icon(self.theme.icons, self.status, self.now) {
             write!(text, "{icon} ").ok();
         }
 
@@ -290,15 +291,16 @@ fn width(hint: &Hint) -> usize {
     hint.keys.width() + 1 + hint.description.width()
 }
 
-/// Before the Status's text; `None` in the plain look and while live.
-const fn status_icon(icons: Icons, status: Status) -> Option<&'static str> {
+/// Before the Status's text, turning while a sync is under way; `None` in the
+/// plain look and while live.
+fn status_icon(icons: Icons, status: Status, now: Instant) -> Option<&'static str> {
     if matches!(icons, Icons::Plain) {
         return None;
     }
 
     match status {
         Status::Live | Status::Fetching => None,
-        Status::Syncing { .. } | Status::Updating => Some("\u{f04e6}"),
+        Status::Syncing { .. } | Status::Updating => Some(spinner::glyph(now)),
         Status::Connecting => Some("\u{f0318}"),
         Status::Retrying {
             outage: Outage::Offline,
