@@ -19,7 +19,8 @@ s.setup = {
 	agents = {
 		stub = acp(s.agent_log),
 		locked = acp("locked"),
-		broken = acp("broken"),
+		moved = { cmd = acp("broken").cmd, npx = "@new-scope/acp-stub" },
+		foreign = { cmd = acp("broken").cmd, npx = "@new-scope/other-agent" },
 		absent = { cmd = { "postal-no-such-agent" } },
 		fetched = { cmd = { "postal-no-such-agent" }, npx = "postal-acp-package" },
 	},

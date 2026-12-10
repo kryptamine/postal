@@ -203,6 +203,7 @@ while true do
 				protocolVersion = 1,
 				agentCapabilities = { promptCapabilities = { embeddedContext = true } },
 				authMethods = { login },
+				agentInfo = { name = "@old-scope/acp-stub", version = "0.0.0" },
 			},
 		})
 	elseif message.method == "session/new" and locked then
