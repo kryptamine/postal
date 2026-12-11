@@ -241,10 +241,10 @@ fn a_binary_postal_may_not_replace_or_off_checks_nothing() {
     assert_eq!(releases.paths(), Vec::<String>::new());
 }
 
-// The Release tab says what runs and what is out, and `install` chosen
+// The Update tab says what runs and what is out, and `install` chosen
 // there installs the Release found at once.
 #[test]
-fn the_release_tab_shows_the_versions_and_installs_when_chosen() {
+fn the_update_tab_shows_the_versions_and_installs_when_chosen() {
     let server = inbox();
     let home = home(&server, None);
     let releases = FakeReleases::start();
@@ -254,7 +254,7 @@ fn the_release_tab_shows_the_versions_and_installs_when_chosen() {
     t.wait_until(|s| s.contains("99.0.0 out")).unwrap();
 
     t.send(Key::Char(',')).unwrap();
-    // The Release tab is one before the last, Secrets.
+    // The Update tab is one before the last, Secrets.
     t.send(Key::BackTab).unwrap();
     t.send(Key::BackTab).unwrap();
     t.wait_until(|s| s.contains(&format!("Release {RUNNING} · 99.0.0 out")))

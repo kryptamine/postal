@@ -10,7 +10,7 @@ pub enum Section {
     Send,
     Mailto,
     Contacts,
-    Release,
+    Update,
     Secrets,
 }
 
@@ -25,7 +25,7 @@ impl Section {
             Self::Send,
             Self::Mailto,
             Self::Contacts,
-            Self::Release,
+            Self::Update,
             Self::Secrets,
         ]
     } else {
@@ -36,7 +36,7 @@ impl Section {
             Self::Name,
             Self::Send,
             Self::Mailto,
-            Self::Release,
+            Self::Update,
             Self::Secrets,
         ]
     };
@@ -51,7 +51,7 @@ impl Section {
             Self::Secrets => "Secrets",
             Self::Mailto => "Mailto",
             Self::Contacts => "Contacts",
-            Self::Release => "Release",
+            Self::Update => "Update",
         }
     }
 
@@ -66,7 +66,7 @@ impl Section {
             Self::Secrets => "where the passwords and tokens of the Accounts are kept",
             Self::Mailto => "whether a mailto: link in another app opens in Postal",
             Self::Contacts => "whether the people in macOS Contacts are Correspondents",
-            Self::Release => "what Postal does once a newer Release is out",
+            Self::Update => "what Postal does once a newer Release is out",
         }
     }
 

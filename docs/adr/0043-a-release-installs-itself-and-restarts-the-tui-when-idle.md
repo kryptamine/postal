@@ -7,7 +7,7 @@ user a Release was out. The TUI now finds a newer Release, installs it as
 ## The setting
 
 `update` is `off` (no request to GitHub), `notify` (the default) or
-`install`. Settings lists the three on its Release tab, whose heading shows
+`install`. Settings lists the three on its Update tab, whose heading shows
 the running version and the one found.
 
 ## The check
