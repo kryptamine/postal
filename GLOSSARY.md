@@ -125,7 +125,7 @@ A short notice in the right slot of the hint line, shown for three seconds; a ne
 _Avoid_: notification, flash, alert
 
 **Notification**:
-The desktop's notice of new Unread mail in an Inbox while Postal runs, one per batch: its sender and subject, or how many came and from whom. None for mail the first sync or a Backfill finds, read elsewhere, or sent by the Account. `notify` says when: while the terminal has no focus (the default), always or never (ADR 0025).
+The desktop's notice of new Unread mail in an Inbox while Postal runs, one per batch: its sender and subject, or how many came and from whom. None for mail the first sync or a Backfill finds, read elsewhere, or sent by the Account. One also says a Release was installed while the terminal had no focus. `notify` says when: while the terminal has no focus (the default), always or never (ADR 0025).
 _Avoid_: alert, toast, popup
 
 **Status**:
@@ -207,3 +207,7 @@ _Avoid_: unified inbox, combined inbox, merged view
 **CLI**:
 Postal's commands run from a shell or by an agent, beside the TUI or without it: `postal <noun> <verb>`, the nouns those of this glossary, each answering in a table, or in JSON with `--json`.
 _Avoid_: API, scripting mode
+
+**Release**:
+A published version of Postal, built for each supported system and checked against its sha256 and, on macOS, its signature. Putting the latest in place of the running binary installs it; the TUI never calls that updating, the word its Status uses for a sync.
+_Avoid_: update, upgrade, new version
