@@ -6,7 +6,10 @@ use std::{
     process::{Command, Output},
 };
 
-use support::fake_releases::{FakeReleases, archive_path, checksum_path};
+use support::{
+    fake_codesign::FakeCodesign,
+    fake_releases::{FakeReleases, archive_path, checksum_path},
+};
 use tempfile::TempDir;
 
 const RUNNING: &str = env!("CARGO_PKG_VERSION");
@@ -17,6 +20,7 @@ const NEW: &str = "#!/bin/sh\necho 'postal 99.0.0'\n";
 struct Installed {
     home: TempDir,
     bin: &'static str,
+    codesign: FakeCodesign,
 }
 
 impl Installed {
@@ -24,6 +28,7 @@ impl Installed {
         let installed = Self {
             home: tempfile::tempdir().unwrap(),
             bin,
+            codesign: FakeCodesign::signed(),
         };
 
         fs::create_dir_all(installed.bin_dir()).unwrap();
@@ -51,6 +56,7 @@ impl Installed {
             .env("HOME", self.home.path())
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("POSTAL_RELEASES_URL", url)
+            .env("POSTAL_CODESIGN", self.codesign.path())
             .output()
             .unwrap()
     }
@@ -61,6 +67,12 @@ impl Installed {
             .output()
             .unwrap();
         String::from_utf8(output.stdout).unwrap()
+    }
+
+    /// The release `postal update` will never install again.
+    fn refused(&self) -> Option<String> {
+        let path = self.home.path().join(".local/state/postal/release-refused");
+        fs::read_to_string(path).ok()
     }
 
     /// The names in the binary's directory, so a test sees what an update left behind.
@@ -154,6 +166,47 @@ fn update_refuses_an_archive_that_fails_its_checksum() {
     let output = installed.update(&releases);
 
     installed.assert_kept(&output, "does not match its sha256");
+}
+
+// A release whose archive was altered once is not fetched again, even
+// once its files look right: the next download could be the altered one.
+#[test]
+fn update_never_tries_a_refused_release_again() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    releases.break_checksum("v99.0.0");
+    let installed = Installed::at("bin");
+    installed.assert_kept(&installed.update(&releases), "does not match its sha256");
+    assert_eq!(installed.refused().as_deref(), Some("99.0.0\n"));
+
+    releases.publish("v99.0.0", NEW);
+    let output = installed.update(&releases);
+
+    installed.assert_kept(&output, "release 99.0.0 failed its checks before");
+    let fetched = releases.paths();
+    assert_eq!(
+        fetched
+            .iter()
+            .filter(|p| *p == &archive_path("v99.0.0"))
+            .count(),
+        1
+    );
+}
+
+// On macOS a release must carry Postal's Developer ID: a matching sha256
+// only says the archive is the one the releases page serves.
+#[cfg(target_os = "macos")]
+#[test]
+fn update_refuses_a_release_signed_by_someone_else() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    let mut installed = Installed::at("bin");
+    installed.codesign = FakeCodesign::foreign();
+
+    let output = installed.update(&releases);
+
+    installed.assert_kept(&output, "is not signed by Postal's developer");
+    assert_eq!(installed.refused().as_deref(), Some("99.0.0\n"));
 }
 
 // A release built for another machine, or broken, is caught before the swap.

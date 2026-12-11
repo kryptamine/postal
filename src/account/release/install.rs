@@ -1,6 +1,7 @@
 use std::{
     env,
     error::Error,
+    ffi::OsString,
     fs,
     io::Write,
     os::unix::fs::PermissionsExt,
@@ -9,9 +10,14 @@ use std::{
 };
 
 use crate::account::release::{
+    failure::Failure,
     published::{self, ARCHIVE},
+    refused,
     version::Version,
 };
+
+/// The Team whose Developer ID signs every Release (scripts/sign-macos.sh).
+const TEAM_ID: &str = "98Q4XXFTRN";
 
 /// The running binary, which a Release replaces.
 pub struct Binary {
@@ -35,17 +41,69 @@ impl Binary {
         Ok(Self { path })
     }
 
-    /// Puts release `version` in place of the binary, once it is checked.
-    pub fn install(&self, version: Version) -> Result<(), Box<dyn Error>> {
-        let dir = self.path.parent().ok_or("postal runs from no directory")?;
-        let archive = published::archive(version)?;
-        let scratch = Scratch::new(dir)?;
-        let binary = scratch.unpack(&archive)?;
-        answers(&binary, version)?;
-        // A rename replaces the file a running postal still has open, rather than writing into it.
-        fs::rename(&binary, &self.path)?;
-        Ok(())
+    /// Puts release `version` in place of the binary, once it is checked;
+    /// one that fails its sha256 or its signature is refused for good.
+    pub fn install(&self, version: Version) -> Result<(), Failure> {
+        if refused::is_refused(version) {
+            let path = refused::path().unwrap_or_default();
+            return Err(Failure::Refused(format!(
+                "release {version} failed its checks before; delete {} to try it again",
+                path.display()
+            )));
+        }
+
+        let installed = self.replace(version);
+        if let Err(Failure::Refused(why)) = &installed {
+            tracing::warn!("release {version} refused: {why}");
+            refused::refuse(version);
+        }
+
+        installed
     }
+
+    fn replace(&self, version: Version) -> Result<(), Failure> {
+        let dir = self
+            .path
+            .parent()
+            .ok_or_else(|| Failure::missed("postal runs from no directory"))?;
+        let archive = published::archive(version)?;
+        let scratch = Scratch::new(dir).map_err(Failure::Missed)?;
+        let binary = scratch.unpack(&archive).map_err(Failure::missed)?;
+        signed(&binary, version)?;
+        answers(&binary, version).map_err(Failure::Missed)?;
+        // A rename replaces the file a running postal still has open, rather than writing into it.
+        fs::rename(&binary, &self.path).map_err(Failure::missed)
+    }
+}
+
+/// On macOS, that `binary` is signed with the Developer ID of the Releases.
+fn signed(binary: &Path, version: Version) -> Result<(), Failure> {
+    if !cfg!(target_os = "macos") {
+        return Ok(());
+    }
+
+    let requirement =
+        format!("-R=anchor apple generic and certificate leaf[subject.OU] = \"{TEAM_ID}\"");
+    let output = Command::new(codesign())
+        .args(["--verify", "--strict", &requirement])
+        .arg(binary)
+        .output()
+        .map_err(|error| Failure::Missed(format!("codesign did not run: {error}")))?;
+    if output.status.success() {
+        return Ok(());
+    }
+
+    let why = String::from_utf8_lossy(&output.stderr);
+    Err(Failure::Refused(format!(
+        "release {version} is not signed by Postal's developer: {}",
+        why.trim()
+    )))
+}
+
+/// Test seam: `POSTAL_CODESIGN` runs in place of codesign, which a script
+/// the tests publish could never satisfy.
+fn codesign() -> OsString {
+    env::var_os("POSTAL_CODESIGN").unwrap_or_else(|| "/usr/bin/codesign".into())
 }
 
 /// Where `cargo install`, and so `make install`, puts a binary.
