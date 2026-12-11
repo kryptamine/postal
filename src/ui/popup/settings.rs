@@ -87,7 +87,7 @@ pub struct Settings {
     pub contacts: ContactsChoice,
     pub compose_format: ComposeFormat,
     pub update: UpdateChoice,
-    /// The Release tab's heading: the running version, and the one found.
+    /// The Update tab's heading: the running version, and the one found.
     pub release: String,
     /// Whether the system hands mailto: links to Postal.
     pub handler: bool,
@@ -163,7 +163,7 @@ impl Settings {
             | Section::Secrets
             | Section::Mailto
             | Section::Contacts
-            | Section::Release => None,
+            | Section::Update => None,
         };
         first.into_iter().chain(accounts).chain(values).chain(last)
     }

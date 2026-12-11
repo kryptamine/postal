@@ -71,7 +71,7 @@ impl StatefulWidget for SettingsPopup<'_> {
         let section = self.settings.section();
         let strong = Style::new().add_modifier(Modifier::BOLD);
         let heading = match section {
-            Section::Release => self.settings.release.as_str(),
+            Section::Update => self.settings.release.as_str(),
             _ => section.label(),
         };
         truncate::draw(buf, line(inner, inner.y + 3), heading, strong);

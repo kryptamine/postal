@@ -52,7 +52,7 @@ impl Value {
                 Self::Compose(ComposeFormat::Plain),
                 Self::Compose(ComposeFormat::Markdown),
             ],
-            Section::Release => &[
+            Section::Update => &[
                 Self::Update(UpdateChoice::Off),
                 Self::Update(UpdateChoice::Notify),
                 Self::Update(UpdateChoice::Install),
