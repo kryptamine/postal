@@ -221,6 +221,35 @@ fn without_a_cache_a_tool_says_so() {
     client.close();
 }
 
+// After a Release's install the TUI migrates the Cache, while a
+// `postal mcp` started before it still runs the old binary: it must say
+// how to recover, not send the agent to run `postal` again.
+#[test]
+fn a_cache_from_a_newer_postal_asks_for_a_restart_of_the_server() {
+    let server = FakeImap::start(inbox());
+    let home = Home::for_server(&server);
+    let mut client = Client::start(&home);
+    let synced = client.call("folder_sync", &json!({}));
+    assert_eq!(synced["isError"], false, "{synced}");
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let version: i64 = cache
+        .pragma_query_value(None, "user_version", |row| row.get(0))
+        .unwrap();
+    cache
+        .pragma_update(None, "user_version", version + 1)
+        .unwrap();
+    drop(cache);
+
+    let listed = client.call("message_list", &json!({}));
+
+    assert_eq!(listed["isError"], true);
+    assert_eq!(
+        listed["content"][0]["text"],
+        "Cache was written by a newer Postal: restart `postal mcp`, or run the newer `postal`"
+    );
+    client.close();
+}
+
 #[test]
 fn folder_sync_brings_the_cache_up_for_the_tools_that_read_it() {
     let server = FakeImap::start(inbox());

@@ -14,6 +14,10 @@ pub enum Error {
         .dir.display()
     )]
     NewerSchema { found: i64, dir: PathBuf },
+    /// Read-only, the Cache a newer Postal migrated: a long-lived reader
+    /// still runs the binary a Release replaced.
+    #[error("Cache was written by a newer Postal: restart `postal mcp`, or run the newer `postal`")]
+    WrittenByNewer,
     /// Read-only, there is no Cache of this schema to read.
     #[error("Cache not ready: run `postal` once")]
     NotReady,

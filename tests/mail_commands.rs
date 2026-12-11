@@ -297,12 +297,12 @@ fn a_thread_without_gmail_is_named_alike_by_every_build() {
 }
 
 #[test]
-fn a_cache_of_another_schema_is_refused_as_none() {
+fn a_cache_of_an_older_schema_is_refused_as_none() {
     let server = FakeImap::start(inbox());
     let home = Home::for_server(&server);
     synced(&server, &home);
     let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
-    cache.pragma_update(None, "user_version", 9999).unwrap();
+    cache.pragma_update(None, "user_version", 1).unwrap();
     drop(cache);
 
     let output = postal(&home, &["message", "list"]);
