@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.20.0](https://github.com/kryptamine/postal/compare/v0.19.0...v0.20.0) (2026-12-11)
+
+
+### Features
+
+* **ui:** install a newer release from the tui and restart on it ([df2164e](https://github.com/kryptamine/postal/commit/df2164ef31b6725ce0900499e97d9787bf3396a4)), closes [#375](https://github.com/kryptamine/postal/issues/375)
+* **ui:** name the settings tab for releases Update ([3386527](https://github.com/kryptamine/postal/commit/33865271bd75fd87bf082e54ea09662a96ad3c77)), closes [#375](https://github.com/kryptamine/postal/issues/375)
+* **update:** refuse a release unsigned by postal, for good ([1eb4b26](https://github.com/kryptamine/postal/commit/1eb4b26ce25092cc7704861ae1060c3e48337895)), closes [#375](https://github.com/kryptamine/postal/issues/375)
+
+
+### Bug Fixes
+
+* **cache:** tell a reader the cache is from a newer postal ([53d60aa](https://github.com/kryptamine/postal/commit/53d60aa1e50c81b8abb8581dfab66dc40d009a03)), closes [#375](https://github.com/kryptamine/postal/issues/375)
+
 ## [0.19.0](https://github.com/kryptamine/postal/compare/v0.18.2...v0.19.0) (2026-12-10)
 
 
