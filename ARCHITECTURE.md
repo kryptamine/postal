@@ -24,7 +24,8 @@ Lowest first:
   XDG directories, an Account's signature, unlinking an Account, the people
   in macOS Contacts (`account::contacts`, read in a process of its own by
   `account::contacts_process`), the
-  system's mailto: handler that hands links to Postal (`account::mailto_handler`).
+  system's mailto: handler that hands links to Postal (`account::mailto_handler`),
+  the Releases GitHub publishes and installing one (`account::release`).
 - `render/`: an HTML part as Preview lines (html2text) or as the rendered View
   (litehtml in its layout process, the cell grid), Quotes, signatures, wrapping,
   the glyphs the font has, how a date reads, the card of an Invitation.
@@ -64,7 +65,7 @@ Lowest first:
 - `cli/`: the commands beside the TUI: the arguments, `correspondent list`,
   `folder list` and `sync`, `message list`, `show` and `search`, `thread
   show`, the IDs they hand out, `mcp`, which serves each command as an MCP tool,
-  `update` and the releases it reads from GitHub, `setup-mailto`.
+  `update`, `setup-mailto`.
 - `app/`: the TUI's run and `postal login`, the thread that hears a
   takeover's SIGTERM (`app::moved`), and `postal <mailto-url>`
   beside a TUI already open or in the terminal `config.toml` chooses
@@ -105,7 +106,7 @@ Where a module could sit in two layers, its imports decided:
   no `ToSql` or `FromSql`: the Cache maps them, and names `rusqlite` alone.
 - `cache` never touches the network.
 - `account`, `render` and `compose` never speak IMAP or SMTP; `account`'s only
-  network is OAuth's HTTP. Looking up servers is `mail::discover`'s. `compose` builds
+  network is OAuth's HTTP and the Releases'. Looking up servers is `mail::discover`'s. `compose` builds
   addresses and envelopes with lettre; only `mail` sends.
 - `render` reads no files and opens no sockets; its one I/O is the layout
   process `render::render_process` runs.

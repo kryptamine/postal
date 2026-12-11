@@ -2,7 +2,7 @@ use std::{error::Error, fmt::Write, time::Duration};
 
 use aws_lc_rs::digest::{SHA256, digest};
 
-use crate::cli::version::Version;
+use crate::account::release::version::Version;
 
 /// The archive of this build's target, as `make dist` names it, and the
 /// directory inside it that holds the binary.
