@@ -2,7 +2,7 @@ use std::{error::Error, fmt::Write, time::Duration};
 
 use aws_lc_rs::digest::{SHA256, digest};
 
-use crate::account::release::version::Version;
+use crate::account::release::{failure::Failure, version::Version};
 
 /// The archive of this build's target, as `make dist` names it, and the
 /// directory inside it that holds the binary.
@@ -29,19 +29,22 @@ pub fn latest() -> Result<Version, Box<dyn Error>> {
 }
 
 /// This target's archive of release `version`, checked against its sha256.
-pub fn archive(version: Version) -> Result<Vec<u8>, Box<dyn Error>> {
+pub fn archive(version: Version) -> Result<Vec<u8>, Failure> {
     let agent = agent(Duration::from_secs(300), 10);
     let url = format!("{}/download/v{version}/{ARCHIVE}.tar.gz", base());
     let archive = match agent.get(&url).call() {
         Err(ureq::Error::StatusCode(404)) => {
-            return Err(format!("release {version} has no {ARCHIVE}; build from source").into());
+            return Err(Failure::Missed(format!(
+                "release {version} has no {ARCHIVE}; build from source"
+            )));
         }
         response => response
             .map_err(|error| unfetched(&url, &error))?
             .body_mut()
             .with_config()
             .limit(ARCHIVE_LIMIT)
-            .read_to_vec()?,
+            .read_to_vec()
+            .map_err(Failure::missed)?,
     };
 
     let sums = format!("{url}.sha256");
@@ -50,10 +53,11 @@ pub fn archive(version: Version) -> Result<Vec<u8>, Box<dyn Error>> {
         .call()
         .map_err(|error| unfetched(&sums, &error))?
         .body_mut()
-        .read_to_string()?;
+        .read_to_string()
+        .map_err(Failure::missed)?;
     let expected = checksum.split_whitespace().next().unwrap_or_default();
     if hex(digest(&SHA256, &archive).as_ref()) != expected.to_ascii_lowercase() {
-        return Err(format!("{url} does not match its sha256").into());
+        return Err(Failure::Refused(format!("{url} does not match its sha256")));
     }
 
     Ok(archive)
@@ -74,8 +78,8 @@ fn agent(timeout: Duration, redirects: u32) -> ureq::Agent {
         .into()
 }
 
-fn unfetched(url: &str, error: &ureq::Error) -> Box<dyn Error> {
-    format!("fetching {url} failed: {error}").into()
+fn unfetched(url: &str, error: &ureq::Error) -> Failure {
+    Failure::Missed(format!("fetching {url} failed: {error}"))
 }
 
 fn hex(bytes: &[u8]) -> String {

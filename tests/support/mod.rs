@@ -10,6 +10,7 @@ pub mod client_config;
 pub mod editor;
 pub mod fake_autoconfig;
 pub mod fake_body;
+pub mod fake_codesign;
 pub mod fake_dns;
 pub mod fake_http;
 pub mod fake_imap;
