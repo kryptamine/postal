@@ -5,6 +5,7 @@ use futures::FutureExt;
 use crate::{
     account::config::Config,
     account::partial_config::PartialConfig,
+    account::release::restarted::Restarted,
     account::sign_in::SignIn,
     account::xdg,
     cache::Cache,
@@ -21,17 +22,22 @@ use crate::{
     render::icons::Icons,
     ui::exit::Exit,
     ui::previews::Previews,
+    ui::releases::Releases,
     ui::run::{self, Background},
     ui::terminal_slot::TerminalSlot,
     ui::theme::Theme,
 };
 
 /// What a session opens on, besides its Accounts.
-pub struct Opening {
+pub struct Opening<'a> {
     /// What failed before it, toasted.
     pub failure: Option<&'static str>,
     /// A `mailto:` link whose Draft it composes once it starts.
     pub link: Option<Mailto>,
+    /// What the process before this one left, once it installed a Release.
+    pub restarted: Option<Restarted>,
+    /// Outlives the session, as a Release found or installed does.
+    pub releases: &'a mut Releases,
 }
 
 /// The TUI until it exits, each Account of `configs` signed out without
@@ -41,7 +47,7 @@ pub async fn session(
     dir: &Path,
     configs: &PerAccount<Config>,
     sign_ins: &PerAccount<Option<SignIn>>,
-    opening: Opening,
+    opening: Opening<'_>,
 ) -> Result<Exit, Box<dyn Error>> {
     let emails = configs.map(|config| &config.email);
     let caches = Cache::open(&xdg::cache_dir()?, &emails)?;
@@ -79,6 +85,7 @@ pub async fn session(
 
     let statuses = sign_ins.map(|sign_in| starting(sign_in.as_ref()));
     let fetch = FetchRequests::new(Routes::new(requests.into_iter().collect()), &statuses);
+    opening.releases.choose(shared.update);
     let (tty, background) = slot.take()?;
     let mut theme = Theme::from_env(background, Icons::choose(shared.icons), shared.avatars);
     let mut previews = Previews::start(configs, sender, theme.mail_look());
@@ -95,6 +102,8 @@ pub async fn session(
         config_dir: dir,
         notify: shared.notify,
         contacts: shared.contacts,
+        releases: opening.releases,
+        restarted: opening.restarted,
     };
 
     Ok(run::run(tty, &mut theme, &caches, &mut previews, background).await?)

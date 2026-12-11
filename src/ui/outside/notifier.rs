@@ -6,9 +6,6 @@ use crate::{
 pub struct Notifier {
     delivery: Delivery,
     pub notify: NotifyChoice,
-    /// `None` until the terminal reports focus: one that never does, as
-    /// tmux by default, would otherwise never notify.
-    focused: Option<bool>,
 }
 
 impl Notifier {
@@ -16,25 +13,25 @@ impl Notifier {
         Self {
             delivery: Delivery::from_env(),
             notify,
-            focused: None,
         }
     }
 
-    pub const fn focus(&mut self, focused: bool) {
-        self.focused = Some(focused);
+    /// Whether to notify while the terminal is `focused`: `None` until it
+    /// reports focus, and one that never does, as tmux by default, would
+    /// otherwise never notify.
+    fn wanted(&self, focused: Option<bool>) -> bool {
+        match self.notify {
+            NotifyChoice::Unfocused => focused != Some(true),
+            NotifyChoice::Always => true,
+            NotifyChoice::Never => false,
+        }
     }
 
     /// One notification for the whole batch: its sender and subject when
     /// alone, else how many came and from whom.
-    pub fn arrived(&self, arrivals: &[Arrival]) {
-        let wanted = match self.notify {
-            NotifyChoice::Unfocused => self.focused != Some(true),
-            NotifyChoice::Always => true,
-            NotifyChoice::Never => false,
-        };
-
+    pub fn arrived(&self, arrivals: &[Arrival], focused: Option<bool>) {
         match arrivals {
-            _ if !wanted => {}
+            _ if !self.wanted(focused) => {}
             [] => {}
             [one] => self.delivery.send(&one.sender, &one.subject),
             several => {
@@ -48,6 +45,14 @@ impl Notifier {
                 let title = format!("{} new messages", several.len());
                 self.delivery.send(&title, &senders.join(", "));
             }
+        }
+    }
+
+    /// The Release `version` this process runs, just installed.
+    pub fn installed(&self, version: &str, focused: Option<bool>) {
+        if self.wanted(focused) {
+            self.delivery
+                .send("Postal", &format!("Release {version} installed"));
         }
     }
 }

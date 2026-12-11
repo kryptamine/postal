@@ -60,6 +60,8 @@ impl Home {
             .env("POSTAL_SEND_DELAY", "0")
             // `updated just now` never shows; its tests set their own time.
             .env("POSTAL_FRESH", "0")
+            // No Release is found: nothing listens there. Its tests serve their own.
+            .env("POSTAL_RELEASES_URL", "http://127.0.0.1:9/releases")
             .envs(coverage())
             .timeout(Duration::from_secs(10))
     }

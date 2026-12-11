@@ -5,6 +5,7 @@ pub mod failure;
 pub mod install;
 mod published;
 pub mod refused;
+pub mod restarted;
 pub mod version;
 
 pub use published::latest;

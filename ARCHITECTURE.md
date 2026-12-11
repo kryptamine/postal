@@ -60,7 +60,7 @@ Lowest first:
   Folder Picker, Settings), `takeover/` (asking a TUI in another terminal
   to move here, and leaving for one), `widgets/` (small drawing pieces), `outside/`
   (the pager, opening a Message elsewhere, attachments opened or saved, the
-  clipboard), `onboarding/`
+  clipboard, the Releases found, installed and restarted on), `onboarding/`
   and `logging/`.
 - `cli/`: the commands beside the TUI: the arguments, `correspondent list`,
   `folder list` and `sync`, `message list`, `show` and `search`, `thread

@@ -78,6 +78,8 @@ pub enum Action {
     /// The shown Folders resynced now, the Accounts offline reconnected now.
     Refresh,
     Settings,
+    /// Installs the Release a Toast offers, or restarts on it.
+    Release,
     Folders,
     Quit,
 }

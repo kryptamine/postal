@@ -20,6 +20,7 @@ use crate::account::release::{
 const TEAM_ID: &str = "98Q4XXFTRN";
 
 /// The running binary, which a Release replaces.
+#[derive(Clone)]
 pub struct Binary {
     path: PathBuf,
 }
@@ -39,6 +40,18 @@ impl Binary {
         }
 
         Ok(Self { path })
+    }
+
+    /// Where it was when Postal started: on Linux, once replaced, the
+    /// running process's own path names a deleted file.
+    pub fn path(&self) -> &Path {
+        &self.path
+    }
+
+    /// Whether Postal may put a file in its directory, as an install does.
+    pub fn writable(&self) -> bool {
+        let dir = self.path.parent().unwrap_or_else(|| Path::new("."));
+        tempfile::tempfile_in(dir).is_ok()
     }
 
     /// Puts release `version` in place of the binary, once it is checked;

@@ -13,7 +13,7 @@ use crate::{
     account::atomic_file,
     account::config::{
         AvatarChoice, ComposeFormat, ContactsChoice, Error, IconChoice, Imap, NotifyChoice,
-        SEND_DELAY, SecretStore, Smtp, Terminal,
+        SEND_DELAY, SecretStore, Smtp, Terminal, UpdateChoice,
     },
     account::method::Method,
     account::provider::Provider,
@@ -202,6 +202,10 @@ impl ConfigFile {
 
     pub fn set_contacts(&mut self, contacts: ContactsChoice) {
         self.set_choice("contacts", contacts, ContactsChoice::key);
+    }
+
+    pub fn set_update(&mut self, update: UpdateChoice) {
+        self.set_choice("update", update, UpdateChoice::key);
     }
 
     /// The top-level format, for each Account that sets none.

@@ -25,8 +25,11 @@ postal
 ```
 
 The script puts `postal` in `~/.local/bin`. On first run Postal asks for a
-mail provider and a sign-in; `?` lists every key. `postal update` replaces it
-with the latest release. Each archive carries a build provenance
+mail provider and a sign-in; `?` lists every key. The TUI says when a newer
+release is out and `I` installs it; `update` in `config.toml` (or the Release
+tab of Settings) makes that `install`, to install it at once and restart once
+you are away, or `off`, to never ask GitHub. `postal update` replaces it with
+the latest release from a shell. Each archive carries a build provenance
 attestation; `gh attestation verify postal-<target>.tar.gz -R kryptamine/postal`
 checks that the release workflow built it from this repository.
 

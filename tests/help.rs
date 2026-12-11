@@ -122,12 +122,10 @@ fn the_help_popup_scrolls_to_its_last_group() {
     t.wait_until(loaded).unwrap();
     t.send(Key::Char('?')).unwrap();
     let screen = t.snapshot_after(popup_open).unwrap();
-    assert!(!screen.contains("settings and Accounts"), "{screen}");
+    assert!(!screen.contains("this help"), "{screen}");
 
     t.send(Key::Char('G')).unwrap();
-    let screen = t
-        .snapshot_after(|s| s.contains("settings and Accounts"))
-        .unwrap();
+    let screen = t.snapshot_after(|s| s.contains("this help")).unwrap();
     assert!(!screen.contains("next / previous Message"), "{screen}");
     // At the bottom the thumb ends on the body's last row.
     let thumb = |row: u16| screen.row_text(row).contains('▐');

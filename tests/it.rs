@@ -60,6 +60,7 @@ mod private_dirs;
 mod quotes;
 mod reading;
 mod reconnect;
+mod release;
 mod rendered_buttons;
 mod rendered_fit;
 mod rendered_frames;

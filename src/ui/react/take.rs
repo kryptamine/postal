@@ -62,8 +62,9 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
         Step::Reply(to) => drafting::reply(to, &mut model.tty, ui, world, &model.fetch)?,
         Step::Forward => forwarding::forward(&mut model.tty, ui, world, &model.fetch)?,
         Step::LocalDrafts => open_local(&mut ui.screen, world.outbox),
+        Step::Release => ui.screen.toast = model.releases.act().or_else(|| ui.screen.toast.take()),
         Step::Settings => {
-            let settings = Settings::open(world.config_dir);
+            let settings = Settings::open(world.config_dir, model.releases.heading());
             let settings = settings.map_err(|error| Toast::error(error.to_string()));
             ui.screen.open_or_toast(settings);
         }
@@ -93,6 +94,7 @@ fn apply(model: &mut Model, live: Live) {
         }
         Live::Avatars(choice) => model.theme.avatars = choice,
         Live::Notify(choice) => model.notifier.notify = choice,
+        Live::Update(choice) => model.releases.choose(choice),
         Live::Contacts(choice) => {
             model.world.contacts = choice;
             if choice != ContactsChoice::None {

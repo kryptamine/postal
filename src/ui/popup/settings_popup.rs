@@ -18,7 +18,7 @@ use crate::{
 
 const TITLE: &str = " Settings ";
 /// Wide enough for every tab's label on one line.
-const WIDTH: u16 = 75;
+const WIDTH: u16 = 85;
 /// The border and a blank row or column inside it, each side.
 const FRAME: u16 = 4;
 /// The tabs and the rule, then the tab's heading and description, each
@@ -70,7 +70,11 @@ impl StatefulWidget for SettingsPopup<'_> {
         buf.set_string(inner.x, inner.y + 1, rule, self.theme.border);
         let section = self.settings.section();
         let strong = Style::new().add_modifier(Modifier::BOLD);
-        truncate::draw(buf, line(inner, inner.y + 3), section.label(), strong);
+        let heading = match section {
+            Section::Release => self.settings.release.as_str(),
+            _ => section.label(),
+        };
+        truncate::draw(buf, line(inner, inner.y + 3), heading, strong);
         let at = line(inner, inner.y + 4);
         truncate::draw(buf, at, section.about(), self.theme.muted);
 
