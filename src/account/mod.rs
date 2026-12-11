@@ -30,6 +30,7 @@ pub mod partial_config;
 pub mod postal_app;
 pub mod private_dirs;
 pub mod provider;
+pub mod release;
 mod removed;
 pub mod run;
 mod secret;
