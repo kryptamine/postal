@@ -99,7 +99,8 @@ fn rows_match(connection: &Connection) -> rusqlite::Result<bool> {
 }
 
 /// The Cache in `dir` for reading alone, as a TUI may have it open: never
-/// created, rebuilt or written; `NotReady` unless it has this schema.
+/// created, rebuilt or written; `NotReady` unless it has this schema or a
+/// newer one.
 pub fn open_read_only(dir: &Path) -> Result<Connection, Error> {
     let path = dir.join(FILE);
     if !path.exists() {
@@ -108,11 +109,11 @@ pub fn open_read_only(dir: &Path) -> Result<Connection, Error> {
 
     let connection = Connection::open_with_flags(&path, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
     let version: i64 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
-    if version != VERSION {
-        return Err(Error::NotReady);
+    match version.cmp(&VERSION) {
+        std::cmp::Ordering::Equal => Ok(connection),
+        std::cmp::Ordering::Greater => Err(Error::WrittenByNewer),
+        std::cmp::Ordering::Less => Err(Error::NotReady),
     }
-
-    Ok(connection)
 }
 
 /// The session on the Cache in `dir` ended in order: the next open trusts
