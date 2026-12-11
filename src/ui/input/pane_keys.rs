@@ -43,6 +43,7 @@ pub fn act(
             .map_or(Step::Stay, |account| Step::Exit(screen.sign_in(account))),
         Some(Action::Refresh) => Step::Steer(Steer::Refresh),
         Some(Action::Settings) => Step::Settings,
+        Some(Action::Release) => release(screen),
         Some(Action::Links) => Step::Links,
         Some(Action::Attachments(purpose)) => Step::Attachments(purpose),
         Some(Action::Folders) => Step::Steer(Steer::Folders),
@@ -150,4 +151,10 @@ fn read(action: Action, view: &mut InboxView, screen: &mut Screen) -> Step {
     }
 
     Step::Stay
+}
+
+/// What a Toast offers of a Release, while it shows.
+fn release(screen: &Screen) -> Step {
+    let offered = screen.toast.as_ref().is_some_and(|t| t.offers_release);
+    if offered { Step::Release } else { Step::Stay }
 }

@@ -166,6 +166,18 @@ written! {
     }
 }
 
+written! {
+    /// What the TUI does with a newer Release (ADR 0043): `off` never asks
+    /// GitHub.
+    #[derive(Default, Clone, Copy, PartialEq, Eq)]
+    pub enum UpdateChoice {
+        Off = "off",
+        #[default]
+        Notify = "notify",
+        Install = "install",
+    }
+}
+
 /// What a mailto: link opens Postal in on macOS: `terminal = "ghostty"`,
 /// or `terminal = { command = "..." }` for a program of the user's own.
 #[derive(Clone, PartialEq, Eq)]

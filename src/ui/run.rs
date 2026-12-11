@@ -1,4 +1,4 @@
-use std::{io, path::Path};
+use std::{io, path::Path, time::Duration};
 
 use crossterm::event::Event;
 use futures::{FutureExt, Stream, StreamExt, future::FusedFuture};
@@ -7,6 +7,7 @@ use tokio::time::Instant;
 
 use crate::{
     account::config::{ContactsChoice, NotifyChoice},
+    account::release::{install::Binary, restarted::Restarted},
     cache::Cache,
     compose::accounts::Accounts,
     compose::mailto::Mailto,
@@ -32,8 +33,10 @@ use crate::{
     ui::list::folder_show::show,
     ui::list::message_list,
     ui::list::older_pages::OlderPages,
+    ui::outside::away::Away,
     ui::outside::notifier::Notifier,
     ui::outside::openers::Openers,
+    ui::outside::releases::Releases,
     ui::outside::wanted_parts::WantedParts,
     ui::preview::preview_pane,
     ui::preview::previews::{Previews, Sources},
@@ -68,6 +71,10 @@ pub struct Background<'a, W, U> {
     pub link: Option<Mailto>,
     pub notify: NotifyChoice,
     pub contacts: ContactsChoice,
+    /// Outlives the session, as a Release found or installed does.
+    pub releases: &'a mut Releases,
+    /// What the process this one replaced left, after a Release's install.
+    pub restarted: Option<Restarted>,
 }
 
 /// What the event loop woke to.
@@ -95,6 +102,8 @@ pub struct Model<'a> {
     pub parts: WantedParts,
     pub openers: Openers,
     pub notifier: Notifier,
+    pub away: Away,
+    pub releases: &'a mut Releases,
     /// Until the background work's updates end.
     listening: bool,
 }
@@ -136,8 +145,14 @@ pub async fn run(
         parts: WantedParts::default(),
         openers: Openers::default(),
         notifier: Notifier::new(background.notify),
+        away: Away::new(None),
+        releases: background.releases,
         listening: true,
     };
+
+    if let Some(restarted) = background.restarted {
+        model.restarted(&restarted);
+    }
 
     let mut work = std::pin::pin!(background.work.fuse());
     let _serving = held::Serving::start();
@@ -149,7 +164,7 @@ pub async fn run(
 
         let text = model.frame()?;
         alloc_count::report(frame_start);
-        let change = next_change(&mut model.ui, model.previews, text);
+        let change = model.next_change(text);
         let woken = tokio::select! {
             () = tokio::time::sleep_until(change.unwrap_or_else(Instant::now)), if change.is_some() => Woken::Due,
             () = held::woken() => Woken::Leaving,
@@ -165,6 +180,10 @@ pub async fn run(
         if let Some(exit) = survive(step, &mut model.ui.screen)? {
             return Ok(exit);
         }
+
+        if let Some(binary) = model.restart() {
+            return Ok(Exit::Restart(binary.path().to_owned()));
+        }
     }
 }
 
@@ -172,7 +191,10 @@ impl Model<'_> {
     /// Does what `woken` brings; the `Exit` when it ends the TUI.
     fn woke(&mut self, woken: Woken, text: Option<Rect>) -> Result<Option<Exit>, Error> {
         let exit = match woken {
-            Woken::Due => expire(&mut self.ui, self.world).map(|()| None),
+            Woken::Due => {
+                self.releases.tick(Instant::now());
+                expire(&mut self.ui, self.world).map(|()| None)
+            }
             Woken::Leaving | Woken::Finished => Ok(None),
             Woken::Update(None) => {
                 self.listening = false;
@@ -186,11 +208,26 @@ impl Model<'_> {
             Woken::Input(event) => self.input(event, text),
         };
 
+        let screen = &mut self.ui.screen;
+        if !screen.toast.as_ref().is_some_and(Toast::is_held) {
+            screen.toast = self.releases.toast().or_else(|| screen.toast.take());
+        }
+
         // Every key ends hint mode, so its labels go stale only by what
         // else changed the panes; one check after each wake covers it all.
         let Ui { view, screen } = &mut self.ui;
         screen.over.drop_unshown(view, &screen.showing);
         exit
+    }
+
+    /// Says the Release this process runs was just installed, and takes on
+    /// the focus the process before it knew.
+    fn restarted(&mut self, restarted: &Restarted) {
+        let toast = Toast::until_key(format!("Postal {} installed", restarted.version));
+        self.ui.screen.toast = Some(toast);
+        self.notifier
+            .installed(&restarted.version, restarted.focused);
+        self.away = Away::new(restarted.focused);
     }
 
     /// Draws the first frame from the rows it read, reads the rest of the
@@ -264,7 +301,7 @@ impl Model<'_> {
 
         self.older.notice(&update);
         if let Update::Arrived(arrivals) = &update {
-            self.notifier.arrived(arrivals);
+            self.notifier.arrived(arrivals, self.away.focused());
         }
 
         apply::apply(account, update, &mut self.ui, self.world, self.previews)?;
@@ -280,9 +317,17 @@ impl Model<'_> {
         // A Draft opened, closed, discarded or brought back changes the list.
         let drafts = |screen: &Screen| (screen.over.is_open::<DraftPreview>(), screen.undo.count());
         let before = drafts(&self.ui.screen);
-        match event {
-            Some(Ok(Event::FocusGained)) => self.notifier.focus(true),
-            Some(Ok(Event::FocusLost)) => self.notifier.focus(false),
+        let now = Instant::now();
+        match &event {
+            Some(Ok(Event::FocusGained)) => self.away.focus(true, now),
+            Some(Ok(Event::FocusLost)) => self.away.focus(false, now),
+            Some(Ok(Event::Key(_))) => {
+                self.away.key(now);
+                let screen = &mut self.ui.screen;
+                if screen.toast.as_ref().is_some_and(|toast| toast.until_key) {
+                    screen.toast = None;
+                }
+            }
             _ => {}
         }
 
@@ -293,6 +338,39 @@ impl Model<'_> {
         }
 
         Ok(exit)
+    }
+}
+
+impl Model<'_> {
+    /// When the screen next changes on its own, or a Release's work is due,
+    /// or a Release waiting for a restart looks again at whether it may.
+    fn next_change(&mut self, text: Option<Rect>) -> Option<Instant> {
+        let now = Instant::now();
+        let screen = next_change(&mut self.ui, self.previews, text);
+        let away = self.away.from().filter(|_| self.releases.waits());
+        // Once away, what blocked the restart may end without waking the loop.
+        let away = away.map(|at| at.max(now + Duration::from_secs(1)));
+        [screen, self.releases.due(now), away]
+            .into_iter()
+            .flatten()
+            .min()
+    }
+
+    /// The binary to restart as, when a Release waits and nothing is lost
+    /// by it: no countdown, and once away, an empty Outbox, no first sync
+    /// or Backfill, nothing open but the panes.
+    fn restart(&self) -> Option<&Binary> {
+        let Ui { view, screen } = &self.ui;
+        let counted = !screen.toast.as_ref().is_some_and(Toast::is_held);
+        let syncing = screen.backfill.is_some()
+            || screen
+                .statuses()
+                .values()
+                .any(|s| matches!(s, Status::Syncing { .. }));
+        let open = screen.over.top().is_some() || screen.help.is_some() || view.searching();
+        let away = self.away.from().is_some_and(|at| at <= Instant::now());
+        let idle = away && screen.outbox() == 0 && !open && !syncing;
+        self.releases.restart(counted, idle, self.away.focused())
     }
 }
 

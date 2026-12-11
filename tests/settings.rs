@@ -66,11 +66,11 @@ fn settings_shows_a_tab_per_section() {
             .is_some_and(|c| c.style().fg == termlens::Color::Indexed(3))
     };
     assert!(
-        yellow(6, 20) && screen.cell(6, 20).unwrap().style().reverse,
+        yellow(6, 15) && screen.cell(6, 15).unwrap().style().reverse,
         "{screen}"
     );
     assert!(
-        yellow(12, 21) && screen.cell(12, 21).unwrap().style().reverse,
+        yellow(12, 16) && screen.cell(12, 16).unwrap().style().reverse,
         "{screen}"
     );
 

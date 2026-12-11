@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use crate::domain::address::Address;
 use crate::domain::per_account::AccountId;
 
@@ -18,4 +20,6 @@ pub enum Exit {
     Reload,
     /// A TUI in another terminal took the session over.
     Moved,
+    /// A Release was installed at this path: the TUI runs it in its place.
+    Restart(PathBuf),
 }

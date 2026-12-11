@@ -9,7 +9,7 @@ use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use crate::{
     account::config::{
         self, AvatarChoice, ComposeFormat, ContactsChoice, IconChoice, NotifyChoice, SecretStore,
-        Terminal,
+        Terminal, UpdateChoice,
     },
     account::config_file::ConfigFile,
     account::mailto_handler::{self, CHOOSES_TERMINAL},
@@ -86,6 +86,9 @@ pub struct Settings {
     pub terminal: Terminal,
     pub contacts: ContactsChoice,
     pub compose_format: ComposeFormat,
+    pub update: UpdateChoice,
+    /// The Release tab's heading: the running version, and the one found.
+    pub release: String,
     /// Whether the system hands mailto: links to Postal.
     pub handler: bool,
     section: Section,
@@ -99,7 +102,7 @@ pub struct Settings {
 
 impl Settings {
     /// Settings as `config.toml` in `dir` has them now.
-    pub fn open(dir: &Path) -> Result<Self, config::Error> {
+    pub fn open(dir: &Path, release: String) -> Result<Self, config::Error> {
         let config = PartialConfig::load(&dir.join("config.toml"))?;
         Ok(Self {
             dir: dir.to_owned(),
@@ -117,6 +120,8 @@ impl Settings {
             terminal: config.terminal,
             contacts: config.contacts,
             compose_format: config.compose_format,
+            update: config.update,
+            release,
             handler: mailto_handler::is_set_up(),
             section: Section::Accounts,
             selected: 0,
@@ -154,7 +159,11 @@ impl Settings {
             Section::Name => Some(Row::Name),
             Section::Send => Some(Row::SendDelay),
             Section::Mailto if CHOOSES_TERMINAL => Some(Row::TerminalCommand),
-            Section::Notify | Section::Secrets | Section::Mailto | Section::Contacts => None,
+            Section::Notify
+            | Section::Secrets
+            | Section::Mailto
+            | Section::Contacts
+            | Section::Release => None,
         };
         first.into_iter().chain(accounts).chain(values).chain(last)
     }
@@ -171,6 +180,7 @@ impl Settings {
             Value::Terminal(app) => self.terminal == Terminal::App(app),
             Value::Contacts(contacts) => contacts == self.contacts,
             Value::Compose(format) => format == self.compose_format,
+            Value::Update(update) => update == self.update,
         }
     }
 
@@ -317,6 +327,11 @@ impl Settings {
             Value::Secrets(store) => settings.switch_store(store),
             Value::Terminal(app) => settings.set_terminal(Terminal::App(app)),
             Value::Compose(format) => settings.set_compose_format(format),
+            Value::Update(update) => {
+                settings.write(|config| config.set_update(update))?;
+                settings.update = update;
+                Ok(Effect::Live(Live::Update(update)))
+            }
             Value::Contacts(contacts) => {
                 settings.write(|config| config.set_contacts(contacts))?;
                 settings.contacts = contacts;

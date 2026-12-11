@@ -1,7 +1,7 @@
 use std::{path::PathBuf, sync::Arc};
 
 use crate::{
-    account::config::{AvatarChoice, ContactsChoice, IconChoice, NotifyChoice},
+    account::config::{AvatarChoice, ContactsChoice, IconChoice, NotifyChoice, UpdateChoice},
     compose::recipients::Recipients,
     domain::address::Address,
     domain::folder::Folder,
@@ -31,6 +31,8 @@ pub enum Step {
     Original,
     LocalDrafts,
     Settings,
+    /// What a Toast offers of a Release: its install, or the restart on it.
+    Release,
     /// The editor on the signature of the Account at this address.
     Signature(Address),
     /// The login flow of the Account at this address.
@@ -85,6 +87,7 @@ pub enum Live {
     Icons(IconChoice),
     Avatars(AvatarChoice),
     Notify(NotifyChoice),
+    Update(UpdateChoice),
     /// Where Search finds Correspondents besides mail, read at once when
     /// turned on so macOS asks for access then.
     Contacts(ContactsChoice),

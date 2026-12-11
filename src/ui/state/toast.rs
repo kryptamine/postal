@@ -7,6 +7,8 @@ use crate::{mail::status::seconds_left, render::stack_str::StackStr};
 const SHOWN_FOR: Duration = Duration::from_secs(3);
 /// How long a lasting Toast stays if nothing replaces it.
 const LASTING: Duration = Duration::from_secs(600);
+/// Longer than any session runs, for a Toast that goes at a key.
+const KEPT: Duration = Duration::from_secs(400 * 24 * 3600);
 
 /// A short notice in the hint line's right slot. There is no queue: a new
 /// Toast replaces the one shown.
@@ -15,6 +17,10 @@ pub struct Toast {
     pub until: Instant,
     /// Drawn in the error colour rather than the default foreground.
     pub error: bool,
+    /// `I` acts on a Release only while this shows.
+    pub offers_release: bool,
+    /// Goes at the first key, however long that takes.
+    pub until_key: bool,
 }
 
 pub enum Text {
@@ -29,6 +35,8 @@ impl Toast {
             text: Text::Said(text.into()),
             until: Instant::now() + SHOWN_FOR,
             error: false,
+            offers_release: false,
+            until_key: false,
         }
     }
 
@@ -36,6 +44,23 @@ impl Toast {
     pub fn lasting(text: impl Into<Cow<'static, str>>) -> Self {
         Self {
             until: Instant::now() + LASTING,
+            ..Self::new(text)
+        }
+    }
+
+    /// What `I` does with a Release, offered until another Toast replaces it.
+    pub fn offering(text: String) -> Self {
+        Self {
+            until: Instant::now() + KEPT,
+            offers_release: true,
+            ..Self::new(text)
+        }
+    }
+
+    pub fn until_key(text: String) -> Self {
+        Self {
+            until: Instant::now() + KEPT,
+            until_key: true,
             ..Self::new(text)
         }
     }
@@ -53,6 +78,8 @@ impl Toast {
             text: Text::Held,
             until,
             error: false,
+            offers_release: false,
+            until_key: false,
         }
     }
 

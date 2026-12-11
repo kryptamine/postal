@@ -171,6 +171,8 @@ fn turning_contacts_on_toasts_a_denied_permission() {
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     t.send(Key::Char(',')).unwrap();
     t.wait_until(|s| s.contains("Settings")).unwrap();
+    // Contacts is three back from the first tab: Secrets and Release follow it.
+    t.send(Key::BackTab).unwrap();
     t.send(Key::BackTab).unwrap();
     t.send(Key::BackTab).unwrap();
     let screen = t

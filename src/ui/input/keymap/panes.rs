@@ -68,7 +68,7 @@ const MOVE: &[Action] = &[Action::Move(Move::Down), Action::Move(Move::Up)];
 
 /// The panes' keymap and the keys every layer shares, as the hint line and
 /// the `?` popup show them and `action` reads them.
-const PANES: [PaneKeys; 44] = [
+const PANES: [PaneKeys; 45] = [
     listed(
         Binding {
             group: "Navigate",
@@ -498,6 +498,18 @@ const PANES: [PaneKeys; 44] = [
             hint: None,
         },
         &[Action::Settings],
+    ),
+    listed(
+        Binding {
+            group: "App",
+            modes: BOTH,
+            signed_out: false,
+            keys: &[Key::Char("I")],
+            aliases: &[],
+            description: "take the Release a Toast offers",
+            hint: None,
+        },
+        &[Action::Release],
     ),
     // The layers read `?` and `^c` themselves; these rows list them there.
     listed(

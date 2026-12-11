@@ -1,4 +1,5 @@
 pub mod attachment_file;
+pub mod away;
 pub mod clipboard;
 pub mod contacts_check;
 mod delivery;
@@ -9,4 +10,5 @@ pub mod open_outside;
 pub mod openers;
 mod pager;
 mod pager_text;
+pub mod releases;
 pub mod wanted_parts;

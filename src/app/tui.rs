@@ -1,6 +1,14 @@
-use std::{error::Error, path::Path, time::Duration};
+use std::{
+    env,
+    error::Error,
+    os::unix::process::CommandExt,
+    path::{Path, PathBuf},
+    process::Command,
+    time::Duration,
+};
 
 use crate::{
+    account::release::restarted::Restarted,
     account::unlink,
     account::xdg,
     app::beside::Linked,
@@ -14,9 +22,11 @@ use crate::{
     compose::outbox::Outbox,
     mail::held,
     mail::sync_lock::{Kind, SyncLock},
+    ui,
     ui::attachment_file,
     ui::exit::Exit,
     ui::move_here::move_here,
+    ui::releases::Releases,
     ui::terminal_slot::TerminalSlot,
 };
 
@@ -30,9 +40,11 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
         None => (SyncLock::try_take(Kind::Tui)?, None),
     };
 
-    let moved = on_screen(async |slot| {
+    let mut releases = Releases::new();
+    let mut restarted = Restarted::take();
+    let left = on_screen(async |slot| {
         let Some(lock) = taken(slot, &dir, lock).await? else {
-            return Ok(false);
+            return Ok(Left::Quit);
         };
 
         hold(lock);
@@ -42,6 +54,8 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
             let opening = Opening {
                 failure,
                 link: link.take(),
+                restarted: restarted.take(),
+                releases: &mut releases,
             };
 
             let session = session(slot, &dir, &configs, &sign_ins, opening);
@@ -53,8 +67,9 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
 
             failure = None;
             match exit {
-                Exit::Quit => return Ok(false),
-                Exit::Moved => return Ok(true),
+                Exit::Quit => return Ok(Left::Quit),
+                Exit::Moved => return Ok(Left::Moved),
+                Exit::Restart(binary) => return Ok(Left::Restart(binary)),
                 Exit::SignIn { account, refused } => {
                     if refused {
                         sign_ins[account] = None;
@@ -79,8 +94,31 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
         }
     })?;
 
-    farewell(moved);
-    Ok(())
+    match left {
+        Left::Restart(binary) => Err(restart(&binary).into()),
+        left => {
+            farewell(matches!(left, Left::Moved));
+            Ok(())
+        }
+    }
+}
+
+/// How the TUI ended.
+enum Left {
+    Quit,
+    Moved,
+    /// To run the Release installed at this path.
+    Restart(PathBuf),
+}
+
+/// Runs `binary` in place of this process, with its arguments but a
+/// `mailto:` link, whose Draft was composed already. Returns only on failure.
+fn restart(binary: &Path) -> std::io::Error {
+    tracing::info!("restarting on {}", binary.display());
+    ui::logging::flush();
+    let args = env::args_os().skip(1);
+    let args = args.filter(|arg| !arg.to_string_lossy().starts_with("mailto:"));
+    Command::new(binary).args(args).exec()
 }
 
 /// What the terminal is told once the screen is handed back: where the

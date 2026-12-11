@@ -13,7 +13,7 @@ use crate::{
     account::autoconfig::Autoconfig,
     account::config::{
         AvatarChoice, ComposeFormat, Config, ContactsChoice, Error, IconChoice, Imap, NotifyChoice,
-        SEND_DELAY, SecretStore, Smtp, Terminal,
+        SEND_DELAY, SecretStore, Smtp, Terminal, UpdateChoice,
     },
     account::method::Method,
     account::oauth::Overrides,
@@ -41,6 +41,7 @@ pub struct PartialConfig {
     pub notify: NotifyChoice,
     pub terminal: Terminal,
     pub contacts: ContactsChoice,
+    pub update: UpdateChoice,
     /// The format of every Account that sets none of its own.
     pub compose_format: ComposeFormat,
     /// How long a Send is held before it leaves, for `u` to take it back.
@@ -77,6 +78,8 @@ struct RawConfig {
     terminal: Terminal,
     #[serde(default)]
     contacts: ContactsChoice,
+    #[serde(default)]
+    update: UpdateChoice,
     #[serde(default, rename = "compose-format")]
     compose_format: ComposeFormat,
     /// In whole seconds.
@@ -197,6 +200,7 @@ impl PartialConfig {
                 notify: NotifyChoice::default(),
                 terminal: Terminal::default(),
                 contacts: ContactsChoice::default(),
+                update: UpdateChoice::default(),
                 compose_format: ComposeFormat::default(),
                 send_delay: SEND_DELAY,
             }),
@@ -265,6 +269,7 @@ impl PartialConfig {
             notify: raw.notify,
             terminal: raw.terminal,
             contacts: raw.contacts,
+            update: raw.update,
             compose_format: raw.compose_format,
             send_delay: raw.send_delay.map_or(SEND_DELAY, Duration::from_secs),
         })

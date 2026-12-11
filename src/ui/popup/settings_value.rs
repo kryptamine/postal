@@ -1,6 +1,7 @@
 use crate::{
     account::config::{
         ComposeFormat, ContactsChoice, IconChoice, NotifyChoice, SecretStore, TerminalApp,
+        UpdateChoice,
     },
     account::mailto_handler::CHOOSES_TERMINAL,
     ui::popup::settings_section::Section,
@@ -15,6 +16,7 @@ pub enum Value {
     Terminal(TerminalApp),
     Contacts(ContactsChoice),
     Compose(ComposeFormat),
+    Update(UpdateChoice),
 }
 
 impl Value {
@@ -50,6 +52,11 @@ impl Value {
                 Self::Compose(ComposeFormat::Plain),
                 Self::Compose(ComposeFormat::Markdown),
             ],
+            Section::Release => &[
+                Self::Update(UpdateChoice::Off),
+                Self::Update(UpdateChoice::Notify),
+                Self::Update(UpdateChoice::Install),
+            ],
             Section::Accounts | Section::Name | Section::Mailto => &[],
         }
     }
@@ -62,6 +69,7 @@ impl Value {
             Self::Terminal(terminal) => terminal.key(),
             Self::Contacts(contacts) => contacts.key(),
             Self::Compose(format) => format.key(),
+            Self::Update(update) => update.key(),
         }
     }
 
@@ -86,6 +94,9 @@ impl Value {
             Self::Compose(ComposeFormat::Markdown) => {
                 "the text, and its Markdown as HTML beside it"
             }
+            Self::Update(UpdateChoice::Off) => "never asks GitHub for a newer Release",
+            Self::Update(UpdateChoice::Notify) => "a Toast says one is out; I installs it",
+            Self::Update(UpdateChoice::Install) => "installed at once, run once you are away",
             Self::Contacts(ContactsChoice::Macos) => {
                 "Contacts too: an agent through MCP sees them too"
             }
