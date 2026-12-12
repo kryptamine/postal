@@ -1,17 +1,12 @@
 use std::fmt::Write;
 
 use chrono::Utc;
-use ratatui::{
-    buffer::Buffer,
-    layout::Rect,
-    style::Style,
-    widgets::{Block, Clear, Widget},
-};
+use ratatui::{buffer::Buffer, layout::Rect, style::Style, widgets::Widget};
 
 use crate::{
     compose::accounts::Accounts, compose::local_draft::LocalDraft,
     compose::local_drafts::LocalDrafts, mail::status::whole_seconds, render::stack_str::StackStr,
-    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::widgets::border,
+    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
     ui::widgets::centred::centred, ui::widgets::truncate,
 };
 
@@ -37,17 +32,7 @@ pub struct LocalDraftsPane<'a> {
 
 impl Widget for LocalDraftsPane<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        Clear.render(area, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(area, buf);
-        border::label(
-            buf,
-            area,
-            (area.x + 1, area.y),
-            [" Local Drafts "],
-            self.theme.title,
-        );
+        titled_box(buf, area, " Local Drafts ", self.theme);
         let list = Rect {
             x: area.x.saturating_add(1 + PADDING),
             y: area.y.saturating_add(1),

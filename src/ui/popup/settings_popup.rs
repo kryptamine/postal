@@ -2,13 +2,13 @@ use ratatui::{
     buffer::Buffer,
     layout::{Margin, Position, Rect},
     style::{Modifier, Style},
-    widgets::{Block, Clear, StatefulWidget, Widget},
+    widgets::StatefulWidget,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
     account::config::{AvatarChoice, Terminal, TerminalApp},
-    ui::frame::theme::Theme,
+    ui::frame::{theme::Theme, titled_box::titled_box},
     ui::popup::settings::{Row, Settings},
     ui::popup::settings_mode::{Field, Mode},
     ui::popup::settings_section::Section,
@@ -53,12 +53,7 @@ impl StatefulWidget for SettingsPopup<'_> {
 
     fn render(self, area: Rect, buf: &mut Buffer, cursor: &mut Option<Position>) {
         let popup = popup(area, self.settings);
-        Clear.render(popup, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(popup, buf);
-        let room = usize::from(popup.width.saturating_sub(2));
-        buf.set_stringn(popup.x + 1, popup.y, TITLE, room, self.theme.title);
+        titled_box(buf, popup, TITLE, self.theme);
         let inner = inner(popup);
         if inner.height < HEADER + FOOTER + 1 || inner.width < 20 {
             centred("terminal too small", popup.inner(Margin::new(1, 1)), buf);
