@@ -8,7 +8,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Refusal},
     home::Home,
-    picker::{picked, picker, wait_picked},
+    picker::{picked, picker, show, wait_picked},
     postal, quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -220,21 +220,6 @@ fn many_folders_scroll_in_a_capped_picker() {
         "{screen}"
     );
     quit(t);
-}
-
-/// Opens the picker, types `query` and shows the best match.
-fn show(t: &mut Terminal, query: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    // A first start lists the Cache's Inbox alone until the server's list
-    // comes, and Enter on no match does nothing. Settled, since mid-frame the
-    // old rows can still stand under the new query.
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
 }
 
 #[test]

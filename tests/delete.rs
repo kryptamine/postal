@@ -9,7 +9,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
-    picker::{picked, picker, wait_picked},
+    picker::{show_until, wait_picked},
     postal, quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -63,21 +63,6 @@ fn moves(server: &FakeImap) -> Vec<String> {
         .into_iter()
         .filter(|c| c.starts_with("UID MOVE"))
         .collect()
-}
-
-/// Shows the Folder the picker finds for `query`, until its title reads
-/// `title` and the Preview `body`.
-fn show(t: &mut Terminal, query: &str, title: &str, body: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.row_text(0).contains(title) && s.contains(body))
-        .unwrap();
 }
 
 #[test]
@@ -243,7 +228,7 @@ fn an_undo_in_another_folder_restores_to_where_the_delete_was() {
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| s.contains("Body of Middle")).unwrap();
     wait_for(|| server.subjects(TRASH) == ["Newest"]);
-    show(&mut t, "work", " Work · ", "Body of Standup");
+    show_until(&mut t, "work", " Work · ", "Body of Standup");
 
     t.send(Key::Char('u')).unwrap();
     let screen = t
@@ -251,7 +236,7 @@ fn an_undo_in_another_folder_restores_to_where_the_delete_was() {
         .unwrap();
     assert!(screen.row_text(0).contains(" Work · "), "{screen}");
     wait_for(|| server.subjects(INBOX).len() == 3);
-    show(&mut t, "inbox", " Inbox · ", "Body of Middle");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Middle");
     t.wait_until(|s| list(s).contains("Newest")).unwrap();
     quit(t);
 }
@@ -274,8 +259,8 @@ fn a_delete_reaches_a_cached_trash_before_it_is_opened() {
     server.deliver_to(TRASH, message("Eve", "Junked", "2024-01-01T09:00:00Z"));
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "trash", " Trash · ", "Body of Junked");
-    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    show_until(&mut t, "trash", " Trash · ", "Body of Junked");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
 
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| !list(s).contains("Newest")).unwrap();
@@ -286,7 +271,7 @@ fn a_delete_reaches_a_cached_trash_before_it_is_opened() {
 /// Trash holding Eve's Message, shown, with the Inbox untouched.
 fn in_trash(server: &FakeImap, home: &Home) -> Terminal {
     let mut t = ready(server, home, "Newest");
-    show(&mut t, "trash", " Trash · ", "Body of Junked");
+    show_until(&mut t, "trash", " Trash · ", "Body of Junked");
     t
 }
 
@@ -400,7 +385,7 @@ fn a_backspace_after_the_selection_moved_asks_again() {
     let (server, home) = trashed();
     server.deliver_to(TRASH, message("Frank", "Spam", "2024-01-02T09:00:00Z"));
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "trash", " Trash · ", "Body of Spam");
+    show_until(&mut t, "trash", " Trash · ", "Body of Spam");
 
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| hint_line(s).contains("Backspace again"))
@@ -427,8 +412,8 @@ fn a_search_match_in_another_folder_is_deleted_from_there() {
     );
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "work", " Work · ", "Body of Budget");
-    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    show_until(&mut t, "work", " Work · ", "Body of Budget");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("budget").unwrap();
@@ -461,7 +446,7 @@ fn a_search_match_in_the_shown_folder_and_another_is_deleted_from_the_shown_one(
     server.add_all_mail("[Gmail]/All Mail");
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "all", " All Mail · ", "Body of Newest");
+    show_until(&mut t, "all", " All Mail · ", "Body of Newest");
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("middle").unwrap();
@@ -751,10 +736,10 @@ fn an_undo_the_server_refuses_says_so() {
     );
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "work", " Work · ", "Body of Standup");
+    show_until(&mut t, "work", " Work · ", "Body of Standup");
     t.send(Key::Backspace).unwrap();
     wait_for(|| server.subjects(TRASH) == ["Standup"]);
-    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
     server.remove_folder("Work");
 
     t.send(Key::Char('u')).unwrap();
