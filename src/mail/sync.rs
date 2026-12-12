@@ -142,13 +142,22 @@ async fn update(
     reported: Reported,
 ) -> Result<Changes, Error> {
     let (first, last) = (cached[0], cached[cached.len() - 1]);
-    let new = if open.state.uid_next.is_some() && open.state.uid_next == known.uid_next {
-        Vec::new()
-    } else {
+    // The server's Messages from `first` on; `None` when `first` is gone.
+    let held = open
+        .sequence_number(first)
+        .await?
+        .map(|sequence| open.exists.saturating_sub(sequence - 1));
+    // Gmail only predicts UIDNEXT, which may lag a delivery: more Messages
+    // from `first` on than the Cache holds are new mail all the same.
+    let grown = held.is_some_and(|held| usize::try_from(held).is_ok_and(|h| h > cached.len()));
+    let moved = open.state.uid_next.is_none() || open.state.uid_next != known.uid_next;
+    let new = if moved || grown {
         open.since_uid(last.next()).await?
+    } else {
+        Vec::new()
     };
 
-    let older = u32::try_from(new.len()).map_or(0, |new| open.exists.saturating_sub(new));
+    let older = held.map(|held| u32::try_from(new.len()).map_or(0, |new| held.saturating_sub(new)));
     let expunged = expunged(open, older, cached).await?;
     let flags = match (known.highest_modseq, open.state.highest_modseq) {
         (Some(before), Some(now)) if before == now => Vec::new(),
@@ -160,18 +169,17 @@ async fn update(
 }
 
 /// The cached UIDs gone from the server. `older` counts the server's
-/// Messages up to the newest cached one.
+/// Messages from the oldest cached one up to the newest; `None` when the
+/// oldest is gone.
 async fn expunged(
     open: &mut OpenFolder<'_>,
-    older: u32,
+    older: Option<u32>,
     cached: &[Uid],
 ) -> Result<Vec<Uid>, Error> {
     let (first, last) = (cached[0], cached[cached.len() - 1]);
     // No UID is ever assigned inside the cached range, so when the server
     // holds as many Messages from `first` on as the Cache does, none is gone.
-    if let Some(sequence) = open.sequence_number(first).await?
-        && usize::try_from(older.saturating_sub(sequence - 1)) == Ok(cached.len())
-    {
+    if older.and_then(|older| usize::try_from(older).ok()) == Some(cached.len()) {
         return Ok(Vec::new());
     }
 

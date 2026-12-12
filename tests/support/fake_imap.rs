@@ -130,6 +130,8 @@ struct Folder {
     messages: Vec<Stored>,
     /// Gmail's All Mail: every delivery but to Trash and Spam lands here too.
     mirrors: bool,
+    /// How far behind the UID assigned next the `UIDNEXT` of an open lags.
+    uid_next_lag: u32,
     /// Messages delivered and expunged since the last announcement, which
     /// it tells as an `EXISTS` and an `EXPUNGE` each.
     fleeting: u32,
@@ -145,6 +147,7 @@ impl Folder {
             highest_modseq: Some(1),
             messages: Vec::new(),
             mirrors: false,
+            uid_next_lag: 0,
             fleeting: 0,
         }
     }
@@ -406,6 +409,14 @@ impl FakeImap {
         let new = inbox.push(msgid, message);
         drop(state);
         new
+    }
+
+    /// As `deliver`, with the Inbox opened as Gmail may open it a moment
+    /// after a delivery: its `UIDNEXT`, only predicted, not yet past the new UID.
+    pub fn deliver_ahead_of_uid_next(&self, message: FakeMessage) -> u32 {
+        let uid = self.deliver(message);
+        self.inbox.lock().unwrap().inbox().uid_next_lag += 1;
+        uid
     }
 
     /// A Message that reaches the Inbox and is expunged before an idling
@@ -1120,7 +1131,7 @@ fn examine(server: &mut Server, inbox: &Folder, tag: Option<Tag<'static>>, writa
     server.enqueue_data(Data::Flags(vec![Flag::Seen]));
     let mut codes = vec![
         Code::UidValidity(NonZeroU32::new(inbox.uid_validity).unwrap()),
-        Code::UidNext(NonZeroU32::new(inbox.uid_next).unwrap()),
+        Code::UidNext(NonZeroU32::new(inbox.uid_next - inbox.uid_next_lag).unwrap()),
     ];
     if let Some(modseq) = inbox.highest_modseq {
         codes.push(Code::HighestModSeq(NonZeroU64::new(modseq).unwrap()));
