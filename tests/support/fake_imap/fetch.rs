@@ -7,8 +7,8 @@ use std::{
 
 use imap_next::{
     imap_types::{
-        command::{CommandBody, FetchModifier},
-        core::{IString, Literal, NString, Tag, Vec1},
+        command::{Command, CommandBody, FetchModifier},
+        core::{IString, Literal, NString, Vec1},
         datetime::DateTime,
         envelope::{Address, Envelope},
         fetch::{MacroOrMessageDataItemNames, MessageDataItem, MessageDataItemName, Part, Section},
@@ -18,22 +18,23 @@ use imap_next::{
     server::Server,
 };
 
-use super::{Folder, Inbox, Refusal, Stored, code, flags, message::FakeMessage};
+use super::{Folder, Inbox, Refusal, Stored, announce, code, flags, message::FakeMessage};
 
 /// Enqueues what a `FETCH` asks for and returns its tagged status.
 pub(super) fn answer_fetch(
     server: &mut Server,
-    tag: Option<Tag<'static>>,
-    body: CommandBody<'static>,
+    command: Command<'static>,
     inbox: &Inbox,
     folder: &Folder,
+    view: &mut Vec<(u32, bool)>,
 ) -> Status<'static> {
+    let tag = Some(command.tag);
     let CommandBody::Fetch {
         sequence_set,
         macro_or_item_names,
         uid,
         modifiers,
-    } = body
+    } = command.body
     else {
         panic!("only a FETCH is answered here");
     };
@@ -67,8 +68,20 @@ pub(super) fn answer_fetch(
         FetchModifier::ChangedSince(modseq) => Some(modseq.get()),
         FetchModifier::Vanished => None,
     });
+    let mut untold = false;
     for (seq, stored) in fetched(folder, &sequence_set, uid, changed_since) {
+        // As Gmail: a UID this connection was not told of yet is not
+        // answered, and the Message is told of once the rest is.
+        if uid && !view.iter().any(|&(told, _)| told == stored.uid) {
+            untold = true;
+            continue;
+        }
+
         server.enqueue_data(fetch(seq, stored, &asked));
+    }
+
+    if untold {
+        announce(server, view, folder);
     }
 
     if uid && inbox.flags_after_bodies && (asked.whole || !asked.parts.is_empty()) {
