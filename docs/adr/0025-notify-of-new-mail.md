@@ -24,9 +24,10 @@ logged.
 
 IDLE watches the shown Folder alone (ADR 0008). While another Folder shows,
 the sync connection ends IDLE every two minutes to send `STATUS INBOX
-(UIDNEXT)`; when it differs from the Cache's, the Inbox is resynced (its
-new rows reach the Cache, and the notification), then the shown Folder is
-selected and resynced again.
+(UIDNEXT MESSAGES)`; when either differs from the Cache's, the Inbox is
+resynced (its new rows reach the Cache, and the notification), then the
+shown Folder is selected and resynced again. The count is asked beside
+`UIDNEXT` because Gmail only predicts the latter, which may lag a delivery.
 
 ## Considered options
 

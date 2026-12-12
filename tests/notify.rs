@@ -145,10 +145,39 @@ fn new_mail_in_the_inbox_notifies_while_another_folder_shows() {
 
     let commands = server.commands();
     assert!(
-        commands.contains(&"STATUS \"INBOX\" (UIDNEXT)".to_owned()),
+        commands.contains(&"STATUS \"INBOX\" (UIDNEXT MESSAGES)".to_owned()),
         "{commands:#?}"
     );
     assert_eq!(notifier.notified().len(), 1);
+}
+
+// Gmail only predicts `UIDNEXT`, and a `STATUS` just after a delivery may
+// still say the old one: the count it gives finds the new mail all the same.
+#[test]
+fn new_mail_in_the_inbox_notifies_though_its_uidnext_did_not_move() {
+    let server = inbox();
+    server.add_folder(
+        "Work",
+        &[],
+        vec![message("Carol", "Quarterly plan", "2024-01-15T12:00:00Z")],
+    );
+    let home = home(&server, Some("always"));
+    let notifier = Notifier::new();
+    let mut t = idling(
+        &server,
+        builder(&home, &notifier).env("POSTAL_INBOX_POLL", "1"),
+    );
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("Work").unwrap();
+    t.snapshot_after(|s| matches!(&picked(s)[..], [work] if work.starts_with("Work")))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("Quarterly plan") && !s.contains("Weekly notes"))
+        .unwrap();
+
+    server.deliver_ahead_of_uid_next(message("Erin", "Brand new", "2024-06-01T00:00:00Z").unread());
+    assert_eq!(notifier.wait_for(1), ["Erin | Brand new"]);
+    quit(t);
 }
 
 // A look that finds the Inbox as the Cache left it resyncs nothing: each

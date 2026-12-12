@@ -31,7 +31,10 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
         sync::EXAMINED,
         sync::Progress::SILENT,
     );
-    let Some((mut open, changes)) = resynced.await? else {
+    let Some(sync::Resynced {
+        mut open, changes, ..
+    }) = resynced.await?
+    else {
         return Err(Error::Gone(folder.clone()));
     };
 
