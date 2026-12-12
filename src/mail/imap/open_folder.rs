@@ -286,6 +286,22 @@ impl<'a> OpenFolder<'a> {
     /// Each of `uids` as the Preview needs it, its header and text parts in
     /// MIME; a UID the server did not answer for is left out.
     pub async fn bodies(&mut self, uids: &[Uid]) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
+        let mut bodies = self.bodies_of(uids).await?;
+        let unanswered: Vec<Uid> = uids
+            .iter()
+            .filter(|uid| !bodies.iter().any(|(answered, _)| answered == *uid))
+            .copied()
+            .collect();
+        // Gmail does not answer for a Message this connection was not told
+        // of yet, and tells of it as that command ends: one more finds it.
+        if !unanswered.is_empty() {
+            bodies.extend(self.bodies_of(&unanswered).await?);
+        }
+
+        Ok(bodies)
+    }
+
+    async fn bodies_of(&mut self, uids: &[Uid]) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
         bodies::fetch(
             &mut self.server.session,
             &mut self.server.pending,

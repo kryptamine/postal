@@ -820,7 +820,7 @@ fn answer(
             announce(server, view, folder);
         }
 
-        respond(server, command, &mut inbox, opened);
+        respond(server, command, &mut inbox, opened, view);
     }
 
     drop(inbox);
@@ -982,14 +982,20 @@ fn selected_folder<'a>(
     }
 }
 
-fn respond(server: &mut Server, command: Command<'static>, inbox: &mut Inbox, opened: &Opened) {
+fn respond(
+    server: &mut Server,
+    command: Command<'static>,
+    inbox: &mut Inbox,
+    opened: &Opened,
+    view: &mut Vec<(u32, bool)>,
+) {
     if let CommandBody::Store { .. } = command.body {
         server.enqueue_status(refused_or_stored(inbox, command, opened));
         return;
     }
 
     let inbox = &*inbox;
-    let tag = Some(command.tag);
+    let tag = Some(command.tag.clone());
     let Some(folder) = selected_folder(&command.body, inbox, &opened.folder) else {
         let status = Status::no(tag, Some(code("NONEXISTENT")), "Unknown Mailbox");
         server.enqueue_status(status.unwrap());
@@ -1037,8 +1043,8 @@ fn respond(server: &mut Server, command: Command<'static>, inbox: &mut Inbox, op
                 server.enqueue_status(Status::bad(tag, None, "not faked").unwrap());
             }
         },
-        body @ CommandBody::Fetch { .. } => {
-            let status = answer_fetch(server, tag, body, inbox, folder);
+        CommandBody::Fetch { .. } => {
+            let status = answer_fetch(server, command, inbox, folder, view);
             server.enqueue_status(status);
         }
         _ => {
