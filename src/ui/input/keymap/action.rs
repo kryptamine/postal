@@ -98,6 +98,22 @@ pub struct Scroll {
     pub by: By,
 }
 
+impl Scroll {
+    /// The row a pane at `from` scrolls to; past the last page, for it to clamp.
+    pub const fn moved(self, from: usize, half_page: usize) -> usize {
+        let rows = match self.by {
+            By::Line => 1,
+            By::HalfPage => half_page,
+            By::End => usize::MAX,
+        };
+
+        match self.direction {
+            Direction::Down => from.saturating_add(rows),
+            Direction::Up => from.saturating_sub(rows),
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Direction {
     Down,

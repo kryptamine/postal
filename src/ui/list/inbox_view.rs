@@ -17,7 +17,7 @@ use crate::{
     domain::uid::Uid,
     render::rendered_previews::PreviewKey,
     render::view::View,
-    ui::input::keymap::{By, Direction, Move, Scroll},
+    ui::input::keymap::{Move, Scroll},
     ui::list::folder_list::FolderList,
     ui::list::matched::Matched,
     ui::list::picks::Picks,
@@ -428,16 +428,7 @@ impl InboxView {
 
     /// Past the last page is fine: the Preview widget clamps it.
     pub const fn scroll(&mut self, scroll: Scroll, half_page: usize) {
-        let rows = match scroll.by {
-            By::Line => 1,
-            By::HalfPage => half_page,
-            By::End => usize::MAX,
-        };
-
-        self.preview_scroll = match scroll.direction {
-            Direction::Down => self.preview_scroll.saturating_add(rows),
-            Direction::Up => self.preview_scroll.saturating_sub(rows),
-        };
+        self.preview_scroll = scroll.moved(self.preview_scroll, half_page);
     }
 
     /// The body key of the selected Thread's newest Message: a UID names
