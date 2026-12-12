@@ -11,6 +11,7 @@ use std::{
 };
 
 use support::{
+    ahead,
     browser::Browser,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
@@ -532,13 +533,10 @@ fn open_hands_the_attachment_at_the_cursor_to_the_opener() {
         fs::set_permissions(&path, fs::Permissions::from_mode(0o755)).unwrap();
     }
 
-    let mut path = stubs.path().as_os_str().to_owned();
-    path.push(":");
-    path.push(std::env::var_os("PATH").unwrap());
     let mut t = home
         .terminal()
         .size(120, 30)
-        .env("PATH", &path)
+        .env("PATH", ahead(stubs.path()))
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap();
     t.wait_until(|s| shown(s, "report.pdf")).unwrap();

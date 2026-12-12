@@ -11,7 +11,7 @@ use std::{
     process::{Command, Output},
 };
 
-use support::home::Home;
+use support::{ahead, home::Home};
 
 const POSTAL: &str = env!("CARGO_BIN_EXE_postal");
 
@@ -51,11 +51,8 @@ fn recorded(program: &Path) -> Vec<String> {
 
 /// `program` on `home`, its `PATH` the stubs in `bin` before the system's.
 fn program(home: &Home, bin: &Path, program: &Path) -> Command {
-    let mut path = bin.as_os_str().to_owned();
-    path.push(":");
-    path.push(std::env::var_os("PATH").unwrap());
     let mut command = home.command(program.to_str().unwrap());
-    command.env("PATH", path);
+    command.env("PATH", ahead(bin));
     command
 }
 

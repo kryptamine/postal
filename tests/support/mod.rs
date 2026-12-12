@@ -4,6 +4,7 @@
     reason = "each test binary uses part of the harness"
 )]
 
+mod ahead;
 pub mod browser;
 pub mod card;
 pub mod client_config;
@@ -30,6 +31,7 @@ pub mod search;
 mod settled;
 mod wait;
 
+pub use ahead::ahead;
 pub use postal::postal;
 pub use quit::quit;
 pub use settled::settled;

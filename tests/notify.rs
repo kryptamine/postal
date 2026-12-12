@@ -7,6 +7,7 @@ use crate::support;
 use std::fs;
 
 use support::{
+    ahead,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FakeImap, FakeMessage},
     home::Home,
@@ -391,7 +392,7 @@ fn bring_forward_opens_the_terminal_then_focuses_the_pane_in_herdr() {
     let home = Home::new("");
     let output = home
         .command(env!("CARGO_BIN_EXE_postal"))
-        .env("PATH", ahead_on_path(dir.path()))
+        .env("PATH", ahead(dir.path()))
         .args([
             "bring-forward",
             "--terminal",
@@ -416,12 +417,4 @@ fn bring_forward_opens_the_terminal_then_focuses_the_pane_in_herdr() {
             r#"{"id":"postal","method":"pane.focus","params":{"pane_id":"w1:p2"}}"#,
         ]
     );
-}
-
-/// `dir` ahead of the system's `PATH`.
-fn ahead_on_path(dir: &std::path::Path) -> std::ffi::OsString {
-    let mut path = dir.as_os_str().to_owned();
-    path.push(":");
-    path.push(std::env::var_os("PATH").unwrap());
-    path
 }
