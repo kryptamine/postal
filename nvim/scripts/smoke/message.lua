@@ -22,10 +22,18 @@ local message_text = {
 }
 vim.fn.writefile(message_text, messages .. "/7.eml")
 home()
-vim.cmd.edit(messages .. "/7.eml")
+-- A plugin manager sets Postal up before the filetypes are on, so the mail
+-- ftplugin runs after it; that one sets 'fileformat' of an `.eml`
+vim.cmd("filetype off | filetype on")
+vim.v.errmsg = ""
+vim.cmd("silent! edit " .. vim.fn.fnameescape(messages .. "/7.eml"))
 local message_buf = vim.api.nvim_get_current_buf()
 if vim.bo.modifiable or not vim.bo.readonly or not vim.wo.wrap or vim.wo.spell then
 	fail("the Message can be changed, or is not wrapped")
+end
+
+if vim.v.errmsg ~= "" or vim.bo.filetype ~= "mail" or vim.bo.modified then
+	fail("the Message opened modified, or with " .. vim.inspect(vim.v.errmsg))
 end
 
 local before_message = #prompts()
