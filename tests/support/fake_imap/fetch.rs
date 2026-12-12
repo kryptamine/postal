@@ -18,7 +18,7 @@ use imap_next::{
     server::Server,
 };
 
-use super::{Folder, Inbox, Refusal, Stored, announce, code, flags, message::FakeMessage};
+use super::{Folder, Inbox, Refusal, Stored, code, flags, message::FakeMessage, view::View};
 
 /// Enqueues what a `FETCH` asks for and returns its tagged status.
 pub(super) fn answer_fetch(
@@ -26,7 +26,7 @@ pub(super) fn answer_fetch(
     command: Command<'static>,
     inbox: &Inbox,
     folder: &Folder,
-    view: &mut Vec<(u32, bool)>,
+    view: &mut View,
 ) -> Status<'static> {
     let tag = Some(command.tag);
     let CommandBody::Fetch {
@@ -72,7 +72,7 @@ pub(super) fn answer_fetch(
     for (seq, stored) in fetched(folder, &sequence_set, uid, changed_since) {
         // As Gmail: a UID this connection was not told of yet is not
         // answered, and the Message is told of once the rest is.
-        if uid && !view.iter().any(|&(told, _)| told == stored.uid) {
+        if uid && !view.told(stored.uid) {
             untold = true;
             continue;
         }
@@ -81,24 +81,29 @@ pub(super) fn answer_fetch(
     }
 
     if untold {
-        announce(server, view, folder);
+        view.announce(server, folder);
     }
 
     if uid && inbox.flags_after_bodies && (asked.whole || !asked.parts.is_empty()) {
         for (seq, stored) in fetched(folder, &sequence_set, uid, None) {
-            let message = &stored.message;
-            let items = vec![
-                MessageDataItem::Uid(NonZeroU32::new(stored.uid).unwrap()),
-                MessageDataItem::Flags(flags(message.seen, message.answered)),
-            ];
-            server.enqueue_data(Data::Fetch {
-                seq: NonZeroU32::new(seq).unwrap(),
-                items: Vec1::try_from(items).unwrap(),
-            });
+            server.enqueue_data(uid_and_flags(seq, stored));
         }
     }
 
     Status::ok(tag, None, "FETCH completed").unwrap()
+}
+
+/// A `FETCH` of a Message's UID and flags alone.
+fn uid_and_flags(seq: u32, stored: &Stored) -> Data<'static> {
+    let message = &stored.message;
+    let items = vec![
+        MessageDataItem::Uid(NonZeroU32::new(stored.uid).unwrap()),
+        MessageDataItem::Flags(flags(message.seen, message.answered)),
+    ];
+    Data::Fetch {
+        seq: NonZeroU32::new(seq).unwrap(),
+        items: Vec1::try_from(items).unwrap(),
+    }
 }
 
 /// The Messages a `FETCH` names, with their sequence numbers.

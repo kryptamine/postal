@@ -12,7 +12,7 @@ use imap_next::{
     server::Server,
 };
 
-use super::{FakeMessage, Folder, Inbox, Opened, announce, code, fetch::fetched, mailbox_name};
+use super::{FakeMessage, Folder, Inbox, Opened, code, fetch::fetched, mailbox_name, view::View};
 
 /// Answers a `UID MOVE`, `UID COPY` or `UID EXPUNGE` in `opened`, with
 /// `COPYUID` as UIDPLUS sends it, announcing the expunges to `view`. On
@@ -22,7 +22,7 @@ pub(super) fn transfer(
     command: Command<'static>,
     inbox: &mut Inbox,
     opened: &Opened,
-    view: &mut Vec<(u32, bool)>,
+    view: &mut View,
 ) -> Status<'static> {
     let tag = Some(command.tag);
     if inbox.folder(&opened.folder).is_none() || !opened.writable {
@@ -68,7 +68,7 @@ pub(super) fn transfer(
             server.enqueue_status(Status::ok(None, Some(code), "moved").unwrap());
         }
 
-        announce(server, view, inbox.folder(&opened.folder).unwrap());
+        view.announce(server, inbox.folder(&opened.folder).unwrap());
         return Status::ok(tag, None, "completed").unwrap();
     }
 
