@@ -1,8 +1,8 @@
 use crate::{
     cache::Cache, domain::folder_name::FolderName, domain::message_ref::MessageRef,
     domain::uid::Uid, mail::fetch::attachment_fetch::AttachmentRequest,
-    mail::fetch::inline_fetch::InlineRequest, mail::imap::OpenFolder, mail::sync::Error,
-    mail::update::Update,
+    mail::fetch::inline_fetch::InlineRequest, mail::fetch::part_fetch, mail::imap::OpenFolder,
+    mail::sync::Error, mail::update::Update,
 };
 
 /// Work for the fetch connection, as its channel carries it.
@@ -62,30 +62,39 @@ impl Fetched {
 
 /// Fetches `uids` and says how it went. A `NO` names no UID: they are asked
 /// again one by one, so a single refused body does not take its batch with it.
-/// Returns the UIDs the server answered for, stored or refused.
+/// A UID the server answers nothing for is refused as no longer held.
 pub async fn fetch_each(
     open: &mut OpenFolder<'_>,
     cache: &Cache,
     folder: &FolderName,
-    uids: Vec<Uid>,
+    uids: &[Uid],
     send: &impl Fn(Update),
-) -> Result<Vec<Uid>, Error> {
-    let mut answered = Vec::new();
-    match fetch(open, cache, folder, uids).await? {
+) -> Result<(), Error> {
+    let mut unanswered = uids.to_vec();
+    let mut tell = |fetched: Fetched| {
+        unanswered.retain(|uid| !fetched.uids().contains(uid));
+        send(Update::Bodies(folder.clone(), fetched));
+    };
+
+    match fetch(open, cache, folder, uids.to_vec()).await? {
         Fetched::Refused { uids, .. } if uids.len() > 1 => {
             for uid in uids {
-                let fetched = fetch(open, cache, folder, vec![uid]).await?;
-                answered.extend_from_slice(fetched.uids());
-                send(Update::Bodies(folder.clone(), fetched));
+                tell(fetch(open, cache, folder, vec![uid]).await?);
             }
         }
-        done => {
-            answered.extend_from_slice(done.uids());
-            send(Update::Bodies(folder.clone(), done));
-        }
+        done => tell(done),
     }
 
-    Ok(answered)
+    if !unanswered.is_empty() {
+        let gone = Fetched::Refused {
+            uids: unanswered,
+            reason: part_fetch::NOT_HELD.to_owned(),
+        };
+
+        send(Update::Bodies(folder.clone(), gone));
+    }
+
+    Ok(())
 }
 
 async fn fetch(

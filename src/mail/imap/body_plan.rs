@@ -51,20 +51,21 @@ impl Plan {
         items
     }
 
-    /// The Message as `sections` holds it; a section missing reads as empty.
-    pub fn assemble(&self, sections: &Sections) -> Vec<u8> {
-        let get = |key: &str| sections.get(key).map_or(&[][..], Vec::as_slice);
+    /// The Message as `sections` holds it, a part missing read as empty;
+    /// `None` without the header, or all of it for `Whole`: no answer for it.
+    pub fn assemble(&self, sections: &Sections) -> Option<Vec<u8>> {
         let Self::Parts(top) = self else {
-            return get(WHOLE).to_vec();
+            return sections.get(WHOLE).cloned();
         };
 
         let mut out = Vec::new();
-        header(&mut out, get(HEADER));
+        header(&mut out, sections.get(HEADER)?);
         if let Some(top) = top {
+            let get = |key: &str| sections.get(key).map_or(&[][..], Vec::as_slice);
             body(&mut out, top, &[], &get);
         }
 
-        out
+        Some(out)
     }
 }
 

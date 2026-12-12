@@ -1,3 +1,5 @@
+use std::collections::HashMap;
+
 use async_imap::{
     Session,
     imap_proto::{AttributeValue, Response},
@@ -9,18 +11,46 @@ use super::{
     connect::Transport,
     pushed::Pushed,
     tagged,
+    uid_set::uid_set,
 };
 use crate::domain::uid::Uid;
 
-/// Each of `uids` as `Plan` fetches it, `(uid, raw)`: a `BODYSTRUCTURE`
-/// first, then one fetch per set of sections.
+/// Each of `uids` as `Plan` fetches it, `(uid, raw)`; a UID the server did
+/// not answer for is left out.
 pub async fn fetch(
     session: &mut Session<Box<dyn Transport>>,
     pushed: &mut Vec<Pushed>,
-    uids: &str,
+    uids: &[Uid],
+) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
+    let told = pushed.len();
+    let mut bodies = planned(session, pushed, uids).await?;
+    let unanswered: Vec<Uid> = uids
+        .iter()
+        .filter(|uid| !bodies.iter().any(|(answered, _)| answered == *uid))
+        .copied()
+        .collect();
+    // Gmail does not answer for a Message this connection was not told of
+    // yet, and tells of it as that command ends: asked again, it answers.
+    let grew = pushed
+        .iter()
+        .skip(told)
+        .any(|pushed| matches!(pushed, Pushed::Exists(_)));
+    if grew && !unanswered.is_empty() {
+        bodies.extend(planned(session, pushed, &unanswered).await?);
+    }
+
+    Ok(bodies)
+}
+
+/// A `BODYSTRUCTURE` of each of `uids` first, then one fetch per set of
+/// sections their Plans share.
+async fn planned(
+    session: &mut Session<Box<dyn Transport>>,
+    pushed: &mut Vec<Pushed>,
+    uids: &[Uid],
 ) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
     let mut plans: Vec<(Uid, Plan)> = Vec::new();
-    let command = format!("UID FETCH {uids} (UID BODYSTRUCTURE)");
+    let command = format!("UID FETCH {} (UID BODYSTRUCTURE)", uid_set(uids));
     tagged::run(session, pushed, command, |response| {
         let Response::Fetch(_, attributes) = response else {
             return false;
@@ -40,37 +70,33 @@ pub async fn fetch(
         }
     }
 
-    let mut bodies = Vec::new();
+    // A Message's sections may come over several `FETCH` answers, and its
+    // flags, changed elsewhere, in one that holds none.
+    let mut answered: HashMap<Uid, Sections> = HashMap::new();
     for (items, uids) in groups {
-        let set = uids
-            .iter()
-            .map(Uid::to_string)
-            .collect::<Vec<_>>()
-            .join(",");
-        let mut answered: Vec<(Uid, Sections)> = Vec::new();
-        tagged::run(
-            session,
-            pushed,
-            format!("UID FETCH {set} {items}"),
-            |response| {
-                let Response::Fetch(_, attributes) = response else {
-                    return false;
-                };
+        let command = format!("UID FETCH {} {items}", uid_set(&uids));
+        tagged::run(session, pushed, command, |response| {
+            let Response::Fetch(_, attributes) = response else {
+                return false;
+            };
 
-                answered.extend(sections(attributes));
-                true
-            },
-        )
-        .await?;
-
-        for (uid, sections) in answered {
-            if let Some((_, plan)) = plans.iter().find(|(u, _)| *u == uid) {
-                bodies.push((uid, plan.assemble(&sections)));
+            if let Some(uid) = attributes::uid(attributes) {
+                answered
+                    .entry(uid)
+                    .or_default()
+                    .extend(sections(attributes));
             }
-        }
+
+            true
+        })
+        .await?;
     }
 
-    Ok(bodies)
+    let bodies = plans.iter().filter_map(|(uid, plan)| {
+        let raw = plan.assemble(answered.get(uid)?)?;
+        Some((*uid, raw))
+    });
+    Ok(bodies.collect())
 }
 
 fn plan(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Plan)> {
@@ -78,23 +104,13 @@ fn plan(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Plan)> {
     Some((attributes::uid(attributes)?, plan))
 }
 
-fn sections(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Sections)> {
-    let sections: Sections = attributes
-        .iter()
-        .filter_map(|a| match a {
-            AttributeValue::BodySection {
-                section,
-                data: Some(data),
-                ..
-            } => Some((body_plan::key(section.as_ref())?, data.to_vec())),
-            _ => None,
-        })
-        .collect();
-    // Flags changed elsewhere come amid the answer in a `FETCH` of their
-    // own, UID and all: without a section it is no body.
-    if sections.is_empty() {
-        return None;
-    }
-
-    Some((attributes::uid(attributes)?, sections))
+fn sections(attributes: &[AttributeValue<'_>]) -> impl Iterator<Item = (String, Vec<u8>)> {
+    attributes.iter().filter_map(|a| match a {
+        AttributeValue::BodySection {
+            section,
+            data: Some(data),
+            ..
+        } => Some((body_plan::key(section.as_ref())?, data.to_vec())),
+        _ => None,
+    })
 }
