@@ -9,17 +9,11 @@ use super::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     picker::{picked, picker},
+    postal,
 };
 
 /// The Message List's columns beside the Preview at 120 columns.
 pub const LIST: usize = 42;
-
-pub fn postal(home: &Home) -> Terminal {
-    home.terminal()
-        .size(120, 30)
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
 
 pub use super::quit;
 

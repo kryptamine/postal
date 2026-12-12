@@ -9,9 +9,9 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX},
     home::Home,
+    postal,
     search::{
-        hint_line, list, message, messages, postal, quit, ready, selected_subject, show,
-        wait_selected,
+        hint_line, list, message, messages, quit, ready, selected_subject, show, wait_selected,
     },
     wait_for,
 };
