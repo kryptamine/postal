@@ -10,9 +10,8 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX},
     home::Home,
     postal,
-    search::{
-        hint_line, list, message, messages, quit, ready, selected_subject, show, wait_selected,
-    },
+    screen::{hint_line, list},
+    search::{message, messages, quit, ready, selected_subject, show, wait_selected},
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};

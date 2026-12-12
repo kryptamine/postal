@@ -8,10 +8,8 @@ use support::{
     fake_imap::{EMAIL, FakeImap, Stall},
     home::Home,
     postal,
-    search::{
-        above, hint_line, list, message, messages, quit, ready, selected_subject, show,
-        wait_selected,
-    },
+    screen::{hint_line, list},
+    search::{above, message, messages, quit, ready, selected_subject, show, wait_selected},
     wait_for,
 };
 use termlens::{Color, Key, Terminal};

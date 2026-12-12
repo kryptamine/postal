@@ -4,7 +4,9 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
-    quit, wait_for,
+    quit,
+    screen::hint_line,
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -419,10 +421,6 @@ fn a_query_edit_keeps_the_preview_scrolled_on_the_same_match() {
     t.wait_until(|s| hint_line(s).contains("/other")).unwrap();
     wait_top(&mut t, "Row 1");
     quit(t);
-}
-
-fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 fn logins(server: &FakeImap) -> usize {

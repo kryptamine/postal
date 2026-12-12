@@ -16,7 +16,7 @@ use support::{
     home::Home,
     picker::{picked, picker},
     quit,
-    search::hint_line,
+    screen::hint_line,
     wait_for,
 };
 use tempfile::TempDir;

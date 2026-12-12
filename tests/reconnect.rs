@@ -22,7 +22,9 @@ use support::{
     fake_oauth,
     home::Home,
     picker::{picked, picker},
-    quit, wait_for,
+    quit,
+    screen::hint_line,
+    wait_for,
 };
 use termlens::{Color, Key, Screen, Terminal};
 
@@ -44,10 +46,6 @@ fn idling(server: &FakeImap, home: &Home) -> Terminal {
     let t = postal(home);
     wait_for(|| idles(server) > 0);
     t
-}
-
-fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 /// The status slot's text and whether it is drawn in yellow; `None` when

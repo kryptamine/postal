@@ -11,11 +11,9 @@ use support::{
     home::Home,
     quit,
     rendered::page,
+    screen::LIST,
 };
 use termlens::{Key, Screen, Terminal, TerminalBuilder};
-
-/// The Message List's columns beside the Preview at 120 columns.
-const LIST: usize = 42;
 
 /// The line that stands for a quote left out.
 const CUT: &str = "… quoted text hidden (z)";

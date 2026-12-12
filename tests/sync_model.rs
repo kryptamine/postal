@@ -15,7 +15,9 @@ use support::{
     fake_imap::{EMAIL, FakeImap, FakeMessage, INBOX, Outage},
     home::Home,
     picker::{move_rows, mover, picked, picker},
-    quit, wait_for,
+    quit,
+    screen::LIST,
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -23,9 +25,6 @@ const WORK: &str = "Work";
 const ARCHIVE: &str = "Archive";
 const TRASH: &str = "Trash";
 const FOLDERS: [&str; 4] = [INBOX, WORK, ARCHIVE, TRASH];
-
-/// The Message List's columns beside the Preview at 120 columns.
-const LIST: usize = 42;
 
 /// Steps a fixed seed takes in the suite.
 const STEPS: usize = 60;

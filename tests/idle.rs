@@ -9,7 +9,7 @@ use support::{
     home::Home,
     picker::wait_picked,
     postal, quit,
-    search::hint_line,
+    screen::hint_line,
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};
