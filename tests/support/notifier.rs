@@ -7,6 +7,8 @@ use std::{
 
 use tempfile::TempDir;
 
+use super::ahead::ahead;
+
 /// A directory ahead on `PATH` whose `osascript` and `notify-send` write
 /// the last two arguments they are given, the title and the body, as one
 /// line to a file.
@@ -31,10 +33,7 @@ impl Notifier {
     }
 
     pub fn path(&self) -> PathBuf {
-        let rest = std::env::var_os("PATH").unwrap();
-        let mut paths = vec![self.dir.path().to_owned()];
-        paths.extend(std::env::split_paths(&rest));
-        std::env::join_paths(paths).unwrap().into()
+        ahead(self.dir.path())
     }
 
     /// Each notification so far, as `title | body`.

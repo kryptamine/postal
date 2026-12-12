@@ -9,6 +9,8 @@ use std::{
 
 use tempfile::TempDir;
 
+use super::ahead::ahead;
+
 /// A directory ahead on `PATH` whose `open` and `xdg-open` write each URL
 /// they are given to a file.
 pub struct Browser {
@@ -38,10 +40,7 @@ impl Browser {
     }
 
     pub fn path(&self) -> PathBuf {
-        let rest = std::env::var_os("PATH").unwrap();
-        let mut paths = vec![self.dir.path().to_owned()];
-        paths.extend(std::env::split_paths(&rest));
-        std::env::join_paths(paths).unwrap().into()
+        ahead(self.dir.path())
     }
 
     pub fn opened(&self) -> Vec<String> {
