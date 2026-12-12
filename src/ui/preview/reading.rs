@@ -3,7 +3,7 @@ use std::{collections::HashSet, iter};
 use crate::{
     domain::body_key::BodyKey,
     domain::message::Message,
-    ui::input::keymap::{By, Direction, Scroll},
+    ui::input::keymap::{Direction, Scroll},
     ui::preview::stack_line::StackLine,
 };
 
@@ -155,16 +155,7 @@ impl Reading {
 
     /// Past the last page is fine: laying the stack out clamps it.
     pub const fn scroll(&mut self, scroll: Scroll, half_page: usize) {
-        let rows = match scroll.by {
-            By::Line => 1,
-            By::HalfPage => half_page,
-            By::End => usize::MAX,
-        };
-
-        self.scroll = match scroll.direction {
-            Direction::Down => self.scroll.saturating_add(rows),
-            Direction::Up => self.scroll.saturating_sub(rows),
-        };
+        self.scroll = scroll.moved(self.scroll, half_page);
 
         self.reveal = false;
     }
