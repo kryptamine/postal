@@ -79,7 +79,7 @@ fn plan(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Plan)> {
 }
 
 fn sections(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Sections)> {
-    let sections = attributes
+    let sections: Sections = attributes
         .iter()
         .filter_map(|a| match a {
             AttributeValue::BodySection {
@@ -90,5 +90,11 @@ fn sections(attributes: &[AttributeValue<'_>]) -> Option<(Uid, Sections)> {
             _ => None,
         })
         .collect();
+    // Flags changed elsewhere come amid the answer in a `FETCH` of their
+    // own, UID and all: without a section it is no body.
+    if sections.is_empty() {
+        return None;
+    }
+
     Some((attributes::uid(attributes)?, sections))
 }

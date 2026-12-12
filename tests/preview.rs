@@ -98,6 +98,18 @@ fn an_html_only_message_shows_its_html_and_one_without_text_says_so() {
     quit(t);
 }
 
+// A flag changed on another connection is told in a `FETCH` of its own,
+// UID and all, amid the answer: stored as the body, it showed a blank Preview.
+#[test]
+fn flags_told_after_a_body_leave_the_body_whole() {
+    let server = FakeImap::start(numbered(1));
+    server.tell_flags_after_bodies();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    quit(t);
+}
+
 /// UIDs 101 to 106, the newest last, so the list shows 106 first.
 fn six() -> Vec<FakeMessage> {
     numbered(6)

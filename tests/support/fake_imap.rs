@@ -215,6 +215,9 @@ struct Inbox {
     appended: Vec<(String, String)>,
     /// Drops the connection on each `APPEND` instead of answering it.
     cut_appends: bool,
+    /// Follows each body a `UID FETCH` answers with a `FETCH` of that
+    /// Message's UID and flags alone.
+    flags_after_bodies: bool,
 }
 
 impl Inbox {
@@ -261,6 +264,7 @@ impl FakeImap {
             open: Vec::new(),
             appended: Vec::new(),
             cut_appends: false,
+            flags_after_bodies: false,
         }));
         let server = Self {
             port,
@@ -598,6 +602,12 @@ impl FakeImap {
 
     pub fn recover(&self) {
         self.inbox.lock().unwrap().outage = None;
+    }
+
+    /// Tells each Message's flags again after its body, in a `FETCH` of its
+    /// own with the UID, as Gmail tells a flag another connection changed.
+    pub fn tell_flags_after_bodies(&self) {
+        self.inbox.lock().unwrap().flags_after_bodies = true;
     }
 
     pub fn refuse_body(&self, uid: u32) {
