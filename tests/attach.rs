@@ -9,8 +9,7 @@ use std::{fs, path::Path};
 use mail_parser::{MessageParser, MimeHeaders};
 use support::{
     editor::{saved, sending},
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
@@ -53,15 +52,6 @@ impl Desk {
     fn editor(&self) -> String {
         format!("cp '{}'", self.path().join("next.eml").display())
     }
-}
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
 }
 
 fn postal(home: &Home, desk: &Desk, editor: &str) -> Terminal {
@@ -121,7 +111,7 @@ const TWO: &str = "To: bob@example.com\nSubject: Report\nAttach: ~/Documents/rep
 fn a_draft_with_two_attach_lines_sends_both_files_byte_for_byte() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
     desk.write(TWO);
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| s.contains("Sent") && listed(s)).unwrap();
     quit(t);
@@ -158,7 +148,7 @@ fn a_retry_after_the_file_is_deleted_sends_the_message_as_queued() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
     smtp.down();
     desk.write(TWO);
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| listed(s) && s.contains("1 outbox"))
         .unwrap();
@@ -189,7 +179,7 @@ fn a_retry_after_the_file_is_deleted_sends_the_message_as_queued() {
 fn a_missing_file_is_refused_with_its_line_named_before_anything_is_sent() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
     desk.write("To: bob@example.com\nSubject: Report\nAttach: ~/gone.pdf\n\nHi\n");
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| previewed(s) && s.contains("`Attach: ~/gone.pdf`"))
         .unwrap();
@@ -206,7 +196,7 @@ fn files_over_25_mb_together_are_refused_before_sending() {
     let big = fs::File::create(desk.path().join("big.bin")).unwrap();
     big.set_len(20 * 1024 * 1024).unwrap();
     desk.write("To: bob@example.com\nAttach: big.bin\nAttach: big.bin\n\nHi\n");
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| previewed(s) && s.contains("over 25 MB"))
         .unwrap();
@@ -224,7 +214,7 @@ fn files_of_exactly_25_mb_together_are_sendable() {
     let half = fs::File::create(desk.path().join("half.bin")).unwrap();
     half.set_len(25 * 1024 * 1024 / 2).unwrap();
     desk.write("To: bob@example.com\nSubject: Halves\nAttach: half.bin\nAttach: half.bin\n\nHi\n");
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| s.contains("Sent")).unwrap();
     quit(t);
@@ -236,7 +226,7 @@ fn a_refused_message_goes_back_to_the_drafts_with_its_attach_lines() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
     smtp.refuse("554 5.7.1 Message rejected by policy");
     desk.write(TWO);
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = composed(&home, &desk);
     t.wait_until(|s| listed(s) && s.contains("back in Drafts"))
         .unwrap();
@@ -255,7 +245,7 @@ fn a_refused_message_goes_back_to_the_drafts_with_its_attach_lines() {
 fn local_drafts_counts_the_files_a_draft_attaches() {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new());
     desk.write(TWO);
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, &desk, &desk.editor());
     t.wait_until(listed).unwrap();
     t.send(Key::Char('c')).unwrap();

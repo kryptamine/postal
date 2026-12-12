@@ -9,8 +9,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 use support::{
     editor::{saved, sending},
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
@@ -19,15 +18,6 @@ use support::{
 use termlens::{Key, Screen, Terminal};
 
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Café plans\n\nHi Bob\n";
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
 
 /// `$EDITOR` copies `WRITTEN` over the Draft, as if the user wrote it.
 fn postal(home: &Home) -> Terminal {
@@ -105,7 +95,7 @@ fn drafts(home: &Home) -> Vec<PathBuf> {
 #[test]
 fn a_kept_draft_shows_in_local_drafts_after_a_restart_and_sends_from_there() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     quit(kept(&home));
     assert_eq!(drafts(&home).len(), 1);
 
@@ -129,7 +119,7 @@ fn a_kept_draft_shows_in_local_drafts_after_a_restart_and_sends_from_there() {
 #[test]
 fn a_second_reply_to_the_same_message_opens_the_first_draft() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home);
     t.wait_until(listed).unwrap();
     t.send(Key::Char('r')).unwrap();
@@ -150,7 +140,7 @@ fn a_second_reply_to_the_same_message_opens_the_first_draft() {
 #[test]
 fn a_cache_schema_change_leaves_the_drafts_in_place() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     quit(kept(&home));
     let before = drafts(&home);
 
@@ -173,7 +163,7 @@ fn a_cache_schema_change_leaves_the_drafts_in_place() {
 fn an_outbox_message_shows_read_only_with_its_last_error() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.down();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = sending_postal(&home);
     t.wait_until(listed).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -218,7 +208,7 @@ fn an_outbox_message_shows_read_only_with_its_last_error() {
 #[test]
 fn backspace_discards_a_draft_in_local_drafts_and_u_brings_it_back() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = kept(&home);
     let before = drafts(&home);
     open_local(&mut t);
@@ -252,7 +242,7 @@ fn backspace_discards_a_draft_in_local_drafts_and_u_brings_it_back() {
 #[test]
 fn q_and_esc_close_a_draft_opened_from_local_drafts_and_keep_it() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = kept(&home);
     let before = drafts(&home);
     open_local(&mut t);
@@ -275,7 +265,7 @@ fn q_and_esc_close_a_draft_opened_from_local_drafts_and_keep_it() {
 #[test]
 fn a_draft_its_editor_removed_closes_and_sends_nothing() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     quit(kept(&home));
 
     let mut t = launch(&home, |_| sending("rm"));
@@ -295,7 +285,7 @@ fn a_draft_its_editor_removed_closes_and_sends_nothing() {
 #[test]
 fn a_pane_title_too_wide_keeps_its_corner() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = home
         .terminal()
         .size(15, 20)
@@ -339,7 +329,7 @@ fn reversed(screen: &Screen, row: u16, col: u16) -> bool {
 #[test]
 fn j_and_k_move_through_local_drafts_which_scroll_to_the_selected() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     four_drafts(&home);
     let mut t = home
         .terminal()
@@ -394,7 +384,7 @@ fn j_and_k_move_through_local_drafts_which_scroll_to_the_selected() {
 #[test]
 fn local_drafts_too_narrow_cut_their_cells_at_the_border() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     four_drafts(&home);
     let mut t = home
         .terminal()
@@ -419,7 +409,7 @@ fn local_drafts_too_narrow_cut_their_cells_at_the_border() {
 #[test]
 fn local_drafts_that_cannot_be_read_say_so() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     for dir in [home.drafts_dir(), home.outbox_dir()] {
         fs::create_dir_all(&dir).unwrap();
         fs::set_permissions(&dir, fs::Permissions::from_mode(0o000)).unwrap();
@@ -441,7 +431,7 @@ fn local_drafts_that_cannot_be_read_say_so() {
 #[test]
 fn a_draft_whose_notes_cannot_be_removed_is_not_discarded() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = kept(&home);
     open_local(&mut t);
     t.send(Key::Enter).unwrap();
@@ -473,7 +463,7 @@ fn a_reply_to_another_message_writes_a_draft_of_its_own() {
         .header("Message-ID", "<lunch@example.com>"),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home);
     t.wait_until(|s| listed(s) && s.contains("Lunch")).unwrap();
     t.send(Key::Char('r')).unwrap();
@@ -494,7 +484,7 @@ fn a_reply_to_another_message_writes_a_draft_of_its_own() {
 #[test]
 fn a_draft_preview_wraps_inside_its_padding_and_has_help() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     fs::create_dir_all(home.drafts_dir()).unwrap();
     let long = format!("{} {}", "word ".repeat(10), "x".repeat(60));
     let text = format!("To: bob@example.com\nSubject: Long\n\n{long}\n");

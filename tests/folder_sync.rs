@@ -15,7 +15,6 @@ use support::{
     editor::sending,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FakeImap, FakeMessage, Outage},
-    fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
 };
@@ -39,15 +38,6 @@ const INVOICE: &str = "Please pay by Friday. Filler words before it. Filler word
     Filler words before it. Filler words before it. Filler words before it. \
     Filler words before it. Filler words before it. Filler words before it. \
     Filler words before it. Keep the receipt";
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
 
 fn postal(home: &Home, args: &[&str]) -> Output {
     home.command(env!("CARGO_BIN_EXE_postal"))
@@ -78,7 +68,7 @@ fn synced(new: usize) -> Value {
 #[test]
 fn a_sync_into_an_empty_cache_brings_the_inbox_with_bodies_to_read_and_search() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     assert_eq!(
         json(&home, &["folder", "sync"]),
         synced(2).as_array().unwrap()[..]
@@ -112,7 +102,7 @@ fn a_sync_of_more_mail_than_it_bodies_ends() {
         })
         .collect();
     let (imap, smtp) = (FakeImap::start(messages), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
 
     let mut child = home
         .command(env!("CARGO_BIN_EXE_postal"))
@@ -135,7 +125,7 @@ fn a_sync_of_more_mail_than_it_bodies_ends() {
 #[test]
 fn a_sync_of_a_stale_cache_brings_what_came_since() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     json(&home, &["folder", "sync"]);
     imap.deliver(
         FakeMessage::new("Carol", "Lunch", "2024-11-19T09:00:00Z")
@@ -159,7 +149,7 @@ fn a_sync_of_a_stale_cache_brings_what_came_since() {
 #[test]
 fn a_sync_sends_the_message_the_tui_left_in_the_outbox() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     queue(&home, &smtp);
 
     json(&home, &["folder", "sync"]);
@@ -178,7 +168,7 @@ fn a_sync_sends_the_message_the_tui_left_in_the_outbox() {
 #[test]
 fn a_sync_past_its_patience_lets_a_send_under_way_finish() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     queue(&home, &smtp);
     smtp.stall(Duration::from_secs(3));
 
@@ -221,7 +211,7 @@ fn queue(home: &Home, smtp: &FakeSmtp) {
 #[test]
 fn a_sync_steps_aside_for_an_open_tui() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
     t.wait_until(|s| s.contains("Invoice 1042")).unwrap();
 
@@ -244,7 +234,7 @@ fn a_sync_steps_aside_for_an_open_tui() {
 #[test]
 fn a_sync_with_a_cache_of_its_own_still_steps_aside_for_an_open_tui() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
     t.wait_until(|s| s.contains("Invoice 1042")).unwrap();
 
@@ -265,7 +255,7 @@ fn a_sync_with_a_cache_of_its_own_still_steps_aside_for_an_open_tui() {
 #[test]
 fn a_signed_out_account_fails_the_sync() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     fs::remove_file(home.secret_path()).unwrap();
 
     let output = postal(&home, &["folder", "sync", "--json"]);
@@ -279,7 +269,7 @@ fn a_signed_out_account_fails_the_sync() {
 #[test]
 fn a_refused_sign_in_reports_the_account_signed_out() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     imap.fail(Outage::Revoked);
 
     let output = postal(&home, &["folder", "sync", "--json"]);
@@ -292,7 +282,7 @@ fn a_refused_sign_in_reports_the_account_signed_out() {
 #[test]
 fn a_server_outage_fails_the_sync() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     imap.fail(Outage::Offline);
 
     let output = postal(&home, &["folder", "sync", "--json"]);

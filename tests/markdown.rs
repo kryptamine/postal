@@ -9,8 +9,7 @@ use std::fs;
 use mail_parser::{MessageParser, MimeHeaders, PartType};
 use support::{
     editor::{preview_newest, sending},
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
 };
@@ -46,15 +45,6 @@ impl Desk {
     }
 }
 
-fn home(imap: &FakeImap, smtp: &FakeSmtp, format: &str) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n{format}\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
-
 fn listed(screen: &Screen) -> bool {
     screen.contains("Weekly notes")
         && !screen.contains(" Draft ")
@@ -83,7 +73,7 @@ fn inbox() -> FakeImap {
 /// the editor, and the format its editor was told.
 fn sent(format: &str, draft: &str) -> (String, String) {
     let (imap, smtp, desk) = (inbox(), FakeSmtp::start(), Desk::new(draft));
-    let home = home(&imap, &smtp, format);
+    let home = Home::for_servers_with(&imap, &smtp, format);
     let mut t = postal(&home, &desk, &sending(&desk.editor()));
     t.wait_until(listed).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -200,7 +190,7 @@ fn plain_sends_one_text_part_as_before() {
 fn a_markdown_drafts_preview_shows_its_html_and_v_its_text() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     let desk = Desk::new("To: bob@example.com\nSubject: Plan\n\n# Plan\n\n- **first**\n- second\n");
-    let home = home(&imap, &smtp, MARKDOWN);
+    let home = Home::for_servers_with(&imap, &smtp, MARKDOWN);
     let mut t = postal(&home, &desk, &desk.editor());
     t.wait_until(listed).unwrap();
     t.send(Key::Char('c')).unwrap();

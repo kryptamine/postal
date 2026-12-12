@@ -12,7 +12,6 @@ use support::{
     editor::{preview_newest, saved, sending},
     fake_body::FakeBody,
     fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
-    fake_oauth,
     fake_smtp::{FakeSmtp, Received},
     home::Home,
     search::show,
@@ -24,15 +23,6 @@ const DATE: &str = "2024-11-18T09:00:00Z";
 
 /// How the quote's first line names `DATE` in UTC.
 const SAID: &str = "On Mon, 18 Nov 2024 09:00, Ada Lovelace wrote:";
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
 
 /// `$EDITOR` runs `editor`, which leaves the Draft as Postal prefilled it.
 fn postal(home: &Home, editor: &str) -> Terminal {
@@ -148,7 +138,7 @@ fn a_reply_from_the_list_answers_the_newest_message_not_from_the_account() {
         mine(),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, "true");
     t.wait_until(listed).unwrap();
     t.send(Key::Char('r')).unwrap();
@@ -216,7 +206,7 @@ fn a_reply_from_reading_answers_the_message_at_the_cursor() {
     .in_thread(0);
     let imap = FakeImap::start(vec![from_ada(plain()), bob]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let received = replied(&home, &smtp, &[Key::Enter, Key::Char('p'), Key::Char('r')]);
 
     assert_eq!(received.rcpt_to, ["ada@example.com"]);
@@ -234,7 +224,7 @@ fn a_subject_answered_already_gets_no_second_re() {
     };
     let imap = FakeImap::start(vec![bob.body(plain())]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let received = replied(&home, &smtp, &[Key::Char('r')]);
     let message = MessageParser::default()
         .parse(received.data.as_bytes())
@@ -252,7 +242,7 @@ fn reply_all_copies_everyone_else_but_the_account() {
         );
     let imap = FakeImap::start(vec![ada]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let received = replied(&home, &smtp, &[Key::Char('R')]);
 
     let message = MessageParser::default()
@@ -274,7 +264,7 @@ fn reply_copies_no_one_else() {
     let ada = from_ada(plain()).header("Cc", "carol@example.com");
     let imap = FakeImap::start(vec![ada]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let received = replied(&home, &smtp, &[Key::Char('r')]);
     assert_eq!(received.rcpt_to, ["ada@example.com"]);
 }
@@ -290,7 +280,7 @@ fn a_reply_to_html_only_mail_quotes_its_text() {
     );
     let imap = FakeImap::start(vec![from_ada(html)]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let received = replied(&home, &smtp, &[Key::Char('r')]);
 
     let lines = body_lines(&received);
@@ -315,7 +305,7 @@ fn bodies(home: &Home) -> Vec<i64> {
 fn evicted() -> (FakeImap, FakeSmtp, Home) {
     let imap = FakeImap::start(vec![from_ada(plain()).unread(), mine()]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let ada = imap.msgid(FIRST_UID).cast_signed();
 
     // Reading unfolds the Unread Message, which fetches its body.
@@ -432,7 +422,7 @@ fn a_reply_waits_for_bodies_from_each_folder_of_its_thread() {
     let imap = FakeImap::start(vec![from_ada(plain()), bob]);
     imap.add_folder("Archive", &[], vec![mine()]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, "true");
     t.wait_until(|s| s.contains("Count me in")).unwrap();
     show(&mut t, "archive", " Archive · ", "My answer");
@@ -492,7 +482,7 @@ fn a_reply_whose_fetch_connection_drops_asks_again_after_reconnect() {
 fn a_sent_reply_flags_the_original_answered() {
     let imap = FakeImap::start(vec![from_ada(plain())]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, "true");
     t.wait_until(listed).unwrap();
     t.send(Key::Char('r')).unwrap();
@@ -532,7 +522,7 @@ fn a_sent_reply_joins_the_stack_it_answers() {
     imap.add_folder("[Gmail]/Sent Mail", &["\\Sent"], Vec::new());
     imap.add_all_mail("[Gmail]/All Mail");
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, &sends());
     t.wait_until(listed).unwrap();
     t.send(Key::Enter).unwrap();
@@ -567,7 +557,7 @@ fn a_reply_flags_the_original_answered_only_once_smtp_accepts_it() {
     let imap = FakeImap::start(vec![from_ada(plain())]);
     let smtp = FakeSmtp::start();
     smtp.down();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home, &sends());
     t.wait_until(listed).unwrap();
     t.send(Key::Char('r')).unwrap();

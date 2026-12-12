@@ -11,7 +11,6 @@ use support::{
     editor::{preview_newest, saved},
     fake_body::FakeBody,
     fake_imap::{EMAIL, FakeImap, FakeMessage, Outage, Stall},
-    fake_oauth,
     fake_smtp::{FakeSmtp, Received},
     home::Home,
 };
@@ -26,12 +25,7 @@ const SHOWN_DATE: &str = "Mon, 18 Nov 2024 09:00";
 const EDITOR: &str = "perl -pi -e 's/^To: $/To: carol\\@example.com/'";
 
 fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\nsignature = \"Zoë Example\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
+    Home::for_servers_with(imap, smtp, "signature = \"Zoë Example\"\n")
 }
 
 fn postal(home: &Home) -> Terminal {
