@@ -3,12 +3,12 @@ use ratatui::{
     layout::Rect,
     style::Style,
     text::{Line, Span},
-    widgets::{Block, Clear, Paragraph, Widget, Wrap},
+    widgets::{Paragraph, Widget, Wrap},
 };
 
 use crate::{
     render::styled_line::StyledLine, ui::drafts::draft_preview::DraftPreview,
-    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::widgets::border,
+    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
 };
 
 /// A Draft over the whole body: what went wrong first, then the headers
@@ -24,17 +24,13 @@ pub struct DraftPane<'a> {
 
 impl Widget for DraftPane<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
-        Clear.render(area, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(area, buf);
         let title = if self.preview.queued {
             " Outbox "
         } else {
             " Draft "
         };
 
-        border::label(buf, area, (area.x + 1, area.y), [title], self.theme.title);
+        titled_box(buf, area, title, self.theme);
         let text = Rect {
             x: area.x.saturating_add(1 + PADDING),
             y: area.y.saturating_add(1),

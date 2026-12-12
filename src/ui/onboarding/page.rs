@@ -2,7 +2,7 @@ use ratatui::{
     buffer::Buffer,
     layout::Rect,
     style::{Modifier, Style},
-    widgets::{Block, Clear, Widget},
+    widgets::Widget,
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -11,7 +11,10 @@ use super::{
     step::Step,
 };
 use crate::{
-    account::provider::Provider, render::wrap, ui::frame::theme::Theme, ui::widgets::input,
+    account::provider::Provider,
+    render::wrap,
+    ui::frame::{theme::Theme, titled_box::titled_box},
+    ui::widgets::input,
 };
 
 const TITLE: &str = " Postal ";
@@ -88,12 +91,7 @@ impl Widget for Page<'_> {
             height,
         };
 
-        Clear.render(popup, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(popup, buf);
-        let room = usize::from(popup.width.saturating_sub(2));
-        buf.set_stringn(popup.x + 1, popup.y, TITLE, room, self.theme.title);
+        titled_box(buf, popup, TITLE, self.theme);
 
         let inner = Rect {
             x: popup.x.saturating_add(1 + PADDING),

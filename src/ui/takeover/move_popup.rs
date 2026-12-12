@@ -1,11 +1,10 @@
-use ratatui::{
-    buffer::Buffer,
-    layout::Rect,
-    widgets::{Block, Clear, Widget},
-};
+use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
 use unicode_width::UnicodeWidthStr;
 
-use crate::ui::{frame::theme::Theme, widgets::popup_area::popup_area};
+use crate::ui::{
+    frame::{theme::Theme, titled_box::titled_box},
+    widgets::popup_area::popup_area,
+};
 
 const TITLE: &str = " Postal ";
 /// The border and one column or row of padding inside it, each side.
@@ -30,12 +29,8 @@ impl Widget for MovePopup<'_> {
         let rows = u16::try_from(self.lines.len()).unwrap_or(u16::MAX);
         // A blank row between the lines and the keys.
         let popup = popup_area(area, width, rows + 2 + FRAME);
-        Clear.render(popup, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(popup, buf);
+        titled_box(buf, popup, TITLE, self.theme);
         let room = usize::from(popup.width.saturating_sub(FRAME));
-        buf.set_stringn(popup.x + 1, popup.y, TITLE, room, self.theme.title);
 
         let (x, mut y) = (popup.x + 2, popup.y + 2);
         let bottom = popup.bottom().saturating_sub(1);

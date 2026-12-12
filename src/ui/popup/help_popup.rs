@@ -4,13 +4,13 @@ use ratatui::{
     buffer::Buffer,
     layout::{Margin, Rect},
     style::Style,
-    widgets::{Block, Clear, StatefulWidget, Widget},
+    widgets::StatefulWidget,
 };
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
     render::stack_str::StackStr,
-    ui::frame::theme::Theme,
+    ui::frame::{theme::Theme, titled_box::titled_box},
     ui::input::keymap::{Binding, Key},
     ui::popup::help::Help,
     ui::popup::layer,
@@ -54,12 +54,7 @@ impl StatefulWidget for HelpPopup<'_> {
         // The whole keymap's height, so that filtering never resizes it.
         let all = u16::try_from(lines(bindings.clone(), "").count()).unwrap_or(u16::MAX);
         let popup = popup_area(area, width, all.saturating_add(CHROME + FRAME));
-        Clear.render(popup, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(popup, buf);
-        let room = usize::from(popup.width.saturating_sub(2));
-        buf.set_stringn(popup.x + 1, popup.y, TITLE, room, self.theme.title);
+        titled_box(buf, popup, TITLE, self.theme);
 
         let inner = Rect {
             x: popup.x.saturating_add(2),

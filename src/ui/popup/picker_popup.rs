@@ -5,7 +5,7 @@ use ratatui::{
     layout::{Position, Rect},
     style::Style,
     symbols::line,
-    widgets::{Block, Clear, StatefulWidget, Widget},
+    widgets::StatefulWidget,
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -13,7 +13,7 @@ use crate::{
     domain::counts::Counts,
     domain::shown::Shown,
     render::stack_str::StackStr,
-    ui::frame::theme::Theme,
+    ui::frame::{theme::Theme, titled_box::titled_box},
     ui::popup::folder_picker::{FolderPicker, Purpose, Row},
     ui::widgets::centred::centred,
     ui::widgets::{input, popup_area::popup_area, scrollbar::scrollbar, truncate},
@@ -43,13 +43,7 @@ impl StatefulWidget for PickerPopup<'_> {
 
     fn render(self, area: Rect, buf: &mut Buffer, cursor: &mut Option<Position>) {
         let popup = popup(area, self.picker);
-        Clear.render(popup, buf);
-        Block::bordered()
-            .border_style(self.theme.border)
-            .render(popup, buf);
-        let room = usize::from(popup.width.saturating_sub(2));
-        let title = title(self.picker);
-        buf.set_stringn(popup.x + 1, popup.y, title, room, self.theme.title);
+        titled_box(buf, popup, title(self.picker), self.theme);
 
         if popup.height < 3 {
             return;
