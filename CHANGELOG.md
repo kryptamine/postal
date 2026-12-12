@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.20.1](https://github.com/kryptamine/postal/compare/v0.20.0...v0.20.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* **imap:** ask again for a body the server did not answer for ([40c7d87](https://github.com/kryptamine/postal/commit/40c7d87326d06c288360bd496e0f83807e2fbffb))
+* **imap:** keep a body when its flags are told amid the fetch ([46e2104](https://github.com/kryptamine/postal/commit/46e2104ca6f4ca9193b96f38115635ac4dce65bf))
+* **imap:** say a body the server answers nothing for is no longer held ([3763709](https://github.com/kryptamine/postal/commit/3763709f4af9ee95e662f2842a9a540589c0afda))
+* **nvim:** open a Message when the plugin is set up before the filetypes ([c3f8398](https://github.com/kryptamine/postal/commit/c3f8398b87c513394ec8a8d51a636614bb9d53a8))
+* **sync:** fetch new mail an open counts behind a late UIDNEXT ([6bc936a](https://github.com/kryptamine/postal/commit/6bc936a9ece8726356a4c19fa3dcee7fa92fa385))
+* **sync:** number cached rows without trusting UIDNEXT ([17721a5](https://github.com/kryptamine/postal/commit/17721a5c8432d82591e68d79063f6f692040a6a3))
+
 ## [0.20.0](https://github.com/kryptamine/postal/compare/v0.19.0...v0.20.0) (2026-12-11)
 
 
