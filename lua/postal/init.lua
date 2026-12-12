@@ -126,6 +126,10 @@ local KINDS = {
 		quoted = true,
 		desc = "Ask an ACP agent about this Message",
 		setup = function(buf)
+			-- The mail ftplugin sets 'fileformat', which a buffer that cannot
+			-- change refuses: it runs first, and leaves the Message unmodified.
+			vim.bo[buf].filetype = "mail"
+			vim.bo[buf].modified = false
 			vim.bo[buf].readonly = true
 			vim.bo[buf].modifiable = false
 			links.watch(buf)
