@@ -116,7 +116,7 @@ impl Pending {
             self.oneshots.pop_front();
         } else if let Some((folder, uids)) = self.bodies.front() {
             if let Some(mut open) = server.open(folder, Mode::Examine).await? {
-                body_fetch::fetch_each(&mut open, cache, folder, uids.clone(), send).await?;
+                body_fetch::fetch_each(&mut open, cache, folder, uids, send).await?;
                 self.bodies.pop_front();
             } else {
                 self.bodies.clear();
@@ -181,7 +181,7 @@ fn parts(request: AwaitedRequest) -> VecDeque<AwaitedPart> {
     bodies.chain(attachments).collect()
 }
 
-/// Bodies the server no longer has, or whose Folder is gone, are refused.
+/// Bodies whose Folder is gone are refused.
 async fn fetch_awaited(
     server: &mut ImapSession,
     cache: &Cache,
@@ -195,23 +195,16 @@ async fn fetch_awaited(
         AwaitedPart::Bodies(folder, uids) => (folder, uids),
     };
 
-    let (unanswered, reason) = if let Some(mut open) = server.open(folder, Mode::Examine).await? {
-        let answered = body_fetch::fetch_each(&mut open, cache, folder, uids.clone(), send).await?;
-        let unanswered = uids.iter().filter(|u| !answered.contains(u)).copied();
-        (unanswered.collect::<Vec<_>>(), part_fetch::NOT_HELD)
-    } else {
-        (uids.clone(), part_fetch::FOLDER_GONE)
-    };
-
-    if !unanswered.is_empty() {
-        let gone = Fetched::Refused {
-            uids: unanswered,
-            reason: reason.to_owned(),
-        };
-
-        send(Update::Bodies(folder.clone(), gone));
+    if let Some(mut open) = server.open(folder, Mode::Examine).await? {
+        return body_fetch::fetch_each(&mut open, cache, folder, uids, send).await;
     }
 
+    let gone = Fetched::Refused {
+        uids: uids.clone(),
+        reason: part_fetch::FOLDER_GONE.to_owned(),
+    };
+
+    send(Update::Bodies(folder.clone(), gone));
     Ok(())
 }
 

@@ -110,6 +110,58 @@ fn flags_told_after_a_body_leave_the_body_whole() {
     quit(t);
 }
 
+// Gmail does not answer for a Message the fetch connection was not told
+// of yet, and tells of it as the command ends: asked again, its body comes.
+#[test]
+fn a_body_not_answered_for_until_the_message_is_told_of_is_asked_again() {
+    let server = FakeImap::start(numbered(1));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    wait_for(|| idling(&server));
+    server.clear_commands();
+
+    let body = FakeBody::plain("Body number 2");
+    server.deliver(message("Sender", "Subject 2", 2, body));
+    wait_for(|| home.cached_bodies() == 2);
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| previewed(s, 2)).unwrap();
+    quit(t);
+
+    let asked = format!("UID FETCH {} (UID BODYSTRUCTURE)", FIRST_UID + 1);
+    let commands = server.commands();
+    let times = commands.iter().filter(|c| **c == asked).count();
+    assert_eq!(times, 2, "{commands:#?}");
+}
+
+// A body the server answers nothing for is not on its way: left as
+// loading, the Preview would wait for it forever.
+#[test]
+fn a_body_the_server_no_longer_has_says_so() {
+    let server = FakeImap::start(six());
+    // Polled, not idled on: the expunge is not heard of before the body is asked.
+    server.without_idle();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 6)).unwrap();
+    wait_for(|| home.cached_bodies() == 3);
+
+    server.expunge(FIRST_UID);
+    t.send(Key::Char('G')).unwrap();
+    let gone = "Couldn't load: the server no longer has it";
+    t.wait_until(|s| s.contains(" 6/6 ") && s.contains(gone))
+        .unwrap();
+    // Its neighbours, asked for after it, still come.
+    wait_for(|| home.cached_bodies() == 5);
+    quit(t);
+
+    // Told of no new Message, the server is not asked for it again.
+    let asked = format!("UID FETCH {FIRST_UID} (UID BODYSTRUCTURE)");
+    let commands = server.commands();
+    let times = commands.iter().filter(|c| **c == asked).count();
+    assert_eq!(times, 1, "{commands:#?}");
+}
+
 /// UIDs 101 to 106, the newest last, so the list shows 106 first.
 fn six() -> Vec<FakeMessage> {
     numbered(6)

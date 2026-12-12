@@ -41,7 +41,7 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
     newest.truncate(BODIES);
     let bodied = newest.len();
     if bodied > 0 {
-        body_fetch::fetch_each(&mut open, cache, folder, newest, &unseen).await?;
+        body_fetch::fetch_each(&mut open, cache, folder, &newest, &unseen).await?;
     }
 
     // The rows written last are the newest the index lacks, so it takes them first.

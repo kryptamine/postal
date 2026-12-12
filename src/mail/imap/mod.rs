@@ -23,6 +23,7 @@ mod session;
 mod tagged;
 mod text_part;
 mod traced;
+mod uid_set;
 mod wire_trace;
 mod xoauth2;
 
