@@ -13,11 +13,9 @@ use support::{
     home::Home,
     picker::wait_picked,
     postal, quit,
+    screen::LIST,
 };
 use termlens::{Key, Screen, Terminal};
-
-/// The Message List's columns beside the Preview at 120 columns.
-const LIST: usize = 42;
 
 fn message(sender: &'static str, (subject, body): (&str, &str), date: &str) -> FakeMessage {
     FakeMessage::new(sender, subject, date).body(FakeBody::plain(body))

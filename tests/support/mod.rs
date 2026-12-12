@@ -27,6 +27,7 @@ pub mod query;
 mod quit;
 mod relay;
 pub mod rendered;
+pub mod screen;
 pub mod search;
 mod settled;
 mod wait;

@@ -9,7 +9,9 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Stall},
     home::Home,
-    quit, settled,
+    quit,
+    screen::hint_line,
+    settled,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -31,10 +33,6 @@ fn two_messages() -> Vec<FakeMessage> {
 
 fn loaded(screen: &Screen) -> bool {
     screen.contains(" · 1/")
-}
-
-fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 fn popup_open(screen: &Screen) -> bool {

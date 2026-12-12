@@ -12,7 +12,8 @@ use support::{
     home::Home,
     picker::{picked, picker, wait_picked},
     postal,
-    search::{hint_line, list, quit, wait_selected},
+    screen::{hint_line, list},
+    search::{quit, wait_selected},
     wait_for,
 };
 use termlens::{Key, Terminal};

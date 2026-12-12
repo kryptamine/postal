@@ -9,10 +9,8 @@ use super::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     picker, postal,
+    screen::list,
 };
-
-/// The Message List's columns beside the Preview at 120 columns.
-pub const LIST: usize = 42;
 
 pub use super::quit;
 
@@ -65,14 +63,6 @@ pub fn ready(server: &FakeImap, home: &Home) -> Terminal {
     t
 }
 
-/// The Message List's rows, top to bottom.
-pub fn list(screen: &Screen) -> String {
-    (0..screen.rows())
-        .map(|row| screen.row_text(row).chars().take(LIST).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
 pub fn above(screen: &Screen, a: &str, b: &str) -> bool {
     let list = list(screen);
     list.find(a).zip(list.find(b)).is_some_and(|(a, b)| a < b)
@@ -83,10 +73,6 @@ pub use crate::support::card::selected_subject;
 pub fn wait_selected(t: &mut Terminal, subject: &str) -> Screen {
     t.snapshot_after(|s| selected_subject(s).as_deref() == Some(subject))
         .unwrap()
-}
-
-pub fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 /// Shows the Folder the Folder Picker matches to `query`, and waits until

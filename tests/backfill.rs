@@ -6,9 +6,11 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
-    postal, quit, wait_for,
+    postal, quit,
+    screen::hint_line,
+    wait_for,
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Key, Terminal};
 
 const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
 
@@ -21,10 +23,6 @@ fn messages(count: i64) -> Vec<FakeMessage> {
             FakeMessage::new("Sender", &format!("Message {n}"), &date.to_rfc3339()).body(body)
         })
         .collect()
-}
-
-fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 /// The Preview's title: the selection's place in the Message List.

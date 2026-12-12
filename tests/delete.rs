@@ -10,14 +10,13 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
     picker::{show_until, wait_picked},
-    postal, quit, wait_for,
+    postal, quit,
+    screen::{hint_line, list},
+    wait_for,
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Key, Terminal};
 
 const TRASH: &str = "[Gmail]/Trash";
-
-/// The Message List's columns beside the Preview at 120 columns.
-const LIST: usize = 42;
 
 fn message(sender: &'static str, subject: &str, date: &str) -> FakeMessage {
     FakeMessage::new(sender, subject, date).body(FakeBody::plain(&format!("Body of {subject}")))
@@ -42,18 +41,6 @@ fn ready(server: &FakeImap, home: &Home, newest: &str) -> Terminal {
         .unwrap();
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     t
-}
-
-/// The Message List's rows, top to bottom.
-fn list(screen: &Screen) -> String {
-    (0..screen.rows())
-        .map(|row| screen.row_text(row).chars().take(LIST).collect::<String>())
-        .collect::<Vec<_>>()
-        .join("\n")
-}
-
-fn hint_line(screen: &Screen) -> String {
-    screen.row_text(screen.rows() - 1)
 }
 
 /// The `UID MOVE` commands sent, in order.
