@@ -3,9 +3,8 @@
 //! command the client sends.
 
 use std::{
-    collections::HashMap,
     net::Ipv4Addr,
-    num::{NonZeroU32, NonZeroU64},
+    num::NonZeroU32,
     sync::{Arc, Mutex},
     thread,
     time::Duration,
@@ -14,13 +13,10 @@ use std::{
 use imap_next::{
     imap_types::{
         command::{Command, CommandBody},
-        core::{Atom, QuotedChar, Tag, Vec1},
-        fetch::MessageDataItem,
-        flag::{Flag, FlagFetch, FlagNameAttribute},
+        core::Tag,
+        flag::{Flag, FlagFetch},
         mailbox::Mailbox,
         response::{Code, CodeOther, CommandContinuationRequest, Data, Greeting, Status},
-        search::SearchKey,
-        status::{StatusDataItem, StatusDataItemName},
     },
     server::{Event, Options, Server},
     stream::Stream,
@@ -34,16 +30,18 @@ mod auth;
 mod fetch;
 mod message;
 mod moves;
+mod respond;
 mod stall;
 mod store;
+mod view;
 
 pub use auth::xoauth2;
-use auth::{capabilities, finish_authenticate, login, start_authenticate};
-use fetch::{answer_fetch, contains};
+use auth::{finish_authenticate, login, start_authenticate};
 pub use message::FakeMessage;
+use respond::respond;
 pub use stall::Stall;
 use stall::{wait_unless_command_stalled, wait_unless_stalled};
-use store::refused_or_stored;
+use view::View;
 
 pub const EMAIL: &str = "me@example.com";
 /// The OAuth access token `AUTHENTICATE XOAUTH2` accepts.
@@ -720,7 +718,7 @@ async fn serve(mut stream: Stream, inbox: Arc<Mutex<Inbox>>) {
     let cut = open.cut;
     let bye = outage == Some(Outage::Bye);
     let mut server = Server::new(Options::default(), greeting(bye));
-    let mut view = Vec::new();
+    let mut view = View::default();
     // Only a Folder `SELECT`ed takes a `STORE`.
     let mut opened = Opened {
         folder: INBOX.to_owned(),
@@ -801,7 +799,7 @@ fn answer(
     command: Command<'static>,
     inbox: &Mutex<Inbox>,
     opened: &Opened,
-    view: &mut Vec<(u32, bool)>,
+    view: &mut View,
 ) {
     let mut inbox = inbox.lock().unwrap();
     if let CommandBody::Login { username, password } = &command.body {
@@ -810,7 +808,7 @@ fn answer(
     } else if matches!(command.body, CommandBody::Noop) {
         // A client without IDLE learns what changed from the NOOP's answer.
         if let Some(folder) = inbox.folder(&opened.folder) {
-            announce(server, view, folder);
+            view.announce(server, folder);
         }
 
         server.enqueue_status(Status::ok(Some(command.tag), None, "NOOP completed").unwrap());
@@ -828,7 +826,7 @@ fn answer(
             && let Some(folder) = inbox.folder(&opened.folder)
         {
             // A UID command may carry what other clients changed (RFC 3501 7.4.1).
-            announce(server, view, folder);
+            view.announce(server, folder);
         }
 
         respond(server, command, &mut inbox, opened, view);
@@ -846,13 +844,13 @@ struct Opened {
 
 /// The Folder an `EXAMINE` or a `SELECT` opens, with whether it was a
 /// `SELECT`, and what an idling client is told of it.
-fn examined(body: &CommandBody<'_>, inbox: &Mutex<Inbox>) -> Option<(Opened, Vec<(u32, bool)>)> {
+fn examined(body: &CommandBody<'_>, inbox: &Mutex<Inbox>) -> Option<(Opened, View)> {
     let (CommandBody::Examine { mailbox, .. } | CommandBody::Select { mailbox, .. }) = body else {
         return None;
     };
 
     let name = mailbox_name(mailbox);
-    let view = inbox.lock().unwrap().folder(&name).map(seen);
+    let view = inbox.lock().unwrap().folder(&name).map(View::of);
     let writable = matches!(body, CommandBody::Select { .. });
     let opened = Opened {
         folder: name,
@@ -876,7 +874,7 @@ fn greeting(bye: bool) -> Greeting<'static> {
 /// connection opened at `cut` is to be dropped.
 fn tick(
     server: &mut Server,
-    view: &mut Vec<(u32, bool)>,
+    view: &mut View,
     inbox: &Mutex<Inbox>,
     cut: u64,
     selected: Option<&str>,
@@ -889,9 +887,9 @@ fn tick(
     let folder =
         selected.and_then(|selected| inbox.folders.iter_mut().find(|f| f.name == selected));
     if let Some(folder) = folder {
-        announce(server, view, folder);
+        view.announce(server, folder);
         for _ in 0..std::mem::take(&mut folder.fleeting) {
-            let past = u32::try_from(view.len() + 1).unwrap();
+            let past = view.len() + 1;
             server.enqueue_data(Data::Exists(past));
             server.enqueue_data(Data::Expunge(NonZeroU32::new(past).unwrap()));
         }
@@ -899,57 +897,6 @@ fn tick(
 
     drop(inbox);
     true
-}
-
-/// Each Message's UID and `\Seen`, in sequence order.
-fn seen(folder: &Folder) -> Vec<(u32, bool)> {
-    folder
-        .messages
-        .iter()
-        .map(|m| (m.uid, m.message.seen))
-        .collect()
-}
-
-/// Tells an idling client what changed since its `view`, as Gmail does:
-/// expunges lowest first, each renumbering the rest, flags without the UID,
-/// then the count, after an expunge too. Only a change of `\Seen` is told.
-fn announce(server: &mut Server, view: &mut Vec<(u32, bool)>, folder: &Folder) {
-    let now = seen(folder);
-    let current: HashMap<_, _> = now.iter().copied().collect();
-    let held = view.len();
-    let mut index = 0;
-    while index < view.len() {
-        if current.contains_key(&view[index].0) {
-            index += 1;
-            continue;
-        }
-
-        view.remove(index);
-        let number = NonZeroU32::new(u32::try_from(index + 1).unwrap()).unwrap();
-        server.enqueue_data(Data::Expunge(number));
-    }
-
-    for (number, (uid, seen)) in (1..).zip(view.iter_mut()) {
-        let current = current[uid];
-        if current != *seen {
-            *seen = current;
-            let answered = folder
-                .messages
-                .iter()
-                .any(|m| m.uid == *uid && m.message.answered);
-            server.enqueue_data(Data::Fetch {
-                seq: NonZeroU32::new(number).unwrap(),
-                items: Vec1::from(MessageDataItem::Flags(flags(current, answered))),
-            });
-        }
-    }
-
-    let last = view.last().map_or(0, |&(uid, _)| uid);
-    let before = view.len();
-    view.extend(now.into_iter().filter(|&(uid, _)| uid > last));
-    if view.len() > before || before < held {
-        server.enqueue_data(Data::Exists(u32::try_from(view.len()).unwrap()));
-    }
 }
 
 fn flags(seen: bool, answered: bool) -> Vec<FlagFetch<'static>> {
@@ -971,203 +918,4 @@ fn mailbox_name(mailbox: &Mailbox<'_>) -> String {
         Mailbox::Inbox => INBOX.to_owned(),
         Mailbox::Other(other) => String::from_utf8(other.as_ref().to_vec()).unwrap(),
     }
-}
-
-/// The Folder `body` reads, `None` when it is gone. The Inbox stands in
-/// for a gone one where no command reads it.
-fn selected_folder<'a>(
-    body: &CommandBody<'_>,
-    inbox: &'a Inbox,
-    selected: &str,
-) -> Option<&'a Folder> {
-    let reads = matches!(
-        body,
-        CommandBody::Examine { .. }
-            | CommandBody::Select { .. }
-            | CommandBody::Search { .. }
-            | CommandBody::Fetch { .. }
-    );
-    match inbox.folder(selected) {
-        None if !reads => inbox.folders.first(),
-        found => found,
-    }
-}
-
-fn respond(
-    server: &mut Server,
-    command: Command<'static>,
-    inbox: &mut Inbox,
-    opened: &Opened,
-    view: &mut Vec<(u32, bool)>,
-) {
-    if let CommandBody::Store { .. } = command.body {
-        server.enqueue_status(refused_or_stored(inbox, command, opened));
-        return;
-    }
-
-    let inbox = &*inbox;
-    let tag = Some(command.tag.clone());
-    let Some(folder) = selected_folder(&command.body, inbox, &opened.folder) else {
-        let status = Status::no(tag, Some(code("NONEXISTENT")), "Unknown Mailbox");
-        server.enqueue_status(status.unwrap());
-        return;
-    };
-
-    match command.body {
-        CommandBody::Capability => {
-            server.enqueue_data(capabilities(inbox));
-            server.enqueue_status(Status::ok(tag, None, "CAPABILITY completed").unwrap());
-        }
-        body @ (CommandBody::List { .. } | CommandBody::Status { .. }) => {
-            let status = answer_folders(server, tag, body, inbox);
-            server.enqueue_status(status);
-        }
-        CommandBody::Examine { .. } | CommandBody::Select { .. } if matches!(inbox.refusal, Some(Refusal::Open(name)) if name == folder.name) =>
-        {
-            let text = "Account exceeded command or bandwidth limits";
-            server.enqueue_status(Status::no(tag, None, text).unwrap());
-        }
-        CommandBody::Examine { .. } | CommandBody::Select { .. } => {
-            examine(server, folder, tag, opened.writable);
-        }
-        CommandBody::Fetch { .. } if inbox.refusal == Some(Refusal::Fetch) => {
-            server.enqueue_status(Status::no(tag, None, "Internal error").unwrap());
-        }
-        CommandBody::Fetch { .. } if matches!(inbox.refusal, Some(Refusal::FetchIn(name)) if name == folder.name) =>
-        {
-            server.enqueue_status(Status::no(tag, None, "Internal error").unwrap());
-        }
-        CommandBody::Search { .. } if inbox.refusal == Some(Refusal::Search) => {
-            server.enqueue_status(Status::no(tag, None, "Internal error").unwrap());
-        }
-        CommandBody::Search {
-            criteria,
-            uid: true,
-            ..
-        } => match search(criteria.as_ref(), folder) {
-            Some(uids) => {
-                let uids = uids.into_iter().map(|uid| NonZeroU32::new(uid).unwrap());
-                server.enqueue_data(Data::Search(uids.collect(), None));
-                server.enqueue_status(Status::ok(tag, None, "SEARCH completed").unwrap());
-            }
-            None => {
-                server.enqueue_status(Status::bad(tag, None, "not faked").unwrap());
-            }
-        },
-        CommandBody::Fetch { .. } => {
-            let status = answer_fetch(server, command, inbox, folder, view);
-            server.enqueue_status(status);
-        }
-        _ => {
-            server.enqueue_status(Status::bad(tag, None, "not faked").unwrap());
-        }
-    }
-}
-
-/// Enqueues what a `LIST` or a `STATUS` asks for and returns its tagged status.
-fn answer_folders(
-    server: &mut Server,
-    tag: Option<Tag<'static>>,
-    body: CommandBody<'static>,
-    inbox: &Inbox,
-) -> Status<'static> {
-    let CommandBody::Status {
-        mailbox,
-        item_names,
-    } = body
-    else {
-        for folder in &inbox.folders {
-            server.enqueue_data(listed(folder));
-        }
-
-        return Status::ok(tag, None, "LIST completed").unwrap();
-    };
-
-    let Some(folder) = inbox.folder(&mailbox_name(&mailbox)) else {
-        return Status::no(tag, Some(code("NONEXISTENT")), "Unknown Mailbox").unwrap();
-    };
-
-    if matches!(inbox.refusal, Some(Refusal::Status(name)) if name == folder.name) {
-        return Status::no(tag, None, "Internal error").unwrap();
-    }
-
-    let unseen = folder.messages.iter().filter(|m| !m.message.seen).count();
-    let items = item_names.iter().filter_map(|name| match name {
-        StatusDataItemName::Unseen => Some(StatusDataItem::Unseen(u32::try_from(unseen).unwrap())),
-        StatusDataItemName::Messages => Some(StatusDataItem::Messages(
-            u32::try_from(folder.messages.len()).unwrap(),
-        )),
-        StatusDataItemName::UidNext => Some(StatusDataItem::UidNext(
-            NonZeroU32::new(folder.uid_next).unwrap(),
-        )),
-        _ => None,
-    });
-
-    server.enqueue_data(Data::Status {
-        mailbox,
-        items: items.collect::<Vec<_>>().into(),
-    });
-    Status::ok(tag, None, "STATUS completed").unwrap()
-}
-
-/// The `LIST` line of `folder`, `/` its hierarchy delimiter as on Gmail.
-fn listed(folder: &Folder) -> Data<'static> {
-    let items = folder
-        .attributes
-        .iter()
-        .map(|a| FlagNameAttribute::from(Atom::try_from(a.trim_start_matches('\\')).unwrap()))
-        .collect();
-    Data::List {
-        items,
-        delimiter: Some(QuotedChar::try_from('/').unwrap()),
-        mailbox: Mailbox::try_from(folder.name.clone()).unwrap(),
-    }
-}
-
-/// Answers `tag` with `READ-WRITE` when `writable`, as for a `SELECT`.
-fn examine(server: &mut Server, inbox: &Folder, tag: Option<Tag<'static>>, writable: bool) {
-    let exists = u32::try_from(inbox.messages.len()).unwrap();
-    server.enqueue_data(Data::Exists(exists));
-    server.enqueue_data(Data::Flags(vec![Flag::Seen]));
-    let mut codes = vec![
-        Code::UidValidity(NonZeroU32::new(inbox.uid_validity).unwrap()),
-        Code::UidNext(NonZeroU32::new(inbox.uid_next - inbox.uid_next_lag).unwrap()),
-    ];
-    if let Some(modseq) = inbox.highest_modseq {
-        codes.push(Code::HighestModSeq(NonZeroU64::new(modseq).unwrap()));
-    }
-
-    for code in codes {
-        server.enqueue_status(Status::ok(None, Some(code), "fake").unwrap());
-    }
-
-    let code = if writable {
-        Code::ReadWrite
-    } else {
-        Code::ReadOnly
-    };
-    server.enqueue_status(Status::ok(tag, Some(code), "opened").unwrap());
-}
-
-/// The UIDs a `UID SEARCH` matches; `None` for criteria the fake does not know.
-fn search(criteria: &[SearchKey<'_>], inbox: &Folder) -> Option<Vec<u32>> {
-    let max = inbox.messages.last().map_or(0, |m| m.uid);
-    let mut uids = Vec::new();
-    for stored in &inbox.messages {
-        let matches = match criteria {
-            [SearchKey::Unseen] => !stored.message.seen,
-            [SearchKey::Uid(set)] => contains(set, stored.uid, max),
-            // The relay's stand-in for `X-GM-THRID n`.
-            [SearchKey::Header(field, value)] if field.as_ref() == b"X-GM-THRID" => {
-                value.as_ref() == stored.thrid().to_string().as_bytes()
-            }
-            _ => return None,
-        };
-
-        if matches {
-            uids.push(stored.uid);
-        }
-    }
-
-    Some(uids)
 }
