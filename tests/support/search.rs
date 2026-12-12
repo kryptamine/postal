@@ -2,14 +2,13 @@
 
 use std::time::{Duration, Instant};
 
-use termlens::{Key, Screen, Terminal};
+use termlens::{Screen, Terminal};
 
 use super::{
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
-    picker::{picked, picker},
-    postal,
+    picker, postal,
 };
 
 /// The Message List's columns beside the Preview at 120 columns.
@@ -93,14 +92,7 @@ pub fn hint_line(screen: &Screen) -> String {
 /// Shows the Folder the Folder Picker matches to `query`, and waits until
 /// its rows are in.
 pub fn show(t: &mut Terminal, query: &str, title: &str, row: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
+    picker::show(t, query);
     t.wait_until(|s| s.row_text(0).contains(title) && list(s).contains(row))
         .unwrap();
 }

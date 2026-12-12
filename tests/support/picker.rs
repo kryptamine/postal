@@ -81,3 +81,25 @@ pub fn wait_picked(t: &mut Terminal, row: &str) {
     t.send(Key::Esc).unwrap();
     t.wait_until(|s| picker(s).is_empty()).unwrap();
 }
+
+/// Opens the picker, types `query` and shows the best match.
+pub fn show(t: &mut Terminal, query: &str) {
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| !picker(s).is_empty()).unwrap();
+    t.send_str(query).unwrap();
+    // A first start lists the Cache's Inbox alone until the server's list
+    // comes, and Enter on no match does nothing. Settled, since mid-frame the
+    // old rows can still stand under the new query.
+    t.snapshot_after(|s| {
+        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
+    })
+    .unwrap();
+    t.send(Key::Enter).unwrap();
+}
+
+/// As `show`, until the Folder's title reads `title` and the Preview `body`.
+pub fn show_until(t: &mut Terminal, query: &str, title: &str, body: &str) {
+    show(t, query);
+    t.wait_until(|s| s.row_text(0).contains(title) && s.contains(body))
+        .unwrap();
+}

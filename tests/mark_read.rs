@@ -9,7 +9,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
-    picker::{picked, picker},
+    picker::{picker, show_until},
     postal, quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -222,8 +222,8 @@ fn a_search_match_in_another_folder_is_marked_there() {
     );
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Hello");
-    show(&mut t, "work", " Work · ", "Body of Standup");
-    show(&mut t, "inbox", " Inbox · ", "Body of Hello");
+    show_until(&mut t, "work", " Work · ", "Body of Standup");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Hello");
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("budget").unwrap();
@@ -267,8 +267,8 @@ fn an_expunge_in_another_folder_leaves_the_shown_one_alone() {
     server.add_folder("Trash", &["\\Trash"], Vec::new());
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home, "Newest");
-    show(&mut t, "archive", " Archive · ", "Body of Standup");
-    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    show_until(&mut t, "archive", " Archive · ", "Body of Standup");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
 
     // Both marks wait behind a held Delete, to go out in one pass.
     server.stall(Stall::Move);
@@ -443,19 +443,4 @@ fn a_mark_made_offline_is_dropped_once_the_folder_has_new_uids() {
         stores(&server)
     );
     assert!(server.seen(INBOX, FIRST_UID + 1));
-}
-
-/// Shows the Folder the picker finds for `query`, until its title reads
-/// `title` and the Preview `body`.
-fn show(t: &mut Terminal, query: &str, title: &str, body: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.row_text(0).contains(title) && s.contains(body))
-        .unwrap();
 }

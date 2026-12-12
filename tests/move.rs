@@ -9,7 +9,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage},
     home::Home,
-    picker::{move_rows, mover, picked, picker},
+    picker::{move_rows, mover, show_until},
     postal, quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -76,21 +76,6 @@ fn move_to(t: &mut Terminal, query: &str) {
     })
     .unwrap();
     t.send(Key::Enter).unwrap();
-}
-
-/// Shows the Folder the picker finds for `query`, until its title reads
-/// `title` and the Preview `body`.
-fn show(t: &mut Terminal, query: &str, title: &str, body: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.row_text(0).contains(title) && s.contains(body))
-        .unwrap();
 }
 
 #[test]
@@ -208,7 +193,7 @@ fn archive_in_the_archive_does_nothing() {
     );
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
-    show(&mut t, "archive", " Archive · ", "Body of Filed");
+    show_until(&mut t, "archive", " Archive · ", "Body of Filed");
 
     t.send(Key::Char('e')).unwrap();
     t.wait_until(|s| hint_line(s).contains("already archived"))
@@ -300,15 +285,15 @@ fn after_a_gmail_archive_is_undone_all_mail_still_lists_the_message() {
     server.add_all_mail(ALL_MAIL);
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
-    show(&mut t, "all mail", " All Mail · ", "Body of Newest");
-    show(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    show_until(&mut t, "all mail", " All Mail · ", "Body of Newest");
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
 
     t.send(Key::Char('e')).unwrap();
     t.wait_until(|s| !list(s).contains("Newest")).unwrap();
     wait_for(|| server.subjects(INBOX).len() == 2);
     t.send(Key::Char('u')).unwrap();
     wait_for(|| server.subjects(INBOX).len() == 3);
-    show(&mut t, "all mail", " All Mail · ", "Body of Newest");
+    show_until(&mut t, "all mail", " All Mail · ", "Body of Newest");
     let screen = t.snapshot_after(|s| list(s).contains("Newest")).unwrap();
     quit(t);
     assert!(list(&screen).contains("Middle"), "{screen}");
@@ -361,7 +346,7 @@ fn on_gmail_a_delete_in_all_mail_moves_to_trash() {
     server.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
-    show(&mut t, "all mail", " All Mail · ", "Body of Newest");
+    show_until(&mut t, "all mail", " All Mail · ", "Body of Newest");
 
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| !list(s).contains("Newest")).unwrap();

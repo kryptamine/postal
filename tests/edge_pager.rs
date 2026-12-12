@@ -4,7 +4,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
-    picker::{picked, picker},
+    picker::show,
     postal, quit, wait_for,
 };
 use termlens::{Key, Terminal};
@@ -60,19 +60,6 @@ fn logged(home: &Home, text: &str) -> bool {
 fn place(t: &mut Terminal, place: &str) {
     t.wait_until(|s| s.row_text(0).contains(&format!(" {place} ")))
         .unwrap();
-}
-
-/// Opens the picker, types `query` and shows the best match.
-fn show(t: &mut Terminal, query: &str) {
-    t.send(Key::Char('f')).unwrap();
-    t.wait_until(|s| !picker(s).is_empty()).unwrap();
-    t.send_str(query).unwrap();
-    // Settled, since mid-frame the old rows can still stand under the new query.
-    t.snapshot_after(|s| {
-        picker(s).first().is_some_and(|q| q.ends_with(query)) && !picked(s).is_empty()
-    })
-    .unwrap();
-    t.send(Key::Enter).unwrap();
 }
 
 // The Folder pass's first page replaced the rows while the sync
