@@ -77,17 +77,6 @@ impl Editor {
     }
 }
 
-/// An Account on both fake servers, with `top` among its top-level keys.
-fn home(imap: &FakeImap, smtp: &FakeSmtp, top: &str) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n{top}\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n\
-         [smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
-
 fn postal(home: &Home, editor: &str) -> Terminal {
     home.terminal()
         .size(100, 30)
@@ -136,7 +125,7 @@ fn sent(home: &Home, smtp: &FakeSmtp, editor: &Editor, key: char) -> String {
 #[test]
 fn a_compose_opens_on_the_signature_and_the_sent_message_keeps_it() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature = \"Zoë Example\\nPostal\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature = \"Zoë Example\\nPostal\"\n");
     let editor = Editor::new();
     let body = sent(&home, &smtp, &editor, 'c');
 
@@ -151,7 +140,7 @@ fn a_compose_opens_on_the_signature_and_the_sent_message_keeps_it() {
 #[test]
 fn without_a_signature_a_compose_opens_on_the_bare_template() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "");
+    let home = Home::for_servers_with(&imap, &smtp, "");
     let editor = Editor::new();
     let body = sent(&home, &smtp, &editor, 'c');
 
@@ -162,7 +151,7 @@ fn without_a_signature_a_compose_opens_on_the_bare_template() {
 #[test]
 fn a_reply_holds_the_signature_above_the_quote() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature = \"Zoë Example\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature = \"Zoë Example\"\n");
     let editor = Editor::new();
     let body = sent(&home, &smtp, &editor, 'r');
 
@@ -183,7 +172,7 @@ fn a_reply_holds_the_signature_above_the_quote() {
 #[test]
 fn a_signature_file_is_beside_the_config() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"signature.txt\"\n");
     let file = home.config_path().with_file_name("signature.txt");
     fs::write(file, "\nZoë Example\r\nPostal\n\n").unwrap();
     let editor = Editor::new();
@@ -198,7 +187,7 @@ fn a_signature_file_is_beside_the_config() {
 #[test]
 fn a_signature_file_may_be_under_the_home_directory() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"~/signature.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"~/signature.txt\"\n");
     fs::write(
         home.xdg_config_home().join("signature.txt"),
         "Zoë Example\n",
@@ -217,7 +206,7 @@ fn a_signature_file_may_be_under_the_home_directory() {
 #[test]
 fn a_signature_file_that_does_not_read_is_said_and_left_out() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"gone.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"gone.txt\"\n");
     let editor = Editor::new();
     let mut t = postal(&home, &editor.command());
     t.wait_until(listed).unwrap();
@@ -234,7 +223,7 @@ fn a_signature_file_that_does_not_read_is_said_and_left_out() {
 #[test]
 fn an_untouched_compose_with_a_signature_leaves_no_draft() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature = \"Zoë Example\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature = \"Zoë Example\"\n");
     let mut t = postal(&home, "true");
     t.wait_until(listed).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -413,7 +402,7 @@ fn configured(home: &Home) -> Option<String> {
 #[test]
 fn enter_on_a_signature_in_settings_edits_it() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "");
+    let home = Home::for_servers_with(&imap, &smtp, "");
     let editor = Editor::new();
     let mut t = postal(&home, &editor.command());
     settings(&mut t);
@@ -444,7 +433,7 @@ fn enter_on_a_signature_in_settings_edits_it() {
 #[test]
 fn a_signature_emptied_in_settings_leaves_the_config() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature = \"Old\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature = \"Old\"\n");
     let editor = Editor::new();
     fs::write(editor.dir.path().join("typed"), "\n").unwrap();
     let mut t = postal(&home, &editor.command());
@@ -464,7 +453,7 @@ fn a_signature_emptied_in_settings_leaves_the_config() {
 #[test]
 fn settings_edit_a_signature_file_in_place() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"signature.txt\"\n");
     let file = home.config_path().with_file_name("signature.txt");
     fs::write(&file, "Old\n").unwrap();
     let before = fs::read_to_string(home.config_path()).unwrap();
@@ -484,7 +473,7 @@ fn settings_edit_a_signature_file_in_place() {
 #[test]
 fn settings_write_a_signature_file_not_yet_there() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"signature.txt\"\n");
     let file = home.config_path().with_file_name("signature.txt");
     let editor = Editor::new();
     let mut t = postal(&home, &editor.command());
@@ -500,7 +489,7 @@ fn settings_write_a_signature_file_not_yet_there() {
 #[test]
 fn settings_refuse_to_edit_a_signature_file_that_does_not_read() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp, "signature-file = \"signature.txt\"\n");
+    let home = Home::for_servers_with(&imap, &smtp, "signature-file = \"signature.txt\"\n");
     let file = home.config_path().with_file_name("signature.txt");
     fs::write(&file, "Old\n").unwrap();
     fs::set_permissions(&file, fs::Permissions::from_mode(0o000)).unwrap();

@@ -7,8 +7,7 @@ use std::fs;
 
 use support::{
     editor::sending,
-    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage, Stall},
-    fake_oauth,
+    fake_imap::{FakeImap, FakeMessage, Outage, Stall},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
@@ -20,15 +19,6 @@ const OUTBOX: &str = "\u{f048a}";
 const OFFLINE: &str = "\u{f0319}";
 const ANSWERED: &str = "\u{f045a}";
 const SPINNER: [char; 8] = ['⣾', '⣽', '⣻', '⢿', '⡿', '⣟', '⣯', '⣷'];
-
-fn home(icons: &str, imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n{icons}\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
 
 /// Run under `terminal` as `TERM_PROGRAM`, or none; `$EDITOR` writes a
 /// Draft to Bob and sends it.
@@ -70,7 +60,7 @@ fn picker_rows(t: &mut Terminal) -> (Vec<String>, Screen) {
 #[test]
 fn auto_draws_icons_in_a_terminal_that_bundles_them() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home("", &imap, &smtp);
+    let home = Home::for_servers_with(&imap, &smtp, "");
     let mut t = postal(&home, Some("ghostty"));
     let screen = t.snapshot_after(|s| s.contains("Weekly notes")).unwrap();
     // The Unread mark is a dot in either look, level with an avatar's letters.
@@ -102,7 +92,7 @@ fn auto_keeps_the_plain_look_elsewhere_and_none_keeps_it_everywhere() {
         ("icons = \"none\"", Some("ghostty")),
     ] {
         let (imap, smtp) = (inbox(), FakeSmtp::start());
-        let home = home(icons, &imap, &smtp);
+        let home = Home::for_servers_with(&imap, &smtp, icons);
         let mut t = postal(&home, terminal);
         let screen = t.snapshot_after(|s| s.contains("Weekly notes")).unwrap();
         assert!(!screen.contains(ANSWERED), "{screen}");
@@ -121,7 +111,7 @@ fn auto_keeps_the_plain_look_elsewhere_and_none_keeps_it_everywhere() {
 fn nerd_marks_an_outbox_message_and_an_outage() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     smtp.down();
-    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let home = Home::for_servers_with(&imap, &smtp, "icons = \"nerd\"");
     let mut t = postal(&home, None);
     t.wait_until(|s| s.contains("Weekly notes")).unwrap();
     t.send(Key::Char('c')).unwrap();
@@ -158,7 +148,7 @@ fn nerd_marks_an_outbox_message_and_an_outage() {
 fn nerd_turns_the_icon_of_a_sync_under_way() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
     imap.stall(Stall::Fetch);
-    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let home = Home::for_servers_with(&imap, &smtp, "icons = \"nerd\"");
     let mut t = postal(&home, None);
     let turning = |s: &Screen| {
         let hint = s.row_text(s.rows() - 1);
@@ -214,7 +204,7 @@ fn nerd_marks_a_thread_answered_on_the_server_or_by_a_sent_reply() {
         FakeMessage::new("Bob", "Lunch", "2024-11-18T09:00:00Z"),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let home = Home::for_servers_with(&imap, &smtp, "icons = \"nerd\"");
     let mut t = postal(&home, None);
     let screen = t
         .snapshot_after(|s| s.contains("Lunch") && s.contains("Old plans"))
@@ -242,7 +232,7 @@ fn nerd_marks_a_thread_answered_in_another_folder() {
     imap.add_folder("Archive", &[], vec![filed]);
     imap.add_all_mail("[Gmail]/All Mail");
     let smtp = FakeSmtp::start();
-    let home = home("icons = \"nerd\"", &imap, &smtp);
+    let home = Home::for_servers_with(&imap, &smtp, "icons = \"nerd\"");
     let mut t = postal(&home, None);
     let screen = t
         .snapshot_after(|s| s.contains("Lunch") && s.contains("Old plans"))

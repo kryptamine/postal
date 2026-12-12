@@ -14,8 +14,7 @@ use std::{
 
 use support::{
     editor::sending,
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
@@ -27,15 +26,6 @@ use termlens::{Key, Screen, Signal, Terminal};
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Plans\n\nHi Bob\n";
 
 const ASKED: &str = "Move it here?";
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[smtp]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-        imap.port,
-        smtp.port,
-        fake_oauth::shared().config()
-    ))
-}
 
 fn inbox() -> FakeImap {
     FakeImap::start(vec![FakeMessage::new(
@@ -113,7 +103,7 @@ fn drafts(home: &Home) -> Vec<PathBuf> {
 #[test]
 fn a_second_postal_takes_the_session_over_and_the_first_says_where_it_went() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut first = postal(&home, &editor.command());
     first.wait_until(listed).unwrap();
 
@@ -133,7 +123,7 @@ fn a_second_postal_takes_the_session_over_and_the_first_says_where_it_went() {
 #[test]
 fn declining_the_move_leaves_the_first_running() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut first = postal(&home, &editor.command());
     first.wait_until(listed).unwrap();
 
@@ -154,7 +144,7 @@ fn a_send_under_way_finishes_before_the_move_and_goes_out_once() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
     smtp.stall(Duration::from_secs(2));
     editor.go();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut first = postal(&home, &sending(&editor.command()));
     first.wait_until(listed).unwrap();
     first.send(Key::Char('c')).unwrap();
@@ -180,7 +170,7 @@ fn a_send_under_way_finishes_before_the_move_and_goes_out_once() {
 #[test]
 fn with_the_editor_open_the_session_moves_at_once_and_the_draft_follows() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut first = postal(&home, &editor.command());
     first.wait_until(listed).unwrap();
     first.send(Key::Char('c')).unwrap();
@@ -244,7 +234,7 @@ fn alive(child: &mut Child) -> bool {
 #[test]
 fn a_tui_that_does_not_answer_is_offered_to_be_forced_out() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut stuck = holder(&home, "tui");
 
     let mut second = postal(&home, &editor.command());
@@ -268,7 +258,7 @@ fn a_tui_that_does_not_answer_is_offered_to_be_forced_out() {
 #[test]
 fn a_folder_sync_holding_the_lock_is_waited_for_and_never_signalled() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut sync = holder(&home, "sync");
 
     let mut second = postal(&home, &editor.command());
@@ -287,7 +277,7 @@ fn a_folder_sync_holding_the_lock_is_waited_for_and_never_signalled() {
 #[test]
 fn an_older_postal_holding_the_lock_is_waited_for() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut old = holder(&home, "old");
 
     let mut second = postal(&home, &editor.command());
@@ -305,7 +295,7 @@ fn an_older_postal_holding_the_lock_is_waited_for() {
 #[test]
 fn esc_gives_up_waiting_for_the_lock() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut sync = holder(&home, "sync");
 
     let mut second = postal(&home, &editor.command());
@@ -324,7 +314,7 @@ fn esc_gives_up_waiting_for_the_lock() {
 #[test]
 fn the_move_question_is_drawn_in_its_box_and_a_plain_c_leaves_it_open() {
     let (imap, smtp) = (inbox(), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut stuck = holder(&home, "tui");
 
     let mut t = (home.terminal())
@@ -353,7 +343,7 @@ fn the_move_question_is_drawn_in_its_box_and_a_plain_c_leaves_it_open() {
 #[test]
 fn a_sigterm_no_takeover_sent_quits_without_naming_a_terminal() {
     let (imap, smtp, editor) = (inbox(), FakeSmtp::start(), Editor::new());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut first = postal(&home, &editor.command());
     first.wait_until(listed).unwrap();
     first.signal(Signal::Term).unwrap();

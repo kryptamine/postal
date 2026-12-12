@@ -31,15 +31,6 @@ fn server(port: u16) -> String {
     format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n")
 }
 
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\n{}\n[smtp]\n{}\n[secrets]\nstore = \"file\"\n{}",
-        server(imap.port),
-        server(smtp.port),
-        fake_oauth::shared().config()
-    ))
-}
-
 /// The TUI, with `$EDITOR` copying `draft` over each Draft and sending it.
 fn postal(home: &Home, draft: &str) -> (Terminal, TempDir) {
     let editor = tempfile::tempdir().unwrap();
@@ -120,7 +111,7 @@ fn whom_the_account_wrote_to_in_sent_ranks_first_and_no_one_unanswerable_is_list
         .message_id("<plans@example.com>");
     imap.add_folder(SENT, &["\\Sent"], vec![sent]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Notes")).unwrap();
     // The pass over Sent waits for the fetch connection to go quiet.
@@ -162,7 +153,7 @@ fn whom_a_send_went_to_is_listed_at_once() {
         "2024-11-18T09:00:00Z",
     )]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(
         &home,
         "To: Зоя Петрова <zoya@example.com>\nSubject: Hi\n\nHello\n",
@@ -295,7 +286,7 @@ fn a_recent_correspondent_ranks_above_one_seen_more_long_ago() {
         from("Alice", "alice@example.com", "Recent", &ago(1)),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Old two")).unwrap();
     quit(t);
@@ -306,7 +297,7 @@ fn a_recent_correspondent_ranks_above_one_seen_more_long_ago() {
 #[test]
 fn without_a_cache_it_fails_and_creates_nothing() {
     let (imap, smtp) = (FakeImap::start(Vec::new()), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let output = list(&home, &["--json"]);
     assert!(!output.status.success());
     let stderr = String::from_utf8(output.stderr).unwrap();
@@ -330,7 +321,7 @@ fn mail_in_sent_from_an_alias_counts_as_written_and_the_alias_is_no_one() {
         .message_id("<plans@example.com>");
     imap.add_folder(SENT, &["\\Sent"], vec![sent]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Notes")).unwrap();
     wait_for(|| log_says(&home, &format!("from 1 Messages of {SENT}")));
@@ -361,7 +352,7 @@ fn the_next_run_reads_only_what_arrived_in_sent_since() {
         .to("Petr Novak", "petr@example.com");
     imap.add_folder(SENT, &["\\Sent"], vec![sent]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Notes")).unwrap();
     wait_for(|| log_says(&home, &format!("from 1 Messages of {SENT}")));
@@ -395,7 +386,7 @@ fn showing_sent_learns_no_alias_as_a_correspondent() {
         .message_id("<plans@example.com>");
     imap.add_folder(SENT, &["\\Sent"], vec![sent]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Notes")).unwrap();
     t.send(Key::Char('f')).unwrap();
@@ -441,7 +432,7 @@ fn the_pass_over_sent_reads_on_where_it_stopped_until_renumbered() {
     )]);
     imap.add_folder(SENT, &["\\Sent"], vec![sent_to("One", "one@example.com")]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     sent_read(&home, 1);
 
     imap.deliver_to(SENT, sent_to("Two", "two@example.com"));
@@ -473,7 +464,7 @@ fn reading_a_thread_learns_whom_all_mail_holds_in_it() {
     );
     imap.add_all_mail("[Gmail]/All Mail");
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Trip")).unwrap();
     t.send(Key::Enter).unwrap();
@@ -499,7 +490,7 @@ fn every_message_in_all_mail_is_learnt_and_then_only_what_arrives() {
     imap.add_folder("[Gmail]/Trash", &["\\Trash"], vec![tom]);
     imap.add_all_mail(ALL_MAIL);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Trip")).unwrap();
     wait_for(|| log_says(&home, &format!("read every envelope of {ALL_MAIL}")));
@@ -536,7 +527,7 @@ fn all_mail_of_exactly_one_batch_is_read_in_one_step() {
     let imap = FakeImap::start(mail);
     imap.add_all_mail(ALL_MAIL);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Note 100")).unwrap();
     wait_for(|| log_says(&home, &format!("read every envelope of {ALL_MAIL}")));
@@ -564,7 +555,7 @@ fn a_message_in_two_folders_counts_once() {
     let carl = from("Carl", "carl@example.com", "Hi", at).message_id("<hi@example.com>");
     imap.add_folder("Archive", &[], vec![carl, note("<note@example.com>")]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Two")).unwrap();
     t.send(Key::Char('f')).unwrap();
@@ -620,7 +611,7 @@ fn the_envelope_pass_starts_over_in_a_renumbered_inbox() {
     let dora = from("Dora", "dora@example.com", "Plans", "2024-03-01T09:00:00Z");
     let imap = FakeImap::start(vec![dora, bob()]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let (mut t, _editor) = postal(&home, "");
     t.wait_until(|s| s.contains("Trip")).unwrap();
     wait_for(|| log_says(&home, "read every envelope of INBOX"));

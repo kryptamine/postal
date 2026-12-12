@@ -13,6 +13,7 @@ use termlens::{Terminal, TerminalBuilder};
 use super::{
     fake_imap::{EMAIL, FakeImap},
     fake_oauth::{self, REFRESH_TOKEN},
+    fake_smtp::FakeSmtp,
 };
 
 pub struct Home {
@@ -34,14 +35,19 @@ impl Home {
         home
     }
 
-    /// A valid config pointing at `server` over plaintext loopback, signed in
-    /// through the shared fake token endpoint.
+    /// An Account that reads from `server` and sends nowhere.
     pub fn for_server(server: &FakeImap) -> Self {
-        Self::new(&format!(
-            "email = \"{EMAIL}\"\n\n[imap]\nhost = \"127.0.0.1\"\nport = {}\ntls = false\n\n[secrets]\nstore = \"file\"\n{}",
-            server.port,
-            fake_oauth::shared().config()
-        ))
+        Self::new(&config("", server.port, None))
+    }
+
+    /// As `for_server`, sending through `smtp` as well.
+    pub fn for_servers(imap: &FakeImap, smtp: &FakeSmtp) -> Self {
+        Self::for_servers_with(imap, smtp, "")
+    }
+
+    /// As `for_servers`, with the lines of `top` above the tables.
+    pub fn for_servers_with(imap: &FakeImap, smtp: &FakeSmtp, top: &str) -> Self {
+        Self::new(&config(top, imap.port, Some(smtp.port)))
     }
 
     /// An 80×24 terminal on this home alone, but `PATH`, for `sh` to find
@@ -146,6 +152,18 @@ impl Home {
 
 /// Where `make coverage` has an instrumented Postal write its profile; the
 /// cleared environment would drop it.
+/// One Account's `config.toml`: `top` among its top-level keys, each server
+/// on plaintext loopback, signed in through the shared fake token endpoint.
+fn config(top: &str, imap: u16, smtp: Option<u16>) -> String {
+    let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
+    let smtp = smtp.map_or_else(String::new, |port| format!("[smtp]\n{}\n", server(port)));
+    format!(
+        "email = \"{EMAIL}\"\n{top}\n[imap]\n{}\n{smtp}[secrets]\nstore = \"file\"\n{}",
+        server(imap),
+        fake_oauth::shared().config()
+    )
+}
+
 pub fn coverage() -> Option<(&'static str, OsString)> {
     std::env::var_os("LLVM_PROFILE_FILE").map(|file| ("LLVM_PROFILE_FILE", file))
 }

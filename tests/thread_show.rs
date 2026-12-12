@@ -15,21 +15,10 @@ use support::{
     editor::saved,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage},
-    fake_oauth,
     fake_smtp::FakeSmtp,
     home::Home,
 };
 use termlens::{Key, Screen, Terminal};
-
-fn home(imap: &FakeImap, smtp: &FakeSmtp) -> Home {
-    let server = |port| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
-    Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\n{}\n[smtp]\n{}\n[secrets]\nstore = \"file\"\n{}",
-        server(imap.port),
-        server(smtp.port),
-        fake_oauth::shared().config()
-    ))
-}
 
 /// `$EDITOR` is `true`: a Reply's Draft stays as Postal prefilled it.
 fn postal(home: &Home) -> Terminal {
@@ -142,7 +131,7 @@ fn a_reply_fetches_every_body_of_its_thread_and_shows_them_oldest_first() {
         mine(),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let draft = reply(&home, &[("My answer", Key::Char('r'))]);
 
     let ada = "Ada Lovelace <ada@example.com>".to_owned();
@@ -192,7 +181,7 @@ fn a_message_opened_in_the_editor_shows_its_whole_thread() {
         mine(),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let message = opened(&home, "My answer");
 
     let output = show(&home, &["--message", message.to_str().unwrap(), "--json"]);
@@ -230,7 +219,7 @@ fn a_body_missing_from_the_cache_is_marked_not_skipped() {
         mine(),
     ]);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let draft = reply(&home, &[("My answer", Key::Char('r'))]);
 
     let mine = imap.msgid(FIRST_UID + 1).cast_signed();
@@ -265,7 +254,7 @@ fn a_reply_to_a_message_found_only_with_its_thread_shows_that_thread() {
     imap.add_folder("Work", &[], vec![dora]);
     imap.add_all_mail("[Gmail]/All Mail");
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     // Dora's joins the stack below Ada's, where Reading opened.
     let draft = reply(
         &home,
@@ -291,7 +280,7 @@ fn without_gmail_a_message_is_a_thread_of_its_own() {
     ]);
     imap.without_gmail();
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let draft = reply(
         &home,
         &[("My answer", Key::Char('j')), ("My answer", Key::Char('r'))],
@@ -305,7 +294,7 @@ fn without_gmail_a_message_is_a_thread_of_its_own() {
 #[test]
 fn a_draft_answering_nothing_has_an_empty_thread() {
     let (imap, smtp) = (FakeImap::start(Vec::new()), FakeSmtp::start());
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let mut t = postal(&home);
     t.wait_until(|s| s.contains("Inbox")).unwrap();
     t.send(Key::Ctrl('c')).unwrap();
@@ -330,7 +319,7 @@ fn a_thread_body_the_server_refuses_holds_no_reply_back() {
     ]);
     imap.refuse_body(FIRST_UID);
     let smtp = FakeSmtp::start();
-    let home = home(&imap, &smtp);
+    let home = Home::for_servers(&imap, &smtp);
     let draft = reply(&home, &[("My answer", Key::Char('r'))]);
 
     let bodies: Vec<_> = shown(&home, &draft).into_iter().map(|row| row.3).collect();
