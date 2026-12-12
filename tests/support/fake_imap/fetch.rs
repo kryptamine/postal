@@ -71,6 +71,20 @@ pub(super) fn answer_fetch(
         server.enqueue_data(fetch(seq, stored, &asked));
     }
 
+    if uid && inbox.flags_after_bodies && (asked.whole || !asked.parts.is_empty()) {
+        for (seq, stored) in fetched(folder, &sequence_set, uid, None) {
+            let message = &stored.message;
+            let items = vec![
+                MessageDataItem::Uid(NonZeroU32::new(stored.uid).unwrap()),
+                MessageDataItem::Flags(flags(message.seen, message.answered)),
+            ];
+            server.enqueue_data(Data::Fetch {
+                seq: NonZeroU32::new(seq).unwrap(),
+                items: Vec1::try_from(items).unwrap(),
+            });
+        }
+    }
+
     Status::ok(tag, None, "FETCH completed").unwrap()
 }
 
