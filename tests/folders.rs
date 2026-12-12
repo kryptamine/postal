@@ -9,16 +9,9 @@ use support::{
     fake_imap::{FakeImap, FakeMessage, Refusal},
     home::Home,
     picker::{picked, picker, wait_picked},
-    quit, wait_for,
+    postal, quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
-
-fn postal(home: &Home) -> Terminal {
-    home.terminal()
-        .size(120, 30)
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
 
 fn message(sender: &'static str, subject: &str, date: &str) -> FakeMessage {
     FakeMessage::new(sender, subject, date).body(FakeBody::plain(&format!("Body of {subject}")))

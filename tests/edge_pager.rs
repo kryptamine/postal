@@ -5,18 +5,11 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
     picker::{picked, picker},
-    quit, wait_for,
+    postal, quit, wait_for,
 };
 use termlens::{Key, Terminal};
 
 const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
-
-fn postal(home: &Home) -> Terminal {
-    home.terminal()
-        .size(120, 30)
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
 
 /// Message 1 is the oldest, by sequence number and by date alike.
 fn messages(count: i64) -> Vec<FakeMessage> {

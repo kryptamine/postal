@@ -7,8 +7,9 @@ use crate::support;
 use support::{
     fake_imap::{EMAIL, FakeImap, Stall},
     home::Home,
+    postal,
     search::{
-        above, hint_line, list, message, messages, postal, quit, ready, selected_subject, show,
+        above, hint_line, list, message, messages, quit, ready, selected_subject, show,
         wait_selected,
     },
     wait_for,

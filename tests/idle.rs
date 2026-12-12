@@ -8,20 +8,13 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
     picker::wait_picked,
-    quit,
+    postal, quit,
     search::hint_line,
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
 const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
-
-fn postal(home: &Home) -> Terminal {
-    home.terminal()
-        .size(120, 30)
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
 
 fn idles(server: &FakeImap) -> usize {
     server.commands().iter().filter(|c| *c == "IDLE").count()

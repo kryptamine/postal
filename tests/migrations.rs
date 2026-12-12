@@ -10,18 +10,11 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     home::Home,
-    quit, wait_for,
+    postal, quit, wait_for,
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Key, Screen};
 
 const TRASH: &str = "[Gmail]/Trash";
-
-fn postal(home: &Home) -> Terminal {
-    home.terminal()
-        .size(120, 30)
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
 
 fn message(sender: &'static str, subject: &str, date: &str) -> FakeMessage {
     FakeMessage::new(sender, subject, date).body(FakeBody::plain(&format!("Body of {subject}")))

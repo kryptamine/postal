@@ -21,6 +21,7 @@ pub mod home;
 pub mod notifier;
 pub mod pager;
 pub mod picker;
+mod postal;
 pub mod query;
 mod quit;
 mod relay;
@@ -29,6 +30,7 @@ pub mod search;
 mod settled;
 mod wait;
 
+pub use postal::postal;
 pub use quit::quit;
 pub use settled::settled;
 pub use wait::wait_for;

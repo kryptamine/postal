@@ -11,7 +11,8 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
     picker::{picked, picker, wait_picked},
-    search::{hint_line, list, postal, quit, wait_selected},
+    postal,
+    search::{hint_line, list, quit, wait_selected},
     wait_for,
 };
 use termlens::{Key, Terminal};
