@@ -49,17 +49,20 @@ impl Cache {
     /// one when the server last counted them: then the server has nothing
     /// older than the Cache.
     pub fn whole(&self, folder: &FolderName, cached: usize) -> Result<bool, Error> {
-        let exists: Option<usize> = self
+        let exists = self.exists(folder)?;
+        Ok(exists.is_some_and(|exists| usize::try_from(exists).is_ok_and(|n| cached >= n)))
+    }
+
+    /// The server's Message count of `folder` as last written; `None`
+    /// before its first resync.
+    pub fn exists(&self, folder: &FolderName) -> Result<Option<u32>, Error> {
+        let exists = self
             .connection()
             .prepare_cached("SELECT exists_count FROM mailbox WHERE account = ?2 AND name = ?1")?
             .query_row(params![folder, self.email()], |row| row.get(0))
             .optional()?
             .flatten();
-        let Some(exists) = exists else {
-            return Ok(false);
-        };
-
-        Ok(cached >= exists)
+        Ok(exists)
     }
 
     pub fn oldest_uid(&self, folder: &FolderName) -> Result<Option<Uid>, Error> {

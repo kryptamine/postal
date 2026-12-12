@@ -15,17 +15,14 @@ pub struct SequenceNumbers {
 }
 
 impl SequenceNumbers {
-    /// `exists` is the count `SELECT` saw, before any Message at or past
-    /// `uid_next` arrived; `None` counts every cached UID as seen by it.
-    pub fn new(opening: Opening, exists: u32, uid_next: Option<Uid>, uids: Vec<Uid>) -> Self {
-        let examined = uids
-            .iter()
-            .filter(|&&uid| uid_next.is_none_or(|next| uid < next))
-            .count();
-        let examined = u32::try_from(examined).unwrap_or(u32::MAX);
+    /// Numbers the ascending `uids` from `oldest`, a UID and the sequence
+    /// number the open gave it; a row cached below it since is left out.
+    pub fn new(opening: Opening, oldest: Option<(Uid, u32)>, mut uids: Vec<Uid>) -> Self {
+        let (oldest, sequence) = oldest.unwrap_or((Uid::new(0), 1));
+        uids.retain(|&uid| uid >= oldest);
         Self {
             opening,
-            older: exists.saturating_sub(examined),
+            older: sequence - 1,
             uids,
         }
     }

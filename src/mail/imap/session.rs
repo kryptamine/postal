@@ -233,10 +233,14 @@ impl ImapSession {
         })
     }
 
-    /// The `UIDNEXT` of a Folder other than the examined one, by `STATUS`.
-    pub async fn uid_next_in(&mut self, folder: &FolderName) -> Result<Option<Uid>, Error> {
-        let status = self.session.status(folder, "(UIDNEXT)").await?;
-        Ok(status.uid_next.map(Uid::new))
+    /// The `UIDNEXT` and the Message count of a Folder other than the
+    /// examined one, by one `STATUS`.
+    pub async fn uid_next_and_count_in(
+        &mut self,
+        folder: &FolderName,
+    ) -> Result<(Option<Uid>, u32), Error> {
+        let status = self.session.status(folder, "(UIDNEXT MESSAGES)").await?;
+        Ok((status.uid_next.map(Uid::new), status.exists))
     }
 
     /// What the server announced during earlier commands, in order.

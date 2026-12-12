@@ -214,7 +214,7 @@ async fn idle(
     Ok(server.idle(period, steering.asking()).await?)
 }
 
-/// Resyncs the Inbox when `STATUS` says it holds mail the Cache does not.
+/// Resyncs the Inbox when `STATUS` says it is not as the Cache last saw it.
 async fn poll_inbox(
     server: &mut ImapSession,
     cache: &Cache,
@@ -225,9 +225,11 @@ async fn poll_inbox(
         return Ok(());
     };
 
-    let next = server.uid_next_in(inbox).await?;
-    if next.is_some() && next != known.uid_next {
-        tracing::info!("the Inbox has new mail: resyncing it");
+    let (next, exists) = server.uid_next_and_count_in(inbox).await?;
+    let moved = next.is_some() && next != known.uid_next;
+    // Gmail only predicts UIDNEXT, which may lag a delivery the count has.
+    if moved || cache.exists(inbox)? != Some(exists) {
+        tracing::info!("the Inbox changed: resyncing it");
         resync_inbox(server, cache, tell).await?;
     }
 
@@ -288,7 +290,12 @@ async fn resynced(
             written: &written,
         },
     );
-    let Some((mut open, changes)) = resynced.await? else {
+    let Some(sync::Resynced {
+        mut open,
+        changes,
+        oldest,
+    }) = resynced.await?
+    else {
         return Ok(None);
     };
 
@@ -296,12 +303,7 @@ async fn resynced(
     send(Update::Inbox);
     snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     let uids = cache.uids(folder)?;
-    Ok(Some(SequenceNumbers::new(
-        open.opening,
-        open.exists,
-        open.state.uid_next,
-        uids,
-    )))
+    Ok(Some(SequenceNumbers::new(open.opening, oldest, uids)))
 }
 
 /// The rows of the Folder of `sequence` that `pushed` changes, plus the

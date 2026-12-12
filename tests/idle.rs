@@ -254,6 +254,38 @@ fn an_expunge_past_older_messages_takes_out_its_own_row() {
     );
 }
 
+// Gmail only predicts `UIDNEXT`: a Message an open counts at or past it
+// is numbered with the rest, or an expunge after it would take a neighbour.
+#[test]
+fn an_expunge_after_mail_at_a_late_uidnext_takes_out_its_own_row() {
+    let messages = ["One", "Two", "Three", "Four"]
+        .iter()
+        .zip(1..)
+        .map(|(subject, day)| {
+            FakeMessage::new("Sender", subject, &format!("2024-01-0{day}T10:00:00Z"))
+        })
+        .collect();
+    let server = FakeImap::start(messages);
+    let home = Home::for_server(&server);
+    quit(idling(&server, &home));
+    server.clear_commands();
+    server.deliver_ahead_of_uid_next(FakeMessage::new(
+        "Sender",
+        "Just in",
+        "2024-06-01T10:00:00Z",
+    ));
+
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Just in")).unwrap();
+    server.expunge(FIRST_UID + 2);
+    let screen = t.snapshot_after(|s| !s.contains("Three")).unwrap();
+    quit(t);
+    assert!(
+        screen.contains("Two") && screen.contains("Four"),
+        "{screen}"
+    );
+}
+
 // Messages older than the Cache still count in the sequence numbers: an
 // expunge among them shifts every cached row's number down by one.
 #[test]
