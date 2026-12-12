@@ -98,6 +98,20 @@ fn resync_picks_up_new_expunged_and_flag_changed_messages() {
     }
 }
 
+// Gmail only predicts `UIDNEXT`, and an open just after a delivery may
+// still say the old one: the Message it counts is fetched all the same.
+#[test]
+fn new_mail_an_open_counts_is_fetched_though_uidnext_did_not_move() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+    server.deliver_ahead_of_uid_next(FakeMessage::new("Erin", "Just in", "2024-06-01T10:00:00Z"));
+
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Just in")).unwrap();
+    quit(t);
+}
+
 #[test]
 fn an_unchanged_inbox_is_checked_without_listing_it() {
     let server = FakeImap::start(four_messages());
