@@ -431,3 +431,14 @@ fn pictures_linking_one_page_name_it_once() {
         .sum();
     assert_eq!(labels, 2, "{}", screen.text());
 }
+
+// A mail drawn whole as pictures says in their alts all it has to say;
+// with each long alt gone as a photo's description, only its footer showed.
+#[test]
+fn a_mail_told_in_pictures_keeps_their_descriptions() {
+    let body = page("a-mail-told-in-pictures-keeps-their-descriptions");
+    let screen = preview(body, &DEFAULT, "Unsubscribe");
+    let rows = pane(&screen).join("\n");
+    assert!(rows.contains("Up to 20% off at launch."), "{rows}");
+    assert!(rows.contains("Why choose it?"), "{rows}");
+}
