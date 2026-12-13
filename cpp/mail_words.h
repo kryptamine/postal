@@ -19,6 +19,8 @@ class MailWords
     // The words just before `img` end with `alt`, or those just after start
     // with it. `alt` is folded, as is everything asked of these words.
     [[nodiscard]] bool beside(const litehtml::element* img, const std::string& alt) const;
+    // How many words the mail shows.
+    [[nodiscard]] size_t count() const;
     // The mail shows `alt` anywhere.
     [[nodiscard]] bool show(const std::string& alt) const;
 

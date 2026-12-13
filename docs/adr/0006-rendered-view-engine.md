@@ -167,7 +167,10 @@ element helpers.
     a card's title under its picture, however far the markup puts it;
   - its `alt` is six words or more: written for a screen reader, it
     describes a photo (`An audience sits in a dark auditorium…`) rather
-    than names it. One that is all its link shows is named by the link;
+    than names it. One that is all its link shows is named by the link. A
+    mail with several, holding more words than its text, is drawn whole as
+    pictures and keeps them: a launch mail showed only its footer.
+    This changed 3 of 548 cached mails;
   - it lies before the mail's first words or after its last, with an `alt`
     of three words or fewer: the sender's logo, which says only who sent
     the mail. A mail of pictures alone keeps them.

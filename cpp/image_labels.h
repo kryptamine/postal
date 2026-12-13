@@ -43,6 +43,8 @@ class ImageLabels
     std::map<const litehtml::element*, std::string> prefixes;
     // Images before the mail's first words or after its last.
     std::set<const litehtml::element*> logos;
+    // The mail's pictures describe more than its text says.
+    bool told_in_pictures = false;
     // The pages a picture link names already.
     std::set<std::string> labelled_hrefs;
 };

@@ -132,9 +132,6 @@ void icon_names(const element::ptr& el, std::map<const element*, std::vector<std
 // An alt this many words long or fewer names a logo.
 const size_t NAME_WORDS = 3;
 
-// The words of `s`, which is squeezed: one space between each two.
-size_t words(const std::string& s) { return s.empty() ? 0 : size_t(std::count(s.begin(), s.end(), ' ')) + 1; }
-
 // The images in document order before the mail's first words, and after its
 // last: the sender's logo at the top or the bottom.
 void ends(const element::ptr& el, std::vector<const element*>& before, std::vector<const element*>& after, bool& worded)
@@ -153,6 +150,25 @@ void ends(const element::ptr& el, std::vector<const element*>& before, std::vect
     for(auto& child : el->children()) ends(child, before, after, worded);
 }
 
+// The pictures under `el` with a description, and the words those hold.
+struct Described
+{
+    size_t pictures = 0;
+    size_t words = 0;
+};
+
+void describe(const element::ptr& el, Described& d)
+{
+    if(unseen(el)) return;
+    if(tag_is(el, "img") && !invisible(el))
+        if(std::string name = name_of(el); description(name))
+        {
+            d.pictures++;
+            d.words += word_count(name);
+        }
+
+    for(auto& child : el->children()) describe(child, d);
+}
 } // namespace
 
 void ImageLabels::label(const element::ptr& root, int cols)
@@ -173,6 +189,11 @@ void ImageLabels::label(const element::ptr& root, int cols)
         logos.insert(before.begin(), before.end());
         logos.insert(after.begin(), after.end());
     }
+    // One described picture is a photo in a short mail; several that say
+    // more than the text does are the mail, drawn whole as pictures.
+    Described d;
+    describe(root, d);
+    told_in_pictures = d.pictures > 1 && d.words > mail_words.count();
     walk(root);
 }
 
@@ -199,9 +220,10 @@ std::string ImageLabels::text_for(const element::ptr& el, bool icon, const eleme
     std::string alt = name_of(el);
     if(alt.empty() && sole) alt = name_of(link);
     bool banner = alt.empty() && px_or(el->css().get_width(), 0) >= BANNER_PX;
-    bool logo = logos.count(el.get()) && !banner && words(alt) <= NAME_WORDS;
+    bool logo = logos.count(el.get()) && !banner && word_count(alt) <= NAME_WORDS;
     if(invisible(el) || logo || said_already(el, alt, mail_words)) return "";
     std::string shown = shown_alt(alt, sole, icon);
+    if(description(shown) && !told_in_pictures) shown.clear();
     if(!shown.empty() || !sole || icon) return named(el, shown, icon);
     if(redundant.count(link.get()) || !leads_out(link)) return "";
     // A second picture to the same page, in its link or another, tells the

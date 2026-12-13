@@ -60,5 +60,7 @@ bool MailWords::beside(const element* img, const std::string& alt) const
     return ends_with(before, " " + alt) || after.compare(0, alt.size() + 1, alt + " ") == 0;
 }
 
+size_t MailWords::count() const { return word_count(all_folded); }
+
 bool MailWords::show(const std::string& alt) const { return all_folded.find(alt) != std::string::npos; }
 } // namespace cg

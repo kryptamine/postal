@@ -2,6 +2,7 @@
 
 #include "cell_grid.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace cg
@@ -160,6 +161,8 @@ std::string squeezed(const std::string& s)
     if(end > start && out[end - 1] == ' ') end--;
     return out.substr(start, end - start);
 }
+
+size_t word_count(const std::string& s) { return s.empty() ? 0 : size_t(std::count(s.begin(), s.end(), ' ')) + 1; }
 
 void transform_case(std::string& text, Case mode)
 {

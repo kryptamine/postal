@@ -1,5 +1,7 @@
 #include "alt_names.h"
 
+#include "text.h"
+
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -13,6 +15,8 @@ constexpr std::array PICTURE_NOUNS = {"icon", "image", "img", "logo", "picture",
 // What a picture of a person is called after their name: `Ann's profile`.
 constexpr std::array PORTRAIT_NOUNS = {"profile", "avatar"};
 constexpr std::array POSSESSIVES = {"'s", "\u2019s"};
+// An alt this many words long describes its picture.
+const size_t DESCRIPTION_WORDS = 6;
 constexpr std::array ARTICLES = {"a", "an", "the", "some"};
 
 template <size_t N> bool among(std::string word, const std::array<const char*, N>& words)
@@ -32,10 +36,6 @@ std::string portrayed(const std::string& name)
             return owner.substr(0, owner.size() - s.size());
     return owner;
 }
-
-// Six words or more, a squeezed alt describes the picture rather than
-// naming it: "An audience sits in a dark auditorium".
-bool description(const std::string& alt) { return std::count(alt.begin(), alt.end(), ' ') >= 5; }
 
 bool file_name(const std::string& alt)
 {
@@ -86,11 +86,13 @@ std::string alt_name(const std::string& alt)
     return portrayed(rest);
 }
 
+bool description(const std::string& alt) { return word_count(alt) >= DESCRIPTION_WORDS; }
+
 std::string shown_alt(const std::string& alt, bool sole, bool icon)
 {
     // An icon, or a file's name, decorates the text beside it.
     if(!sole && (icon || file_word(alt) || file_name(alt))) return "";
-    std::string shown = file_name(alt) ? (icon ? file_subject(alt) : file_words(alt)) : alt;
-    return description(shown) ? "" : shown;
+    if(!file_name(alt)) return alt;
+    return icon ? file_subject(alt) : file_words(alt);
 }
 } // namespace cg
