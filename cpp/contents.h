@@ -21,7 +21,8 @@ struct Holds
     // The one block its words lie in, or `blocks` when more than one.
     const litehtml::element* block = nullptr;
     bool blocks = false;
-    // A link inside it, or a filled box inside it, shows all its words.
+    // A link inside it, or a box inside it with a fill that shows on the
+    // page, shows all its words.
     bool linked = false;
     bool filled = false;
     // An image inside it shows as a label.

@@ -258,3 +258,24 @@ fn a_spacer_row_inside_a_button_takes_no_row() {
         assert_eq!(bg(&screen, r, col), Color::Default, "{}", screen.text());
     }
 }
+
+// A white fill on the link inside an outlined box shows nothing on a white
+// page; counted as a fill, it kept the box a frame seven rows high.
+#[test]
+fn an_outlined_button_with_a_white_link_is_one_row() {
+    let body = page("an-outlined-button-with-a-white-link-is-one-row");
+    let screen = preview(body, &DEFAULT, "End");
+    let (row, col) = at(&screen, "Add payment details");
+    assert!(
+        !pane(&screen).iter().any(|r| r.contains('╭')),
+        "{}",
+        screen.text()
+    );
+    assert!(
+        matches!(bg(&screen, row, col), Color::Rgb(..)),
+        "{:?} {}",
+        screen.cell(row, col).unwrap().style(),
+        screen.text()
+    );
+    assert_eq!(at(&screen, "End").0 - at(&screen, "Above").0, 4);
+}
