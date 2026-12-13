@@ -389,8 +389,10 @@ change.
   however many boxes made them: mail builds a block out of many cells.
 - The frame is drawn in the blank cells along the region's edge. An edge
   with text on it moves one cell out, where every cell there is blank and
-  has no fill. Where it cannot, a level edge is not drawn, and an upright
-  one leaves a gap at the text.
+  has no fill; the border round the whole mail prints as blanks and counts
+  as such. A blank corner between two moved edges goes with them. Where an
+  edge cannot move, a level one is not drawn, and an upright one leaves a
+  gap at the text.
 - A region as wide as the pane and four fifths of the mail high is the page
   of a dark mail: its fill goes and it gets no frame. So does one 24 rows
   high and three fifths of the mail, the card the mail is written on: no

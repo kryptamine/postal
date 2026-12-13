@@ -343,11 +343,11 @@ fn a_dark_band_over_most_of_a_short_mail_is_framed() {
     insta::assert_snapshot!(pane(&screen).join("\n"));
 }
 
-// Text on all four edges moves each out a cell, and where two moved edges
-// meet the frame turns round the corner left between them.
+// Text on all four edges moves each out a cell, and the corners between them
+// go along: left behind, each was a notch in the frame.
 #[test]
-fn a_frame_turns_round_text_on_every_edge() {
-    let body = page("a-frame-turns-round-text-on-every-edge");
+fn a_frame_stays_square_round_text_on_every_edge() {
+    let body = page("a-frame-stays-square-round-text-on-every-edge");
     let screen = preview(body, &DEFAULT, "Below");
     insta::assert_snapshot!(pane(&screen).join("\n"));
 }
@@ -380,6 +380,15 @@ fn an_edge_held_by_text_keeps_the_sides_of_its_frame() {
 #[test]
 fn an_edge_steps_out_past_blank_cells_only() {
     let body = page("an-edge-steps-out-past-blank-cells-only");
+    let screen = preview(body, &DEFAULT, "Below");
+    insta::assert_snapshot!(pane(&screen).join("\n"));
+}
+
+// The border round the whole mail prints as blanks, yet held the edge of a
+// section against it on its text: the frame broke off at every line.
+#[test]
+fn a_frame_steps_out_onto_the_border_round_the_mail() {
+    let body = page("a-frame-steps-out-onto-the-border-round-the-mail");
     let screen = preview(body, &DEFAULT, "Below");
     insta::assert_snapshot!(pane(&screen).join("\n"));
 }
