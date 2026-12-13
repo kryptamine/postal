@@ -42,6 +42,8 @@ class Grid
     [[nodiscard]] int rows() const { return cols ? int(drawn.size()) / cols : 0; }
     // The cell, with the grid grown down to its row; null outside the columns.
     cg_cell* at(int row, int col);
+    // Blanks the wide glyph that starts before `col` and reaches into it.
+    void clear_glyph_across(int row, int col);
 };
 } // namespace cg
 

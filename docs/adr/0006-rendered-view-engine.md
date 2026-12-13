@@ -90,8 +90,8 @@ element helpers.
   and Cyrillic case including `capitalize`, and grapheme clusters handle BMP
   emoji, variation selectors (`U+FE0F`), skin tones, flags and ZWJ sequences
   in both width measurement and grid placement. The clusters and their widths
-  come from `unicode-segmentation` and `unicode-width` through a callback
-  (`measure` in `src/render/litehtml.rs`), the crates the frame is drawn
+  come from `unicode-segmentation` and `unicode-width` through
+  `cg_measure` in `src/render/litehtml.rs`, the crates the frame is drawn
   with: a table of widths in C++ gave each Thai mark a column, and the
   borders of a receipt stood ragged. This changed 14 of 489 cached mails
   besides it. A cell holds 32 bytes of glyph, since a ZWJ family emoji
