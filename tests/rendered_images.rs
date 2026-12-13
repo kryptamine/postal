@@ -354,6 +354,10 @@ fn title_fallback_leading_nouns_case_duplicates_and_trackers() {
         rows.contains("star rating") && !rows.contains("icon"),
         "{rows}"
     );
+    assert!(
+        rows.contains("the lobby") && !rows.contains("of the lobby"),
+        "{rows}"
+    );
     assert!(!rows.contains("ACME"), "{rows}");
     assert!(
         rows.contains("[link]") && !rows.contains("sendgrid"),

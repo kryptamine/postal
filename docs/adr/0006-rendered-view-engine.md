@@ -123,8 +123,9 @@ element helpers.
 - An `alt` loses the noun at its start or end that only calls it a picture
   (`icon`, `image`, `img`, `logo`, `picture`, `photo`, `banner`,
   `illustration`): `Messaging icon` names `Messaging` and `icon star rating`
-  names `star rating`. When `alt` is empty, `title` and `aria-label` (on the
-  image or its sole link) stand in for it. With nothing left but an article,
+  names `star rating`, and `Image of the lobby` names `the lobby`. When
+  `alt` is empty, `title` and `aria-label` (on the image or its sole link)
+  stand in for it. With nothing left but an article,
   as in `Some Image` or `Logo`, the image has no `alt`. `Ann Lee's profile
   picture` names `Ann Lee`, which the text beside a portrait says already.
   Duplicate checks against nearby text, captions and titles compare case-

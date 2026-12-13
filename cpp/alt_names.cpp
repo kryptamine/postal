@@ -77,7 +77,12 @@ std::string alt_name(const std::string& alt)
     std::string out = alt;
     for(size_t cut; (cut = camel_noun(out)) != std::string::npos;) out.resize(cut);
     if(size_t cut = out.find(' '); cut != std::string::npos && among(out.substr(0, cut), PICTURE_NOUNS))
+    {
         out = out.substr(cut + 1);
+        // `Image of a map` names `a map`: the `of` went with its noun.
+        if(out.compare(0, 3, "of ") == 0) out = out.substr(3);
+    }
+
     size_t cut = out.find_last_of(' ');
     std::string last = out.substr(cut == std::string::npos ? 0 : cut + 1);
     if(!among(last, PICTURE_NOUNS)) return out;
