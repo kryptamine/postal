@@ -7,7 +7,12 @@ use std::{
     ptr::NonNull,
 };
 
+use unicode_segmentation::UnicodeSegmentation;
+use unicode_width::UnicodeWidthStr;
+
 use crate::render::cell_grid::{Cell, CellGrid};
+
+type Measure = extern "C" fn(*const c_char, usize, *mut usize) -> i32;
 
 #[repr(C)]
 struct RawGrid {
@@ -15,7 +20,7 @@ struct RawGrid {
 }
 
 unsafe extern "C" {
-    fn cg_render(html: *const c_char, len: usize, cols: i32) -> *mut RawGrid;
+    fn cg_render(html: *const c_char, len: usize, cols: i32, measure: Measure) -> *mut RawGrid;
     fn cg_free(grid: *mut RawGrid);
     fn cg_cells(grid: *const RawGrid, rows: *mut usize) -> *const Cell;
     fn cg_fits(grid: *const RawGrid) -> i32;
@@ -32,11 +37,28 @@ impl Drop for Owned {
     }
 }
 
+/// The width of the first grapheme cluster of `text`, as the frame that draws
+/// the grid counts it: measured apart, a Thai vowel sign took a column here
+/// and none there, and the border after it stood a column off.
+extern "C" fn measure(text: *const c_char, len: usize, bytes: *mut usize) -> i32 {
+    // SAFETY: the container passes `len` readable bytes that outlive the call.
+    let text = unsafe { std::slice::from_raw_parts(text.cast::<u8>(), len) };
+    // The bytes may be cut inside a character, past the first cluster.
+    let cluster = text
+        .utf8_chunks()
+        .next()
+        .and_then(|chunk| chunk.valid().graphemes(true).next());
+    let (taken, width) = cluster.map_or((1, 1), |c| (c.len(), c.width()));
+    // SAFETY: the container passes a pointer to a `size_t` of its own.
+    unsafe { bytes.write(taken) };
+    i32::try_from(width).unwrap_or(1)
+}
+
 /// `html` laid out `cols` cells wide; `None` when litehtml fails on it.
 pub fn lay_out(html: &str, cols: u16) -> Option<CellGrid> {
     // SAFETY: the pointer and length describe `html`, which outlives the
     // call; the container copies what it keeps.
-    let raw = unsafe { cg_render(html.as_ptr().cast(), html.len(), i32::from(cols)) };
+    let raw = unsafe { cg_render(html.as_ptr().cast(), html.len(), i32::from(cols), measure) };
     let grid = Owned(NonNull::new(raw)?);
     let mut rows = 0;
     // SAFETY: the grid is live until `grid` drops, and never changes.

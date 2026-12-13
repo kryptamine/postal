@@ -420,6 +420,29 @@ fn wide_bmp_emoji_and_skin_tones_keep_alignment() {
     assert_eq!(done, col_of("Wave"), "{}", screen.text());
 }
 
+// Marks set over or under a letter took a column each, so the border at the
+// right of a Thai receipt stood off by as many columns as its row had marks.
+#[test]
+fn marks_over_letters_take_no_column() {
+    let body = page("marks-over-letters-take-no-column");
+    let screen = preview(body, &DEFAULT, "End");
+    let (first, last) = (at(&screen, "Plain row").0, at(&screen, "End").0);
+    let sides = |row| -> Vec<u16> {
+        (44..118)
+            .filter(|&c| {
+                screen
+                    .cell(row, c)
+                    .is_some_and(|cell| cell.contents() == "│")
+            })
+            .collect()
+    };
+
+    assert_eq!(sides(first).len(), 2, "{}", screen.text());
+    for row in first..=last {
+        assert_eq!(sides(row), sides(first), "{}", screen.text());
+    }
+}
+
 // A count's nowrap span beside a spacer cell of `width=100%` broke anyway:
 // a forum digest read `102` over a lone `comments` on every card.
 #[test]
