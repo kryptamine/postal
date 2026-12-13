@@ -4,7 +4,7 @@ expression: "pane(&screen).join(\"\\n\")"
 ---
 ──────────────────────────────────────────────────────────────────────────
  x                                                y
-     ┌Top row text            │
+     │Top row text            │
      │two                     │
      │three                   │
      │four                    │
