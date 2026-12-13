@@ -2,6 +2,8 @@
 #ifndef CG_TEXT_H
 #define CG_TEXT_H
 
+#include "cell_grid.h"
+
 #include <cstdint>
 #include <string>
 
@@ -16,8 +18,8 @@ enum class Case : uint8_t
 
 // Reads one code point at `s` and steps past it; a broken sequence is U+FFFD.
 void utf8_next(const char*& s, uint32_t& cp);
-// 0 for a combining or invisible code point, 2 for a wide one, else 1.
-int cp_width(uint32_t cp);
+// Sets what measures a cluster, before any text is.
+void measure_with(cg_measure fn);
 struct Cluster
 {
     uint32_t lead;
@@ -25,7 +27,7 @@ struct Cluster
 };
 
 // Steps `s` past one terminal glyph cluster: its lead code point and cell
-// width (0, 1 or 2).
+// width: 0 for an invisible one, up to 4 for a Bengali conjunct.
 Cluster next_cluster(const char*& s);
 int cells(const char* text);
 // `text` cut to `cols` cells, its last one an ellipsis when it was cut.

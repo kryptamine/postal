@@ -20,9 +20,7 @@ std::vector<std::string> breakable(const std::string& word)
     for(const char* s = word.c_str(); *s;)
     {
         const char* start = s;
-        uint32_t cp;
-        utf8_next(s, cp);
-        int w = cp_width(cp);
+        auto [cp, w] = next_cluster(s);
         if(width + w > MOST)
         {
             pieces.push_back(piece);

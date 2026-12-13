@@ -15,7 +15,7 @@ enum
     CG_ITALIC = 2,
     CG_UNDERLINE = 4,
     CG_TEXT = 8,
-    // The right half of a wide glyph, which prints nothing.
+    // A cell after the first of a wide glyph, which prints nothing.
     CG_WIDE_TAIL = 16,
     CG_BORDER = 32,
     // An image's alt text, drawn in its place.
@@ -57,8 +57,12 @@ typedef struct cg_cell
 
 typedef struct cg_grid cg_grid;
 
+// The cell width of the first grapheme cluster of the `len` > 0 bytes at
+// `text`, and its length in `bytes`, never 0.
+typedef int32_t (*cg_measure)(const char* text, size_t len, size_t* bytes);
+
 // Lays `html` out `cols` cells wide and draws it; NULL when litehtml fails.
-cg_grid* cg_render(const char* html, size_t len, int32_t cols);
+cg_grid* cg_render(const char* html, size_t len, int32_t cols, cg_measure measure);
 void cg_free(cg_grid* grid);
 // `rows` rows of the `cols` given to cg_render, row by row.
 const cg_cell* cg_cells(const cg_grid* grid, size_t* rows);

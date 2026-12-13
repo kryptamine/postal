@@ -183,7 +183,7 @@ class grid_container : public document_container, public Grid
                 continue;
             }
 
-            if(w == 2 && col + 1 >= cols)
+            if(w > 1 && col + w > cols)
             {
                 if(col >= cols - 1) lost_text = true;
                 col += w;
@@ -197,15 +197,21 @@ class grid_container : public document_container, public Grid
             bool over_word = blank && c && (c->flags & CG_TEXT) && !is(*c, " ");
             if(c && visible(row, col, clip) && !over_word)
             {
-                if(c->flags & CG_WIDE_TAIL)
-                    if(cg_cell* left = at(row, col - 1)) clear_cell(*left);
-                if(cg_cell* after = at(row, col + w); after && (after->flags & CG_WIDE_TAIL)) clear_cell(*after);
+                cg_cell* left = c;
+                for(int l = col - 1; left && (left->flags & CG_WIDE_TAIL); l--)
+                    if((left = at(row, l))) clear_cell(*left);
+                for(int a = col + w;; a++)
+                {
+                    cg_cell* after = at(row, a);
+                    if(!after || !(after->flags & CG_WIDE_TAIL)) break;
+                    clear_cell(*after);
+                }
                 if(cp == 0xA0 || cp == 0x2007) set_glyph(*c, " ", 1);
                 else set_glyph(*c, start, size_t(s - start));
                 c->fg = ink ? over(c->bg, *ink) : 0;
                 c->flags = CG_TEXT | flags;
-                if(w == 2)
-                    if(cg_cell* tail = at(row, col + 1))
+                for(int t = 1; t < w; t++)
+                    if(cg_cell* tail = at(row, col + t))
                     {
                         tail->flags = CG_TEXT | CG_WIDE_TAIL;
                         tail->bg = c->bg;
@@ -520,10 +526,11 @@ std::unique_ptr<cg_grid> laid_out(const char* html, size_t len, int32_t cols)
 }
 } // namespace
 
-extern "C" cg_grid* cg_render(const char* html, size_t len, int32_t cols)
+extern "C" cg_grid* cg_render(const char* html, size_t len, int32_t cols, cg_measure measure)
 {
     try
     {
+        measure_with(measure);
         return laid_out(html, len, cols).release();
     } catch(...)
     {

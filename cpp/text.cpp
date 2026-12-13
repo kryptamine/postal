@@ -6,19 +6,10 @@ namespace cg
 {
 namespace
 {
-bool bmp_wide_emoji(uint32_t cp)
-{
-    return (cp >= 0x231A && cp <= 0x231B) || (cp >= 0x23E9 && cp <= 0x23EC) || cp == 0x23F0 || cp == 0x23F3 ||
-           (cp >= 0x25FD && cp <= 0x25FE) || (cp >= 0x2614 && cp <= 0x2615) || (cp >= 0x2648 && cp <= 0x2653) ||
-           cp == 0x267F || cp == 0x2693 || cp == 0x26A1 || (cp >= 0x26AA && cp <= 0x26AB) ||
-           (cp >= 0x26BD && cp <= 0x26BE) || (cp >= 0x26C4 && cp <= 0x26C5) || cp == 0x26CE || cp == 0x26D4 ||
-           cp == 0x26EA || (cp >= 0x26F2 && cp <= 0x26F3) || cp == 0x26F5 || cp == 0x26FA || cp == 0x26FD ||
-           cp == 0x2705 || (cp >= 0x270A && cp <= 0x270B) || cp == 0x2728 || cp == 0x274C || cp == 0x274E ||
-           (cp >= 0x2753 && cp <= 0x2755) || cp == 0x2757 || (cp >= 0x2795 && cp <= 0x2797) || cp == 0x27B0 ||
-           cp == 0x27BF || (cp >= 0x2B1B && cp <= 0x2B1C) || cp == 0x2B50 || cp == 0x2B55;
-}
+// More bytes than any cluster a cell can hold.
+const size_t LONGEST = 128;
 
-bool regional_indicator(uint32_t cp) { return cp >= 0x1F1E6 && cp <= 0x1F1FF; }
+cg_measure measure = nullptr;
 
 void utf8_push(std::string& out, uint32_t cp)
 {
@@ -98,62 +89,20 @@ void utf8_next(const char*& s, uint32_t& cp)
     }
 }
 
-int cp_width(uint32_t cp)
-{
-    if((cp >= 0x0300 && cp <= 0x036F) || (cp >= 0x1AB0 && cp <= 0x1AFF) || (cp >= 0x1DC0 && cp <= 0x1DFF) ||
-       (cp >= 0x200B && cp <= 0x200F) || (cp >= 0x202A && cp <= 0x202E) || (cp >= 0x2060 && cp <= 0x206F) ||
-       (cp >= 0x20D0 && cp <= 0x20FF) || (cp >= 0xFE00 && cp <= 0xFE0F) || (cp >= 0xFE20 && cp <= 0xFE2F) ||
-       cp == 0xFEFF || cp == 0x034F || cp == 0x00AD || (cp >= 0x1F3FB && cp <= 0x1F3FF) ||
-       (cp >= 0xE0000 && cp <= 0xE007F) || (cp >= 0xE0100 && cp <= 0xE01EF))
-        return 0;
-    if(bmp_wide_emoji(cp) || (cp >= 0x1100 && cp <= 0x115F) || (cp >= 0x2E80 && cp <= 0xA4CF) ||
-       (cp >= 0xAC00 && cp <= 0xD7A3) || (cp >= 0xF900 && cp <= 0xFAFF) || (cp >= 0xFE30 && cp <= 0xFE4F) ||
-       (cp >= 0xFF00 && cp <= 0xFF60) || (cp >= 0xFFE0 && cp <= 0xFFE6) || (cp >= 0x1F300 && cp <= 0x1F64F) ||
-       (cp >= 0x1F680 && cp <= 0x1F6FF) || (cp >= 0x1F900 && cp <= 0x1FAFF) || (cp >= 0x20000 && cp <= 0x3FFFD))
-        return 2;
-    return 1;
-}
+void measure_with(cg_measure fn) { measure = fn; }
 
 Cluster next_cluster(const char*& s)
 {
+    auto ascii = [](char c) { return static_cast<unsigned char>(c) < 0x80; };
+    const char* start = s;
     uint32_t lead = 0;
     utf8_next(s, lead);
-    int width = cp_width(lead);
-    if(width == 0) return {lead, 0};
+    // Nothing joins two ASCII characters, and most mail is made of them.
+    if(ascii(start[0]) && ascii(start[1])) return {lead, 1};
 
-    if(regional_indicator(lead) && *s)
-    {
-        const char* peek = s;
-        uint32_t second = 0;
-        utf8_next(peek, second);
-        if(regional_indicator(second))
-        {
-            s = peek;
-            width = 2;
-        }
-    }
-
-    while(*s)
-    {
-        const char* peek = s;
-        uint32_t next = 0;
-        utf8_next(peek, next);
-        if(next == 0xFE0F && lead >= 0x2000 && lead <= 0x2BFF)
-        {
-            s = peek;
-            width = 2;
-        }
-        else if(next == 0x200D && *peek)
-        {
-            s = peek;
-            uint32_t joined = 0;
-            utf8_next(s, joined);
-            width = 2;
-        }
-        else if(cp_width(next) == 0) s = peek;
-        else break;
-    }
-
+    size_t bytes = 0;
+    int width = measure(start, strnlen(start, LONGEST), &bytes);
+    s = start + bytes;
     return {lead, width};
 }
 
