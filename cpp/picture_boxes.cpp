@@ -1,9 +1,10 @@
 #include "picture_boxes.h"
 
 #include "dom.h"
+#include "geometry.h"
 
+#include <algorithm>
 #include <cstdlib>
-#include <map>
 #include <set>
 #include <utility>
 
@@ -13,6 +14,9 @@ namespace cg
 {
 namespace
 {
+// What a column emptied of its pictures keeps of its width.
+const float GUTTER_PX = 2 * CW;
+
 bool cell(const element::ptr& el) { return tag_is(el, "td") || tag_is(el, "th"); }
 
 bool hidden(const element::ptr& el) { return el->css().get_display() == display_none; }
@@ -89,10 +93,10 @@ void clear_border(const element::ptr& c, bool right)
 
 // Every row has the cell at `column` in the same place only without spans.
 // A header names the column, so over a single row it may be the row's
-// caption instead, and the column stays.
-void drop_column(const element::ptr& table, size_t column, const Contents& contents)
+// caption instead, and the column stays. False when it stays.
+bool drop_column(const element::ptr& table, size_t column, const Contents& contents)
 {
-    if(spanned(table, "colspan") || spanned(table, "rowspan")) return;
+    if(spanned(table, "colspan") || spanned(table, "rowspan")) return false;
     std::vector<element::ptr> rows;
     int body = 0;
     bool named = false;
@@ -104,9 +108,9 @@ void drop_column(const element::ptr& table, size_t column, const Contents& conte
         bool empty = contents.of(cells[column].get()).shows_nothing();
         if(header(row)) named = named || !empty;
         else if(empty) body++;
-        else return;
+        else return false;
     }
-    if(body == 0 || (named && body < 2)) return;
+    if(body == 0 || (named && body < 2)) return false;
 
     // A rule between the column and its neighbour ruled off what is gone.
     for(auto& row : rows)
@@ -116,6 +120,63 @@ void drop_column(const element::ptr& table, size_t column, const Contents& conte
         if(column + 1 == cells.size() && column > 0) clear_border(cells[column - 1], true);
         if(column == 0 && cells.size() > 1) clear_border(cells[1], false);
     }
+
+    return true;
+}
+
+int columns_spanned(const element::ptr& c)
+{
+    const char* span = c->get_attr("colspan");
+    return span ? std::max(1, int(std::strtol(span, nullptr, 10))) : 1;
+}
+
+// Each cell `row` shows, with the column it starts at past the spans
+// before it.
+std::vector<std::pair<element::ptr, int>> placed(const element::ptr& row)
+{
+    std::vector<std::pair<element::ptr, int>> out;
+    int at = 0;
+    for(auto& c : cells_of(row))
+    {
+        if(hidden(c)) continue;
+        out.emplace_back(c, at);
+        at += columns_spanned(c);
+    }
+
+    return out;
+}
+
+// A column left empty beside a spanning row cannot go, and its cells still
+// claimed the picture's width: half the pane stood blank beside a card.
+// It keeps a gutter, which set the card's words off its frame.
+void narrow_column(const element::ptr& table, const element::ptr& emptied, const Contents& contents)
+{
+    if(spanned(table, "rowspan")) return;
+    int column = 0;
+    for(auto& [c, at] : placed(emptied->parent()))
+        if(c == emptied) column = at;
+    // A cell spanning columns claims no width for any one of them.
+    std::vector<element::ptr> cells;
+    for(auto& row : rows_of(table))
+    {
+        if(hidden(row)) continue;
+        for(auto& [c, at] : placed(row))
+        {
+            if(at != column || columns_spanned(c) > 1) continue;
+            if(!contents.of(c.get()).shows_nothing()) return;
+            cells.push_back(c);
+        }
+    }
+
+    for(auto& c : cells)
+    {
+        css_properties& css = c->css();
+        css.set_width(css_length(std::min(px_or(css.get_width(), GUTTER_PX), GUTTER_PX), css_units_px));
+        css.set_min_width(css_length(0, css_units_px));
+        css_margins p = css.get_padding();
+        p.left = p.right = css_length(0, css_units_px);
+        css.set_padding(p);
+    }
 }
 } // namespace
 
@@ -123,17 +184,20 @@ void fit_picture_boxes(const std::vector<element::ptr>& pictures, const Contents
 {
     for(auto& picture : pictures) fit(picture, contents);
 
-    std::set<std::pair<element::ptr, size_t>> columns;
+    std::set<element::ptr> emptied;
     for(auto& picture : pictures)
     {
         if(!hidden(picture)) continue;
         element::ptr c = drop_box(picture, contents);
-        if(!c || !tag_is(c->parent(), "tr")) continue;
-        std::vector<element::ptr> siblings = cells_of(c->parent());
-        for(size_t i = 0; i < siblings.size(); i++)
-            if(siblings[i] == c) columns.emplace(table_of(c->parent()), i);
+        if(c && tag_is(c->parent(), "tr")) emptied.insert(c);
     }
-    for(auto& [table, column] : columns)
-        if(table) drop_column(table, column, contents);
+    for(auto& c : emptied)
+    {
+        element::ptr table = table_of(c->parent());
+        if(!table || hidden(c)) continue;
+        std::vector<element::ptr> siblings = cells_of(c->parent());
+        auto column = size_t(std::find(siblings.begin(), siblings.end(), c) - siblings.begin());
+        if(!drop_column(table, column, contents)) narrow_column(table, c, contents);
+    }
 }
 } // namespace cg

@@ -446,3 +446,14 @@ fn a_mail_told_in_pictures_keeps_their_descriptions() {
     assert!(rows.contains("Up to 20% off at launch."), "{rows}");
     assert!(rows.contains("Why choose it?"), "{rows}");
 }
+
+// A gone picture's cell kept its half of the table where a spanning row
+// stopped the column going, and the card's words began mid-pane.
+#[test]
+fn a_column_emptied_of_its_picture_gives_up_its_width() {
+    let body = page("a-column-emptied-of-its-picture-gives-up-its-width");
+    let screen = preview(body, &DEFAULT, "End");
+    let (_, words) = at(&screen, "Winter in Seoul");
+    let (_, end) = at(&screen, "End");
+    assert!(words <= end + 4, "{}", screen.text());
+}

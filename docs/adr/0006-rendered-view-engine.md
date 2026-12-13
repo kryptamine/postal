@@ -188,7 +188,10 @@ element helpers.
   its header, in a table without spans: the status icons of a CI report
   repeat each job's name. A text header over a single row may caption it
   instead, so it needs two such rows; a border that ruled the column off
-  its neighbour at the table's edge goes with it.
+  its neighbour at the table's edge goes with it. Beside a row that spans
+  columns the column cannot go, and its empty cells keep two columns of
+  their width as a gutter: a card's words stood half a pane from its left.
+  This changed 6 of 548 cached mails.
 
   Each label gets a `src` of its own, since mail reuses one icon file under
   many `alt`s. A percentage width stays, so a long `alt` cannot widen its
