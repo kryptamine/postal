@@ -18,6 +18,9 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   `rowspan` to 1..65534, as HTML parses them. A `colspan="0"` made the cell
   span to the column before the first, a read outside the grid's columns
   that laid the table out differently from run to run.
+- `table_grid::finish` in `src/table.cpp` cuts a `rowspan` at the table's last
+  row, as HTML does. A cell of `rowspan="3"` in a table of one row gave that
+  row no height, and the text after the table was drawn over the cell's.
 - `style::parse_text_decoration_line` in `src/style.cpp` skips `none`, the
   value at index 0, which shifted 1 by -1: undefined behaviour on nearly
   every mail.

@@ -57,6 +57,15 @@ bool litehtml::table_grid::is_rowspanned(int r, int c)
 void litehtml::table_grid::finish()
 {
     m_rows_count = static_cast<int>(m_cells.size());
+    // Postal: a rowspan ends with the table, as in HTML. One past the last row
+    // gave a row no height, and what followed the table was drawn over it.
+    for(int row = 0; row < m_rows_count; row++)
+    {
+        for(auto& cell : m_cells[row])
+        {
+            cell.rowspan = std::min(cell.rowspan, m_rows_count - row);
+        }
+    }
     m_cols_count = 0;
     for(auto& cell : m_cells)
     {

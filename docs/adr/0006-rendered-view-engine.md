@@ -264,7 +264,9 @@ computed styles inside `createFromString`, before the snap, and must be built
 again after it. A block inside an inline-block no longer splits the inline
 around it, a litehtml bug that cut link-wrapped buttons in two. And a cell's
 `colspan` and `rowspan` are clamped as HTML parses them: `colspan="0"` read
-memory outside the table's columns. And `text-decoration: none` no longer
+memory outside the table's columns. A `rowspan` ends at the table's last
+row: one past it gave the row no height, and a footer was drawn over the
+text above it. And `text-decoration: none` no longer
 shifts by -1, and `string_id` has a fixed underlying type, so the ids of
 names interned while parsing are in its range. And `text-align` has Blink's
 `-webkit-` values, which a table does not inherit, and `el_text::set_text`
