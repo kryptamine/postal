@@ -279,11 +279,11 @@ litehtml::pixel_t litehtml::render_item_table::_render(pixel_t x, pixel_t y,
         }
     }
 
+    // Postal: the captions' own height is tested: with the border's still
+    // taken off, a caption as high as the border is thick summed to 0.
+    top_captions += border_top();
     if(top_captions != 0_px)
     {
-        // Add border height to get the top of cells
-        top_captions += border_top();
-
         // Save caption height for draw_background
         m_grid->top_captions_height(top_captions);
 

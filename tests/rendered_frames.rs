@@ -416,3 +416,17 @@ fn an_empty_box_beside_text_gets_no_frame() {
     let screen = preview(body, &DEFAULT, "Below");
     assert_eq!(frames(&screen), 0, "{}", screen.text());
 }
+
+// A caption stands outside its table's border; drawn from the caption's
+// top, the border ran through the caption's words.
+#[test]
+fn a_table_border_starts_under_its_caption() {
+    let body = page("a-table-border-starts-under-its-caption");
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen);
+    let row = |text: &str| rows.iter().position(|r| r.contains(text)).unwrap();
+    let caption = row("Domain details");
+    assert!(!rows[caption].contains('│'), "{}", rows.join("\n"));
+    assert!(rows[caption + 1].contains('┌'), "{}", rows.join("\n"));
+    assert_eq!(row("Registrar") - caption, 2, "{}", rows.join("\n"));
+}

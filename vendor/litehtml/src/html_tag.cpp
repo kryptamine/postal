@@ -1113,6 +1113,9 @@ namespace litehtml
                 auto v_offset  = ri->get_draw_vertical_offset();
                 pos.y         += v_offset;
                 pos.height    -= v_offset;
+                // Postal: a table's border starts under its captions, as its fill does.
+                border_box.y      += v_offset;
+                border_box.height -= v_offset;
 
                 const background* bg = get_background();
                 if(bg)
