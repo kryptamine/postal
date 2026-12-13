@@ -28,9 +28,9 @@ buttons and cover bands with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,
 `content_floors.cpp` widens a box of px that its neighbour drew over,
-`cell_gaps.cpp` sets the words of two cells apart, `superscripts.cpp`
-raises the digits of a `<sup>`, `font_sizes.cpp` tells the small print and
-the headings, and
+`cell_gaps.cpp` sets the words of two cells apart, `float_gaps.cpp` those
+of a float and the text beside it, `superscripts.cpp` raises the digits
+of a `<sup>`, `font_sizes.cpp` tells the small print and the headings, and
 `colour.cpp`, `text.cpp` and `dom.cpp` hold the colour, cell-width and
 element helpers.
 
@@ -269,7 +269,10 @@ element helpers.
   them, and in the pane `Support` met `Unsubscribe`. The digits of a
   `<sup>` are drawn raised, and their cell takes no column: cents read
   `58⁴⁶ €`, not `5846 €`, a price a hundred times too high. These changed
-  61 of 473 cached mails.
+  61 of 473 cached mails. A float as wide as its words, with text flowing
+  beside it, gets a column of margin on that side (`float_gaps.cpp`): a
+  line that just fits ended at the float's first glyph. A float of set
+  width is a column of the layout and keeps its fit.
 
 Postal changes litehtml in a few places, all recorded in
 `vendor/litehtml/VENDORED.md`.

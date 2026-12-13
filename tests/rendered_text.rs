@@ -569,3 +569,13 @@ fn two_like_lines_in_a_row_both_show() {
     let same = rows.iter().filter(|r| r.contains("Same line")).count();
     assert_eq!(same, 2, "{}", rows.join("\n"));
 }
+
+// A line that just fits beside a float ended at the float's first glyph:
+// an event's time met its id. One-letter words fit the line to the cell.
+#[test]
+fn a_float_stands_off_the_text_beside_it() {
+    let body = page("a-float-stands-off-the-text-beside-it");
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen).join("\n");
+    assert!(rows.contains("a  ID: 23cc4"), "{rows}");
+}
