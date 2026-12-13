@@ -12,6 +12,7 @@
 #include "content_floors.h"
 #include "contents.h"
 #include "dom.h"
+#include "float_gaps.h"
 #include "floated_cells.h"
 #include "font_sizes.h"
 #include "geometry.h"
@@ -468,6 +469,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     block_regrouped_cells(doc->root());
     // Before the digits are raised: a cell of raised digits keeps no gap.
     gap_cells(doc->root());
+    gap_floats(doc->root());
     raise_digits(doc->root());
     snap_tree(doc->root());
     share_rules(doc->root());
