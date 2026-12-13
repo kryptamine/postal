@@ -64,7 +64,9 @@ element helpers.
   row whose top border meets the bottom border of the one before, with no
   margin or spacing between, loses its top (`shared_rules.cpp`): a browser
   draws the two as one thicker line, and here they were two rows of rules
-  between the cards of a digest. This changed 40 of 861 cached mails.
+  between the cards of a digest. This changed 40 of 861 cached mails. So
+  does the first or last child whose rule lies flush against its own box's
+  border: the last row of a details table drew its rule over the table's.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text
