@@ -55,6 +55,23 @@ void fill_from_border(const element::ptr& el)
     css.set_bg(bg);
 }
 
+// A page-light fill further in lay over the fill the box took from its
+// border, and the label stood on the page again.
+void clear_light_fills(const element::ptr& el)
+{
+    for(auto& child : el->children())
+    {
+        if(child->is_text() || child->is_comment()) continue;
+        if(background bg = child->css().get_bg(); bg.m_color.alpha && !filled(child))
+        {
+            bg.m_color = web_color::transparent;
+            child->css().set_bg(bg);
+        }
+
+        clear_light_fills(child);
+    }
+}
+
 // A row or block in a button that shows nothing, a space even, pads it:
 // a row of `&nbsp;` in the label's font stood as a row of fill.
 void drop_spacers(const element::ptr& el, const Contents& contents)
@@ -98,7 +115,12 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<eleme
     if(el->is_text() || el->is_comment()) return;
     if(label(el, contents.of(el.get())) && (filled(el) || outlined(el)))
     {
-        if(!filled(el)) fill_from_border(el);
+        if(!filled(el))
+        {
+            fill_from_border(el);
+            clear_light_fills(el);
+        }
+
         // A slab three rows high reads as no button, and a border a cell
         // thick only adds a row to the fill that is its shape.
         collapse(el);
