@@ -30,6 +30,10 @@ std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
 bool worded(const litehtml::element::ptr& el);
 // `b` no longer draws or takes room.
 void hide(litehtml::css_border& b);
+// The table's own rows, under its sections but not in a table inside it.
+std::vector<litehtml::element::ptr> rows_of(const litehtml::element::ptr& table);
+// A cell of the table's own spans more than one `colspan` or `rowspan`.
+bool spanned(const litehtml::element::ptr& table, const char* attr);
 // The nearest table around `el`; null outside one.
 litehtml::element::ptr table_of(const litehtml::element::ptr& el);
 // Where the layout put what `el` shows: each word, or image, under it.
