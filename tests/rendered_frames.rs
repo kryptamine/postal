@@ -430,3 +430,15 @@ fn a_table_border_starts_under_its_caption() {
     assert!(rows[caption + 1].contains('┌'), "{}", rows.join("\n"));
     assert_eq!(row("Registrar") - caption, 2, "{}", rows.join("\n"));
 }
+
+// The last row's rule lies on the table's own bottom border in a browser;
+// a details table ended in two rows of rules.
+#[test]
+fn a_rule_flush_against_its_box_border_is_one() {
+    let body = page("a-rule-flush-against-its-box-border-is-one");
+    let screen = preview(body, &DEFAULT, "End");
+    let (first, _) = at(&screen, "First");
+    let (last, _) = at(&screen, "Last");
+    assert_eq!(last - first, 2, "{}", screen.text());
+    assert!(screen.row_text(last + 1).contains('└'), "{}", screen.text());
+}

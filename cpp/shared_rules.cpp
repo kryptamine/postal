@@ -41,15 +41,15 @@ bool edge(const element::ptr& el, bool bottom)
     });
 }
 
-// A row and its cells alike: a cell's own top would draw the rule again.
-void drop_top(const element::ptr& el)
+// A row and its cells alike: a cell's own edge would draw the rule again.
+void drop_edge(const element::ptr& el, bool bottom)
 {
     std::vector<element::ptr> boxes = row(el) ? cells_of(el) : std::vector<element::ptr>{};
     boxes.push_back(el);
     for(auto& box : boxes)
     {
         css_borders b = box->css().get_borders();
-        hide(b.top);
+        hide(bottom ? b.bottom : b.top);
         box->css().set_borders(b);
     }
 }
@@ -77,16 +77,58 @@ bool touch(const element::ptr& above, const element::ptr& below)
 }
 
 bool alike(const element::ptr& a, const element::ptr& b) { return (row(a) && row(b)) || (block(a) && block(b)); }
+
+bool row_group(const element::ptr& el)
+{
+    style_display d = el->css().get_display();
+    return d == display_table_row_group || d == display_table_header_group || d == display_table_footer_group;
+}
+
+// The first or last box `el` shows, through the row groups of a table.
+element::ptr outermost(const element::ptr& el, bool last)
+{
+    element::ptr found;
+    for(auto& child : el->children())
+    {
+        if(unseen(child) || child->is_white_space() || child->is_comment()) continue;
+        if(!found || last) found = child;
+    }
+
+    return found && row_group(found) ? outermost(found, last) : found;
+}
+
+// Nothing keeps `child` off that edge of `box`, the box it is first or
+// last in: a table's spacing for a row, the child's margin for a block.
+bool flush(const element::ptr& box, const element::ptr& child, bool bottom)
+{
+    const css_properties& css = box->css();
+    const css_margins &p = css.get_padding(), &m = child->css().get_margins();
+    if(!zero(bottom ? p.bottom : p.top)) return false;
+    if(row(child)) return css.get_display() == display_table && zero(css.get_border_spacing_y());
+    return block(box) && block(child) && zero(bottom ? m.bottom : m.top);
+}
+
+// A box's own border and the rule its first or last child draws flush
+// against it are one line in a browser, and two rows of rules here.
+void share_with_child(const element::ptr& box, bool bottom)
+{
+    const css_borders& b = box->css().get_borders();
+    if(!shown(bottom ? b.bottom : b.top)) return;
+    element::ptr child = outermost(box, bottom);
+    if(child && edge(child, bottom) && flush(box, child, bottom)) drop_edge(child, bottom);
+}
 } // namespace
 
 void share_rules(const element::ptr& root)
 {
+    share_with_child(root, false);
+    share_with_child(root, true);
     element::ptr before;
     for(auto& child : root->children())
     {
         if(unseen(child) || child->is_white_space()) continue;
         if(before && alike(before, child) && edge(before, true) && edge(child, false) && touch(before, child))
-            drop_top(child);
+            drop_edge(child, false);
         before = child;
         share_rules(child);
     }
