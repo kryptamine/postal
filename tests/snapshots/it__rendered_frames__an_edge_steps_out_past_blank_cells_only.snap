@@ -1,6 +1,5 @@
 ---
 source: tests/rendered_frames.rs
-assertion_line: 379
 expression: "pane(&screen).join(\"\\n\")"
 ---
 ──────────────────────────────────────────────────────────────────────────
@@ -8,8 +7,8 @@ expression: "pane(&screen).join(\"\\n\")"
      ┌Top row text            │
      │two                     │
      │three                   │
-     └four                    │
-      └───────────────────────┘
+     │four                    │
+     └────────────────────────┘
  Below
 
 

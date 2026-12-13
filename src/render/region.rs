@@ -186,7 +186,15 @@ impl<'a> Region<'a> {
             }
         }
 
-        for at in moved {
+        // Two moved edges leave the corner between them outside.
+        let level = |at: usize| moved.contains(&(at - 1)) || moved.contains(&(at + 1));
+        let corners: Vec<usize> = moved
+            .iter()
+            .flat_map(|&at| [at - self.width, at + self.width])
+            .filter(|&at| !self.inside[at] && !moved.contains(&at))
+            .filter(|&at| level(at) && free(&self, at))
+            .collect();
+        for at in moved.into_iter().chain(corners) {
             self.inside[at] = true;
         }
 
@@ -286,8 +294,13 @@ fn blank(cell: &Cell) -> bool {
     !taken(cell) && !cell.has(cell_grid::TEXT)
 }
 
-/// A frame cannot be drawn in `cell`: it shows something of the mail's.
+/// A frame cannot be drawn in `cell`: it shows something of the mail's. The
+/// border round the whole mail prints as a blank cell.
 fn taken(cell: &Cell) -> bool {
+    if cell.has(cell_grid::PAGE_BOX) {
+        return false;
+    }
+
     let shown = cell_grid::ALT | cell_grid::UNDERLINE | cell_grid::WIDE_TAIL | cell_grid::BORDER;
     cell.glyph() != " " || cell.has(shown)
 }
