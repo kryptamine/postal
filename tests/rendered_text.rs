@@ -443,6 +443,22 @@ fn marks_over_letters_take_no_column() {
     }
 }
 
+// A cluster of three cells that does not fit before the pane's edge, and one
+// another box lies over: the first went missing from a mail said to fit, the
+// second stayed whole under the words over it and pushed its row out.
+#[test]
+fn a_glyph_wider_than_two_cells_is_kept_or_covered_whole() {
+    let body = html(&format!(
+        "<pre>{}न्दी</pre><div style=\"position:relative\">স্ত্রীabc\
+         <span style=\"position:absolute;left:16px;top:0\">Z</span></div><p>End</p>",
+        "x".repeat(71)
+    ));
+    let screen = preview(body, &DEFAULT, "End");
+    let shown = pane(&screen).join("\n");
+    assert!(shown.contains("न्दी"), "{shown}");
+    assert!(shown.contains('Z') && !shown.contains("স্ত্রী"), "{shown}");
+}
+
 // A count's nowrap span beside a spacer cell of `width=100%` broke anyway:
 // a forum digest read `102` over a lone `comments` on every card.
 #[test]

@@ -45,4 +45,24 @@ cg_cell* Grid::at(int row, int col)
 
     return &drawn[size_t(row) * size_t(cols) + size_t(col)];
 }
+
+void Grid::clear_glyph_across(int row, int col)
+{
+    auto tail = [&](int c) {
+        const cg_cell* cell = at(row, c);
+        return cell && (cell->flags & CG_WIDE_TAIL);
+    };
+    if(!tail(col)) return;
+
+    int first = col, end = col;
+    while(tail(first)) first--;
+    while(tail(end)) end++;
+    for(int c = first; c < end; c++)
+        if(cg_cell* cell = at(row, c))
+        {
+            set_glyph(*cell, " ", 1);
+            cell->fg = 0;
+            cell->flags = 0;
+        }
+}
 } // namespace cg

@@ -81,13 +81,6 @@ void append_glyph(cg_cell& c, const char* g, size_t n)
     }
 }
 
-void clear_cell(cg_cell& c)
-{
-    set_glyph(c, " ", 1);
-    c.fg = 0;
-    c.flags = 0;
-}
-
 class grid_container : public document_container, public Grid
 {
   public:
@@ -185,7 +178,7 @@ class grid_container : public document_container, public Grid
 
             if(w > 1 && col + w > cols)
             {
-                if(col >= cols - 1) lost_text = true;
+                lost_text = true;
                 col += w;
                 continue;
             }
@@ -197,15 +190,8 @@ class grid_container : public document_container, public Grid
             bool over_word = blank && c && (c->flags & CG_TEXT) && !is(*c, " ");
             if(c && visible(row, col, clip) && !over_word)
             {
-                cg_cell* left = c;
-                for(int l = col - 1; left && (left->flags & CG_WIDE_TAIL); l--)
-                    if((left = at(row, l))) clear_cell(*left);
-                for(int a = col + w;; a++)
-                {
-                    cg_cell* after = at(row, a);
-                    if(!after || !(after->flags & CG_WIDE_TAIL)) break;
-                    clear_cell(*after);
-                }
+                clear_glyph_across(row, col);
+                clear_glyph_across(row, col + w);
                 if(cp == 0xA0 || cp == 0x2007) set_glyph(*c, " ", 1);
                 else set_glyph(*c, start, size_t(s - start));
                 c->fg = ink ? over(c->bg, *ink) : 0;
@@ -526,11 +512,10 @@ std::unique_ptr<cg_grid> laid_out(const char* html, size_t len, int32_t cols)
 }
 } // namespace
 
-extern "C" cg_grid* cg_render(const char* html, size_t len, int32_t cols, cg_measure measure)
+extern "C" cg_grid* cg_render(const char* html, size_t len, int32_t cols)
 {
     try
     {
-        measure_with(measure);
         return laid_out(html, len, cols).release();
     } catch(...)
     {

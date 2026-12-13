@@ -16,8 +16,8 @@ cat >"$out/driver.cpp" <<'EOF'
 #include "cell_grid.h"
 #include <fstream>
 #include <sstream>
-// Stands in for Rust's measure: one code point, of every width there is.
-static int32_t measure(const char* text, size_t len, size_t* bytes)
+// Stands in for Rust's: one code point, of every width there is.
+extern "C" int32_t cg_measure(const char* text, size_t len, size_t* bytes)
 {
     size_t n = 1;
     while(n < len && (text[n] & 0xC0) == 0x80) n++;
@@ -32,7 +32,7 @@ int main(int argc, char** argv)
         std::stringstream s;
         s << f.rdbuf();
         std::string html = s.str();
-        if(cg_grid* g = cg_render(html.data(), html.size(), 74, measure)) cg_free(g);
+        if(cg_grid* g = cg_render(html.data(), html.size(), 74)) cg_free(g);
     }
 }
 EOF

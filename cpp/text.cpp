@@ -1,5 +1,7 @@
 #include "text.h"
 
+#include "cell_grid.h"
+
 #include <cstring>
 
 namespace cg
@@ -8,8 +10,6 @@ namespace
 {
 // More bytes than any cluster a cell can hold.
 const size_t LONGEST = 128;
-
-cg_measure measure = nullptr;
 
 void utf8_push(std::string& out, uint32_t cp)
 {
@@ -89,8 +89,6 @@ void utf8_next(const char*& s, uint32_t& cp)
     }
 }
 
-void measure_with(cg_measure fn) { measure = fn; }
-
 Cluster next_cluster(const char*& s)
 {
     auto ascii = [](char c) { return static_cast<unsigned char>(c) < 0x80; };
@@ -101,7 +99,7 @@ Cluster next_cluster(const char*& s)
     if(ascii(start[0]) && ascii(start[1])) return {lead, 1};
 
     size_t bytes = 0;
-    int width = measure(start, strnlen(start, LONGEST), &bytes);
+    int width = cg_measure(start, strnlen(start, LONGEST), &bytes);
     s = start + bytes;
     return {lead, width};
 }

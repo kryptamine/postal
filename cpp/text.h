@@ -2,8 +2,6 @@
 #ifndef CG_TEXT_H
 #define CG_TEXT_H
 
-#include "cell_grid.h"
-
 #include <cstdint>
 #include <string>
 
@@ -18,8 +16,6 @@ enum class Case : uint8_t
 
 // Reads one code point at `s` and steps past it; a broken sequence is U+FFFD.
 void utf8_next(const char*& s, uint32_t& cp);
-// Sets what measures a cluster, before any text is.
-void measure_with(cg_measure fn);
 struct Cluster
 {
     uint32_t lead;
