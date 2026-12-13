@@ -56,6 +56,13 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   the spec says: it tested the start index against -1, never true, and
   took the rest of the declaration as the encoding. Unreachable from
   Postal, which passes UTF-8 as certain; kept for static analysers.
+- `html_tag::draw_background` in `src/html_tag.cpp` moves a table's border
+  box under its captions, as it moves the fill. The border was drawn from
+  the caption's top, through the caption's words. And
+  `render_item_table::_render` in `src/render_table.cpp` tests the
+  captions' height after it adds the border's back: a caption as high as
+  the border is thick, every one-line caption on a grid of cells, summed
+  to 0 and the cells stayed under it.
 - What cppcheck and flawfinder flag, for the CASA scan, with no change in
   behaviour: default initialisers for the fields cppcheck finds without one
   (`css_grid.h`, `css_properties.h`, `css_selector.h`,
