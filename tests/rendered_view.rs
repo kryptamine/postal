@@ -168,6 +168,20 @@ fn a_cell_spanning_no_columns_spans_one() {
     );
 }
 
+// A `rowspan` past the table's last row gave the row no height, and the
+// words after the table were drawn over the cell's.
+#[test]
+fn a_cell_spanning_past_the_last_row_keeps_its_height() {
+    let body = page("a-cell-spanning-past-the-last-row-keeps-its-height");
+    let screen = preview(body, &DEFAULT, "After the table");
+    let (third, after) = (
+        at(&screen, "Third line").0,
+        at(&screen, "After the table").0,
+    );
+    assert!(at(&screen, "Second line").0 < third, "{}", screen.text());
+    assert!(third < after, "{}", screen.text());
+}
+
 // A mail has no page height to take a share of: `height: 100%` took the
 // layout's viewport, and the box stood a thousand rows high.
 #[test]
