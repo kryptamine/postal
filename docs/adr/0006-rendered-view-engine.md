@@ -23,7 +23,8 @@ mail says in words, `mail_words.cpp` holds the mail's words in reading
 order, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
 link, `shared_prefix.cpp` finds the words a row of icons
 share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
-drops the boxes round pictures, `buttons.cpp` and `titles.cpp` collapse
+drops the boxes round pictures, `emptied_columns.cpp` the table column
+one left empty, `buttons.cpp` and `titles.cpp` collapse
 buttons and cover bands with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,

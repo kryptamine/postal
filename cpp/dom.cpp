@@ -4,6 +4,7 @@
 #include "hidden.h"
 #include "text.h"
 
+#include <cstdlib>
 #include <cstring>
 
 using namespace litehtml;
@@ -93,5 +94,24 @@ void leaf_boxes(const element::ptr& el, std::vector<position>& out)
         return;
     }
     for(auto& child : el->children()) leaf_boxes(child, out);
+}
+
+std::vector<element::ptr> rows_of(const element::ptr& table)
+{
+    std::vector<element::ptr> rows;
+    for(auto& child : table->children())
+        if(tag_is(child, "tr")) rows.push_back(child);
+        else if(tag_is(child, "thead") || tag_is(child, "tbody") || tag_is(child, "tfoot"))
+            for(auto& row : child->children())
+                if(tag_is(row, "tr")) rows.push_back(row);
+    return rows;
+}
+
+bool spanned(const element::ptr& table, const char* attr)
+{
+    for(auto& row : rows_of(table))
+        for(auto& c : cells_of(row))
+            if(const char* span = c->get_attr(attr); span && std::strtol(span, nullptr, 10) > 1) return true;
+    return false;
 }
 } // namespace cg
