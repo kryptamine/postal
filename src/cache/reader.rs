@@ -1,9 +1,9 @@
 use std::{collections::HashSet, path::Path};
 
 use chrono::{DateTime, FixedOffset, Utc};
-use rusqlite::{Connection, OptionalExtension, params};
+use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
-use super::{Error, received::received, schema};
+use super::{Cache, Error, received::received, schema};
 use crate::{
     domain::answering::Answering, domain::body_key::BodyKey, domain::folder::Role,
     domain::message_ref::MessageRef, domain::thread::Key,
@@ -47,6 +47,24 @@ impl Reader {
         Ok(Self {
             connection: schema::open_read_only(dir)?,
         })
+    }
+
+    /// The Cache `cache` is a handle of, on a connection of its own, for a
+    /// thread to read beside it; `None` for a Cache in memory.
+    pub fn beside(cache: &Cache) -> Option<Self> {
+        let path = cache
+            .connection()
+            .path()
+            .filter(|path| !path.is_empty())?
+            .to_owned();
+        let flags = OpenFlags::SQLITE_OPEN_READ_ONLY;
+        match Connection::open_with_flags(path, flags) {
+            Ok(connection) => Some(Self { connection }),
+            Err(error) => {
+                tracing::warn!("no second connection to the Cache: {error}");
+                None
+            }
+        }
     }
 
     /// What every Account's mail says of its Correspondents.

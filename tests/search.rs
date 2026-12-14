@@ -569,3 +569,169 @@ fn a_query_matching_more_than_a_search_reads_says_so() {
     assert!(!hint_line(&screen).contains("type more"), "{screen}");
     quit(t);
 }
+
+/// Digests beside the Inbox's two: one in Trash, one in Spam, and a refund
+/// only Trash holds.
+fn binned(server: &FakeImap) {
+    server.add_folder(
+        "Trash",
+        &["\\Trash"],
+        vec![
+            message("News", "Old digest", "2023-10-01T09:00:00Z", "Edition 0"),
+            message("Eve", "Flight refund", "2024-01-04T09:00:00Z", "Sorry"),
+        ],
+    );
+    let prize = message(
+        "Spammer",
+        "Prize digest",
+        "2023-10-02T09:00:00Z",
+        "Claim it",
+    );
+    server.add_folder("Junk", &["\\Junk"], vec![prize]);
+}
+
+// A deleted Message must not look lost: its matches stay out of the
+// results, and the last row says they exist and lists them.
+#[test]
+fn the_last_row_counts_the_matches_in_trash_and_spam_and_enter_lists_them() {
+    let server = FakeImap::start(messages());
+    binned(&server);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    // The quote is left open: `Enter` on the row must close it.
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("\"dig").unwrap();
+    let screen = t
+        .snapshot_after(|s| list(s).contains("2 more in Trash and Spam"))
+        .unwrap();
+    assert!(list(&screen).contains("Weekly digest"), "{screen}");
+    for out in ["Old digest", "Prize digest"] {
+        assert!(!list(&screen).contains(out), "{out}: {screen}");
+    }
+
+    // The row is the last one, and no Thread: Picks stop above it, so `K`
+    // after the second `J` leaves one picked, and nothing deletes it.
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Char('J')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("2 picked")).unwrap();
+    t.send(Key::Char('J')).unwrap();
+    t.send(Key::Char('K')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("1 picked")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !hint_line(s).contains("picked")).unwrap();
+    t.send(Key::Char('G')).unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| list(s).contains("Old digest") && list(s).contains("Prize digest"))
+        .unwrap();
+    assert!(
+        hint_line(&screen).contains("/\"dig\" in:trash in:spam"),
+        "{screen}"
+    );
+    assert!(!list(&screen).contains("Weekly digest"), "{screen}");
+    assert!(!list(&screen).contains("more in"), "{screen}");
+    // Each card names the Folder it is in.
+    for folder in ["Trash", "Spam"] {
+        assert!(list(&screen).contains(folder), "{folder}: {screen}");
+    }
+
+    quit(t);
+    assert_eq!(server.subjects("INBOX").len(), messages().len());
+}
+
+// Only the Folders holding a match are named.
+#[test]
+fn the_last_row_names_spam_alone_when_trash_holds_no_match() {
+    let server = FakeImap::start(messages());
+    binned(&server);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('/')).unwrap();
+    // Of Trash and Spam, only the prize has a word starting with `p`.
+    t.send_str("p").unwrap();
+    let screen = t.snapshot_after(|s| list(s).contains("more in")).unwrap();
+    assert!(list(&screen).contains("1 more in Spam"), "{screen}");
+    assert!(!list(&screen).contains("Prize digest"), "{screen}");
+    quit(t);
+}
+
+// With no other match there is nothing to crowd: Trash and Spam's are
+// listed at once, each marked with its Folder.
+#[test]
+fn matches_only_in_trash_are_listed_at_once_and_marked() {
+    let server = FakeImap::start(messages());
+    binned(&server);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("refund").unwrap();
+    let screen = t
+        .snapshot_after(|s| selected_subject(s).as_deref() == Some("Flight refund"))
+        .unwrap();
+    assert!(list(&screen).contains("Trash"), "{screen}");
+    assert!(!list(&screen).contains("more in"), "{screen}");
+    quit(t);
+}
+
+// The row is for what the Query leaves out: with an `in:` it leaves out
+// nothing it did not ask to, and with no match there is nothing to count.
+#[test]
+fn a_query_with_in_or_matching_nothing_has_no_last_row() {
+    let server = FakeImap::start(messages());
+    binned(&server);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("digest").unwrap();
+    t.wait_until(|s| list(s).contains("2 more in Trash and Spam"))
+        .unwrap();
+    t.send_str(" in:inbox").unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("in:inbox") && !list(s).contains("more in"))
+        .unwrap();
+    assert!(list(&screen).contains("Weekly digest"), "{screen}");
+
+    t.send(Key::Ctrl('u')).unwrap();
+    t.send_str("zqx").unwrap();
+    let screen = t.snapshot_after(|s| s.contains("no matches")).unwrap();
+    assert!(!list(&screen).contains("more in"), "{screen}");
+    quit(t);
+}
+
+// The count is the rows `Enter` then lists: smart case drops a match that
+// differs in case, and past the newest 500 Messages it says so.
+#[test]
+fn the_count_is_by_smart_case_and_capped_as_the_list_is() {
+    let server = FakeImap::start(messages());
+    let mut binned = vec![
+        message("Eve", "the weekly sum", "2023-09-01T09:00:00Z", "x"),
+        message("Eve", "Weekly loss", "2023-09-02T09:00:00Z", "x"),
+    ];
+    binned.extend((0..501).map(|n| {
+        let date = format!(
+            "2023-08-{:02}T{:02}:{:02}:00Z",
+            1 + n / 1440,
+            n / 60 % 24,
+            n % 60
+        );
+        message("List", "Daily digest", &date, "Today")
+    }));
+    server.add_folder("Trash", &["\\Trash"], binned);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("digest").unwrap();
+    t.wait_until(|s| list(s).contains("500+ more in Trash"))
+        .unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.send_str("Weekly").unwrap();
+    let screen = t.snapshot_after(|s| list(s).contains("more in")).unwrap();
+    assert!(list(&screen).contains("1 more in Trash"), "{screen}");
+    quit(t);
+}

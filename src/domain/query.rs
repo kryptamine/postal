@@ -90,15 +90,28 @@ impl Query {
     /// Spam only when an `in:` names them.
     pub fn reads<A>(&self, email: &str, folder: &Folder<A>) -> bool {
         let shunned = matches!(folder.role, Some(Role::Trash | Role::Spam));
-        let account = |kind: &Kind| match kind {
-            Kind::Account(part) => Some(email.contains(&part.to_lowercase())),
-            _ => None,
-        };
         let named = |kind: &Kind| match kind {
             Kind::Folder(name) => Some(folder.answers_to(name)),
             _ => None,
         };
-        self.admits(account, true) && self.admits(named, !shunned)
+        self.reads_account(email) && self.admits(named, !shunned)
+    }
+
+    /// Whether `folder` holds matches a Search only counts: Trash or Spam
+    /// of an Account the Query reads, while no `in:` picks the Folders.
+    pub fn leaves_out<A>(&self, email: &str, folder: &Folder<A>) -> bool {
+        let named = |term: &Term| matches!(term.kind, Kind::Folder(_));
+        matches!(folder.role, Some(Role::Trash | Role::Spam))
+            && !self.terms.iter().any(named)
+            && self.reads_account(email)
+    }
+
+    fn reads_account(&self, email: &str) -> bool {
+        let account = |kind: &Kind| match kind {
+            Kind::Account(part) => Some(email.contains(&part.to_lowercase())),
+            _ => None,
+        };
+        self.admits(account, true)
     }
 
     /// Whether the terms `test` judges let a thing in: one not negated

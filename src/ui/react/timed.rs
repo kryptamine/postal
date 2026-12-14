@@ -14,6 +14,9 @@ use crate::{
 // Drafts shows within this.
 const RELIST: Duration = Duration::from_secs(1);
 
+/// How often a Search looks for the count of Trash and Spam under way.
+const COUNT_POLL: Duration = Duration::from_millis(20);
+
 /// Follows the Dwell, then says when the screen next changes on its own.
 pub fn next_change(ui: &mut Ui, previews: &Previews, text: Option<Rect>) -> Option<Instant> {
     let target = dwelling(ui, previews, text);
@@ -21,7 +24,8 @@ pub fn next_change(ui: &mut Ui, previews: &Previews, text: Option<Rect>) -> Opti
     screen
         .dwell
         .follow(view.selected_key(), target, Instant::now());
-    [screen.changes_at(Instant::now()), relist_at(ui)]
+    let counted = view.counting().then(|| Instant::now() + COUNT_POLL);
+    [screen.changes_at(Instant::now()), relist_at(ui), counted]
         .into_iter()
         .flatten()
         .min()
@@ -50,6 +54,7 @@ fn dwelling(ui: &Ui, previews: &Previews, text: Option<Rect>) -> Option<(Key, Bo
 pub fn expire(ui: &mut Ui, world: World) -> Result<(), Error> {
     let now = Instant::now();
     ui.screen.expire(now);
+    ui.view.counted();
     if relist_at(ui).is_some_and(|at| at <= now) {
         relist_local(&mut ui.screen, world.outbox);
     }

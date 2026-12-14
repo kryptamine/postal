@@ -103,6 +103,13 @@ pub fn type_query(
     accept(ui, caches)
 }
 
+/// Lists what the last row of the Search counts in Trash and Spam, by the
+/// operators it writes into the Query.
+pub fn list_left_out(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
+    ui.view.edit_query(caches, Search::list_left_out)?;
+    Ok(())
+}
+
 /// Leaves the menu on the suggestion written in, suggesting for it: after
 /// `from:`, the Correspondents.
 pub fn accept(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {

@@ -113,7 +113,7 @@ The first words of a Message's body, shown under its subject in the Message List
 _Avoid_: preview, excerpt, summary
 
 **Cache**:
-Messages kept on disk between runs, so the Message List shows before the server answers. In the background it fills with the newest Messages of every Folder, then every Message of every Folder but Trash and Spam, and its search index with their bodies; the raw bodies are kept only as the Preview opens them. After a write to disk fails, it lives in memory for the rest of the session.
+Messages kept on disk between runs, so the Message List shows before the server answers. In the background it fills with the newest Messages of every Folder, then every Message of every Folder, Trash and Spam last, and its search index with their bodies; the raw bodies are kept only as the Preview opens them. After a write to disk fails, it lives in memory for the rest of the session.
 _Avoid_: store, database, offline copy
 
 **Backfill**:
@@ -141,7 +141,7 @@ The selected Thread filling the screen in place of the Message List, entered wit
 _Avoid_: reader, zoom, full view
 
 **Search**:
-The Message List narrowed to the Threads holding a Message that matches a typed Query: a word in its sender, subject, Snippet or body starting with each of the Query's words, not a fuzzy match, and each of its operators; each Thread ranked by its best match (ADR 0023, ADR 0031). Bodies match once the background pass has indexed them, and a Thread matched only in a body comes last; the hint line shows how far the index is, as `search index 37% (120,312 of 325,000)` (ADR 0032). A Message the Account sent matches by its recipients' names and addresses too. It matches every Folder of every Account in the Cache but Trash and Spam, unless an `in:` names one, each Message once; a Message whose flags change while it is open stays until the Query does. `/` starts it, a menu over the Query line suggests what its last word can become, `Tab` writing one in, and `Esc` closes the menu, else ends the Search in the shown Folder, on the selected match when that Folder holds its Thread, else where `/` was pressed (ADR 0010).
+The Message List narrowed to the Threads holding a Message that matches a typed Query: a word in its sender, subject, Snippet or body starting with each of the Query's words, not a fuzzy match, and each of its operators; each Thread ranked by its best match (ADR 0023, ADR 0031). Bodies match once the background pass has indexed them, and a Thread matched only in a body comes last; the hint line shows how far the index is, as `search index 37% (120,312 of 325,000)` (ADR 0032). A Message the Account sent matches by its recipients' names and addresses too. It matches every Folder of every Account in the Cache but Trash and Spam, unless an `in:` names one, each Message once. What those two hold is listed when nothing else matches, each card naming its Folder; else the last row counts their Threads, as `3 more in Trash and Spam`, and `Enter` on it writes the `in:` that lists them (ADR 0044); a Message whose flags change while it is open stays until the Query does. `/` starts it, a menu over the Query line suggests what its last word can become, `Tab` writing one in, and `Esc` closes the menu, else ends the Search in the shown Folder, on the selected match when that Folder holds its Thread, else where `/` was pressed (ADR 0010).
 _Avoid_: filter, find, fzf, lookup
 
 **Query**:

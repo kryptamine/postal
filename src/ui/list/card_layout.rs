@@ -22,15 +22,17 @@ pub struct CardLayout {
     pub senders: Rect,
     pub subject: Rect,
     pub snippet: Rect,
+    /// Where the name of a match's Folder ends the Snippet's row.
+    pub folder: Rect,
     /// The column the date ends before, on the senders' row.
     pub right: u16,
 }
 
 impl CardLayout {
-    /// `avatars` when they are wanted, `dated` when the date has room, and
-    /// `attached` when the card has the attachment mark. A part past the
-    /// bottom of `card` is empty or `None`.
-    pub fn of(card: Rect, avatars: bool, dated: bool, attached: bool) -> Self {
+    /// `avatars` when wanted, `dated` when the date has room, `attached` with
+    /// the attachment mark, `folder` the width of its Folder's name. A part
+    /// past the bottom of `card` is empty or `None`.
+    pub fn of(card: Rect, avatars: bool, dated: bool, attached: bool, folder: u16) -> Self {
         // The selection fills the whole card; only its text is padded.
         let (x, y, right) = (
             card.x + PADDING,
@@ -64,7 +66,8 @@ impl CardLayout {
             attachment: inside(attachment),
             senders: field(0, if dated { DATE_ROOM } else { 0 }),
             subject: field(1, clip),
-            snippet: field(2, 0),
+            snippet: field(2, if folder > 0 { folder + 1 } else { 0 }),
+            folder: Rect::new(right.saturating_sub(folder), y + 2, folder, 1).intersection(card),
             right,
         }
     }

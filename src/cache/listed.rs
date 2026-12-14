@@ -3,9 +3,9 @@ use std::ops::ControlFlow;
 use chrono::{DateTime, FixedOffset};
 use rusqlite::{Row, params};
 
-use super::{Error, Reader, query_sql::Select, received::received};
+use super::{Error, Reader, query_sql::Select, received::received, search::ranked_text};
 use crate::{
-    domain::body_key::BodyKey, domain::query::Query, domain::root_id::RootId,
+    domain::body_key::BodyKey, domain::folder::Role, domain::query::Query, domain::root_id::RootId,
     domain::thread_id::ThreadId,
 };
 
@@ -24,10 +24,15 @@ pub struct Listed {
     pub subject: String,
     /// Empty until the second fetch phase writes it.
     pub snippet: String,
+    /// What a Search ranks it by, as a candidate's.
+    pub ranked: String,
 }
 
-const COLUMNS: &str = "m.account, m.mailbox, m.body_key, m.thread, m.root, m.received,
-    m.received_offset, m.unread, m.from_line, m.subject, coalesce(m.snippet, '')";
+const COLUMNS: &str = concat!(
+    "m.account, m.mailbox, m.body_key, m.thread, m.root, m.received,
+     m.received_offset, m.unread, m.from_line, m.subject, coalesce(m.snippet, ''), ",
+    ranked_text!()
+);
 
 impl Reader {
     /// The Messages of the Folders `places` names, each by its Account and
@@ -75,6 +80,32 @@ impl Reader {
 
         Ok(())
     }
+
+    /// The Messages matching `query` in the Trash and Spam it leaves out,
+    /// each with which of the two, newest first, until `visit` breaks; none
+    /// for a Query of no terms.
+    pub fn excluded(
+        &self,
+        query: &Query,
+        mut visit: impl FnMut(Listed, Role) -> ControlFlow<()>,
+    ) -> Result<(), Error> {
+        let mut folders = self.folders()?;
+        folders.retain(|folder| query.leaves_out(&folder.account, folder));
+        if query.terms.is_empty() || folders.is_empty() {
+            return Ok(());
+        }
+
+        let places: Vec<_> = (folders.iter())
+            .map(|folder| (folder.account.as_str(), folder.name.as_str()))
+            .collect();
+        Select::new(COLUMNS, query, &places, None).rows(&self.connection, |row| {
+            let listed = listed(row)?;
+            let held = (folders.iter())
+                .find(|f| f.account == listed.account && f.name.as_str() == listed.folder);
+            let role = held.and_then(|folder| folder.role);
+            Ok(role.map_or(ControlFlow::Continue(()), |role| visit(listed, role)))
+        })
+    }
 }
 
 fn listed(row: &Row<'_>) -> rusqlite::Result<Listed> {
@@ -89,5 +120,6 @@ fn listed(row: &Row<'_>) -> rusqlite::Result<Listed> {
         from: row.get(8)?,
         subject: row.get(9)?,
         snippet: row.get(10)?,
+        ranked: row.get(11)?,
     })
 }

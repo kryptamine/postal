@@ -16,10 +16,11 @@ envelopes the Correspondents are learnt from (ADR 0031).
 
 ## The Folder pass
 
-- On its first step it lists the Folders. On Gmail it walks All Mail
-  alone, which holds every label's Messages once, and leaves out Trash and
-  Spam as a Search does (ADR 0010); elsewhere it walks every Folder but
-  Trash and Spam.
+- On its first step it lists the Folders. On Gmail it walks All Mail,
+  which holds every label's Messages once, then Trash and Spam, which All
+  Mail leaves out; elsewhere it walks every Folder, Trash and Spam last. A
+  Search counts what those two hold (ADR 0044), which the pass first left
+  at their newest page.
 - A Folder never synced gets its newest 100 Messages, `EXAMINE`d: this
   connection never stores a flag.
 - Then, a step at a time, the 100 Messages older than every cached one, as
@@ -40,9 +41,9 @@ envelopes the Correspondents are learnt from (ADR 0031).
 ## The body pass
 
 - A batch is the 20 newest Messages whose body the index lacks, all in the
-  Folder of the newest one. Trash and Spam are indexed too, as far as they
-  are cached, so counting what is left reads the partial index alone; a
-  Search still reads them only for an `in:`. Their text parts (ADR
+  Folder of the newest one. Trash and Spam are indexed too, so counting
+  what is left reads the partial index alone; a Search still lists them
+  only for an `in:`, or when nothing else matches (ADR 0044). Their text parts (ADR
   0024) are fetched with `BODY.PEEK[n]<0.32768>`: past 32 KiB a body is
   mostly quoted history. Attachments are never fetched.
 - Each batch is one Cache write, in its own transaction, so the sync
@@ -68,7 +69,7 @@ rows. A Folder never synced counts once its first fetch counts it.
 
 Counting reads the partial index and every row's Folder once, 22 ms at
 500,000 (84 ms if Trash and Spam were left out of the body pass, which is
-why they are indexed as far as cached). So it is counted every 5 seconds
+why they are indexed). So it is counted every 5 seconds
 at most while a pass runs, and at once when the passes end.
 
 ## Ranking a match in a body
@@ -146,7 +147,7 @@ already holds and only resyncs past it.
 A label's page is downloaded a second time in All Mail, and Trash's and
 Spam's pages join the body pass as anything cached does: at most 100
 envelopes a Folder, against a wait on every first open. Past its newest page
-a Folder is walked whole only as before.
+a Folder is walked whole only as the Folder pass says above.
 
 These pages go before the three passes take turns: in turn with them each
 waited on a body batch and an envelope step, one Folder every 3.7 s on

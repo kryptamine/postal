@@ -49,6 +49,6 @@ pub use reader::{Reader, Seen, ThreadMessage};
 pub use reported::Reported;
 pub use schema::{delete, settle};
 pub use scope::Scope;
-pub use search::{candidates, threads};
+pub use search::{Candidate, Candidates, candidates, threads};
 pub use store::Cache;
 pub use window::Arrivals;

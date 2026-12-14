@@ -65,6 +65,8 @@ macro_rules! ranked_text {
     };
 }
 
+pub(super) use ranked_text;
+
 /// What `candidates` reads of a row: its key, its rowid and the text it is
 /// ranked by.
 const CANDIDATE: &str = concat!(
@@ -208,7 +210,7 @@ impl Cache {
             };
 
             window::read(row, slot)?;
-            slot.folder = Some(folders[rank].clone());
+            slot.folder = Some(folders[rank].name.clone());
             slot.account = account;
         }
 
