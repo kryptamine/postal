@@ -14,6 +14,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
+    wait_for,
 };
 use termlens::Key;
 
@@ -193,6 +194,35 @@ fn a_tool_answers_as_its_command_beside_an_open_tui() {
         &json!({ "id": rows[0]["thread"], "draft": "x" }),
     );
     assert_eq!(both["isError"], true);
+    client.close();
+
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+}
+
+// An agent learns of the matches left out as a person does: in a text of
+// its own, the rows under `items` as they were.
+#[test]
+fn a_search_tells_what_trash_holds_in_a_text_beside_the_rows() {
+    let server = FakeImap::start(inbox());
+    let binned = FakeMessage::new("Eve", "Old invoice", "2024-11-09T09:00:00Z");
+    server.add_folder("Trash", &["\\Trash"], vec![binned]);
+    let home = Home::for_server(&server);
+    let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
+    t.wait_until(|s| s.contains("The notes")).unwrap();
+
+    let mut client = Client::start(&home);
+    let mut found = Value::Null;
+    // Until the background pass has cached Trash, there is nothing to tell.
+    wait_for(|| {
+        found = client.call("message_search", &json!({ "query": "invoice" }));
+        found["content"].as_array().is_some_and(|c| c.len() == 2)
+    });
+    assert_eq!(
+        found["content"][1]["text"],
+        "1 more in Trash: add in:trash to list them"
+    );
+    assert_eq!(text_of(&found, "subject"), ["Invoice 1042"]);
     client.close();
 
     t.send(Key::Ctrl('c')).unwrap();

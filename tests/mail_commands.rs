@@ -221,6 +221,30 @@ fn a_search_finds_threads_by_the_start_of_a_word() {
     assert_eq!(json(&home, &["message", "list", "--limit", "1"]).len(), 1);
 }
 
+// The rows leave Trash and Spam out as the TUI does, and stderr says what
+// they hold, so `--json` on stdout stays the array it was.
+#[test]
+fn a_search_notes_the_matches_in_trash_and_lists_them_when_alone() {
+    let server = FakeImap::start(inbox());
+    let home = Home::for_server(&server);
+    synced(&server, &home);
+
+    let output = postal(&home, &["message", "search", "-from:ada", "--json"]);
+    let found: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(text(&found, "subject"), ["Invoice 1042", "Rent"]);
+    assert_eq!(
+        String::from_utf8(output.stderr).unwrap(),
+        "postal: 1 more in Trash: add in:trash to list them\n"
+    );
+
+    // No other match: the one in Trash is the answer, and nothing is noted.
+    let output = postal(&home, &["message", "search", "offer", "--json"]);
+    let found: Vec<Value> = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(text(&found, "subject"), ["Old offer"]);
+    assert_eq!(found[0]["folder"], "[Gmail]/Trash");
+    assert_eq!(output.stderr, b"");
+}
+
 #[test]
 fn a_search_takes_the_operators_the_tui_does() {
     let server = FakeImap::start(inbox());

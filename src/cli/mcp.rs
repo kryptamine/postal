@@ -126,7 +126,8 @@ impl ServerHandler for Server {
 fn result(answer: Result<Answer, Box<dyn Error>>) -> CallToolResult {
     match answer {
         Ok(answer) => {
-            let text = vec![ContentBlock::text(answer.text)];
+            let mut text = vec![ContentBlock::text(answer.text)];
+            text.extend(answer.note.map(ContentBlock::text));
             let mut result = if answer.failed {
                 CallToolResult::error(text)
             } else {
