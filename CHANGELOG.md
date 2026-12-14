@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.21.0](https://github.com/kryptamine/postal/compare/v0.20.1...v0.21.0) (2026-12-14)
+
+
+### Features
+
+* **cli:** note the matches a search leaves in Trash and Spam ([876bb1f](https://github.com/kryptamine/postal/commit/876bb1f10478a620eb74847e7663a6ce9e17c742)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+* **search:** bring Trash and Spam whole into the Cache ([0ed7202](https://github.com/kryptamine/postal/commit/0ed720256aae9ee973f9bd157228fc48068cbc8f)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+* **search:** say in the Preview what the counting row is for ([59716d2](https://github.com/kryptamine/postal/commit/59716d26170d105b6cbb0a84abee36037d3508ad)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+* **search:** say what Trash and Spam hold of the matches ([2212cca](https://github.com/kryptamine/postal/commit/2212ccae7445c428d11285b62d3824e501ab1473)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+
+
+### Bug Fixes
+
+* **render:** count no page-light fill inside a button's label ([a7f6734](https://github.com/kryptamine/postal/commit/a7f6734ea43a48554aab37a64350d4ce70832ebb))
+* **render:** draw a legend's square of colour as a square ([0a4adb5](https://github.com/kryptamine/postal/commit/0a4adb535975060e76be6b3ea97ea61a63b65e2d))
+* **render:** drop the of after an alt's picture noun ([1b5194b](https://github.com/kryptamine/postal/commit/1b5194bc1d40d1ebbfa913d5c527f510f3723523))
+* **render:** end a rowspan at the table's last row ([9df189a](https://github.com/kryptamine/postal/commit/9df189a1b4c09708b08a143900353a0751532d29))
+* **render:** join a child's rule with its box's border ([5a73272](https://github.com/kryptamine/postal/commit/5a732721030a308d0ffe9246396912af49d4bf55))
+* **render:** keep or cover a glyph wider than two cells whole ([c288a64](https://github.com/kryptamine/postal/commit/c288a64b4950d3e4e5f3d8474f0f634e17dd5ddf))
+* **render:** keep the descriptions of a mail told in pictures ([8129dab](https://github.com/kryptamine/postal/commit/8129dabb08d7602a1989376d01cccc3fb97ff4ec))
+* **render:** measure mail text as the frame that draws it does ([553bf4a](https://github.com/kryptamine/postal/commit/553bf4a068fb3652d698910bac7aaf963d12dcb3))
+* **render:** move a section's frame onto the border round the mail ([dc9efa5](https://github.com/kryptamine/postal/commit/dc9efa5c816274dcb6f8a71a6361bce3857f7676))
+* **render:** narrow a column emptied of its pictures ([263ee26](https://github.com/kryptamine/postal/commit/263ee26e22d5187010f9fb5af8bdbd8b7415dbe3))
+* **render:** set a float off the text that flows beside it ([98cf3ca](https://github.com/kryptamine/postal/commit/98cf3cadf087e95ebdc6b77370ef356d0aedd2f8))
+* **render:** set a swatch off the names on either side ([0281be4](https://github.com/kryptamine/postal/commit/0281be42a45ffc217f055d1bfe1101e120e3f6b1))
+* **render:** start a table's border under its caption ([1584267](https://github.com/kryptamine/postal/commit/1584267d561a4ef4930797ef92e714c615034466))
+* **search:** leave the Preview empty on the row counting Trash and Spam ([552526a](https://github.com/kryptamine/postal/commit/552526a1a6275a5333d907ba69f6bfcac359cf11)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+* **ui:** delete forever a match a Search shows in Trash ([cb762cb](https://github.com/kryptamine/postal/commit/cb762cbf9b018076f90592a0ec0c4326e1e664e5)), closes [#388](https://github.com/kryptamine/postal/issues/388)
+
 ## [0.20.1](https://github.com/kryptamine/postal/compare/v0.20.0...v0.20.1) (2026-12-12)
 
 
