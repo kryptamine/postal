@@ -11,6 +11,8 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     account::config::AvatarChoice,
+    domain::folder::Role,
+    domain::left_out::LeftOut,
     domain::message::Message,
     domain::thread::{self, Thread},
     render::stack_str::StackStr,
@@ -127,21 +129,26 @@ fn draw_rows(
 
         let selected = row == view.selected();
         let picked = view.picked(row);
-        let Some((messages, thread, matched)) = view.card(row) else {
+        let card = Rect::new(inner.x, y, inner.width, CARD_HEIGHT).intersection(inner);
+        let Some(found) = view.card(row) else {
+            if let Some(left_out) = view.left_out(row) {
+                cards.left_out(left_out, selected, card, buf);
+            }
+
             continue;
         };
 
-        let card = Rect::new(inner.x, y, inner.width, CARD_HEIGHT).intersection(inner);
         y += CARD_HEIGHT;
         let shown = Shown {
-            messages,
-            thread,
+            messages: found.messages,
+            thread: found.thread,
             selected,
             picked,
+            aside: found.aside,
         };
 
         cards.draw(&shown, card, buf);
-        if let Some(matched) = &matched {
+        if let Some(matched) = &found.matched {
             cards.highlight(&shown, matched, card, buf);
         }
     }
@@ -196,6 +203,8 @@ struct Shown<'a> {
     selected: bool,
     /// Held for the next action, as `J` or `K` picked it.
     picked: bool,
+    /// The Trash or Spam a Search found it in, named on the card.
+    aside: Option<Role>,
 }
 
 impl Shown<'_> {
@@ -215,9 +224,28 @@ struct Cards<'a> {
 }
 
 impl Cards<'_> {
-    fn layout(&self, card: Rect, thread: &Thread) -> CardLayout {
+    fn layout(&self, card: Rect, shown: &Shown<'_>) -> CardLayout {
         let avatars = self.theme.avatars == AvatarChoice::Show;
-        CardLayout::of(card, avatars, self.now.is_some(), thread.attachments)
+        let (dated, attached) = (self.now.is_some(), shown.thread.attachments);
+        let folder = shown.aside.map_or(0, |role| width(role.label()));
+        CardLayout::of(card, avatars, dated, attached, folder)
+    }
+
+    /// The last row of a Search: what Trash and Spam hold of its matches,
+    /// on the row a card has its subject on.
+    fn left_out(&self, left_out: &LeftOut, selected: bool, card: Rect, buf: &mut Buffer) {
+        let style = if selected {
+            self.theme.selected
+        } else {
+            self.theme.muted
+        };
+
+        buf.set_style(card, if selected { style } else { Style::new() });
+        let row = CardLayout::of(card, false, false, false, 0).subject;
+        let mut text = StackStr::<64>::new();
+        if !row.is_empty() && write!(text, "{left_out}").is_ok() {
+            truncate::draw(buf, row, text.as_str(), style);
+        }
     }
 
     fn draw(&self, shown: &Shown<'_>, card: Rect, buf: &mut Buffer) {
@@ -251,7 +279,7 @@ impl Cards<'_> {
             }
         }
 
-        let layout = self.layout(card, thread);
+        let layout = self.layout(card, shown);
         if let Some(tile) = layout.avatar {
             avatar::draw(buf, tile, newest, shown.selected, self.theme);
         }
@@ -263,6 +291,7 @@ impl Cards<'_> {
             senders,
             subject,
             snippet,
+            folder,
             right,
             ..
         } = layout;
@@ -278,19 +307,26 @@ impl Cards<'_> {
 
         let room = usize::from(senders.right().saturating_sub(end));
         buf.set_stringn(end, senders.y, count.as_str(), room, tone(self.theme.muted));
-        if let Some(now) = &self.now {
-            let label = DateLabel::new(&newest.received, now);
-            let date = label.as_str();
-            let date_x = right.saturating_sub(width(date));
-            buf.set_string(date_x, senders.y, date, tone(self.theme.date));
-        }
-
+        self.date(newest, (right, senders.y), tone(self.theme.date), buf);
         if !subject.is_empty() {
             truncate::draw(buf, subject, &shown.oldest().subject, strong);
         }
 
         if !snippet.is_empty() {
             truncate::draw(buf, snippet, &newest.snippet, tone(self.theme.muted));
+        }
+
+        if let Some(role) = shown.aside.filter(|_| !folder.is_empty()) {
+            buf.set_string(folder.x, folder.y, role.label(), tone(self.theme.date));
+        }
+    }
+
+    /// The date of `newest` ending before column `right` of row `y`.
+    fn date(&self, newest: &Message, (right, y): (u16, u16), style: Style, buf: &mut Buffer) {
+        if let Some(now) = &self.now {
+            let label = DateLabel::new(&newest.received, now);
+            let date = label.as_str();
+            buf.set_string(right.saturating_sub(width(date)), y, date, style);
         }
     }
 
@@ -329,7 +365,7 @@ impl Cards<'_> {
             subject: subject_area,
             snippet: snippet_area,
             ..
-        } = self.layout(card, thread);
+        } = self.layout(card, shown);
         let gap = matched.len(SENDER_GAP);
         let start = |n: usize| -> u32 {
             let name = |i: usize| thread::sender(&shown.messages[thread.senders[i]]);

@@ -4,7 +4,9 @@ use crate::{
     ui::error::Error,
     ui::input::keymap::Direction,
     ui::input::step::Steer,
-    ui::list::folder_show::{accept, complete, folders, start_search, switch, type_query},
+    ui::list::folder_show::{
+        accept, complete, folders, list_left_out, start_search, switch, type_query,
+    },
     ui::list::marking::{mark_read, mark_unread},
     ui::list::moving,
     ui::popup::folder_picker::FolderPicker,
@@ -61,6 +63,7 @@ pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
         Steer::Edit(change) => type_query(ui, caches, |search| search.edit(change))?,
         Steer::Complete(direction) => complete(ui, caches, matches!(direction, Direction::Down))?,
         Steer::Accept => accept(ui, caches)?,
+        Steer::LeftOut => list_left_out(ui, caches)?,
     }
 
     Ok(())

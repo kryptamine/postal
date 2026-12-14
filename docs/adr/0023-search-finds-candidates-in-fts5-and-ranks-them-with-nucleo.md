@@ -50,6 +50,7 @@ prefixes are how Gmail, Apple Mail and Thunderbird's Gloda search mail.
   (ADR 0010), newest first, at most `N`. `N` is 500, set by measurement
   below; when more match, the hint line says so, to type more. A Query
   with no words, empty or punctuation alone, takes the newest `N` of all.
+  Trash and Spam's matches are counted apart, off the keypress: ADR 0044.
 - **Ranking.** nucleo scores the candidates' haystacks with the Query as
   now: smart case and normalisation, the Thread ranked by its best Message,
   a tie to the newer. A candidate nucleo does not match is dropped, which

@@ -128,6 +128,9 @@ fn reshow(action: Action, view: &mut InboxView, screen: &mut Screen) {
 /// Opens the selected Thread in Reading, or moves through it there.
 fn read(action: Action, view: &mut InboxView, screen: &mut Screen) -> Step {
     match (action, screen.showing.reading_mut()) {
+        (Action::Read, _) if view.left_out(view.selected()).is_some() => {
+            return Step::Steer(Steer::LeftOut);
+        }
         (Action::Read, _) => {
             let Some(reading) = Reading::open(view.stack()) else {
                 return Step::Stay;
@@ -136,8 +139,8 @@ fn read(action: Action, view: &mut InboxView, screen: &mut Screen) -> Step {
             screen.showing = Showing::Reading(reading);
             view.unpick();
             // Gmail keeps Trash and Spam out of All Mail, and their Threads
-            // apart; a Search never shows theirs.
-            let apart = matches!(view.shown_role(), Some(Role::Trash | Role::Spam));
+            // apart.
+            let apart = matches!(view.selected_role(), Some(Role::Trash | Role::Spam));
             let gmail = match view.selected_key() {
                 Some(Key::Gmail(account, id)) if !apart => Some((account, id)),
                 _ => None,

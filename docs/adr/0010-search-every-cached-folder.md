@@ -3,6 +3,8 @@
 A Search used to match the shown Folder alone, so finding a Message meant
 guessing its Folder first. It now matches the Messages of every Folder in the
 Cache, except Trash and Spam, which Gmail's own search leaves out by default.
+What those two hold of the matches is counted on the last row, or listed
+when nothing else matches: ADR 0044.
 
 A Message Gmail files under several labels is cached once per Folder under one
 `X-GM-MSGID`, its body key (ADR 0005), so the matches are deduplicated by body
@@ -33,7 +35,7 @@ highlight needs the whole Query on the card: a Query matched partly or wholly
 in the recipients highlights nothing.
 
 Only the Cache is searched. Since ADR 0032 the fetch connection brings every
-Folder but Trash and Spam whole into it, so a Folder never opened, or the
+Folder whole into it, Trash and Spam last (ADR 0044), so a Folder never opened, or the
 pages of one never backfilled, are found once that pass reaches them. Every keypress stays in process (ADR 0007); the
 Cache is read whole at `/` and again with each change while a Search is on.
 

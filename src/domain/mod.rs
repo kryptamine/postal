@@ -12,6 +12,7 @@ pub mod html_text;
 pub mod inbox;
 pub mod indexing;
 pub mod inline_image;
+pub mod left_out;
 pub mod listing;
 pub mod message;
 pub mod message_flags;

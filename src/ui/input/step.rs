@@ -53,6 +53,8 @@ pub enum Steer {
     Complete(Direction),
     /// The suggestion written in taken, for the menu to suggest anew.
     Accept,
+    /// The matches a Search's last row counts in Trash and Spam, listed.
+    LeftOut,
     /// Reading opened, on the Gmail Thread with this ID if it has one, of
     /// this Account: its Messages in other Folders are asked for.
     Read(Option<(AccountId, ThreadId)>),

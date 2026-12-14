@@ -30,7 +30,8 @@ what the word being typed can become. Issue #156.
   while it is typed, is no term, so the list does not jump to words.
 - `is:flagged` is left out: Postal does not keep `\Flagged`.
 - `in:` and `account:` pick the Folders read; more than one of a kind is
-  either. Only an `in:` naming them reads Trash and Spam.
+  either. Only an `in:` naming them reads Trash and Spam; without any
+  `in:`, their matches are counted on the last row (ADR 0044).
 - `postal message search` and the MCP `message_search` parse the same
   Query; one starting with `-` is no flag there.
 

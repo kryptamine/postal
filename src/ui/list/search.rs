@@ -1,5 +1,6 @@
 use std::{
     collections::{HashMap, HashSet},
+    mem,
     num::NonZeroUsize,
     ops::Range,
     panic,
@@ -10,22 +11,27 @@ use std::{
 use chrono::Local;
 use nucleo_matcher::{
     Config, Matcher, Utf32Str, Utf32String, chars,
-    pattern::{AtomKind, CaseMatching, Normalization, Pattern},
+    pattern::{CaseMatching, Pattern},
 };
 
 use crate::{
     account::config::ContactsChoice,
-    cache::{self, Cache, Scope},
+    cache::{self, Cache, Candidate, Reader, Scope},
+    domain::folder::Role,
+    domain::left_out::LeftOut,
     domain::listing::Listing,
     domain::message::Message,
     domain::per_account::PerAccount,
     domain::query::Query,
+    domain::query_token::tokens,
     domain::shown::Shown,
     domain::thread::{self as threads, Key, Thread},
     ui::input::field::Change,
     ui::list::completion::Completion,
     ui::list::folder_list,
+    ui::list::left_out_count::LeftOutCount,
     ui::list::matched::Matched,
+    ui::list::words_pattern::{pattern, scores},
 };
 
 /// Candidates below this many are scored on one thread.
@@ -67,6 +73,12 @@ pub struct Search {
     wanted: Vec<(Key, i64)>,
     /// The Folders searched, and the window's buffers.
     scope: Scope,
+    /// The Trash and Spam the Query leaves out.
+    aside: Scope,
+    /// What the last row counts in them; `None` without that row.
+    left_out: Option<LeftOut>,
+    /// `None` for a Cache in memory, which has no second connection.
+    count: Option<LeftOutCount>,
     /// The Thread selected at the last `/`.
     pub before: Option<Key>,
     /// Reused for each card's highlight, so drawing does not allocate.
@@ -100,6 +112,11 @@ impl Search {
             listing: Listing::empty(),
             wanted: Vec::new(),
             scope: Scope::empty(),
+            aside: Scope::empty(),
+            left_out: None,
+            count: (caches.values().next())
+                .and_then(Reader::beside)
+                .map(LeftOutCount::start),
             before: None,
             card: String::new(),
             graphemes: Vec::new(),
@@ -154,7 +171,8 @@ impl Search {
     }
 
     /// Asks the Cache for the Query's candidates and ranks them; the next
-    /// `fill` reads the window anew.
+    /// `fill` reads the window anew. With no match, those in Trash and Spam
+    /// are listed; else they are counted, for the last row.
     pub fn run(&mut self, caches: &PerAccount<Cache>, shown: &Shown) -> Result<(), cache::Error> {
         let again = self.ran == self.query;
         if !again {
@@ -162,9 +180,40 @@ impl Search {
             self.parsed = Query::parse(&self.query, Local::now());
         }
 
-        self.scope.reload(caches, shown, &self.parsed)?;
-        let kept = again.then_some(&*self.kept);
-        let found = cache::candidates(caches, &self.scope, (&self.parsed, kept), LIMIT)?;
+        let parsed = &self.parsed;
+        self.scope
+            .reload(caches, shown, |email, folder| parsed.reads(email, folder))?;
+
+        self.aside.reload(caches, shown, |email, folder| {
+            parsed.leaves_out(email, folder)
+        })?;
+        let kept = again.then(|| self.kept.clone());
+        let query = (&self.parsed, kept.as_deref());
+        let found = cache::candidates(caches, &self.scope, query, LIMIT)?;
+        self.rank(found);
+        let aside = !self.parsed.terms.is_empty() && !self.aside.is_empty();
+        let listed = aside && self.matches() == 0;
+        if listed {
+            let query = (&self.parsed, kept.as_deref());
+            let found = cache::candidates(caches, &self.aside, query, LIMIT)?;
+            self.rank(found);
+            mem::swap(&mut self.scope, &mut self.aside);
+        }
+
+        match &mut self.count {
+            Some(count) if aside && !listed => count.ask(&self.query),
+            Some(count) => {
+                count.forget();
+                self.left_out = None;
+            }
+            None => {}
+        }
+
+        Ok(())
+    }
+
+    /// Groups `found` into Threads and ranks them.
+    fn rank(&mut self, found: cache::Candidates) {
         self.kept.clear();
         self.kept
             .extend(found.found.iter().map(|candidate| candidate.row));
@@ -172,23 +221,76 @@ impl Search {
         self.threads.clear();
         self.haystacks.clear();
         let mut index = HashMap::new();
-        for candidate in found.found {
-            let thread = *index.entry(candidate.key).or_insert_with(|| {
-                self.threads.push((candidate.key, candidate.row));
+        for Candidate { key, row, text } in found.found {
+            let thread = *index.entry(key).or_insert_with(|| {
+                self.threads.push((key, row));
                 self.threads.len() - 1
             });
 
-            self.haystacks
-                .push((thread, Utf32String::from(candidate.text)));
+            self.haystacks.push((thread, Utf32String::from(text)));
         }
 
         self.window = 0..0;
         self.rematch();
-        Ok(())
     }
 
-    pub fn rows(&self) -> usize {
+    /// The count of Trash and Spam's matches, taken once it is in; whether
+    /// the last row changed.
+    pub fn counted(&mut self) -> bool {
+        let Some(left_out) = self.count.as_mut().and_then(LeftOutCount::take) else {
+            return false;
+        };
+
+        let left_out = Some(left_out).filter(|left_out| left_out.threads > 0);
+        let changed = self.left_out != left_out;
+        self.left_out = left_out;
+        changed
+    }
+
+    /// Whether the count of Trash and Spam's matches is still to come.
+    pub fn counting(&self) -> bool {
+        self.count.as_ref().is_some_and(LeftOutCount::waiting)
+    }
+
+    /// What `row` counts when it is the last row, under every match.
+    pub fn left_out(&self, row: usize) -> Option<&LeftOut> {
+        self.left_out.as_ref().filter(|_| row == self.matches())
+    }
+
+    /// Writes into the Query the operators that list what the last row
+    /// counts; whether there is such a row.
+    pub fn list_left_out(&mut self) -> bool {
+        let Some(left_out) = self.left_out else {
+            return false;
+        };
+
+        // An open quote would take the operators into its phrase.
+        if tokens(&self.query).last().is_some_and(|token| token.open) {
+            self.query.push('"');
+        }
+
+        if !self.query.is_empty() && !self.query.ends_with(' ') {
+            self.query.push(' ');
+        }
+
+        self.query.push_str(left_out.operators());
+        true
+    }
+
+    /// The role of the Folder the Thread at `row` is listed from.
+    pub fn role(&self, row: usize) -> Option<Role> {
+        let newest = self.listing.newest(self.thread_at(row)?)?;
+        self.scope.role(newest.account, newest.folder.as_ref()?)
+    }
+
+    /// The Threads holding a match.
+    fn matches(&self) -> usize {
         self.hits.as_ref().map_or(self.threads.len(), Vec::len)
+    }
+
+    /// The matches, and the row counting those of Trash and Spam.
+    pub fn rows(&self) -> usize {
+        self.matches() + usize::from(self.left_out.is_some())
     }
 
     pub fn key(&self, row: usize) -> Option<Key> {
@@ -307,13 +409,7 @@ impl Search {
 
     fn rematch(&mut self) {
         let ranked_words = self.parsed.ranked();
-        // `Pattern::new` takes no fzf syntax; `parse` and `reparse` would.
-        self.pattern = Pattern::new(
-            &ranked_words,
-            CaseMatching::Smart,
-            Normalization::Smart,
-            AtomKind::Fuzzy,
-        );
+        self.pattern = pattern(&ranked_words, CaseMatching::Smart);
 
         self.hits = None;
         if self.pattern.atoms.is_empty() {
@@ -330,18 +426,9 @@ impl Search {
         // ignoring case failed smart case, and is dropped.
         let mut case_failed = vec![false; best.len()];
         if ranked_words.chars().any(char::is_uppercase) {
-            let ignoring = Pattern::new(
-                &ranked_words,
-                CaseMatching::Ignore,
-                Normalization::Smart,
-                AtomKind::Fuzzy,
-            );
+            let ignoring = pattern(&ranked_words, CaseMatching::Ignore);
             for (thread, haystack) in &self.haystacks {
-                if best[*thread].is_none()
-                    && ignoring
-                        .score(haystack.slice(..), &mut self.matcher)
-                        .is_some()
-                {
+                if best[*thread].is_none() && scores(&ignoring, haystack, &mut self.matcher) {
                     case_failed[*thread] = true;
                 }
             }

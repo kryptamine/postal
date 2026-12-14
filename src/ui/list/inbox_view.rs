@@ -8,6 +8,7 @@ use crate::{
     domain::body_key::BodyKey,
     domain::folder::{Folder, Role},
     domain::folder_name::FolderName,
+    domain::left_out::LeftOut,
     domain::listing::Listing,
     domain::message::Message,
     domain::per_account::{AccountId, PerAccount},
@@ -18,8 +19,8 @@ use crate::{
     render::rendered_previews::PreviewKey,
     render::view::View,
     ui::input::keymap::{Move, Scroll},
+    ui::list::card::Card,
     ui::list::folder_list::FolderList,
-    ui::list::matched::Matched,
     ui::list::picks::Picks,
     ui::list::search::Search,
 };
@@ -113,6 +114,30 @@ impl InboxView {
     /// whose rows come from every Folder.
     pub fn shown_role(&self) -> Option<Role> {
         self.search.is_none().then(|| self.folder.role()).flatten()
+    }
+
+    /// The Role of the Folder the selected Thread is listed from: the
+    /// shown one, or in a Search its match's.
+    pub fn selected_role(&self) -> Option<Role> {
+        let shown = || self.folder.role();
+        (self.search.as_ref()).map_or_else(shown, |search| search.role(self.selected))
+    }
+
+    /// What `row` counts when it is a Search's last row, under its matches.
+    pub fn left_out(&self, row: usize) -> Option<&LeftOut> {
+        self.search.as_ref()?.left_out(row)
+    }
+
+    /// Whether a Search still counts the matches of Trash and Spam.
+    pub fn counting(&self) -> bool {
+        self.search.as_ref().is_some_and(Search::counting)
+    }
+
+    /// Takes that count once it is in, the selection kept on a row.
+    pub fn counted(&mut self) {
+        if self.search.as_mut().is_some_and(Search::counted) {
+            self.selected = self.selected.min(self.rows().saturating_sub(1));
+        }
     }
 
     /// The row selected, of the Search's rows while one is under way.
@@ -491,16 +516,27 @@ impl InboxView {
         self.listing()?.newest(self.thread_at(row)?)
     }
 
-    /// The Messages and Thread of the card at `row`, with its matched units
-    /// while searching.
-    pub fn card(&mut self, row: usize) -> Option<(&[Message], &Thread, Option<Matched<'_>>)> {
+    /// The Messages and Thread of the card at `row`; while searching, with
+    /// its matched units and, of a match in Trash or Spam, which of them.
+    pub fn card(&mut self, row: usize) -> Option<Card<'_>> {
         if let Some(search) = &mut self.search {
+            let aside = (search.role(row)).filter(|r| matches!(r, Role::Trash | Role::Spam));
             let (messages, thread, matched) = search.card(row)?;
-            return Some((messages, thread, Some(matched)));
+            return Some(Card {
+                messages,
+                thread,
+                matched: Some(matched),
+                aside,
+            });
         }
 
         let list = self.list.as_ref()?;
-        Some((list.listing().messages(), list.thread(row)?, None))
+        Some(Card {
+            messages: list.listing().messages(),
+            thread: list.thread(row)?,
+            matched: None,
+            aside: None,
+        })
     }
 
     fn thread_at(&self, row: usize) -> Option<&Thread> {
@@ -533,6 +569,10 @@ impl InboxView {
         if let Some(key) = self.selected_key() {
             self.picks.start(key, self.selected);
             self.apply(movement);
+            // The row counting Trash and Spam is no Thread to pick.
+            if self.left_out(self.selected).is_some() {
+                self.apply(Move::Up);
+            }
         }
     }
 
