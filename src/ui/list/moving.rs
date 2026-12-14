@@ -1,12 +1,13 @@
 use tokio::time::Instant;
 
 use crate::{
-    cache::Goal,
+    cache::{Cache, Goal},
     domain::body_key::BodyKey,
     domain::folder::{Folder, Role},
+    domain::folder_name::FolderName,
     domain::message::Message,
     domain::message_ref::MessageRef,
-    domain::per_account::AccountId,
+    domain::per_account::{AccountId, PerAccount},
     domain::thread::Key,
     mail::steering::Ask,
     ui::error::Error,
@@ -27,23 +28,22 @@ pub struct Armed {
 }
 
 /// Delete on the selected Thread's Messages in their Folders, or in
-/// Reading on the one at the cursor; in Trash, Delete Forever.
+/// Reading on the one at the cursor; on Messages all in Trash, as a
+/// Search shows them too, Delete Forever.
 pub fn delete(ui: &mut Ui, world: World) -> Result<(), Error> {
-    // A Search never shows Trash.
-    if ui.view.shown_role() == Some(Role::Trash) {
-        return erase(ui, world);
-    }
-
-    take(ui, world, &Goal::Role(Role::Trash), "deleted")
-}
-
-/// Erases what `delete` would take once asked twice, as no Undo brings
-/// it back.
-fn erase(ui: &mut Ui, world: World) -> Result<(), Error> {
     let Some(taken) = taken(ui, world)? else {
         return Ok(());
     };
 
+    if taken.all_in(world.caches, Role::Trash)? {
+        return erase(ui, world, taken);
+    }
+
+    take(ui, world, &taken, &Goal::Role(Role::Trash), "deleted")
+}
+
+/// Erases `taken` once asked twice, as no Undo brings it back.
+fn erase(ui: &mut Ui, world: World, taken: Taken) -> Result<(), Error> {
     let armed = ui.screen.erasing.take();
     if !armed.is_some_and(|armed| armed.until > Instant::now() && armed.taken == taken.taken) {
         let toast = Toast::new("Backspace again to delete forever");
@@ -72,7 +72,11 @@ pub fn archive(ui: &mut Ui, world: World) -> Result<(), Error> {
         return Ok(());
     }
 
-    take(ui, world, &Goal::Role(Role::Archive), "archived")
+    let Some(taken) = taken(ui, world)? else {
+        return Ok(());
+    };
+
+    take(ui, world, &taken, &Goal::Role(Role::Archive), "archived")
 }
 
 /// Opens the Folder Picker on the Folders of the selected Thread's Account,
@@ -103,8 +107,12 @@ pub fn pick(ui: &mut Ui, world: World) -> Result<(), Error> {
 
 /// Moves the Messages `delete` would take to `folder`.
 pub fn move_to(ui: &mut Ui, world: World, folder: &Folder) -> Result<(), Error> {
+    let Some(taken) = taken(ui, world)? else {
+        return Ok(());
+    };
+
     let done = format!("moved to {}", folder.label());
-    take(ui, world, &Goal::Folder(folder.name.clone()), &done)
+    take(ui, world, &taken, &Goal::Folder(folder.name.clone()), &done)
 }
 
 /// What an action takes, and how many Picked Threads it holds.
@@ -119,17 +127,28 @@ impl Taken {
         self.threads
             .map_or_else(|| done.to_owned(), |threads| format!("{threads} {done}"))
     }
+
+    /// Whether every Message is in a Folder of `role`.
+    fn all_in(&self, caches: &PerAccount<Cache>, role: Role) -> Result<bool, Error> {
+        for (account, messages) in &self.taken {
+            let folders = caches[*account].folders()?;
+            let held = |name: &FolderName| {
+                folders
+                    .iter()
+                    .any(|f| f.name == *name && f.role == Some(role))
+            };
+            if !messages.iter().all(|message| held(&message.folder)) {
+                return Ok(false);
+            }
+        }
+
+        Ok(true)
+    }
 }
 
-/// Takes the selected Thread's Messages, or in Reading the one at the
-/// cursor, or those of every Pick, to `goal`, for one Undo to bring back;
-/// `done` says so.
-fn take(ui: &mut Ui, world: World, goal: &Goal, done: &str) -> Result<(), Error> {
-    let Some(taken) = taken(ui, world)? else {
-        return Ok(());
-    };
-
-    if let Some(undo) = sent(ui, world, &taken, goal)? {
+/// Takes `taken` to `goal`, for one Undo to bring back; `done` says so.
+fn take(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal, done: &str) -> Result<(), Error> {
+    if let Some(undo) = sent(ui, world, taken, goal)? {
         ui.screen.undo.push(undo);
         let toast = format!("{} · u to undo", taken.said(done));
         ui.screen.toast = Some(Toast::new(toast));
@@ -138,7 +157,8 @@ fn take(ui: &mut Ui, world: World, goal: &Goal, done: &str) -> Result<(), Error>
     Ok(())
 }
 
-/// The Messages `take` takes; `None` when there are none.
+/// The selected Thread's Messages, or in Reading the one at the cursor, or
+/// those of every Pick; `None` when there are none.
 fn taken(ui: &mut Ui, world: World) -> Result<Option<Taken>, Error> {
     let picked = ui.view.picked_listing(world.caches)?;
     let Ui { view, screen } = &mut *ui;

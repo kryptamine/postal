@@ -324,6 +324,34 @@ fn a_second_backspace_in_trash_deletes_forever() {
     assert_eq!(moves(&server), Vec::<String>::new());
 }
 
+// A Search lists a match in Trash too, where Trash's rule holds: moving it
+// to Trash again would do nothing, and one keypress must never erase.
+#[test]
+fn backspace_on_a_match_in_trash_asks_twice_and_erases() {
+    let (server, home) = trashed();
+    let mut t = ready(&server, &home, "Newest");
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("junked").unwrap();
+    t.wait_until(|s| s.contains("Body of Junked")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Backspace).unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("Backspace again to delete forever"))
+        .unwrap();
+    assert!(list(&screen).contains("Junked"), "{screen}");
+    assert_eq!(erases(&server), Vec::<String>::new());
+
+    t.send(Key::Backspace).unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("deleted forever"))
+        .unwrap();
+    assert!(!list(&screen).contains("Junked"), "{screen}");
+    wait_for(|| server.subjects(TRASH).is_empty());
+    quit(t);
+    assert_eq!(moves(&server), Vec::<String>::new());
+}
+
 // An erase the server refuses takes the Message back, on the same
 // connection: tried again, it would be refused again.
 #[test]
