@@ -468,9 +468,10 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     left_align_spread(doc->root());
     unfloat_cells(doc->root());
     block_regrouped_cells(doc->root());
-    square_swatches(doc->root());
     // Before the digits are raised: a cell of raised digits keeps no gap.
+    // Before the swatches are squared: one is told by the px the mail set.
     gap_cells(doc->root());
+    const std::vector<element::ptr> swatches = square_swatches(doc->root());
     gap_floats(doc->root());
     raise_digits(doc->root());
     snap_tree(doc->root());
@@ -478,7 +479,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     // After the snap: a cell under half a row asks for no height.
     rows_as_high_as_cells(doc->root());
     container.body = body_size(doc->root());
-    if(loose) loosen(doc->root());
+    if(loose) loosen(doc->root(), swatches);
     draw(doc, container);
     if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) draw(doc, container);
     shape_buttons(buttons, container);
