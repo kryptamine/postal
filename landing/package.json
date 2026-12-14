@@ -20,23 +20,23 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/schibsted-grotesk": "^5.3.1",
-    "astro": "^7.4.14"
+    "astro": "^7.5.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@eslint/js": "^10.0.1",
     "@stylistic/eslint-plugin": "^6.1.0",
-    "eslint": "^10.16.0",
+    "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
     "eslint-import-resolver-typescript": "^4.4.6",
     "eslint-plugin-astro": "^3.2.3",
-    "eslint-plugin-import-x": "^4.19.0",
+    "eslint-plugin-import-x": "^4.20.1",
     "eslint-plugin-jsx-a11y": "^6.10.2",
     "eslint-plugin-perfectionist": "^5.14.0",
     "eslint-plugin-promise": "^7.3.0",
     "eslint-plugin-regexp": "^3.3.3",
     "eslint-plugin-sonarjs": "^4.2.3",
-    "eslint-plugin-unicorn": "^80.0.0",
+    "eslint-plugin-unicorn": "^81.0.1",
     "globals": "^17.15.0",
     "prettier": "^3.10.2",
     "prettier-plugin-astro": "^1.1.2",
@@ -44,5 +44,5 @@
     "typescript-eslint": "^8.75.0"
   },
   "private": true,
-  "packageManager": "pnpm@12.28.0"
+  "packageManager": "pnpm@12.29.0"
 }
