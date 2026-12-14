@@ -28,6 +28,8 @@ litehtml::element::ptr link_of(const litehtml::element::ptr& el);
 // The `td` and `th` of `row`, shown or not.
 std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
 bool worded(const litehtml::element::ptr& el);
+// No child of `el` shows: each is hidden, or blank text.
+bool bare(const litehtml::element::ptr& el);
 // `b` no longer draws or takes room.
 void hide(litehtml::css_border& b);
 // The table's own rows, under its sections but not in a table inside it.

@@ -69,6 +69,24 @@ bool worded(const element::ptr& el)
     return !squeezed(text).empty();
 }
 
+bool bare(const element::ptr& el)
+{
+    for(auto& child : el->children())
+    {
+        if(unseen(child)) continue;
+        if(child->is_text())
+        {
+            std::string text;
+            child->get_text(text);
+            if(squeezed(text).empty()) continue;
+        }
+
+        return false;
+    }
+
+    return true;
+}
+
 void hide(css_border& b)
 {
     b.style = border_style_none;

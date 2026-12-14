@@ -3,10 +3,6 @@
 #include "colour.h"
 #include "dom.h"
 #include "geometry.h"
-#include "hidden.h"
-#include "text.h"
-
-#include <string>
 
 using namespace litehtml;
 
@@ -23,24 +19,6 @@ bool share(const css_length& l) { return !l.is_predefined() && l.units() == css_
 
 bool under_a_row(const css_length& l) { return !l.is_predefined() && l.units() == css_units_px && l.val() < CH; }
 
-bool empty_block(const element::ptr& el)
-{
-    for(auto& child : el->children())
-    {
-        if(unseen(child)) continue;
-        if(child->is_text())
-        {
-            std::string text;
-            child->get_text(text);
-            if(squeezed(text).empty()) continue;
-        }
-
-        return false;
-    }
-
-    return true;
-}
-
 // An empty zero-height block with borders is a divider, like `<hr>`.
 bool rule_box(const element::ptr& el, const css_properties& css, const css_margins& p)
 {
@@ -48,7 +26,7 @@ bool rule_box(const element::ptr& el, const css_properties& css, const css_margi
     if(css.get_display() != display_block) return false;
     bool zero_h = css.get_height().is_predefined() || under_a_row(css.get_height());
     bool zero_min = css.get_min_height().is_predefined() || under_a_row(css.get_min_height());
-    return zero_h && zero_min && p.top.val() == 0 && p.bottom.val() == 0 && empty_block(el);
+    return zero_h && zero_min && p.top.val() == 0 && p.bottom.val() == 0 && bare(el);
 }
 
 // A transparent border, or one the colour of the fill under it, takes no

@@ -16,15 +16,28 @@ namespace
 // The px two sides may differ by and still read as a square.
 const float SQUARE_SLACK = 2;
 // A row and a half: a higher square falls on cells as one by its px alone.
-const float SWATCH_PX = 24;
+const float SWATCH_PX = 1.5F * CH;
+const float SWATCH_COLS = 2;
+
+void square(const element::ptr& el, std::vector<element::ptr>& swatches)
+{
+    if(swatch(el))
+    {
+        el->css().set_width(css_length(SWATCH_COLS * CW, css_units_px));
+        el->css().set_height(css_length(CH, css_units_px));
+        swatches.push_back(el);
+        return;
+    }
+
+    for(auto& child : el->children()) square(child, swatches);
+}
 } // namespace
 
 bool swatch(const element::ptr& el)
 {
-    if(el->is_text() || el->is_comment() || unseen(el) || !filled(el) || worded(el)) return false;
-    for(auto& child : el->children())
-        if(!child->is_text() && !child->is_comment()) return false;
+    if(unseen(el) || !filled(el) || !bare(el)) return false;
     const css_properties& css = el->css();
+    // An inline box takes no width: its px say nothing of what it shows.
     if(css.get_display() == display_inline) return false;
     float w = px_or(css.get_width(), 0), h = px_or(css.get_height(), 0);
     return w >= CW && h < SWATCH_PX && std::fabs(w - h) <= SQUARE_SLACK;
@@ -32,21 +45,14 @@ bool swatch(const element::ptr& el)
 
 bool shows_swatch(const element::ptr& el)
 {
-    if(el->is_comment() || unseen(el)) return false;
-    if(swatch(el)) return true;
-    return std::any_of(el->children().begin(), el->children().end(), shows_swatch);
+    if(unseen(el)) return false;
+    return swatch(el) || std::any_of(el->children().begin(), el->children().end(), shows_swatch);
 }
 
-void square_swatches(const element::ptr& root)
+std::vector<element::ptr> square_swatches(const element::ptr& root)
 {
-    if(swatch(root))
-    {
-        // A row high as well, so it is a swatch still to the passes after.
-        root->css().set_width(css_length(2 * CW, css_units_px));
-        root->css().set_height(css_length(CH, css_units_px));
-        return;
-    }
-
-    for(auto& child : root->children()) square_swatches(child);
+    std::vector<element::ptr> swatches;
+    square(root, swatches);
+    return swatches;
 }
 } // namespace cg
