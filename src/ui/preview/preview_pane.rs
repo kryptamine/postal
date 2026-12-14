@@ -77,10 +77,16 @@ impl StatefulWidget for PreviewPane<'_> {
             self.theme.title,
         );
 
-        // No rows, as when a Search matches none, leave the pane empty; so
-        // does its row counting Trash and Spam, which is no Message.
-        if rows == 0 || view.left_out(view.selected()).is_some() {
+        // No rows, as when a Search matches none, leave the pane empty.
+        if rows == 0 {
             return;
+        }
+
+        // The row counting Trash and Spam is no Message: no body comes.
+        if let Some(left_out) = view.left_out(view.selected()) {
+            let mut text = StackStr::<96>::new();
+            let said = write!(text, "{left_out} · enter lists them");
+            return centred(said.map_or("", |()| text.as_str()), text_area(area), buf);
         }
 
         let text = text_area(area);
