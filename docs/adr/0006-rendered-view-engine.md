@@ -284,10 +284,12 @@ element helpers.
   two columns by one row, a square where a cell is half as wide as high:
   14 px came to one column or two by where it fell, and one column is a
   bar. It keeps that width in a mail loosened to fit, where a square with
-  no word in it showed nothing at all, and its cell stands a column off
-  the words of the next, as a cell with words does: a report's colours
-  touched its project names. A higher square falls on cells as one by its
-  px. This changed 10 of 634 cached mails.
+  no word in it showed nothing at all, and it stands a column off the
+  words of the cell on either side, as a cell with words does: a report's
+  colours touched its project names. Where the swatch is the cell itself
+  the column is the next cell's, or it would be filled too. A higher
+  square falls on cells as one by its px. This changed 10 of 634 cached
+  mails.
 
 Postal changes litehtml in a few places, all recorded in
 `vendor/litehtml/VENDORED.md`.

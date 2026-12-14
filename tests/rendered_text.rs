@@ -261,6 +261,20 @@ fn the_words_of_two_cells_are_set_apart() {
     assert!(screen.contains("Support Unsubscribe"), "{}", screen.text());
 }
 
+// A legend's colour set as a cell of its own took the padding into its
+// fill, and a name before it got none: both names stand a column off.
+#[test]
+fn a_cell_that_is_a_swatch_is_set_off_the_names_beside_it() {
+    let body = page("a-cell-that-is-a-swatch-is-set-off-the-names-beside-it");
+    let screen = preview(body, &DEFAULT, "3 errors");
+    let (row, col) = at(&screen, "eris-api");
+    let filled: Vec<bool> = (col + 8..col + 12)
+        .map(|c| matches!(bg(&screen, row, c), Color::Rgb(..)))
+        .collect();
+    assert_eq!(filled, [false, true, true, false], "{}", screen.text());
+    assert_eq!(at(&screen, "3 errors").1, col + 12, "{}", screen.text());
+}
+
 // A spacer cell sets two tables apart by its height alone: litehtml read
 // only the row's own, and the lines of a receipt ran together.
 #[test]

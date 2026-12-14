@@ -26,6 +26,21 @@ float between(const element::ptr& left, const element::ptr& right)
     if(element::ptr table = table_of(left)) gap += px(table->css().get_border_spacing_x());
     return gap;
 }
+
+// Words beside words or a swatch. Two swatches side by side are one bar.
+bool touching(const element::ptr& left, const element::ptr& right)
+{
+    bool l = worded(left), r = worded(right);
+    return (l && (r || shows_swatch(right))) || (r && shows_swatch(left));
+}
+
+// A whole column: less would snap away with the padding.
+void pad(const element::ptr& cell, css_length css_margins::* side)
+{
+    css_margins p = cell->css().get_padding();
+    (p.*side).set_value(CW, css_units_px);
+    cell->css().set_padding(p);
+}
 } // namespace
 
 void gap_cells(const element::ptr& root)
@@ -37,14 +52,13 @@ void gap_cells(const element::ptr& root)
         if(cell(child))
         {
             // Raised digits stay on the words before them: cents on a price.
-            bool shown = before && (worded(before) || shows_swatch(before));
-            if(shown && worded(child) && !raised(child) && between(before, child) < CW)
+            if(before && touching(before, child) && !raised(child) && between(before, child) < CW)
             {
-                // A whole column: less would snap away with the padding.
-                css_margins p = before->css().get_padding();
-                p.right.set_value(CW, css_units_px);
-                before->css().set_padding(p);
+                // A cell that is the swatch would fill its own padding.
+                if(swatch(before)) pad(child, &css_margins::left);
+                else pad(before, &css_margins::right);
             }
+
             before = child;
         }
         gap_cells(child);
