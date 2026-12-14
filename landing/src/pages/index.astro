@@ -339,10 +339,18 @@ const providers = [
   </section>
 
   <section id="questions" class="questions wrap" aria-labelledby="questions-title">
-    <h2 id="questions-title">Questions</h2>
+    <div class="intro">
+      <h2 id="questions-title">Questions</h2>
+      <p class="prose-font muted">
+        Short answers to what comes up first. Inside Postal, <kbd>?</kbd> lists every key.
+      </p>
+      <p>
+        <a href={`${site.repo}/issues`}>Ask something else on GitHub</a>
+      </p>
+    </div>
     <div class="answers">
-      {questions.map(([question, answer]) => (
-        <details>
+      {questions.map(([question, answer], index) => (
+        <details open={index === 0}>
           <summary>{question}</summary>
           <p class="prose-font" set:html={answer} />
         </details>
@@ -583,7 +591,8 @@ const providers = [
     font-weight: var(--weight-ui-strong);
   }
 
-  .local .intro a {
+  .local .intro a,
+  .questions .intro a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
