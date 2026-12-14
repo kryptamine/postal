@@ -621,6 +621,10 @@ fn the_last_row_counts_the_matches_in_trash_and_spam_and_enter_lists_them() {
     t.send(Key::Esc).unwrap();
     t.wait_until(|s| !hint_line(s).contains("picked")).unwrap();
     t.send(Key::Char('G')).unwrap();
+    // No Message is selected, so none is awaited: the Preview stays empty.
+    let screen = t.snapshot_after(|s| s.contains(" · 3/3 ")).unwrap();
+    assert!(!screen.contains("Loading"), "{screen}");
+    assert!(!screen.contains("From "), "{screen}");
     t.send(Key::Backspace).unwrap();
     t.send(Key::Enter).unwrap();
     let screen = t
