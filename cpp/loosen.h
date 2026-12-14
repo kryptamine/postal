@@ -7,7 +7,7 @@
 namespace cg
 {
 // Every box under `root` may shrink and wrap: no least width, no width in
-// px but an image's, and no `nowrap`.
+// px but an image's or a swatch's, and no `nowrap`.
 void loosen(const litehtml::element::ptr& root);
 } // namespace cg
 

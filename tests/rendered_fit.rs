@@ -34,6 +34,19 @@ fn a_mail_wider_than_the_pane_lets_go_of_its_fixed_widths() {
     assert!(matches!(bg(&screen, row, col), Color::Rgb(..)));
 }
 
+// A legend's square lost its width with the others and stood one column
+// wide against its name, a bar: it is two columns, and a column off.
+#[test]
+fn a_swatch_is_a_square_set_off_its_name() {
+    let body = page("a-swatch-is-a-square-set-off-its-name");
+    let screen = preview(body, &DEFAULT, "3 errors");
+    let (row, col) = at(&screen, "eris-api");
+    let filled: Vec<bool> = (col - 4..col)
+        .map(|c| matches!(bg(&screen, row, c), Color::Rgb(..)))
+        .collect();
+    assert_eq!(filled, [false, true, true, false], "{}", screen.text());
+}
+
 // Mobile styles fix widths for a phone, and a pane just under their
 // breakpoint showed the mail in a column half its width.
 #[test]

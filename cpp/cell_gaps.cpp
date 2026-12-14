@@ -3,6 +3,7 @@
 #include "dom.h"
 #include "geometry.h"
 #include "superscripts.h"
+#include "swatches.h"
 
 using namespace litehtml;
 
@@ -36,7 +37,8 @@ void gap_cells(const element::ptr& root)
         if(cell(child))
         {
             // Raised digits stay on the words before them: cents on a price.
-            if(before && worded(before) && worded(child) && !raised(child) && between(before, child) < CW)
+            bool shown = before && (worded(before) || shows_swatch(before));
+            if(shown && worded(child) && !raised(child) && between(before, child) < CW)
             {
                 // A whole column: less would snap away with the padding.
                 css_margins p = before->css().get_padding();

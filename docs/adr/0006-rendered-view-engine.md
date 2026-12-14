@@ -30,7 +30,8 @@ each element shows for those passes in one walk, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,
 `content_floors.cpp` widens a box of px that its neighbour drew over,
 `cell_gaps.cpp` sets the words of two cells apart, `float_gaps.cpp` those
-of a float and the text beside it, `superscripts.cpp` raises the digits
+of a float and the text beside it, `swatches.cpp` squares a legend's
+colours, `superscripts.cpp` raises the digits
 of a `<sup>`, `font_sizes.cpp` tells the small print and the headings, and
 `colour.cpp`, `text.cpp` and `dom.cpp` hold the colour, cell-width and
 element helpers.
@@ -278,6 +279,15 @@ element helpers.
   beside it, gets a column of margin on that side (`float_gaps.cpp`): a
   line that just fits ended at the float's first glyph. A float of set
   width is a column of the layout and keeps its fit.
+- A fill that shows no word, under 24 px high and as wide in px, is a
+  swatch: a legend's colour, a status dot, a marker (`swatches.cpp`). It is
+  two columns by one row, a square where a cell is half as wide as high:
+  14 px came to one column or two by where it fell, and one column is a
+  bar. It keeps that width in a mail loosened to fit, where a square with
+  no word in it showed nothing at all, and its cell stands a column off
+  the words of the next, as a cell with words does: a report's colours
+  touched its project names. A higher square falls on cells as one by its
+  px. This changed 10 of 634 cached mails.
 
 Postal changes litehtml in a few places, all recorded in
 `vendor/litehtml/VENDORED.md`.
