@@ -278,22 +278,33 @@ fn cached(home: &Home, folder: &str) -> usize {
         .len()
 }
 
-// Trash and Spam stay out of a Search, so they are not walked whole, but
-// their newest page is fetched all the same: a first open shows at once.
+// A Search counts and lists what Trash and Spam hold, so a Message there
+// older than the newest page must be found too; they come after the rest,
+// which a Search reads first.
 #[test]
-fn trash_and_spam_get_their_newest_page_alone() {
+fn trash_and_spam_come_whole_after_every_other_folder() {
     let server = FakeImap::start(messages(1));
     server.add_folder("Trash", &["\\Trash"], dated("Binned", 150));
     server.add_folder("Spam", &["\\Junk"], dated("Junk", 150));
-    // Listed after them, so the pass is past them once it is found.
-    server.add_folder("Projects", &[], vec![plans()]);
+    server.add_folder("Projects", &[], dated("Plan", 150));
     let home = Home::for_server(&server);
     let t = started(&server, &home);
 
-    wait_for(|| found(&home, "difference") == ["Engine plans"]);
+    wait_for(|| cached(&home, "Trash") == 150 && cached(&home, "Spam") == 150);
+    // The oldest of Trash, a page below its newest.
+    assert_eq!(found(&home, "\"Binned 0\""), ["Binned 0"]);
     quit(t);
-    assert_eq!(cached(&home, "Trash"), 100);
-    assert_eq!(cached(&home, "Spam"), 100);
+
+    // The page below the newest is asked for by the UID above it.
+    let commands = server.commands();
+    let below = format!("UID FETCH {} UID", FIRST_UID + 50);
+    let older = |folder: &str| {
+        let examined = format!("EXAMINE \"{folder}\"");
+        let paged = |pair: &[String]| pair[0] == examined && pair[1] == below;
+        commands.windows(2).position(paged).unwrap()
+    };
+    assert!(older("Projects") < older("Trash"), "{commands:#?}");
+    assert!(older("Projects") < older("Spam"), "{commands:#?}");
 }
 
 // A Folder the server refuses to fetch from leaves the walk, rather than
