@@ -1,7 +1,6 @@
 ---
 import { site } from '@app/site';
 import Base from '@app/layouts/Base.astro';
-import hero from '@app/assets/media/hero.png';
 import Copy from '@app/components/Copy.astro';
 import Media from '@app/components/Media.astro';
 import thread from '@app/assets/media/thread.png';
@@ -13,10 +12,10 @@ import Postmark from '@app/components/Postmark.astro';
 import onboarding from '@app/assets/media/onboarding.png';
 
 const budget = [
-  ['≤100 ms', 'From launch to the message list, read from the local cache'],
-  ['≤16 ms', 'From a keypress to the redrawn screen: scrolling, selecting, typing a search'],
-  ['≤30 MB', 'Memory in use after scrolling through the whole list'],
-  ['≤500 ms', 'From a new message reaching the server to its row on your screen'],
+  ['≤100 ms', 'from launch to the message list'],
+  ['≤16 ms', 'from a keypress to the redrawn screen'],
+  ['≤30 MB', 'of memory after scrolling the whole list'],
+  ['≤500 ms', 'from a new message on the server to its row'],
 ];
 
 // Each description is HTML, for the keys and commands it names.
@@ -31,28 +30,15 @@ const also = [
     '<kbd>J</kbd> and <kbd>K</kbd> pick a run of threads to delete, archive or move together. One <kbd>u</kbd> brings them all back.',
   ],
   [
-    'Archive and move',
-    '<kbd>e</kbd> archives a message. <kbd>m</kbd> moves it to a folder you find by typing.',
-  ],
-  [
     'Meeting invitations',
     'An invitation shows as a card: when, in your time zone and the event’s, where, and the link to join.',
-  ],
-  [
-    'Open in the browser',
-    '<kbd>B</kbd> opens an HTML mail in your browser, to see it exactly as it was sent.',
-  ],
-  ['Attachments', 'Open or save an attachment by typing its label, no mouse needed.'],
-  [
-    'Check now',
-    '<kbd>^r</kbd> fetches new mail on every account at once, without waiting for the server.',
   ],
   ['Notifications', 'A desktop notification for new mail while the terminal is in the background.'],
   [
     'Mail links',
     '<code>postal setup-mailto</code> makes Postal the handler of <code>mailto:</code> links: a click in the browser opens a new draft in a terminal.',
   ],
-  ['Works offline', 'Your mail loads from the local cache before the server answers.'],
+  ['Settings', '<kbd>,</kbd> opens every setting in tabs, each value with what it does.'],
   [
     'Mail for your agents',
     '<code>postal mcp</code> serves your cached mail to any MCP client: folders, threads, messages, search and a sync. It never sends, moves or deletes.',
@@ -79,14 +65,35 @@ const app = {
   },
 };
 
+// Each answer is HTML, for the keys and commands it names.
+const questions = [
+  [
+    'Which systems and terminals does it run on?',
+    'macOS 13+ and Linux with glibc 2.35+ (Ubuntu 22.04, Debian 12), arm64 or x86_64, in any modern terminal. There is no Windows build.',
+  ],
+  [
+    'Why are there no images in my mail?',
+    'Postal never downloads them, so a sender cannot tell that you opened their mail. Each image shows as its name, and <kbd>B</kbd> opens the mail in your browser, images and all.',
+  ],
+  [
+    'Do I need Neovim?',
+    'No. A draft opens in whatever <code>$EDITOR</code> is. The Neovim plugin adds address completion and an agent pane, and is optional.',
+  ],
+  [
+    'How do I update it?',
+    '<code>postal update</code> replaces the binary with the latest release. Postal also says when a newer release is out, and <kbd>I</kbd> installs it.',
+  ],
+  ['Is it free?', 'Yes. Postal is free and MIT-licensed, and its source is on GitHub.'],
+];
+
 const providers = [
   [
     'Google',
-    'Gmail. You sign in through the browser, and Postal stores a token, never your password.',
+    'Gmail. You sign in through the browser, and Postal stores a token instead of your password.',
   ],
   [
     'Microsoft',
-    'Outlook and Microsoft 365. You sign in through the browser, and Postal stores a token, never your password.',
+    'Outlook and Microsoft 365. You sign in through the browser, and Postal stores a token instead of your password.',
   ],
   ['iCloud', 'Sign in with an app-specific password.'],
   [
@@ -100,16 +107,12 @@ const providers = [
   <script slot="head" type="application/ld+json" is:inline set:html={JSON.stringify(app)} />
   <section class="hero wrap">
     <div class="pitch">
-      <p class="stage">Early alpha</p>
-      <!-- The eyebrow sits in the h1, so the heading names what Postal is. -->
       <h1>
-        <span class="eyebrow">A mail client for the terminal</span>
-        Mail at <span class="accent">terminal speed.</span>
+        Read your mail in the terminal. <span class="accent">HTML mail included.</span>
       </h1>
       <p class="lede prose-font">
-        Gmail, iCloud and any IMAP server in one keyboard-driven window. HTML mail keeps its layout,
-        the list opens in 100&nbsp;ms from a local copy of your mail, and nothing leaves your
-        computer except the mail you send.
+        Postal is a keyboard-driven mail client for Gmail, Outlook, iCloud and any IMAP server. It
+        opens in 100&nbsp;ms and keeps your mail on your computer.
       </p>
       <div class="command">
         <pre><code><span class="p">$</span> {install}</code></pre>
@@ -123,30 +126,17 @@ const providers = [
       </p>
     </div>
     <div class="shot">
-      <Media still={hero} shows="The message list next to a preview of an HTML mail" priority />
+      <Media
+        video="tour"
+        shows="A tour: an HTML newsletter and an invitation, a thread read full screen, a search"
+      />
       <div class="cancel">
         <Postmark value="≤100" unit="MS" rim="POSTAL · COLD START · FROM THE CACHE ·" />
       </div>
     </div>
   </section>
 
-  <section class="problem wrap" aria-labelledby="problem-title">
-    <h2 id="problem-title">You left the terminal to read your mail</h2>
-    <p class="prose-font muted">
-      Mail lives in a browser tab that takes seconds to load and wants the mouse. Terminal clients
-      fix the speed, then show a newsletter as a wall of table markup and ask for an evening of
-      config before the first message.
-    </p>
-  </section>
-
-  <section class="budget wrap" aria-labelledby="budget-title">
-    <div class="intro">
-      <h2 id="budget-title">Speed, in numbers</h2>
-      <p class="prose-font muted">
-        Postal is built and tested against these targets, with 10,000 messages in the cache. Once it
-        is running, drawing a frame allocates no memory.
-      </p>
-    </div>
+  <section class="budget wrap" aria-label="Speed">
     <dl>
       {budget.map(([figure, what]) => (
         <div>
@@ -155,16 +145,20 @@ const providers = [
         </div>
       ))}
     </dl>
+    <p class="muted small">
+      Postal is built and tested against these targets, with 10,000 messages in the cache.
+    </p>
   </section>
 
   <section id="features" class="html wrap" aria-labelledby="html-title">
     <div class="intro">
       <p class="eyebrow">HTML mail</p>
-      <h2 id="html-title">Postal reads mail the way a mail client does, in terminal cells</h2>
+      <h2 id="html-title">A newsletter keeps its layout</h2>
       <p class="prose-font">
-        Postal runs an HTML and CSS layout engine and draws the result in terminal cells. Columns,
-        buttons, coloured blocks and borders stay where the sender put them, and the mail's colours
-        are adjusted to your terminal's background.
+        In a terminal, HTML mail usually arrives as a wall of table markup. Postal runs an HTML and
+        CSS layout engine and draws the result in terminal cells. Columns, buttons, coloured blocks
+        and borders stay where the sender put them, and Postal adjusts the mail's colours to your
+        terminal's background.
       </p>
     </div>
     <div class="pair">
@@ -226,8 +220,8 @@ const providers = [
     >
       <p>
         Each keystroke narrows the list to the matching threads, best match first. A word matches
-        the body of a message too: Postal downloads your folders in the background and indexes them
-        on your computer, across every account.
+        the body of a message too, because Postal downloads your folders in the background and
+        indexes them on your computer, across every account.
       </p>
       <p>
         Gmail's operators work as well: <code>from:</code>, <code>is:unread</code>,{' '}
@@ -271,9 +265,9 @@ const providers = [
       shows="The agent pane next to a draft, with an edit reviewed hunk by hunk"
     >
       <p>
-        The Neovim plugin completes addresses as you type, warns of a draft with no recipient or
-        subject, or one that mentions an attachment it lacks, and sends it with
-        <code>:PostalSend</code> without leaving the editor.
+        The Neovim plugin completes addresses as you type and sends the draft with
+        <code>:PostalSend</code>, without leaving the editor. It warns of a draft with no recipient
+        or subject, or one that mentions an attachment it lacks.
       </p>
       <p>
         It can also open a chat pane with an agent you already use, connected over the Agent Client
@@ -283,24 +277,6 @@ const providers = [
       <p>
         Postal does not include an agent. You bring your own, and it sees a message only when you
         ask it to.
-      </p>
-    </Feature>
-
-    <Feature
-      label="Settings"
-      title="Every setting says what it does"
-      video="settings"
-      shows="Settings in tabs: accounts, icons, notifications, each value with what it does"
-      keys={[
-        [',', 'open Settings'],
-        ['Tab', 'next tab'],
-        ['Enter', 'apply the selected value'],
-      ]}
-    >
-      <p>
-        Settings opens on <kbd>,</kbd> as a row of tabs: accounts and their signatures, icons,
-        notifications, your name and where secrets are kept. Each tab says what it sets, and lists
-        every value with what it does.
       </p>
     </Feature>
   </div>
@@ -324,8 +300,8 @@ const providers = [
         <p class="eyebrow">Privacy</p>
         <h2 id="local-title">Your mail stays on your computer</h2>
         <p class="prose-font">
-          Postal has no servers of its own. Your mail goes between your computer and your mail
-          provider, and nowhere else.
+          Postal has no servers of its own. Your mail goes only between your computer and your mail
+          provider.
         </p>
         <p>
           <a href="/privacy/">Read the privacy policy</a>
@@ -354,7 +330,8 @@ const providers = [
     <div class="intro">
       <h2 id="providers-title">Mail providers and systems</h2>
       <p class="prose-font muted">
-        Runs on macOS and Linux, in any modern terminal. You can use several accounts at once.
+        Postal runs on macOS and Linux, in any modern terminal. You can use several accounts at
+        once.
       </p>
     </div>
     <ul>
@@ -367,21 +344,33 @@ const providers = [
     </ul>
   </section>
 
+  <section id="questions" class="questions wrap" aria-labelledby="questions-title">
+    <h2 id="questions-title">Questions</h2>
+    <div class="answers">
+      {questions.map(([question, answer]) => (
+        <details>
+          <summary>{question}</summary>
+          <p class="prose-font" set:html={answer} />
+        </details>
+      ))}
+    </div>
+  </section>
+
   <section id="install" class="install wrap" aria-labelledby="install-title">
     <div class="intro">
       <h2 id="install-title">Install</h2>
       <ol class="how prose-font">
         <li>
-          <strong>Install.</strong> The script puts one binary in <code>~/.local/bin</code>, on
-          macOS or Linux, arm64 or x86_64.
+          The script puts one binary in <code>~/.local/bin</code>, on macOS or Linux, arm64 or
+          x86_64.
         </li>
         <li>
-          <strong>Sign in.</strong> Run <code>postal</code>, pick Google, iCloud or another server,
-          and sign in. The token or password goes in your system keychain.
+          Run <code>postal</code>, pick Google, iCloud or another server, and sign in. The token or
+          password goes in your system keychain.
         </li>
         <li>
-          <strong>Read.</strong> The inbox loads while the rest of your mail downloads and is
-          indexed in the background. Press <kbd>?</kbd> to see every key.
+          The inbox loads while the rest of your mail downloads and is indexed in the background.
+          Press <kbd>?</kbd> to see every key.
         </li>
       </ol>
       <p class="muted">
@@ -425,37 +414,36 @@ const providers = [
 
   .pitch {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-3);
     max-width: 46rem;
   }
 
-  .stage {
-    justify-self: start;
-    padding: 0 var(--space-2);
-    border: 1px solid var(--color-primary);
-    border-radius: var(--radius-control);
-    color: var(--color-primary);
-    font-size: var(--text-caption);
-    letter-spacing: var(--tracking-label);
-    text-transform: uppercase;
+  /* Wide: the heading and the small print run across, the lede sits beside the command. */
+  @media (min-width: 72rem) {
+    .pitch {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      column-gap: var(--space-8);
+      max-width: none;
+    }
+
+    .pitch h1,
+    .pitch .small {
+      grid-column: 1 / -1;
+    }
+
+    .pitch .command {
+      align-self: start;
+    }
   }
 
   .hero h1 {
-    font-size: var(--text-display);
     font-weight: var(--weight-display);
     line-height: var(--leading-display);
   }
 
-  .hero h1 .eyebrow {
-    display: block;
-    margin-bottom: var(--space-3);
-    font: var(--weight-body) var(--text-caption) / var(--leading-body) var(--font-ui);
-    letter-spacing: var(--tracking-label);
-  }
-
   .hero h1 .accent {
     color: var(--color-primary);
-    white-space: nowrap;
   }
 
   .shot {
@@ -472,19 +460,17 @@ const providers = [
     border-radius: 50%;
   }
 
+  /* A phone has no corner to strike it over, and the figure leads the row below. */
   @media (max-width: 47.99rem) {
     .cancel {
-      position: static;
-      rotate: -6deg;
-      width: fit-content;
-      margin: var(--space-2) auto 0;
+      display: none;
     }
   }
 
   .budget {
     display: grid;
-    gap: var(--space-4);
-    padding-block: var(--space-8);
+    gap: var(--space-3);
+    padding-block: var(--space-4);
     border-top: 1px solid var(--color-rule);
   }
 
@@ -503,7 +489,7 @@ const providers = [
   }
 
   .budget dt {
-    font: var(--weight-display) var(--text-h1) / 1.05 var(--font-heading);
+    font: var(--weight-display) var(--text-h2) / 1.05 var(--font-heading);
     letter-spacing: var(--tracking-heading);
     font-variant-numeric: tabular-nums;
   }
@@ -737,15 +723,57 @@ const providers = [
     white-space: nowrap;
   }
 
-  .problem {
+  .questions {
     display: grid;
-    gap: var(--space-2);
-    padding-block: 0 var(--space-8);
+    gap: var(--space-4);
+    padding-block: var(--space-8);
+    border-top: 1px solid var(--color-rule);
   }
 
-  /* On the children: a max-width on .problem itself would override .wrap and centre it. */
-  .problem > * {
-    max-width: 46rem;
+  @media (min-width: 60rem) {
+    .questions {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-8);
+    }
+  }
+
+  .questions details {
+    border-bottom: 1px solid var(--color-rule);
+  }
+
+  .questions details:first-child {
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .questions summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    min-height: 44px;
+    padding-block: var(--space-2);
+    font: var(--weight-subheading) 1.0625rem / 1.3 var(--font-heading);
+    list-style: none;
+    cursor: pointer;
+  }
+
+  .questions summary::-webkit-details-marker {
+    display: none;
+  }
+
+  .questions summary::after {
+    content: '+';
+    color: var(--color-text-muted);
+    font: var(--weight-body) var(--text-ui) / 1 var(--font-ui);
+  }
+
+  .questions details[open] summary::after {
+    content: '−';
+  }
+
+  .questions details p {
+    padding-bottom: var(--space-2);
+    color: var(--color-text-muted);
   }
 
   .how {
