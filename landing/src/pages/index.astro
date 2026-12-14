@@ -8,7 +8,6 @@ import browser from '@app/assets/media/browser.png';
 import Airmail from '@app/components/Airmail.astro';
 import Feature from '@app/components/Feature.astro';
 import rendered from '@app/assets/media/rendered.png';
-import Postmark from '@app/components/Postmark.astro';
 import onboarding from '@app/assets/media/onboarding.png';
 
 const budget = [
@@ -125,15 +124,10 @@ const providers = [
         </a>
       </p>
     </div>
-    <div class="shot">
-      <Media
-        video="tour"
-        shows="A tour: an HTML newsletter and an invitation, a thread read full screen, a search"
-      />
-      <div class="cancel">
-        <Postmark value="≤100" unit="MS" rim="POSTAL · COLD START · FROM THE CACHE ·" />
-      </div>
-    </div>
+    <Media
+      video="tour"
+      shows="A tour: an HTML newsletter and an invitation, a thread read full screen, a search"
+    />
   </section>
 
   <section class="budget wrap" aria-label="Speed">
@@ -444,27 +438,6 @@ const providers = [
 
   .hero h1 .accent {
     color: var(--color-primary);
-  }
-
-  .shot {
-    position: relative;
-  }
-
-  /* The postmark cancels the stamp: struck over its corner, a little askew. */
-  .cancel {
-    position: absolute;
-    top: calc(var(--space-6) * -1);
-    right: var(--space-3);
-    rotate: -11deg;
-    background: radial-gradient(circle, var(--color-bg) 68%, transparent 69%);
-    border-radius: 50%;
-  }
-
-  /* A phone has no corner to strike it over, and the figure leads the row below. */
-  @media (max-width: 47.99rem) {
-    .cancel {
-      display: none;
-    }
   }
 
   .budget {
