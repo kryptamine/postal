@@ -18,6 +18,9 @@ pub struct Answer {
     pub text: String,
     /// Part of the work failed, which the rows say: the command exits with 1.
     pub failed: bool,
+    /// What the rows leave out, said beside them: on stderr, so `--json`
+    /// stays the array, and to an MCP client as a text of its own.
+    pub note: Option<String>,
 }
 
 impl Answer {
@@ -26,10 +29,16 @@ impl Answer {
             json: serde_json::to_value(rows)?,
             text,
             failed: false,
+            note: None,
         })
     }
 
+    #[expect(clippy::print_stderr, reason = "a note is no part of the answer")]
     pub fn print(&self, json: bool) -> io::Result<()> {
+        if let Some(note) = &self.note {
+            eprintln!("postal: {note}");
+        }
+
         if json {
             command_output::print(&format!("{}\n", self.json))
         } else {
