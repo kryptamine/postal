@@ -35,7 +35,7 @@ same mailbox, so a new take replaces the old one whole.
 
 `make stills` shoots each one natively, in a Ghostty window of your own
 config at your display's scale, driven through tmux, into
-`landing/src/assets/media/`: the hero, the Thread, the newsletter in the
+`landing/src/assets/media/`: the Thread, the newsletter in the
 Rendered View, and the Onboarding (`demo --onboarding` starts with no
 Account). Headless Chrome draws the same newsletter for the page's
 comparison. It needs macOS, tmux, Ghostty, Chrome, and Screen Recording
