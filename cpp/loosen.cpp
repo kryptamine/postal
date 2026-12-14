@@ -1,6 +1,7 @@
 #include "loosen.h"
 
 #include "dom.h"
+#include "swatches.h"
 
 using namespace litehtml;
 
@@ -15,8 +16,9 @@ void loosen(const element::ptr& root)
 {
     css_properties& css = root->css();
     css.set_min_width(css_length(0, css_units_px));
-    // An image's width is what its label is cut to.
-    if(fixed(css.get_width()) && !tag_is(root, "img")) css.set_width(css_length::predef_value(sizing_auto));
+    // An image's width is what its label is cut to, a swatch's all it shows.
+    bool kept = tag_is(root, "img") || swatch(root);
+    if(fixed(css.get_width()) && !kept) css.set_width(css_length::predef_value(sizing_auto));
     if(css.get_white_space() == white_space_nowrap) css.set_white_space(white_space_normal);
     if(css.get_white_space() == white_space_pre) css.set_white_space(white_space_pre_wrap);
 
