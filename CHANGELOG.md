@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.22.0](https://github.com/kryptamine/postal/compare/v0.21.0...v0.22.0) (2026-12-14)
+
+
+### Features
+
+* **demo:** record the tour as a video too ([2230865](https://github.com/kryptamine/postal/commit/223086539885b734acaa1c5454b3a0a2077f5f4b))
+* **landing:** drop the postmark from the hero ([2ccad05](https://github.com/kryptamine/postal/commit/2ccad058a1f7fb7acdab0163e91d71da858260a9))
+* **landing:** fill the column beside the questions ([0ecc55c](https://github.com/kryptamine/postal/commit/0ecc55c319a4fd043290e791b85071579321e68a))
+* **landing:** open on what postal is and a tour of it ([c30725b](https://github.com/kryptamine/postal/commit/c30725b06348dcf5eaf0bce5e61ef0007852d6fc))
+
 ## [0.21.0](https://github.com/kryptamine/postal/compare/v0.20.1...v0.21.0) (2026-12-14)
 
 
