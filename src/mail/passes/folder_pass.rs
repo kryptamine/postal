@@ -28,8 +28,8 @@ const FIRST_PAGE: ResyncMode = ResyncMode {
 const FIRST_FETCH_WAIT: Duration = Duration::from_secs(5);
 
 /// Fetches the newest page of every Folder, so a first open shows at once,
-/// then brings every Folder but Trash and Spam whole into the Cache, a page a
-/// step, so the body pass reaches every Message: ADR 0032.
+/// then brings every Folder whole into the Cache, a page a step, so the
+/// body pass reaches every Message: ADR 0032.
 pub struct FolderPass {
     /// Every Folder the pass walks, empty until listed.
     walked: Vec<FolderName>,
@@ -120,16 +120,16 @@ impl FolderPass {
     }
 }
 
-/// On Gmail All Mail alone, which holds every label's Messages once; else
-/// every Folder but Trash and Spam.
+/// On Gmail All Mail, which holds every label's Messages once; else every
+/// Folder. Trash and Spam come last either way: a Search only counts them.
 fn walked(folders: Vec<Folder>) -> Vec<FolderName> {
-    if let Some(all) = folders.iter().find(|f| f.role == Some(Role::All)) {
-        return vec![all.name.clone()];
-    }
-
-    let kept = folders.into_iter();
-    let kept = kept.filter(|f| !matches!(f.role, Some(Role::Trash | Role::Spam)));
-    kept.map(|f| f.name).collect()
+    let counted = |f: &Folder| matches!(f.role, Some(Role::Trash | Role::Spam));
+    let all = folders.iter().any(|f| f.role == Some(Role::All));
+    let (last, rest): (Vec<_>, Vec<_>) = folders.into_iter().partition(counted);
+    let first = rest
+        .into_iter()
+        .filter(|f| !all || f.role == Some(Role::All));
+    first.chain(last).map(|f| f.name).collect()
 }
 
 /// The newest page of `folder` when it was never synced, else the page
