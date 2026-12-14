@@ -77,8 +77,9 @@ impl StatefulWidget for PreviewPane<'_> {
             self.theme.title,
         );
 
-        // No rows, as when a Search matches none, leave the pane empty.
-        if rows == 0 {
+        // No rows, as when a Search matches none, leave the pane empty; so
+        // does its row counting Trash and Spam, which is no Message.
+        if rows == 0 || view.left_out(view.selected()).is_some() {
             return;
         }
 
