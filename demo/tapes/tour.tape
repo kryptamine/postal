@@ -1,6 +1,9 @@
-# The README's tour: an HTML mail and an invitation in the Preview, a
-# Thread read full screen, then a Search completed from its menu.
+# The tour of the README and of the landing page's hero: an HTML mail and an
+# invitation in the Preview, a Thread read full screen, then a Search
+# completed from its menu.
 Output assets/tour.gif
+Output landing/public/media/tour.mp4
+Output landing/public/media/tour.webm
 Source demo/tapes/setup.tape
 
 Type "g"

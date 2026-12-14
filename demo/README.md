@@ -24,7 +24,8 @@ when Postal quits.
 
 `make media` records each tape of `tapes/` with
 [VHS](https://github.com/charmbracelet/vhs) into `landing/public/media/`, as
-MP4 and WebM. `tour.tape` alone writes `assets/tour.gif`, the README's tour.
+MP4 and WebM. `tour.tape` also writes `assets/tour.gif`, the README's tour;
+its video is the landing page's hero.
 `setup.tape` is shared: the palette and font of the stills, and the demo
 started off camera, with `open` stubbed so a link opened on camera starts
 nothing. A tape of the page shows one action in 5 to 11 seconds; each starts from the
