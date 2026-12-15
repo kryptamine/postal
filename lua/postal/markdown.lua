@@ -9,7 +9,7 @@ local FILETYPE = "mail.markdown"
 
 --- Whether a treesitter parser for Markdown loads. 0.10's `add` returns
 --- nothing and throws on a missing parser; 0.11's returns true or nil.
-function M.parser()
+function M.has_parser()
 	local ok, added = pcall(vim.treesitter.language.add, "markdown")
 	return ok and (added == true or vim.fn.has("nvim-0.11") == 0)
 end
@@ -43,7 +43,7 @@ end
 --- anything else sets it up: the filetype runs the markdown ftplugin, whose
 --- options would replace the plugin's own.
 function M.attach(buf, group)
-	if not M.on() or not M.parser() then
+	if not M.on() or not M.has_parser() then
 		return
 	end
 
