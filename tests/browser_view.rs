@@ -6,7 +6,7 @@ use crate::support;
 use std::fs;
 
 use support::{
-    browser::Browser,
+    browser::{Browser, OPENER},
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Outage, Stall},
     home::Home,
@@ -161,8 +161,8 @@ fn an_opener_that_fails_on_the_page_is_toasted() {
     t.wait_until(main_screen).unwrap();
     wait_for(|| home.cached_bodies() == 1);
     t.send(Key::Char('B')).unwrap();
-    t.wait_until(|s| s.contains("the browser did not open: open exited with exit status: 3"))
-        .unwrap();
+    let toast = format!("the browser did not open: {OPENER} exited with exit status: 3");
+    t.wait_until(|s| s.contains(&toast)).unwrap();
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }

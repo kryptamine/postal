@@ -11,6 +11,13 @@ use tempfile::TempDir;
 
 use super::ahead::ahead;
 
+/// The desktop's opener Postal runs, which a failure Toast names.
+pub const OPENER: &str = if cfg!(target_os = "macos") {
+    "open"
+} else {
+    "xdg-open"
+};
+
 /// A directory ahead on `PATH` whose `open` and `xdg-open` write each URL
 /// they are given to a file.
 pub struct Browser {

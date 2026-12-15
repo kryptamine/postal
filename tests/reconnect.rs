@@ -132,6 +132,7 @@ fn a_dropped_connection_counts_down_then_recovers_and_resyncs() {
 }
 
 /// The CPU time the process `pid` has used so far.
+#[cfg(target_os = "macos")]
 fn cpu_time(pid: u32) -> Duration {
     let output = Command::new("ps")
         .args(["-o", "time=", "-p", &pid.to_string()])
@@ -141,6 +142,28 @@ fn cpu_time(pid: u32) -> Duration {
     let (minutes, seconds) = time.trim().split_once(':').unwrap();
     Duration::from_secs(minutes.parse::<u64>().unwrap() * 60)
         + Duration::from_secs_f64(seconds.parse().unwrap())
+}
+
+/// The CPU time the process `pid` has used so far. Linux `ps` counts whole
+/// seconds, too coarse here: utime and stime come in clock ticks.
+#[cfg(target_os = "linux")]
+fn cpu_time(pid: u32) -> Duration {
+    let stat = std::fs::read_to_string(format!("/proc/{pid}/stat")).unwrap();
+    // The command name may hold spaces; the fields after it do not.
+    let fields: Vec<&str> = stat
+        .rsplit_once(')')
+        .unwrap()
+        .1
+        .split_whitespace()
+        .collect();
+    let ticks: u64 = fields[11].parse::<u64>().unwrap() + fields[12].parse::<u64>().unwrap();
+    let output = Command::new("getconf").arg("CLK_TCK").output().unwrap();
+    let per_second: u64 = String::from_utf8(output.stdout)
+        .unwrap()
+        .trim()
+        .parse()
+        .unwrap();
+    Duration::from_millis(ticks * 1000 / per_second)
 }
 
 /// The wait of each reconnect the log names, in milliseconds, in order.
