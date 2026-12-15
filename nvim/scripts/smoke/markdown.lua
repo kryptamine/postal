@@ -91,9 +91,7 @@ vim.api.nvim_buf_set_lines(0, 0, -1, false, {
 vim.api.nvim_exec_autocmds("TextChanged", { buffer = 0 })
 local _, _, whole = parser:parse(true)[1]:root():range()
 if whole ~= 5 or vim.fn.foldclosed(4) ~= 4 or vim.fn.foldclosedend(4) ~= 5 then
-	fail(
-		("a bare Quote's Markdown ends at %s, fold %d..%d"):format(whole, vim.fn.foldclosed(4), vim.fn.foldclosedend(4))
-	)
+	fail(("a bare Quote's Markdown ends at %s, fold %d..%d"):format(whole, vim.fn.foldclosed(4), vim.fn.foldclosedend(4)))
 end
 
 vim.cmd("bwipeout!")
