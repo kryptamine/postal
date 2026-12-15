@@ -57,7 +57,13 @@ fn settings_shows_a_tab_per_section() {
     let mut t = postal(&home, false);
     settings(&mut t);
     let screen = t.snapshot_after(|s| s.contains("esc close")).unwrap();
-    insta::assert_snapshot!("accounts_tab", screen);
+    // Contacts is a tab only where macOS Contacts can be read.
+    let name = if cfg!(target_os = "macos") {
+        "accounts_tab"
+    } else {
+        "accounts_tab_linux"
+    };
+    insta::assert_snapshot!(name, screen);
     // The tab shown and the row selected take the terminal's own yellow,
     // ANSI 3, whatever its theme makes of it.
     let yellow = |row: u16, col: u16| {
@@ -537,11 +543,17 @@ fn narrow_settings_scrolls_tabs_and_keeps_row_labels() {
         t.send(Key::Tab).unwrap();
     }
 
-    t.wait_until(|s| s.contains("Mailto") && s.contains("own command"))
+    t.wait_until(|s| s.contains("Mailto") && s.contains("mailto: link"))
         .unwrap();
     let tab_row = t.screen().row_text(2);
     assert!(tab_row.contains("Mailto"), "{tab_row}");
+    // Only macOS lists the terminal a mailto: link opens in.
+    if cfg!(not(target_os = "macos")) {
+        quit(t);
+        return;
+    }
 
+    t.wait_until(|s| s.contains("own command")).unwrap();
     for _ in 0..7 {
         t.send(Key::Char('j')).unwrap();
     }
@@ -570,6 +582,7 @@ fn popup_rows(screen: &termlens::Screen) -> String {
 // scrolled as far left as still shows the chosen one, values and details
 // cut short of the border, and the selected row.
 #[test]
+#[cfg(target_os = "macos")]
 fn narrow_settings_lays_out_each_tab() {
     let server = inbox();
     let home = Home::for_server(&server);

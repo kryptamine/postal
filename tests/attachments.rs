@@ -12,7 +12,7 @@ use std::{
 
 use support::{
     ahead,
-    browser::Browser,
+    browser::{Browser, OPENER},
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
@@ -575,9 +575,8 @@ fn an_attachment_the_opener_fails_on_offers_to_save_it() {
     t.send(Key::Char('a')).unwrap();
     t.wait_until(|s| s.contains("a report.pdf")).unwrap();
     t.send(Key::Char('a')).unwrap();
-    let screen = t
-        .snapshot_after(|s| s.contains("report.pdf: open exited with exit status: 3 · s to save"))
-        .unwrap();
+    let toast = format!("report.pdf: {OPENER} exited with exit status: 3 · s to save");
+    let screen = t.snapshot_after(|s| s.contains(&toast)).unwrap();
     assert!(!screen.contains("handed report.pdf"), "{}", screen.text());
     quit(t);
 }
