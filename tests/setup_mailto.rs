@@ -238,7 +238,7 @@ fn on_linux_a_desktop_entry_runs_postal_on_the_link_in_a_terminal() {
     let copy = odd.join("postal");
     fs::copy(POSTAL, &copy).unwrap();
 
-    let output = ran(&mut program(&home, scratch.path(), &copy).arg("setup-mailto"));
+    let output = ran(program(&home, scratch.path(), &copy).arg("setup-mailto"));
     let said = String::from_utf8(output.stdout).unwrap();
     assert!(said.contains(entry.to_str().unwrap()), "{said}");
     assert_eq!(
