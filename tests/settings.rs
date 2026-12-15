@@ -523,12 +523,8 @@ fn n_keeps_the_account() {
     quit(t);
 }
 
-// On a narrow terminal, tabbing to a rightmost section keeps its tab visible
-// and a long value still leaves the row's label readable.
-#[test]
-fn narrow_settings_scrolls_tabs_and_keeps_row_labels() {
-    let server = inbox();
-    let home = Home::for_server(&server);
+/// Settings in a box too narrow for every tab, tabbed over to Mailto.
+fn narrow_on_mailto(home: &Home) -> Terminal {
     let mut t = home
         .terminal()
         .size(48, 22)
@@ -545,14 +541,28 @@ fn narrow_settings_scrolls_tabs_and_keeps_row_labels() {
 
     t.wait_until(|s| s.contains("Mailto") && s.contains("mailto: link"))
         .unwrap();
+    t
+}
+
+// On a narrow terminal, tabbing to a rightmost section keeps its tab visible.
+#[test]
+fn narrow_settings_scrolls_tabs_to_the_chosen_one() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let t = narrow_on_mailto(&home);
     let tab_row = t.screen().row_text(2);
     assert!(tab_row.contains("Mailto"), "{tab_row}");
-    // Only macOS lists the terminal a mailto: link opens in.
-    if cfg!(not(target_os = "macos")) {
-        quit(t);
-        return;
-    }
+    quit(t);
+}
 
+// On a narrow terminal, a long value still leaves the row's label readable;
+// only macOS lists the terminal a mailto: link opens in.
+#[test]
+#[cfg(target_os = "macos")]
+fn narrow_settings_keeps_row_labels() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let mut t = narrow_on_mailto(&home);
     t.wait_until(|s| s.contains("own command")).unwrap();
     for _ in 0..7 {
         t.send(Key::Char('j')).unwrap();
