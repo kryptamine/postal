@@ -27,7 +27,12 @@ if vim.fn.exists(":PostalSend") ~= 2 then
 	fail("no :PostalSend in a Draft Postal opened")
 end
 
-local parser = vim.treesitter.get_parser(0, nil, { error = false })
+-- Named, not taken from the filetype: 0.10 reads `mail.markdown` as `mail`
+-- and, with no `error` option yet, throws where no parser is found.
+local ok, parser = pcall(vim.treesitter.get_parser, 0, "markdown")
+if not ok then
+	parser = nil
+end
 local first, last
 if parser then
 	first, _, last = parser:parse(true)[1]:root():range()
