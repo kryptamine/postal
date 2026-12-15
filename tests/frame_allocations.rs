@@ -105,6 +105,16 @@ fn settled_frames(home: &Home) -> Vec<u64> {
     }
 }
 
+/// Bodies the index pass has read so far, by its log.
+fn indexed(home: &Home) -> usize {
+    fs::read_to_string(home.log_path())
+        .unwrap_or_default()
+        .lines()
+        .filter_map(|line| line.split_once("indexed ")?.1.split_once(" bodies"))
+        .map(|(count, _)| count.parse::<usize>().unwrap())
+        .sum()
+}
+
 /// The selection's place in the Preview's title, as (row, rows).
 fn position(screen: &Screen) -> (usize, usize) {
     (0..screen.rows())
@@ -222,6 +232,9 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
         settled_frames(&home);
     }
 
+    // Each batch the index pass reads redraws the list from the Cache.
+    wait_for(|| indexed(&home) >= rows);
+    settled_frames(&home);
     let warm = frames(&home);
     for &key in down.iter().chain(&up) {
         t.send(key).unwrap();
