@@ -411,7 +411,15 @@ fn a_part_with_no_header_keeps_its_first_line() {
     ]);
     let home = Home::for_server(&server);
     let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
-    t.wait_until(|s| s.contains("Second line")).unwrap();
+    // The card's Snippet shows both lines on one row before the body is
+    // cached; only the Preview puts the second on a row of its own.
+    t.wait_until(|s| {
+        (0..s.rows()).any(|row| {
+            let text = s.row_text(row);
+            text.contains("Second line") && !text.contains("First line")
+        })
+    })
+    .unwrap();
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 
