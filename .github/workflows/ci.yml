@@ -26,13 +26,18 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+    # A push to main runs every job whatever it changed.
     outputs:
-      rust: ${{ steps.filter.outputs.rust }}
+      all: ${{ github.event_name != 'pull_request' }}
+      rust: ${{ steps.rust.outputs.rust }}
+      deny: ${{ steps.parts.outputs.deny }}
+      nvim: ${{ steps.parts.outputs.nvim }}
+      landing: ${{ steps.parts.outputs.landing }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      # Rust runs unless every changed file is outside it: a new top-level
-      # path then counts as Rust rather than slipping past the tests.
-      - id: filter
+      # Rust runs unless every changed file is outside it, so a new path counts
+      # as Rust. A Lua-only change skips tests/nvim.rs until main runs it.
+      - id: rust
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           predicate-quantifier: every
@@ -43,11 +48,33 @@ jobs:
               - '!assets/brand/**'
               - '!docs/**'
               - '!*.md'
+              - '!lua/**'
+              - '!nvim/**'
+              - '!.stylua.toml'
+      - id: parts
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          filters: |
+            deny:
+              - Cargo.toml
+              - Cargo.lock
+              - deny.toml
+              - .github/workflows/ci.yml
+            nvim:
+              - 'lua/**'
+              - 'nvim/**'
+              - .stylua.toml
+              - .github/workflows/ci.yml
+            landing:
+              - 'landing/**'
+              - 'assets/brand/**'
+              - scripts/brand.py
+              - .github/workflows/ci.yml
 
   # fmt and clippy run once, on Linux, beside the tests rather than before them.
   lint:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -68,7 +95,7 @@ jobs:
   # main tests on both, and a macOS-only break shows there after the merge.
   test:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -97,7 +124,7 @@ jobs:
   # Its own job: the feature builds the crate a second time.
   alloc:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.rust == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -113,7 +140,7 @@ jobs:
 
   deny:
     needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.deny == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -121,6 +148,8 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
   nvim-lint:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.nvim == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -132,6 +161,8 @@ jobs:
           args: --check lua nvim
 
   nvim-smoke:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.nvim == 'true'
     strategy:
       fail-fast: false
       matrix:
@@ -148,6 +179,8 @@ jobs:
       - run: make -C nvim smoke
 
   landing:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.landing == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
