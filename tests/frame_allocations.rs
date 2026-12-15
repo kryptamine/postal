@@ -77,6 +77,13 @@ fn frames(home: &Home) -> Vec<u64> {
         .collect()
 }
 
+/// The end of the log, to tell what drew a frame that allocated.
+fn log_tail(home: &Home) -> String {
+    let log = fs::read_to_string(home.log_path()).unwrap_or_default();
+    let lines: Vec<&str> = log.lines().collect();
+    lines[lines.len().saturating_sub(40)..].join("\n")
+}
+
 /// The frames logged once no new one has come for a while, and past a
 /// Dwell, so a Mark Read of the row stopped on is drawn before.
 fn settled_frames(home: &Home) -> Vec<u64> {
@@ -225,5 +232,9 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
     assert!(t.wait_exit().unwrap().success());
     let all = frames(&home);
     let steady = &all[warm.len()..];
-    assert!(steady.iter().all(|&n| n == 0), "{steady:?}");
+    assert!(
+        steady.iter().all(|&n| n == 0),
+        "{steady:?}\n{}",
+        log_tail(&home)
+    );
 }
