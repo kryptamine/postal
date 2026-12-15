@@ -77,11 +77,16 @@ fn frames(home: &Home) -> Vec<u64> {
         .collect()
 }
 
-/// The end of the log, to tell what drew a frame that allocated.
-fn log_tail(home: &Home) -> String {
+/// Quits, then checks no frame past the first `warm` allocated; a failure
+/// shows the log's end, to tell what drew the frame that did.
+fn quit_with_steady_frames(mut t: Terminal, home: &Home, warm: usize) {
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    let steady = frames(home).split_off(warm);
     let log = fs::read_to_string(home.log_path()).unwrap_or_default();
     let lines: Vec<&str> = log.lines().collect();
-    lines[lines.len().saturating_sub(40)..].join("\n")
+    let tail = lines[lines.len().saturating_sub(40)..].join("\n");
+    assert!(steady.iter().all(|&n| n == 0), "{steady:?}\n{tail}");
 }
 
 /// The frames logged once no new one has come for a while, and past a
@@ -188,11 +193,7 @@ fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
 
     let keys = down.len() + back.len();
     wait_for(|| frames(&home).len() >= warm.len() + keys);
-    t.send(Key::Char('q')).unwrap();
-    assert!(t.wait_exit().unwrap().success());
-    let all = frames(&home);
-    let steady = &all[warm.len()..];
-    assert!(steady.iter().all(|&n| n == 0), "{steady:?}");
+    quit_with_steady_frames(t, &home, warm.len());
 }
 
 // ADR 0001 exempts typing a Query, not moving through what it matched:
@@ -228,13 +229,5 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
 
     let keys = down.len() + up.len();
     wait_for(|| frames(&home).len() >= warm.len() + keys);
-    t.send(Key::Char('q')).unwrap();
-    assert!(t.wait_exit().unwrap().success());
-    let all = frames(&home);
-    let steady = &all[warm.len()..];
-    assert!(
-        steady.iter().all(|&n| n == 0),
-        "{steady:?}\n{}",
-        log_tail(&home)
-    );
+    quit_with_steady_frames(t, &home, warm.len());
 }
