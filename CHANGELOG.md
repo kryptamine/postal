@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.22.1](https://github.com/kryptamine/postal/compare/v0.22.0...v0.22.1) (2026-12-15)
+
+
+### Bug Fixes
+
+* **nvim:** run the smoke check on Neovim 0.10 ([cc6d0c5](https://github.com/kryptamine/postal/commit/cc6d0c54ab3a0810f343ac01bb873a897ecb83d7))
+* **nvim:** turn on Markdown Drafts on Neovim 0.10 ([cbc6f8a](https://github.com/kryptamine/postal/commit/cbc6f8aea8650aa11ba62e24914502d957b82458))
+* pass clippy on Linux ([e150dce](https://github.com/kryptamine/postal/commit/e150dce65b6d0e6b27fd0ecb1342aaf7fe90c90f))
+
 ## [0.22.0](https://github.com/kryptamine/postal/compare/v0.21.0...v0.22.0) (2026-12-14)
 
 
