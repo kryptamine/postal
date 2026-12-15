@@ -24,10 +24,6 @@ pub struct Person {
 
 /// Crosses from the Contacts process as JSON, inside a `Result`.
 #[derive(Debug, thiserror::Error, Serialize, Deserialize)]
-#[cfg_attr(
-    not(target_os = "macos"),
-    expect(dead_code, reason = "only the macOS sources fail")
-)]
 pub enum Unavailable {
     #[error("access to Contacts is denied: Correspondents come from mail alone")]
     Denied,
