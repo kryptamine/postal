@@ -1,0 +1,6 @@
+# A test that passes on retry is reported as flaky rather than failing the
+# run: a contributor's pull request is not blocked by a race it did not add.
+[profile.ci]
+retries = 2
+fail-fast = false
+slow-timeout = { period = "30s", terminate-after = 4 }
