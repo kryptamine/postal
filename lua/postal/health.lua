@@ -42,7 +42,7 @@ function M.check()
 	versions()
 
 	vim.health.start("postal markdown")
-	if not require("postal.markdown").parser() then
+	if not require("postal.markdown").has_parser() then
 		vim.health.warn("no treesitter parser for markdown: a Markdown Draft shows as plain text")
 	elseif pcall(require, "render-markdown") then
 		vim.health.ok("render-markdown.nvim renders a Markdown Draft's body")
