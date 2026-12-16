@@ -169,6 +169,24 @@ void collapse_margins(const element::ptr& el, css_properties& css)
     css.set_margins(m);
 }
 
+// Quotes nested deeper than this stand at the last one's indent.
+const int QUOTE_LEVELS = 4;
+
+// A reply chain quotes each mail a level deeper, three columns each: at
+// seventeen levels the oldest words stood in a column half the pane.
+void flatten_deep_quote(const element::ptr& el, css_properties& css, css_borders& b)
+{
+    if(!tag_is(el, "blockquote")) return;
+    int depth = 0;
+    for(auto a = el; a; a = a->parent()) depth += tag_is(a, "blockquote");
+    if(depth <= QUOTE_LEVELS) return;
+    css_margins m = css.get_margins(), p = css.get_padding();
+    m.left = p.left = css_length(0, css_units_px);
+    css.set_margins(m);
+    css.set_padding(p);
+    hide(b.left);
+}
+
 // `fill` is the background the nearest ancestor with one is drawn in.
 void snap_box(const element::ptr& el, uint32_t fill)
 {
@@ -191,6 +209,7 @@ void snap_box(const element::ptr& el, uint32_t fill)
 
     css_borders b = css.get_borders();
     hide_unseen(b, fill);
+    flatten_deep_quote(el, css, b);
     // A border is a row of its own, which already sets the text apart: under
     // it, padding short of a full row would only add a blank one.
     css_margins p = css.get_padding();
