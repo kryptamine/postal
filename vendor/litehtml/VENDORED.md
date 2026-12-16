@@ -73,6 +73,15 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   `flawfinder: ignore` (`util.h`, `error.c`, `os_types.h`); and
   `get_current_template_insertion_mode` reads the mode as an `intptr_t`
   before the cast (`parser.c`).
+- `master_css.h` no longer resets a table's `font-size`, `font-weight`
+  and `font-style`; `document::finalize_from_external_root` in
+  `src/document.cpp` adds that rule in quirks mode only, as Blink's
+  `quirks.css` does. In a standards document a table lost the bold of
+  the box round it, and showed words a `font-size: 0` wrapper hid.
+- `css_properties::compute_font` in `src/css_properties.cpp` takes a
+  `rem` font size on the root element as the initial size. It read the
+  root's own size, not yet set, as 0: `<html style="font-size:1rem">`
+  hid every word sized in `rem`, once a table no longer reset its font.
 
 To update, replace these directories from a newer commit, apply the changes
 again and update the hash.
