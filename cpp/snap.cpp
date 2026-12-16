@@ -29,6 +29,36 @@ bool rule_box(const element::ptr& el, const css_properties& css, const css_margi
     return zero_h && zero_min && p.top.val() == 0 && p.bottom.val() == 0 && bare(el);
 }
 
+// In px, a length in px or pt; `none` for any other.
+float px_of(const css_length& l, float none)
+{
+    if(l.is_predefined()) return none;
+    if(l.units() == css_units_px) return l.val();
+    return l.units() == css_units_pt ? l.val() * 4 / 3 : none;
+}
+
+// An empty fill under half a row high is a rule drawn in a colour: under a
+// row it covered no cell's centre, and the line under a signature or
+// between a receipt's sections left only blank rows. It takes a top border.
+void hairline(const element::ptr& el, css_properties& css, uint32_t under)
+{
+    const web_color& own = css.get_bg().m_color;
+    float high = px_of(css.get_height(), 0);
+    bool narrow = px_of(css.get_width(), 4 * CW) < 4 * CW;
+    if(!own.alpha || high <= 0 || high >= CH / 2 || narrow || !bare(el) || alike(rgb(own), under)) return;
+    css_borders b = css.get_borders();
+    b.top = css_border();
+    b.top.style = border_style_solid;
+    b.top.width = css_length(CH, css_units_px);
+    b.top.color = own;
+    css.set_borders(b);
+    background bg = css.get_bg();
+    bg.m_color = web_color::transparent;
+    css.set_bg(bg);
+    css.set_height(css_length(0, css_units_px));
+    css.set_padding(css_margins());
+}
+
 // A transparent border, or one the colour of the fill under it, takes no
 // room. A page-light or grey fill may give way to the terminal's background
 // (src/render/mail_colours.rs), and then the border is the box's shape.
@@ -94,6 +124,7 @@ void cell_widths(css_properties& css)
 void snap_box(const element::ptr& el, uint32_t fill)
 {
     css_properties& css = el->css();
+    hairline(el, css, fill);
     if(const web_color& own = css.get_bg().m_color; own.alpha) fill = rgb(own);
     top_aligned(el, css);
     // One line of text is one row. Set here, not in a user style: litehtml

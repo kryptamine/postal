@@ -71,6 +71,11 @@ element helpers.
   between the cards of a digest. This changed 40 of 861 cached mails. So
   does the first or last child whose rule lies flush against its own box's
   border: the last row of a details table drew its rule over the table's.
+  An empty fill under half a row high, four columns wide or more and
+  not the colour under it, is a rule in its colour, a top border: it
+  covered no cell's centre, and the line under an Outlook signature or
+  between a receipt's sections left only blank rows. This changed 144 of
+  911 cached mails, a row each.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text
