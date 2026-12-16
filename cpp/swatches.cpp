@@ -19,8 +19,27 @@ const float SQUARE_SLACK = 2;
 const float SWATCH_PX = 1.5F * CH;
 const float SWATCH_COLS = 2;
 
+// A ring or a box of a swatch's size, with no words, marks a step of a
+// timeline: a cell thick, its border drew a frame two rows high round
+// nothing. It is filled with its border's colour instead.
+void fill_marker(const element::ptr& el)
+{
+    if(unseen(el) || !bare(el) || el->css().get_display() == display_inline) return;
+    css_properties& css = el->css();
+    const css_borders& b = css.get_borders();
+    for(const css_border* e : {&b.top, &b.bottom, &b.left, &b.right})
+        if(!shown(*e) || e->color.alpha == 0) return;
+    float w = px_or(css.get_width(), 0), h = px_or(css.get_height(), 0);
+    if(w < CW || h >= SWATCH_PX || std::fabs(w - h) > SQUARE_SLACK) return;
+    background bg = css.get_bg();
+    bg.m_color = b.top.color;
+    css.set_bg(bg);
+    css.set_borders(css_borders());
+}
+
 void square(const element::ptr& el, std::vector<element::ptr>& swatches)
 {
+    fill_marker(el);
     if(swatch(el))
     {
         el->css().set_width(css_length(SWATCH_COLS * CW, css_units_px));
