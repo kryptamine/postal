@@ -20,7 +20,8 @@ void fit(const element::ptr& picture, const Contents& contents)
 {
     for(auto box = picture->parent(); box && !hidden(box); box = box->parent())
     {
-        if(contents.of(box.get()).sized_by_text()) break;
+        // A space beside a picture sits on its label's row and sizes nothing.
+        if(const Holds& h = contents.of(box.get()); h.over || !h.words().empty()) break;
         box->css().set_height(css_length::predef_value(sizing_auto));
         box->css().set_min_height(css_length(0, css_units_px));
     }
