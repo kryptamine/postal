@@ -112,6 +112,13 @@ namespace litehtml
         if(master_styles != "")
         {
             m_master_css.parse_css_stylesheet(master_styles, "", shared_from_this());
+            // Postal: a table resets the font it inherits only in quirks mode, as in
+            // Blink; in a standards document a table keeps a wrapper's bold and font-size:0.
+            if(m_mode == quirks_mode)
+            {
+                const std::string reset = "table { font-size: medium; font-weight: normal; font-style: normal; }";
+                m_master_css.parse_css_stylesheet(reset, "", shared_from_this());
+            }
             m_master_css.sort_selectors();
         }
         if(user_styles != "")

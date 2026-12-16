@@ -309,7 +309,11 @@ lets a word be replaced after parsing. And a `nowrap` span's words are
 one in the least width of the box they sit in, as in a browser. And the
 XML encoding sniff checks its bounds before it reads and fails on an
 unclosed quote. And what static analysers flag, for the CASA scan, is
-silenced at its cause where there is one.
+silenced at its cause where there is one. And a table resets the font it inherits
+only in quirks mode, as in Blink: in a standards document it dropped the
+bold round it and showed words a `font-size: 0` wrapper hid. With that, a
+`rem` on the root element is the initial size, not the root's own unset
+one, 0, which hid a mail set in `rem`. These changed 49 of 911 cached mails.
 
 ### A mail too wide for the pane
 

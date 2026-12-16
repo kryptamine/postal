@@ -465,7 +465,12 @@ void litehtml::css_properties::compute_font(const html_tag* el, const document::
                            : doc->to_pixels(css_length(value, unit), fm, parent_sz).value();
             });
         }
-        font_size = doc->to_pixels(sz, fm, parent_sz);
+        // Postal: the root's own `rem` is the initial font size; it read the
+        // root's font size before it was set, 0, and every rem in the mail hid.
+        if(!el_parent && !sz.is_expression() && sz.units() == css_units_rem)
+            font_size = doc_font_size * pixel_t(sz.val());
+        else
+            font_size = doc->to_pixels(sz, fm, parent_sz);
     }
 
     m_font_size = static_cast<float>(font_size);
