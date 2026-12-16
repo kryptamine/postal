@@ -95,7 +95,7 @@ require("postal").setup({})
 latest tag into a `pack/*/start/` directory on your `packpath`, then call
 `require("postal").setup({})`.
 
-[`nvim/`](nvim/) lists the options, commands and keys.
+[`nvim/`](nvim/) and `:help postal` list the options, commands and keys.
 
 ## Mail links
 

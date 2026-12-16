@@ -45,6 +45,7 @@ jobs:
               - '!docs/**'
               - '!*.md'
               - '!lua/**'
+              - '!doc/**'
               - '!nvim/**'
               - '!.stylua.toml'
       - id: parts
@@ -58,6 +59,7 @@ jobs:
               - .github/workflows/ci.yml
             nvim:
               - 'lua/**'
+              - 'doc/**'
               - 'nvim/**'
               - .stylua.toml
               - .github/workflows/ci.yml

@@ -1,0 +1,201 @@
+*postal.txt*  Write mail for Postal in Neovim
+
+==============================================================================
+CONTENTS                                                     *postal-contents*
+
+    1. Introduction ........................................ |postal-intro|
+    2. Installation ........................................ |postal-install|
+    3. Usage ............................................... |postal-usage|
+    4. Commands ............................................ |postal-commands|
+    5. Agent ............................................... |postal-agent|
+    6. Configuration ....................................... |postal-config|
+    7. Keys ................................................ |postal-keys|
+
+==============================================================================
+1. INTRODUCTION                                         *postal* *postal-intro*
+
+Postal (https://postalmail.dev) is a mail client for the terminal. It opens a
+Draft, a Signature or a Message in your editor. The plugin completes `To:` and
+`Cc:` from the people your accounts wrote to or heard from, completes
+`Attach:` paths, and |:PostalAgent| opens a chat with an ACP agent
+(https://agentclientprotocol.com) that edits the text for you to review hunk
+by hunk.
+
+Needs Neovim 0.10 or newer and `postal` on `PATH`. Recipients come from what
+Postal has synced: run `postal` once before.
+
+==============================================================================
+2. INSTALLATION                                               *postal-install*
+
+The plugin is the Postal repository itself. With lazy.nvim, on the release
+tag of the `postal` you run: >lua
+
+    {
+      "kryptamine/postal",
+      version = "*",
+      main = "postal",
+      opts = {},
+    }
+<
+With |vim.pack| (Neovim 0.12): >lua
+
+    vim.pack.add({
+      {
+        src = "https://github.com/kryptamine/postal",
+        version = vim.version.range("*"),
+      },
+    })
+    require("postal").setup({})
+<
+`postal update` keeps `postal` on the latest release, and |:checkhealth|
+`postal` says whether it is the release the plugin came with.
+
+==============================================================================
+3. USAGE                                                        *postal-usage*
+
+In a Draft ~
+- `To:`, `Cc:` and `Attach:` complete as you type, through blink.cmp when
+  installed and Neovim's own menu otherwise.
+- `To:` and `Cc:` mark a recipient a send would refuse, and an address no
+  mail holds. The headers mark no recipient and an empty `Subject:`.
+- The body warns when it mentions an attachment and no `Attach:` names a
+  file (|postal-config-attachment_words|).
+- An `Attach:` line shows the file's size, or that it is missing; `gf` edits
+  the file.
+- A Reply's Quote folds away closed: `zo` opens it.
+
+A Draft is Markdown when its Account sets `compose-format = "markdown"`. Its
+filetype is then `mail.markdown`, and Neovim's own Markdown parser reads the
+body up to the signature, a Forward's original or the Quote, which Postal
+sends as written. render-markdown.nvim renders it when installed; without it,
+the Markdown is highlighted and its marks hidden off the cursor's line.
+
+In a Message ~
+A Message opened with `E` in Postal is read-only. `gx` on `[1]` opens the
+link, and |:PostalAgent| answers questions about it and its Thread.
+
+In a Signature ~
+|:PostalAgent| edits the signature.
+
+==============================================================================
+4. COMMANDS                                                  *postal-commands*
+
+Each command exists in the buffers named below only.
+
+                                                                 *:PostalSend*
+:PostalSend[!]          Write and send the Draft, unless a check warns; with
+                        [!] send anyway. Exists in a Draft the TUI opened,
+                        which waits for the editor's exit. An agent's edit
+                        waiting for review holds it back, and any other exit
+                        keeps the Draft in Local Drafts. Map it as you like: >lua
+                            vim.keymap.set("n", "<leader>s", "<cmd>PostalSend<cr>")
+<
+                                                             *:PostalContacts*
+:PostalContacts         Pick a Correspondent and add it to `To:`, or to the
+                        `Cc:` under the cursor. In a Draft.
+
+                                                                *:PostalLinks*
+:PostalLinks            List every link of the Message, in the location list.
+
+                                                                *:PostalAgent*
+:PostalAgent [agent] [prompt]
+                        Open a chat with an ACP agent about the Draft,
+                        Signature or Message. [agent] names one of
+                        |postal-config-agents|, [prompt] one of
+                        |postal-config-prompts|, which is sent at once: >vim
+                            :PostalAgent shorter
+                            :PostalAgent gemini shorter
+<
+==============================================================================
+5. AGENT                                                        *postal-agent*
+
+In the chat pane, send with `<CR>` or `<C-s>`; `q` stops the agent's turn,
+`<C-c>` ends the chat, `<C-p>` and `<C-n>` bring back what you sent in any
+chat, `?` lists the keys.
+
+The agent reaches only the text, through an MCP server the plugin hands it:
+no headers, no commands, no sending. It writes in the language of the
+correspondence.
+
+                                                               *postal-review*
+The agent's edit lands in the buffer for review. Keep chatting to ask for
+another take, and the next edit replaces the review.
+
+    `<leader>a`   accept the hunk under the cursor
+    `<leader>r`   reject the hunk under the cursor
+    `<leader>A`   accept every hunk
+    `<leader>R`   reject every hunk
+
+`claude` is set up by default. The agent signs in through its own CLI
+(`claude /login`).
+
+==============================================================================
+6. CONFIGURATION                                   *postal-config* *postal.setup*
+
+>lua
+    require("postal").setup({
+      cmd = "postal",
+      agents = {
+        claude = { cmd = { "claude-agent-acp" }, npx = "@agentclientprotocol/claude-agent-acp" },
+        gemini = { cmd = { "gemini", "--experimental-acp" } },
+      },
+      agent = "claude",
+      nerd_font = true,
+      keys = {},
+      attachment_words = { "attach", "enclos" },
+      spell = false,
+      prompts = {},
+    })
+<
+                                                          *postal-config-cmd*
+cmd             The `postal` to run, such as `target/release/postal`.
+
+                                                       *postal-config-agents*
+agents          ACP agents by name, added to the default `claude`. `npx` runs
+                the package when `cmd` is not on `PATH`.
+
+                                                        *postal-config-agent*
+agent           The agent |:PostalAgent| starts when it names none.
+
+                                                    *postal-config-nerd_font*
+nerd_font       Nerd Font icons in the pane. On when `vim.g.have_nerd_font`
+                is set.
+
+                                                         *postal-config-keys*
+keys            A key by name to another lhs, or to `false` to leave it
+                unmapped. See |postal-keys|.
+
+                                                      *postal-config-prompts*
+prompts         Instructions by name for `:PostalAgent <name>`; `false` drops
+                a default. The defaults: `proofread`, `shorter` and `formal`
+                over a Draft or a Signature, `summary` over a Message.
+
+                                                        *postal-config-spell*
+spell           Spell check a Draft and a Signature, in your own 'spelllang'.
+
+                                             *postal-config-attachment_words*
+attachment_words
+                How each word mentioning an attachment starts, case aside.
+
+==============================================================================
+7. KEYS                                                          *postal-keys*
+
+    name            default       does ~
+    `send`          `<CR>`        send in the chat pane
+    `send_insert`   `<C-s>`       send in the chat pane, from Insert mode
+    `stop`          `q`           stop the agent's turn
+    `close`         `<C-c>`       end the chat
+    `help`          `?`           list the keys
+    `previous`      `<C-p>`       bring back an earlier prompt
+    `next`          `<C-n>`       bring back a later prompt
+    `accept`        `<leader>a`   accept the hunk under the cursor
+    `reject`        `<leader>r`   reject the hunk under the cursor
+    `accept_all`    `<leader>A`   accept every hunk
+    `reject_all`    `<leader>R`   reject every hunk
+    `attach`        `gf`          edit the file of an `Attach:` line
+    `link`          `gx`          open the link under the cursor
+
+For example: >lua
+    require("postal").setup({ keys = { accept = "<leader>y", reject_all = false } })
+<
+ vim:tw=78:ts=8:ft=help:norl:

@@ -9,7 +9,8 @@ from, completes `Attach:` paths, and `:PostalAgent` opens a chat with an
 review hunk by hunk.
 
 Needs Neovim 0.10 or newer and `postal` on `PATH`. Recipients come from what
-Postal has synced: run `postal` once before.
+Postal has synced: run `postal` once before. `:help postal` holds what
+follows, in Neovim.
 
 ## Installation
 

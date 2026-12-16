@@ -7,7 +7,17 @@ require("postal").setup(s.setup)
 -- An error in a scheduled callback leaves a headless nvim running: quit with
 -- a status instead, so the check fails rather than hangs.
 local ok, err = xpcall(function()
-	for _, section in ipairs({ "draft", "review", "start", "message", "signature", "markdown", "health", "ends" }) do
+	for _, section in ipairs({
+		"draft",
+		"review",
+		"start",
+		"message",
+		"signature",
+		"markdown",
+		"health",
+		"help",
+		"ends",
+	}) do
 		assert(loadfile("scripts/smoke/" .. section .. ".lua"))(s)
 	end
 end, debug.traceback)

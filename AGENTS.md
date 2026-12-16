@@ -85,7 +85,7 @@ imports of each layer (`docs/adr/0038-a-test-reads-the-imports-of-each-layer.md`
   `clang-format -i cpp/*` before the commit. `vendor/` keeps upstream's style.
 - **`clang-tidy cpp/*.cpp` passes** with `bugprone`, `performance` and
   `modernize` as errors (`.clang-tidy`, flags in `compile_flags.txt`).
-- **`make -C nvim check` passes after a change to `lua/` or `nvim/`**:
+- **`make -C nvim check` passes after a change to `lua/`, `nvim/` or `doc/`**:
   `stylua` formats and checks the Lua (`.stylua.toml`), and `make smoke` runs
   `nvim/scripts/smoke.lua` in a bare headless Neovim against a stub `postal`
   and a stub ACP agent. `tests/nvim.rs` runs the same check with the real
