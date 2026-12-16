@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.23.0](https://github.com/kryptamine/postal/compare/v0.22.1...v0.23.0) (2026-12-16)
+
+
+### Features
+
+* **account:** revoke a Google token when its Account is unlinked ([9628d7b](https://github.com/kryptamine/postal/commit/9628d7bedc64237c2ed4b41187cc308ef0160840)), closes [#410](https://github.com/kryptamine/postal/issues/410)
+
+
+### Bug Fixes
+
+* **nvim:** give stylua the repository's config ([982c779](https://github.com/kryptamine/postal/commit/982c779fb06d3a9d1ede49d45d7aa20e541e1f60))
+* **nvim:** wrap the chat in any window that shows it ([70af354](https://github.com/kryptamine/postal/commit/70af354d63a7921f1b7edd1a22e53ead90adc2da))
+
 ## [0.22.1](https://github.com/kryptamine/postal/compare/v0.22.0...v0.22.1) (2026-12-15)
 
 
