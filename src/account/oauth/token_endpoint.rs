@@ -111,9 +111,9 @@ pub fn refresh(endpoints: &Endpoints, refresh: &Credential) -> Result<Refreshed,
 }
 
 /// Answers every status, for the caller to read the refusal.
-pub(super) fn agent() -> ureq::Agent {
+pub(super) fn agent(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
-        .timeout_global(Some(TIMEOUT))
+        .timeout_global(Some(timeout))
         .http_status_as_error(false)
         .build()
         .into()
@@ -128,7 +128,7 @@ fn post(endpoints: &Endpoints, form: &[(&str, &str)]) -> Result<Answer, Error> {
     let http = |e: ureq::Error| error(Kind::Http(e.to_string()));
     let secret = client.secret.map(|secret| ("client_secret", secret));
     let identity = std::iter::once(("client_id", client.id)).chain(secret);
-    let mut response = agent()
+    let mut response = agent(TIMEOUT)
         .post(&*endpoints.token_url())
         .send_form(identity.chain(form.iter().copied()))
         .map_err(http)?;

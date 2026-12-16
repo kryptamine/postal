@@ -528,13 +528,7 @@ fn unlinking_an_oauth_account_revokes_its_token() {
     let home = two_signed_in_at(&first, &second, &oauth);
     let mut t = postal(&home, false);
     unlink_first(&mut t);
-    wait_for(|| {
-        let requests = oauth.requests();
-        requests
-            .iter()
-            .any(|form| form.get("token").map(String::as_str) == Some(REFRESH_TOKEN))
-    });
-
+    wait_for(|| oauth.revocations() == [REFRESH_TOKEN]);
     wait_for(|| !config(&home).contains(EMAIL));
     quit(t);
 }

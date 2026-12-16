@@ -82,7 +82,7 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
                 }
                 Exit::AddAccount => failure = onboard::add_account(slot, &dir).await?,
                 Exit::Unlink(email) => {
-                    if let Err(error) = unlink::unlink(&dir, &email) {
+                    if let Err(error) = unlink::unlink(&dir, &email).await {
                         tracing::error!("unlinking {email}: {error}");
                         failure = Some("unlink failed");
                     }

@@ -4,7 +4,7 @@ use futures::lock::Mutex;
 use tokio::time::Instant;
 
 use super::{
-    Endpoints, Error,
+    Endpoints, Error, revocation,
     token_endpoint::{self, AccessToken},
 };
 use crate::account::{config::SecretStore, credential::Credential};
@@ -68,6 +68,16 @@ impl Tokens {
 
     pub fn into_refresh(self) -> Credential {
         self.held.into_inner().refresh
+    }
+
+    /// Has the Provider revoke the refresh token, so a copy left anywhere
+    /// signs in no more.
+    pub async fn revoke(self) -> Result<(), revocation::Error> {
+        let endpoints = self.endpoints.clone();
+        let refresh = self.into_refresh();
+        tokio::task::spawn_blocking(move || revocation::revoke(&endpoints, &refresh))
+            .await
+            .unwrap_or_else(|e| std::panic::resume_unwind(e.into_panic()))
     }
 
     /// The access token, refreshed first once it nears its expiry.
