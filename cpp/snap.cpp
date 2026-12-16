@@ -3,6 +3,9 @@
 #include "colour.h"
 #include "dom.h"
 #include "geometry.h"
+#include "hidden.h"
+
+#include <algorithm>
 
 using namespace litehtml;
 
@@ -120,6 +123,52 @@ void cell_widths(css_properties& css)
     css.set_max_width(css_length::predef_value(0));
 }
 
+// Margins that collapse in a browser and that litehtml adds instead.
+// A list item's top and bottom margins take its first and last child's, as a
+// block's do: `<li><p>` stood two rows from the item before. An empty block's
+// own margins collapse through it, and an unclosed `<p>` left two blank rows.
+void collapse_margins(const element::ptr& el, css_properties& css)
+{
+    if(css.get_display() == display_block && bare(el) && css.get_borders().top.width.val() == 0 &&
+       css.get_borders().bottom.width.val() == 0 && px_or(css.get_height(), 0) == 0 &&
+       px_or(css.get_min_height(), 0) == 0)
+    {
+        css_margins m = css.get_margins();
+        css_margins p = css.get_padding();
+        if(p.top.val() == 0 && p.bottom.val() == 0)
+        {
+            m.top = m.bottom = css_length(0, css_units_px);
+            css.set_margins(m);
+        }
+        return;
+    }
+    if(css.get_display() != display_list_item) return;
+    element::ptr first, last;
+    for(auto& child : el->children())
+    {
+        if(unseen(child) || child->css().get_display() != display_block) continue;
+        if(!first) first = child;
+        last = child;
+    }
+    if(!first) return;
+    css_margins m = css.get_margins(), p = css.get_padding();
+    css_margins fm = first->css().get_margins(), lm = last->css().get_margins();
+    if(p.top.val() == 0 && px_or(fm.top, -1) > 0)
+    {
+        m.top.set_value(std::max(px_or(m.top, 0), px_or(fm.top, 0)), css_units_px);
+        fm.top.set_value(0, css_units_px);
+        first->css().set_margins(fm);
+        if(first == last) lm = fm;
+    }
+    if(p.bottom.val() == 0 && px_or(lm.bottom, -1) > 0)
+    {
+        m.bottom.set_value(std::max(px_or(m.bottom, 0), px_or(lm.bottom, 0)), css_units_px);
+        lm.bottom.set_value(0, css_units_px);
+        last->css().set_margins(lm);
+    }
+    css.set_margins(m);
+}
+
 // `fill` is the background the nearest ancestor with one is drawn in.
 void snap_box(const element::ptr& el, uint32_t fill)
 {
@@ -132,6 +181,7 @@ void snap_box(const element::ptr& el, uint32_t fill)
     css.line_height().css_value = css_length::predef_value(0);
     css.line_height().computed_value = css.get_font_metrics().height;
 
+    collapse_margins(el, css);
     css_margins m = css.get_margins();
     snap(m.top, rows_above);
     snap(m.bottom, rows_below);
