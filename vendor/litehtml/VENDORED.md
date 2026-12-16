@@ -82,6 +82,9 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   `rem` font size on the root element as the initial size. It read the
   root's own size, not yet set, as 0: `<html style="font-size:1rem">`
   hid every word sized in `rem`, once a table no longer reset its font.
+- `document::to_pixels` in `src/document.cpp` takes `vh` and `vmin` as 0
+  and `vmax` as `vw`: a mail has no screen height, and the 1000 rows media
+  queries are told made `min-height: 100vh` a thousand blank rows.
 
 To update, replace these directories from a newer commit, apply the changes
 again and update the hash.

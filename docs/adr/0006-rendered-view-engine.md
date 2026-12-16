@@ -316,7 +316,9 @@ silenced at its cause where there is one. And a table resets the font it inherit
 only in quirks mode, as in Blink: in a standards document it dropped the
 bold round it and showed words a `font-size: 0` wrapper hid. With that, a
 `rem` on the root element is the initial size, not the root's own unset
-one, 0, which hid a mail set in `rem`. These changed 49 of 911 cached mails.
+one, 0, which hid a mail set in `rem`. These changed 49 of 911 cached mails. And `vh` and
+`vmin` are 0, `vmax` is `vw`: a mail has no screen height, and
+`min-height: 100vh` took the 1000 rows media queries are told.
 
 ### A mail too wide for the pane
 
