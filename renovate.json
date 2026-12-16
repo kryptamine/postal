@@ -59,5 +59,18 @@
       ],
       "allowedVersions": "<7"
     }
+  ],
+  "customManagers": [
+    {
+      "description": "The StyLua CI checks with, kept on the release a fresh install gets",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/.+\\.yml$/"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+version: (?<currentValue>\\S+)"
+      ],
+      "extractVersionTemplate": "^v?(?<version>.*)$"
+    }
   ]
 }
