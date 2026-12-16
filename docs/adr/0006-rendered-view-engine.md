@@ -162,10 +162,11 @@ element helpers.
   - its `alt` is one lowercase word and a link shows more than it: `dots`,
     `car`, `flag` are the names of files, stray words beside the text;
 
-  - it is all a link shows and a link with words opens the same page (the
-    href before its query, where mail tags where in the mail a link sits),
-    or the next words in the mail are a link's: a product's picture beside
-    its title, a banner over its button;
+  - it has no `alt`, is all a link shows and a link with words opens the
+    same page (the href before its query, where mail tags where in the mail
+    a link sits), or the next words in the mail are a link's: a product's
+    picture beside its title, a banner over its button. One with an `alt`
+    keeps it: a shop's logo titles its offer, and a banner's alt tells it;
   - its `alt` is 16 columns or more and the mail shows it as text anywhere:
     a card's title under its picture, however far the markup puts it;
   - its `alt` is six words or more: written for a screen reader, it
