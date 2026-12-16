@@ -18,7 +18,8 @@ buffer of cells: `cell_grid.cpp` draws into the cells of `grid.cpp`,
 floated cell in its row, `regrouped_cells.cpp` sets a cell shown as a
 table group as a block, `row_heights.cpp` makes a row as high as its
 cells ask and `alignment.cpp` sets text left,
-`image_labels.cpp` decides each image, `said_already.cpp` finds an alt the
+`image_labels.cpp` decides each image, `icon_bars.cpp` drops a bar of
+networks, `said_already.cpp` finds an alt the
 mail says in words, `mail_words.cpp` holds the mail's words in reading
 order, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
 link, `shared_prefix.cpp` finds the words a row of icons
@@ -225,6 +226,13 @@ element helpers.
   columns the column cannot go, and its empty cells keep two columns of
   their width as a gutter: a card's words stood half a pane from its left.
   This changed 6 of 548 cached mails.
+
+  A box in the last third of the mail's words that shows no word and
+  three or more icons, each a link to a page of its own, is the bar of
+  networks a sender is on (`icon_bars.cpp`): `Instagram LinkedIn X YT`
+  over the footer only spoke of the sender, and it goes. Higher up, such
+  a row is the mail's own: the companies whose people found a profile.
+  This changed 93 of 911 cached mails.
 
   Each label gets a `src` of its own, since mail reuses one icon file under
   many `alt`s. A percentage width stays, so a long `alt` cannot widen its
