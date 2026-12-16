@@ -352,7 +352,15 @@ breakpoint, 74 columns against 600 px, gets styles made for a phone a
 third as wide, `width: 320px !important`, and the mail stood in a column
 half the pane. In a pane of 640 px or less, a layout whose glyphs span
 under two thirds of the columns is laid out again as on a screen of 1024
-px, and that one is kept when it fits and spans more.
+px, and that one is kept when it fits and spans more. A desktop layout
+that spills is loosened as above before it is judged: a 700 px one
+lost to a column of 375 px. In such a pane the desktop layout is kept
+too when it shows every word the phone one does and a word or two
+more: a phone's styles hide a step's title its picture tells, or a link
+of the menu. Words two columns glue together are not the same words, so
+a desktop layout worse than the phone's is not taken. This costs a
+second layout of every mail in such a pane, about 10 ms of CPU a mail,
+and changed 15 of 911 cached mails.
 
 On 267 cached mails at 74 columns, these rules, the rows as high as their
 cells and the names of pictures changed 52, left one not fitting, as
