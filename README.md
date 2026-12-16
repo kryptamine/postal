@@ -43,6 +43,22 @@ make install
 `make install` puts `postal` in `~/.cargo/bin`, and over the `postal` found
 first on `PATH` when that is another, as `install.sh`'s is.
 
+Windows is not supported.
+
+### Signing in to Gmail
+
+Google has not verified Postal yet, so signing in to Gmail goes through a
+**"Google hasn't verified this app"** screen: click **Advanced**, then the
+**Go to … (unsafe)** link, and tick the box that grants access to your mail.
+Postal asks for full mail access because IMAP and SMTP need it; the token
+stays in your system's keychain, and your mail goes only between your
+computer and Google.
+
+Until verification, Google lets at most 100 Gmail accounts ever sign in to
+Postal. Verification needs a paid yearly security assessment; it will
+follow once enough people use Postal. Microsoft, iCloud and other IMAP
+accounts have no such limit.
+
 ## Neovim
 
 Postal opens a Draft in `$EDITOR`. In Neovim 0.10+, the
