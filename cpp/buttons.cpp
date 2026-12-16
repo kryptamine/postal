@@ -23,6 +23,17 @@ bool label(const element::ptr& el, const Holds& h)
     return tag_is(el, "a") || link_of(el) || h.linked;
 }
 
+// Past this width a picture is no icon a button carries beside its label.
+const float ICON_PX = 64;
+
+// A box that held a picture wider than an icon, gone now, is a band round
+// a logo: its one line of words left, a link, made it a button.
+bool held_picture(const element::ptr& el)
+{
+    if(tag_is(el, "img")) return el->css().get_display() == display_none && px_or(el->css().get_width(), 0) > ICON_PX;
+    return std::any_of(el->children().begin(), el->children().end(), held_picture);
+}
+
 int cells_in(const element::ptr& el)
 {
     int count = el->css().get_display() == display_table_cell;
@@ -113,7 +124,7 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<eleme
 {
     // A word has no box of its own, and litehtml leaves its styles unset.
     if(el->is_text() || el->is_comment()) return;
-    if(label(el, contents.of(el.get())) && (filled(el) || outlined(el)))
+    if(label(el, contents.of(el.get())) && (filled(el) || outlined(el)) && !held_picture(el))
     {
         if(!filled(el))
         {
