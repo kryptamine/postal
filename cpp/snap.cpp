@@ -81,6 +81,15 @@ void within_borders(const element::ptr& el, css_properties& css, const css_borde
     if(full && block && (shown(b.left) || shown(b.right))) css.set_width(css_length::predef_value(sizing_auto));
 }
 
+// A table cell takes no min-width or max-width, as in Blink: a fluid
+// column of `display: table-cell; max-width: 320px` stood at half the pane.
+void cell_widths(css_properties& css)
+{
+    if(css.get_display() != display_table_cell) return;
+    css.set_min_width(css_length::predef_value(0));
+    css.set_max_width(css_length::predef_value(0));
+}
+
 // `fill` is the background the nearest ancestor with one is drawn in.
 void snap_box(const element::ptr& el, uint32_t fill)
 {
@@ -114,6 +123,7 @@ void snap_box(const element::ptr& el, uint32_t fill)
     one_cell_thick(b, rule_box(el, css, p));
     css.set_borders(b);
     within_borders(el, css, b);
+    cell_widths(css);
 
     // A share of the page's height has no base: a mail has no page to
     // fill, and `height: 100%` took the 1000-row viewport instead.
