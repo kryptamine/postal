@@ -198,6 +198,12 @@ void snap_box(const element::ptr& el, uint32_t fill)
     if(shown(b.bottom) && under_a_row(p.bottom)) p.bottom.set_value(0, css_units_px);
     snap(p.top, rows_above);
     snap(p.bottom, rows_below);
+    // Inline padding under a column sets a word off a page-light fill, which
+    // gives way to the terminal: a space stood before the comma after `CLAUDE.md`.
+    // With no fill, it is the gap between two words.
+    if(css.get_display() == display_inline && css.get_bg().m_color.alpha && !filled(el))
+        for(css_length* side : {&p.left, &p.right})
+            if(px_or(*side, CW) < CW) side->set_value(0, css_units_px);
     snap(p.left, columns);
     snap(p.right, columns);
     css.set_padding(p);
