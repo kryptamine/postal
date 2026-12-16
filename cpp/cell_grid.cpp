@@ -460,6 +460,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     {
         Contents contents(doc->root());
         fit_picture_boxes(container.images.pictures(), contents);
+        fit_backdrops(doc->root(), contents);
         unfill_badges(doc->root(), contents);
         buttons = flatten_buttons(doc->root(), contents);
         unframe_titles(doc->root(), contents);

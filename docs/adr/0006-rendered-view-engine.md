@@ -187,7 +187,11 @@ element helpers.
   a side) keeps its box's gap. One larger is a picture: a banner cut in
   slices kept a cell's height for each, and a list's icon its column, the
   words of every card standing three columns right of their title. This
-  changed 189 of 911 cached mails, by a few blank rows or columns.
+  changed 189 of 911 cached mails, by a few blank rows or columns. A
+  box with words over a background image was sized for that image too,
+  and so were the boxes inside it: they all lose their height and
+  min-height, or a hero of `height="900"` stood 37 rows of fill under its
+  three lines. This changed 14 of 911 cached mails.
 
   The outermost box round a gone picture that shows nothing else, no word
   and no label, goes too: its padding and fill framed only the picture, and
