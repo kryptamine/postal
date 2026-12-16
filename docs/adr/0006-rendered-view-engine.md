@@ -181,9 +181,12 @@ element helpers.
     of three words or fewer: the sender's logo, which says only who sent
     the mail. A mail of pictures alone keeps them.
 
-  A box with pictures and no text, a space even, was sized for them: its
+  A box with pictures and no words was sized for them: its
   height and min-height go, or a product photo's cell stood twelve rows
-  high. A spacer image (no `alt`, no link, under 12 px on
+  high. A space beside the picture sits on its label's row and sizes
+  nothing: counted as text, it kept an event's cover 13 rows high round
+  its one-word label. This changed 51 of 911 cached mails. A spacer
+  image (no `alt`, no link, under 12 px on
   a side) keeps its box's gap. One larger is a picture: a banner cut in
   slices kept a cell's height for each, and a list's icon its column, the
   words of every card standing three columns right of their title. This
