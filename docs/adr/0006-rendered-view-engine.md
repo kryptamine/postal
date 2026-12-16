@@ -313,7 +313,10 @@ element helpers.
   colours touched its project names. Where the swatch is the cell itself
   the column is the next cell's, or it would be filled too. A higher
   square falls on cells as one by its px. This changed 10 of 634 cached
-  mails.
+  mails. A ring or box of a swatch's size with no words and a border
+  on every side marks a step of a timeline: its border drew a frame two
+  rows high round nothing, and it is a swatch in the border's colour.
+  This changed 6 of 911 cached mails.
 
 Postal changes litehtml in a few places, all recorded in
 `vendor/litehtml/VENDORED.md`.
