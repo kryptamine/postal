@@ -104,12 +104,6 @@ bool leads_out(const element::ptr& link)
     return href && *href && *href != '#';
 }
 
-bool sized_icon(const element::ptr& img)
-{
-    float w = px_or(img->css().get_width(), -1), h = px_or(img->css().get_height(), -1);
-    return (w >= 0 || h >= 0) && w <= 64 && h <= 64;
-}
-
 // Under one column wide or 2 px high: a tracking pixel or a spacer.
 bool invisible(const element::ptr& img)
 {
@@ -258,7 +252,7 @@ std::string ImageLabels::text_for(const element::ptr& el, bool icon, const eleme
     // An icon in a sentence is one of its words, and the sentence reads
     // wrong without it.
     bool spoken = word_count(alt) <= 2 && in_sentence(el);
-    std::string shown = spoken ? shown_alt(alt, true, false) : shown_alt(alt, sole, icon);
+    std::string shown = shown_alt(alt, sole || spoken, icon && !spoken);
     if(description(shown) && !told_in_pictures) shown.clear();
     if(!shown.empty() || !sole || icon) return named(el, shown, icon);
     if(redundant.count(link.get()) || !leads_out(link)) return "";

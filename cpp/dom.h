@@ -28,6 +28,12 @@ litehtml::element::ptr link_of(const litehtml::element::ptr& el);
 // The `td` and `th` of `row`, shown or not.
 std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
 bool worded(const litehtml::element::ptr& el);
+// A border that draws on every side of `el`, in a colour that shows.
+bool boxed(const litehtml::element::ptr& el);
+// Past this on a side an image is no icon: a store's badge is.
+const float ICON_PX = 64;
+// An image no larger than an icon on either side it sets.
+bool sized_icon(const litehtml::element::ptr& img);
 // No child of `el` shows: each is hidden, or blank text.
 bool bare(const litehtml::element::ptr& el);
 // `b` no longer draws or takes room.

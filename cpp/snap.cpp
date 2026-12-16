@@ -32,22 +32,14 @@ bool rule_box(const element::ptr& el, const css_properties& css, const css_margi
     return zero_h && zero_min && p.top.val() == 0 && p.bottom.val() == 0 && bare(el);
 }
 
-// In px, a length in px or pt; `none` for any other.
-float px_of(const css_length& l, float none)
-{
-    if(l.is_predefined()) return none;
-    if(l.units() == css_units_px) return l.val();
-    return l.units() == css_units_pt ? l.val() * 4 / 3 : none;
-}
-
 // An empty fill under half a row high is a rule drawn in a colour: under a
 // row it covered no cell's centre, and the line under a signature or
 // between a receipt's sections left only blank rows. It takes a top border.
 void hairline(const element::ptr& el, css_properties& css, uint32_t under)
 {
     const web_color& own = css.get_bg().m_color;
-    float high = px_of(css.get_height(), 0);
-    bool narrow = px_of(css.get_width(), 4 * CW) < 4 * CW;
+    float high = px_or(css.get_height(), 0);
+    bool narrow = px_or(css.get_width(), 4 * CW) < 4 * CW;
     if(!own.alpha || high <= 0 || high >= CH / 2 || narrow || !bare(el) || alike(rgb(own), under)) return;
     css_borders b = css.get_borders();
     b.top = css_border();
@@ -123,25 +115,25 @@ void cell_widths(css_properties& css)
     css.set_max_width(css_length::predef_value(0));
 }
 
-// Margins that collapse in a browser and that litehtml adds instead.
-// A list item's top and bottom margins take its first and last child's, as a
-// block's do: `<li><p>` stood two rows from the item before. An empty block's
-// own margins collapse through it, and an unclosed `<p>` left two blank rows.
-void collapse_margins(const element::ptr& el, css_properties& css)
+// An empty block's margins collapse through it, as in a browser; litehtml
+// adds them, and an unclosed `<p>` left two blank rows.
+void collapse_through_empty(const element::ptr& el, css_properties& css)
 {
-    if(css.get_display() == display_block && bare(el) && css.get_borders().top.width.val() == 0 &&
-       css.get_borders().bottom.width.val() == 0 && px_or(css.get_height(), 0) == 0 &&
-       px_or(css.get_min_height(), 0) == 0)
-    {
-        css_margins m = css.get_margins();
-        css_margins p = css.get_padding();
-        if(p.top.val() == 0 && p.bottom.val() == 0)
-        {
-            m.top = m.bottom = css_length(0, css_units_px);
-            css.set_margins(m);
-        }
+    const css_borders& b = css.get_borders();
+    const css_margins& p = css.get_padding();
+    if(css.get_display() != display_block || !bare(el) || b.top.width.val() != 0 || b.bottom.width.val() != 0 ||
+       p.top.val() != 0 || p.bottom.val() != 0 || px_or(css.get_height(), 0) != 0 ||
+       px_or(css.get_min_height(), 0) != 0)
         return;
-    }
+    css_margins m = css.get_margins();
+    m.top = m.bottom = css_length(0, css_units_px);
+    css.set_margins(m);
+}
+
+// A list item's top and bottom margins take its first and last child's, as
+// a block's do: `<li><p>` stood two rows from the item before.
+void collapse_into_item(const element::ptr& el, css_properties& css)
+{
     if(css.get_display() != display_list_item) return;
     element::ptr first, last;
     for(auto& child : el->children())
@@ -187,6 +179,16 @@ void flatten_deep_quote(const element::ptr& el, css_properties& css, css_borders
     hide(b.left);
 }
 
+// Inline padding under a column sets a word off a page-light fill, which
+// gives way to the terminal: a space stood before the comma after `CLAUDE.md`.
+// With no fill, it is the gap between two words.
+void unpad_light_inline(const element::ptr& el, const css_properties& css, css_margins& p)
+{
+    if(css.get_display() != display_inline || !css.get_bg().m_color.alpha || filled(el)) return;
+    for(css_length* side : {&p.left, &p.right})
+        if(px_or(*side, CW) < CW) side->set_value(0, css_units_px);
+}
+
 // `fill` is the background the nearest ancestor with one is drawn in.
 void snap_box(const element::ptr& el, uint32_t fill)
 {
@@ -199,7 +201,8 @@ void snap_box(const element::ptr& el, uint32_t fill)
     css.line_height().css_value = css_length::predef_value(0);
     css.line_height().computed_value = css.get_font_metrics().height;
 
-    collapse_margins(el, css);
+    collapse_through_empty(el, css);
+    collapse_into_item(el, css);
     css_margins m = css.get_margins();
     snap(m.top, rows_above);
     snap(m.bottom, rows_below);
@@ -217,12 +220,7 @@ void snap_box(const element::ptr& el, uint32_t fill)
     if(shown(b.bottom) && under_a_row(p.bottom)) p.bottom.set_value(0, css_units_px);
     snap(p.top, rows_above);
     snap(p.bottom, rows_below);
-    // Inline padding under a column sets a word off a page-light fill, which
-    // gives way to the terminal: a space stood before the comma after `CLAUDE.md`.
-    // With no fill, it is the gap between two words.
-    if(css.get_display() == display_inline && css.get_bg().m_color.alpha && !filled(el))
-        for(css_length* side : {&p.left, &p.right})
-            if(px_or(*side, CW) < CW) side->set_value(0, css_units_px);
+    unpad_light_inline(el, css, p);
     snap(p.left, columns);
     snap(p.right, columns);
     css.set_padding(p);
