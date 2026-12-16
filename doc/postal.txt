@@ -27,26 +27,9 @@ Postal has synced: run `postal` once before.
 ==============================================================================
 2. INSTALLATION                                               *postal-install*
 
-The plugin is the Postal repository itself. With lazy.nvim, on the release
-tag of the `postal` you run: >lua
-
-    {
-      "kryptamine/postal",
-      version = "*",
-      main = "postal",
-      opts = {},
-    }
-<
-With |vim.pack| (Neovim 0.12): >lua
-
-    vim.pack.add({
-      {
-        src = "https://github.com/kryptamine/postal",
-        version = vim.version.range("*"),
-      },
-    })
-    require("postal").setup({})
-<
+The plugin is the Postal repository itself: the README
+(https://github.com/kryptamine/postal#neovim) shows how to install
+it with lazy.nvim or |vim.pack|, on the release tag of the `postal` you run.
 `postal update` keeps `postal` on the latest release, and |:checkhealth|
 `postal` says whether it is the release the plugin came with.
 

@@ -137,7 +137,7 @@ local KINDS = {
 	},
 }
 
---- `opts` as the Configuration of nvim/README.md lists them.
+--- `opts` as `:help postal-config` lists them.
 function M.setup(opts)
 	opts = opts or {}
 	config.set(opts)
