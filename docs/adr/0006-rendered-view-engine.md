@@ -58,7 +58,9 @@ element helpers.
   separate ones with no spacing: litehtml gives each cell half a collapsed
   border, which puts the rule between two rows. A height or min-height in
   per cent goes: a mail has no page height, and litehtml took the share of
-  its 1000-row viewport. A row is as high as the highest of its cells
+  its 1000-row viewport. A table cell takes no `min-width` or `max-width`, as in
+  Blink: a fluid column of `display: table-cell; max-width: 320px` stood
+  at half the pane. This changed 14 of 911 cached mails. A row is as high as the highest of its cells
   asks: litehtml read only the row's own height, and a spacer cell of
   `height="32"` took no room, so the lines of a receipt ran together. A
   bordered block of `width: 100%` takes its container's width: it spilt
