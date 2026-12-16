@@ -52,20 +52,6 @@ pub fn personal(server: &FakeImap) {
     ));
     server.deliver(attach(
         PERSONAL.mail(
-            ("Ольга Смирнова", "olga.smirnova@example.ru"),
-            "Фотографии с выходных в Карелии",
-            at(3, "21:10"),
-            "Привет, Сэм!\n\nНаконец разобрала фотографии с озера. Лучшие прикладываю, \
-             остальные пришлю ссылкой.\n\nВ следующий раз идём на два дня, а не на один: \
-             до водопада так и не дошли.\n\nОбнимаю,\nОля",
-        ),
-        &[
-            ("image", "jpeg", "озеро-на-рассвете.jpg", 412),
-            ("image", "jpeg", "привал.jpg", 356),
-        ],
-    ));
-    server.deliver(attach(
-        PERSONAL.mail(
             ("Theo Lindqvist", "theo@example.net"),
             "Pictures from the ridge walk",
             at(2, "19:02"),
