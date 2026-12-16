@@ -81,6 +81,10 @@ element helpers.
   empty block's own margins collapse through it. A `<li><p>` stood two
   rows from the item before, and an unclosed `<p>` left two blank rows.
   This changed 84 of 911 cached mails.
+  Inline padding under a column round a page-light fill goes: the fill
+  gives way to the terminal, and `<code>` padded 4 px stood a space
+  before the comma after it. With no fill, padding is a gap between two
+  words and stays.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text
