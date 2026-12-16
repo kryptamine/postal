@@ -14,7 +14,7 @@ pub fn revoke(endpoints: &Endpoints, token: &Credential) -> Result<(), Error> {
         kind,
     };
     let response = token_endpoint::agent()
-        .post(url)
+        .post(&*url)
         .send_form([("token", token.expose())])
         .map_err(|e| error(Kind::Http(e.to_string())))?;
     if response.status().is_success() {

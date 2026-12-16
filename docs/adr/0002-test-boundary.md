@@ -10,7 +10,8 @@ a test assert what the client may change: `BODY.PEEK` only, `STORE` of
 
 Google's OAuth server counts as part of the mail provider and is faked the same
 way, at the HTTP level: the config carries undocumented `[oauth]` overrides for
-the authorization and token URLs and the redirect timeout. The browser is the
+the server that stands in for every Provider's endpoints and for the redirect
+timeout. The browser is the
 recording `open` stand-in ahead on `PATH`; the test reads the consent URL it was
 given and calls the loopback redirect itself, as Google would.
 

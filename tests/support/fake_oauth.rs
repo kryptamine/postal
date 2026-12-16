@@ -72,18 +72,14 @@ impl FakeOAuth {
         Self { port, grants }
     }
 
-    pub fn token_url(&self) -> String {
-        format!("http://127.0.0.1:{}/token", self.port)
+    /// Where every endpoint is served, as `[oauth] server` names it.
+    pub fn server(&self) -> String {
+        format!("http://127.0.0.1:{}", self.port)
     }
 
     /// The `[oauth]` table that points Postal at this endpoint.
     pub fn config(&self) -> String {
-        format!(
-            "\n[oauth]\nauthorization-url = \"http://127.0.0.1:{0}/auth\"\ntoken-url = \"{1}\"\n\
-             revoke-url = \"http://127.0.0.1:{0}/revoke\"\n",
-            self.port,
-            self.token_url()
-        )
+        format!("\n[oauth]\nserver = \"{}\"\n", self.server())
     }
 
     /// The scopes the next grants say the user agreed to.
