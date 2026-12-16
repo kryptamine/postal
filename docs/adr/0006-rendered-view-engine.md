@@ -365,7 +365,10 @@ past the last column is laid out a second time, from the HTML again:
 - every `min-width` and every width in px goes, an image's apart, which
   cuts its label; `nowrap` wraps and `pre` becomes `pre-wrap`;
 - if text or a side of a box is still lost, each table round a box that
-  ends past the pane becomes blocks, one cell under another, and the layout runs once more.
+  ends past the pane becomes blocks, one cell under another, and the layout runs once more. Each
+  cell of a row takes the first cell's alignment: three store badges set
+  left, centre and right stood as a staircase. This changed 13 of 911
+  cached mails at 40 columns.
 
 A mail that loses only the side of a box past the pane, a table of 598 px
 with a border, is laid out again the same way.

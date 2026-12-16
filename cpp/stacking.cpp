@@ -23,7 +23,20 @@ void as_blocks(const element::ptr& el, bool top)
     if(!table_part(d) || (table(d) && !top)) return;
     el->css().set_display(display_block);
     el->css().set_width(css_length::predef_value(sizing_auto));
-    for(auto& child : el->children()) as_blocks(child, false);
+    // Cells set left, centre and right in a row stood as a staircase once
+    // stacked: each takes the first cell's alignment.
+    bool first = true;
+    text_align align = text_align_left;
+    for(auto& child : el->children())
+    {
+        if(d == display_table_row && child->css().get_display() == display_table_cell)
+        {
+            if(first) align = child->css().get_text_align();
+            else child->css().set_text_align(align);
+            first = false;
+        }
+        as_blocks(child, false);
+    }
 }
 
 // Whether a box under `el` ends past `width`; the tables round one go in
