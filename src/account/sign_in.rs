@@ -9,7 +9,7 @@ use crate::{
 
 /// How the Account signs in to its servers, as its Provider decides.
 pub enum SignIn {
-    OAuth(Box<Tokens>),
+    OAuth(Tokens),
     /// A password, for a Provider with no OAuth (ADR 0003); SMTP takes
     /// `smtp` when the server wants one of its own.
     Password {
@@ -35,7 +35,7 @@ impl SignIn {
                     key: own.now,
                 };
 
-                Self::OAuth(Box::new(Tokens::stored(secret, endpoints.clone(), keep)))
+                Self::OAuth(Tokens::stored(secret, endpoints.clone(), keep))
             }
             None => Self::Password {
                 password: secret,

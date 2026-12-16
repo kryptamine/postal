@@ -1,4 +1,4 @@
-use std::time::Duration;
+use std::{borrow::Cow, time::Duration};
 
 use serde::Deserialize;
 
@@ -15,13 +15,12 @@ pub struct Endpoints {
 }
 
 /// Undocumented `[oauth]`: only a test points Postal at a fake OAuth
-/// server, which then stands in for every Provider's.
+/// `server`, which then serves every Provider's endpoints at `/auth`,
+/// `/token` and `/revoke`.
 #[derive(Deserialize, Default, Clone)]
 #[serde(deny_unknown_fields, rename_all = "kebab-case")]
 pub struct Overrides {
-    authorization_url: Option<String>,
-    token_url: Option<String>,
-    revoke_url: Option<String>,
+    server: Option<String>,
     /// Seconds.
     redirect_timeout: Option<u64>,
 }
@@ -36,20 +35,22 @@ impl Overrides {
 }
 
 impl Endpoints {
-    pub fn authorization_url(&self) -> &str {
-        let url = self.overrides.authorization_url.as_deref();
-        url.unwrap_or(self.client.authorization_url)
+    pub fn authorization_url(&self) -> Cow<'static, str> {
+        self.at(self.client.authorization_url, "auth")
     }
 
-    pub fn token_url(&self) -> &str {
-        let url = self.overrides.token_url.as_deref();
-        url.unwrap_or(self.client.token_url)
+    pub fn token_url(&self) -> Cow<'static, str> {
+        self.at(self.client.token_url, "token")
     }
 
     /// `None` where the Provider cannot revoke a token, whatever a test sets.
-    pub fn revoke_url(&self) -> Option<&str> {
-        let url = self.overrides.revoke_url.as_deref();
-        self.client.revoke_url.map(|own| url.unwrap_or(own))
+    pub fn revoke_url(&self) -> Option<Cow<'static, str>> {
+        Some(self.at(self.client.revoke_url?, "revoke"))
+    }
+
+    fn at(&self, own: &'static str, path: &str) -> Cow<'static, str> {
+        let server = self.overrides.server.as_ref();
+        server.map_or_else(|| own.into(), |server| format!("{server}/{path}").into())
     }
 
     pub fn redirect_timeout(&self) -> Duration {

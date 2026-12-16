@@ -164,14 +164,10 @@ fn an_unreachable_token_endpoint_at_start_is_an_outage() {
     let oauth = FakeOAuth::start();
     let home = signed_in(&server, &oauth);
     let closed = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
-    let dead = format!("http://{}/token", closed.local_addr().unwrap());
+    let dead = format!("http://{}", closed.local_addr().unwrap());
     drop(closed);
     let config = fs::read_to_string(home.config_path()).unwrap();
-    fs::write(
-        home.config_path(),
-        config.replace(&oauth.token_url(), &dead),
-    )
-    .unwrap();
+    fs::write(home.config_path(), config.replace(&oauth.server(), &dead)).unwrap();
     let browser = Browser::new();
     let mut t = spawn(&home, &browser, &[]);
     t.wait_until(|s| s.contains("offline · retry in")).unwrap();

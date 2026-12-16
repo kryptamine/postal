@@ -129,7 +129,7 @@ fn post(endpoints: &Endpoints, form: &[(&str, &str)]) -> Result<Answer, Error> {
     let secret = client.secret.map(|secret| ("client_secret", secret));
     let identity = std::iter::once(("client_id", client.id)).chain(secret);
     let mut response = agent()
-        .post(endpoints.token_url())
+        .post(&*endpoints.token_url())
         .send_form(identity.chain(form.iter().copied()))
         .map_err(http)?;
     let success = response.status().is_success();
