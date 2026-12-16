@@ -228,7 +228,7 @@ element helpers.
   networks a sender is on (`icon_bars.cpp`): `Instagram LinkedIn X YT`
   over the footer only spoke of the sender, and it goes. Higher up, such
   a row is the mail's own: the companies whose people found a profile.
-  This changed 93 of 911 cached mails.
+  This changed 96 of 911 cached mails.
 
   Each label gets a `src` of its own, since mail reuses one icon file under
   many `alt`s. A percentage width stays, so a long `alt` cannot widen its

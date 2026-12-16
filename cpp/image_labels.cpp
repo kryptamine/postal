@@ -281,6 +281,7 @@ void ImageLabels::label_one(const element::ptr& el)
     el->set_attr("src", key.c_str());
     el->parse_attributes();
     labels.emplace(key, label);
+    if(icon) labelled_icons.insert(el.get());
 }
 
 const std::string* ImageLabels::of(const std::string& src) const

@@ -42,7 +42,6 @@
 #include <functional>
 #include <memory>
 #include <optional>
-#include <set>
 #include <string>
 #include <vector>
 
@@ -457,9 +456,8 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
         document::createFromString(estring(std::string(html, len), encoding::utf_8), &container, master_css, user_css);
     if(!doc) return nullptr;
     hide_invisible(doc->root());
-    const std::set<const element*> icons = icons_under(doc->root());
     container.images.label(doc->root(), cols);
-    drop_icon_bars(doc->root(), icons);
+    drop_icon_bars(doc->root(), container.images.icons());
     std::vector<element::ptr> buttons;
     {
         Contents contents(doc->root());
