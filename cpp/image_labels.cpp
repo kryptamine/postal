@@ -33,15 +33,20 @@ const std::array<const char*, 3> NAME_ATTRS = {"alt", "title", "aria-label"};
 // A picture with no alt this wide is a clickable banner, not a logo.
 const float BANNER_PX = 300;
 
-// A picture says something or opens something; a spacer image does neither,
-// and its box keeps the gap it was put there for.
+// Under this on a side, an image that names and opens nothing is a spacer.
+const float SPACER_PX = 12;
+
+// A picture says something, opens something, or is drawn large enough to
+// show: a slice of a banner, a list's icon. A spacer image does none, and
+// its box keeps the gap it was put there for.
 bool picture(const element::ptr& img)
 {
     for(const char* attr : NAME_ATTRS)
         if(const char* val = img->get_attr(attr); val && *val) return true;
     for(auto p = img->parent(); p; p = p->parent())
         if(tag_is(p, "a")) return true;
-    return false;
+    const css_properties& css = img->css();
+    return px_or(css.get_width(), SPACER_PX) >= SPACER_PX && px_or(css.get_height(), SPACER_PX) >= SPACER_PX;
 }
 
 struct LinkScan
