@@ -249,7 +249,9 @@ element helpers.
   it a block out of its row; litehtml laid that block over the row's first
   glyph, and `Distance` read `istance`. A space is never drawn over a
   glyph: the one between two floated tables hid the first letter of the
-  first. A cell a mobile style shows as a table group, to reorder stacked
+  first. A floated cell a mobile style sets 100% wide is a column
+  stacked under the one before, a block: kept in its row, its words stood
+  one a line in ten columns. This changed 7 of 911 cached mails. A cell a mobile style shows as a table group, to reorder stacked
   cells, is a block: litehtml drew its words over each other.
 - An inline-block holding blocks is a column of a fluid layout and aligns
   to the top: on the baseline the columns' bottoms line up, which only
