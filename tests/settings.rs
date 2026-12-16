@@ -468,6 +468,7 @@ fn unlinking_an_account_forgets_it() {
     t.send(Key::Char('y')).unwrap();
     t.wait_until(|s| s.contains("Weekly notes") && !s.contains("Bravo notes"))
         .unwrap();
+    wait_for(|| !home.secret_path_of(OTHER).exists());
 
     assert!(!config(&home).contains(OTHER), "{}", config(&home));
     assert!(config(&home).contains(EMAIL), "{}", config(&home));
