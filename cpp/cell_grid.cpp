@@ -60,17 +60,18 @@ const float DESKTOP_PX = 1024;
 // Mail sets its mobile breakpoint at 600 to 640 px: a wider pane gets the
 // desktop layout already.
 const float PHONE_PX = 640;
+// The bytes of words a desktop layout shows past the phone one to be
+// taken for it: a word or two of a menu.
+const size_t MORE_GLYPHS = 8;
 
 // The ways a mail is laid out, tried in turn. See
 // docs/adr/0006-rendered-view-engine.md.
-enum class Try : uint8_t
+struct Try
 {
-    // As the pane is wide.
-    pane,
     // Again after text spilt past the pane: long words break, fixed widths go.
-    loose,
+    bool loose = false;
     // Media queries answered as on a desktop screen, for a layout set for a phone.
-    desktop,
+    bool desktop = false;
 };
 
 void append_glyph(cg_cell& c, const char* g, size_t n)
@@ -107,7 +108,7 @@ class grid_container : public document_container, public Grid
                     const std::function<void(const char*)>& on_space) override
     {
         // Long words are parsed in pieces a line may break between.
-        if(how != Try::loose) return document_container::split_text(text, on_word, on_space);
+        if(!how.loose) return document_container::split_text(text, on_word, on_space);
         auto in_pieces = [&on_word](const char* word) {
             for(auto& piece : breakable(word)) on_word(piece.c_str());
         };
@@ -330,7 +331,7 @@ class grid_container : public document_container, public Grid
     void get_media_features(media_features& m) const override
     {
         m.type = media_type_screen;
-        m.width = how == Try::desktop ? DESKTOP_PX : float(cols) * CW;
+        m.width = how.desktop ? DESKTOP_PX : float(cols) * CW;
         m.height = 1000 * CH;
         m.device_width = m.width;
         m.device_height = m.height;
@@ -447,7 +448,7 @@ void draw(const document::ptr& doc, grid_container& container)
 
 std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Try how)
 {
-    bool loose = how == Try::loose;
+    bool loose = how.loose;
     auto grid = std::make_unique<cg_grid>(cols, how);
     grid_container& container = grid->container;
     auto doc =
@@ -505,15 +506,55 @@ bool for_a_phone(const cg_grid& grid)
     return float(cols) * CW <= PHONE_PX && shown > 0 && shown * 3 < cols * 2;
 }
 
+// The words a layout shows, sorted; each a run of text cells in a row.
+std::vector<std::string> words_shown(const cg_grid& grid)
+{
+    const grid_container& g = grid.container;
+    std::vector<std::string> words;
+    std::string word;
+    for(size_t i = 0; i < g.drawn.size(); i++)
+    {
+        const cg_cell& c = g.drawn[i];
+        bool letter = (c.flags & CG_TEXT) && c.glyph[0] && !is(c, " ");
+        if(letter) word += c.glyph;
+        if((!letter || (i + 1) % size_t(g.cols) == 0) && !word.empty()) words.push_back(std::move(word)), word.clear();
+    }
+
+    std::sort(words.begin(), words.end());
+    return words;
+}
+
+// The desktop layout shows every word the phone one does and more:
+// words two columns glue together, or one moves, are not the same words.
+bool fuller(const cg_grid& wide, const cg_grid& phone)
+{
+    std::vector<std::string> more = words_shown(wide), less = words_shown(phone);
+    size_t glyphs = 0;
+    for(auto& w : more) glyphs += w.size();
+    for(auto& w : less) glyphs -= std::min(glyphs, w.size());
+    return glyphs >= MORE_GLYPHS && std::includes(more.begin(), more.end(), less.begin(), less.end());
+}
+
+// A layout as on a desktop screen, loosened when it spills past the pane.
+std::unique_ptr<cg_grid> on_a_desktop(const char* html, size_t len, int32_t cols)
+{
+    auto wide = rendered(html, len, cols, {.desktop = true});
+    if(wide && wide->container.spilt()) wide = rendered(html, len, cols, {.loose = true, .desktop = true});
+    return wide && !wide->container.lost_text ? std::move(wide) : nullptr;
+}
+
 std::unique_ptr<cg_grid> laid_out(const char* html, size_t len, int32_t cols)
 {
-    auto grid = rendered(html, len, cols, Try::pane);
+    auto grid = rendered(html, len, cols, {});
     if(!grid) return nullptr;
-    if(grid->container.spilt()) return rendered(html, len, cols, Try::loose);
-    if(!for_a_phone(*grid)) return grid;
-    auto wide = rendered(html, len, cols, Try::desktop);
-    bool better = wide && !wide->container.spilt() && columns_shown(*wide) > columns_shown(*grid);
-    return better ? std::move(wide) : std::move(grid);
+    if(grid->container.spilt()) return rendered(html, len, cols, {.loose = true});
+    if(float(cols) * CW > PHONE_PX) return grid;
+    auto wide = on_a_desktop(html, len, cols);
+    if(!wide) return grid;
+    // A phone layout hides what the picture beside it says: a step's title,
+    // a link of the menu. The desktop one shows it.
+    bool wider = for_a_phone(*grid) && columns_shown(*wide) > columns_shown(*grid);
+    return wider || fuller(*wide, *grid) ? std::move(wide) : std::move(grid);
 }
 } // namespace
 
