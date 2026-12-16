@@ -45,47 +45,43 @@ element helpers.
   litehtml let an author's `line-height: 1.25 !important` win, and a title
   had a blank row between its lines. This changed 9 of 473 cached mails.
 - Before layout, vertical margins, paddings and heights snap to whole rows,
-  horizontal ones to whole columns, and a shown border is one cell thick;
-  an `<hr>` or an empty zero-height bordered block keeps only its top border,
-  or four would box nothing in. Under a
-  shown border, vertical padding short of a row is dropped: the border is a
-  row of its own already, and a 12 px padding made a button five rows high. A
-  border the colour of the fill it sits on goes, as a browser cannot show it,
-  unless that fill is page-light or grey and may itself give way to the
-  terminal, when the border is the box's only shape. A transparent border
-  takes no room either. Half
-  a row rounds up above a box and down below it, so the 8 px under a paragraph
-  and the 8 px over the next make one row. Collapsed table borders become
-  separate ones with no spacing: litehtml gives each cell half a collapsed
-  border, which puts the rule between two rows. A height or min-height in
-  per cent goes: a mail has no page height, and litehtml took the share of
-  its 1000-row viewport. A table cell takes no `min-width` or `max-width`, as in
-  Blink: a fluid column of `display: table-cell; max-width: 320px` stood
-  at half the pane. This changed 14 of 911 cached mails. A row is as high as the highest of its cells
+  horizontal ones to whole columns, and a shown border is one cell thick; an
+  `<hr>` or an empty zero-height bordered block keeps only its top border, or
+  four would box nothing in. Under a shown border, vertical padding short of a
+  row is dropped: the border is a row of its own already, and a 12 px padding
+  made a button five rows high. A border the colour of the fill it sits on
+  goes, as a browser cannot show it, unless that fill is page-light or grey
+  and may itself give way to the terminal, when the border is the box's only
+  shape. A transparent border takes no room either. Half a row rounds up above
+  a box and down below it, so the 8 px under a paragraph and the 8 px over the
+  next make one row. Collapsed table borders become separate ones with no
+  spacing: litehtml gives each cell half a collapsed border, which puts the
+  rule between two rows. A height or min-height in per cent goes: a mail has
+  no page height, and litehtml took the share of its 1000-row viewport. A
+  table cell takes no `min-width` or `max-width`, as in Blink: a fluid column
+  of `display: table-cell; max-width: 320px` stood at half the pane. This
+  changed 14 of 911 cached mails. A row is as high as the highest of its cells
   asks: litehtml read only the row's own height, and a spacer cell of
   `height="32"` took no room, so the lines of a receipt ran together. A
-  bordered block of `width: 100%` takes its container's width: it spilt
-  by its borders, 2 px in a browser and two columns here. A box or a table
-  row whose top border meets the bottom border of the one before, with no
-  margin or spacing between, loses its top (`shared_rules.cpp`): a browser
-  draws the two as one thicker line, and here they were two rows of rules
-  between the cards of a digest. This changed 40 of 861 cached mails. So
-  does the first or last child whose rule lies flush against its own box's
-  border: the last row of a details table drew its rule over the table's.
-  An empty fill under half a row high, four columns wide or more and
-  not the colour under it, is a rule in its colour, a top border: it
-  covered no cell's centre, and the line under an Outlook signature or
-  between a receipt's sections left only blank rows. This changed 144 of
-  911 cached mails, a row each.
-  Margins collapse where litehtml added them: a list item takes the top
-  and bottom margins of its first and last child, as a block does, and an
-  empty block's own margins collapse through it. A `<li><p>` stood two
-  rows from the item before, and an unclosed `<p>` left two blank rows.
-  This changed 84 of 911 cached mails.
-  Inline padding under a column round a page-light fill goes: the fill
-  gives way to the terminal, and `<code>` padded 4 px stood a space
-  before the comma after it. With no fill, padding is a gap between two
-  words and stays.
+  bordered block of `width: 100%` takes its container's width: it spilt by its
+  borders, 2 px in a browser and two columns here. A box or a table row whose
+  top border meets the bottom border of the one before, with no margin or
+  spacing between, loses its top (`shared_rules.cpp`): a browser draws the two
+  as one thicker line, and here they were two rows of rules between the cards
+  of a digest. This changed 40 of 861 cached mails. So does the first or last
+  child whose rule lies flush against its own box's border: the last row of a
+  details table drew its rule over the table's. An empty fill under half a row
+  high, four columns wide or more and not the colour under it, is a rule in
+  its colour, a top border: it covered no cell's centre, and the line under an
+  Outlook signature or between a receipt's sections left only blank rows. This
+  changed 144 of 911 cached mails, a row each. Margins collapse where litehtml
+  added them: a list item takes the top and bottom margins of its first and
+  last child, as a block does, and an empty block's own margins collapse
+  through it. A `<li><p>` stood two rows from the item before, and an unclosed
+  `<p>` left two blank rows. This changed 84 of 911 cached mails. Inline
+  padding under a column round a page-light fill goes: the fill gives way to
+  the terminal, and `<code>` padded 4 px stood a space before the comma after
+  it. With no fill, padding is a gap between two words and stays.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text
@@ -103,20 +99,20 @@ element helpers.
   scans: hidden preheaders neither leak onto the screen nor stop the sender's
   logo right after them from being dropped.
 - Text in `<del>`, `<s>`, `<strike>` or `text-decoration: line-through` is
-  drawn crossed out (`CG_STRIKE`), and `<code>`, `<pre>`, `<kbd>`, `<samp>`
-  in no colour of their own take Postal's code style (`CG_CODE`). A single-row
+  drawn crossed out (`CG_STRIKE`), and `<code>`, `<pre>`, `<kbd>`, `<samp>` in
+  no colour of their own take Postal's code style (`CG_CODE`). A single-row
   inline link set in ordinary ink beside plain words with no fill and no CSS
   underline is underlined so it reads as clickable; multi-line cards and
-  standalone links keep their author's style. `text-transform` maps ASCII, Latin-1
-  and Cyrillic case including `capitalize`, and grapheme clusters handle BMP
-  emoji, variation selectors (`U+FE0F`), skin tones, flags and ZWJ sequences
-  in both width measurement and grid placement. The clusters and their widths
-  come from `unicode-segmentation` and `unicode-width` through
+  standalone links keep their author's style. `text-transform` maps ASCII,
+  Latin-1 and Cyrillic case including `capitalize`, and grapheme clusters
+  handle BMP emoji, variation selectors (`U+FE0F`), skin tones, flags and ZWJ
+  sequences in both width measurement and grid placement. The clusters and
+  their widths come from `unicode-segmentation` and `unicode-width` through
   `cg_measure` in `src/render/litehtml.rs`, the crates the frame is drawn
-  with: a table of widths in C++ gave each Thai mark a column, and the
-  borders of a receipt stood ragged. This changed 14 of 489 cached mails
-  besides it. A cell holds 32 bytes of glyph, since a ZWJ family emoji
-  takes 25; 16 cut it to a broken sequence.
+  with: a table of widths in C++ gave each Thai mark a column, and the borders
+  of a receipt stood ragged. This changed 14 of 489 cached mails besides it. A
+  cell holds 32 bytes of glyph, since a ZWJ family emoji takes 25; 16 cut it
+  to a broken sequence.
 - A box with all four borders round every glyph of the mail only frames the
   page, a frame round every line of it, and prints as blank cells. It stays
   in the grid (`CG_PAGE_BOX`), so a section against it still takes it as its
@@ -285,15 +281,16 @@ element helpers.
   borders, vertical padding, height and the vertical margins inside it, and
   its title stands as bold lines. A colour other boxes share is a section
   built of many boxes, or one of the mail's cards.
-- A floated `td` or `th` stays a cell, its words unwrapped, and one
-  floated right is set right, a column off the cell before. A browser makes
-  it a block out of its row; litehtml laid that block over the row's first
-  glyph, and `Distance` read `istance`. A space is never drawn over a
-  glyph: the one between two floated tables hid the first letter of the
-  first. A floated cell a mobile style sets 100% wide is a column
-  stacked under the one before, a block: kept in its row, its words stood
-  one a line in ten columns. This changed 7 of 911 cached mails. A cell a mobile style shows as a table group, to reorder stacked
-  cells, is a block: litehtml drew its words over each other.
+- A floated `td` or `th` stays a cell, its words unwrapped, and one floated
+  right is set right, a column off the cell before. A browser makes it a block
+  out of its row; litehtml laid that block over the row's first glyph, and
+  `Distance` read `istance`. A space is never drawn over a glyph: the one
+  between two floated tables hid the first letter of the first. A floated cell
+  a mobile style sets 100% wide is a column stacked under the one before, a
+  block: kept in its row, its words stood one a line in ten columns. This
+  changed 7 of 911 cached mails. A cell a mobile style shows as a table group,
+  to reorder stacked cells, is a block: litehtml drew its words over each
+  other.
 - An inline-block holding blocks is a column of a fluid layout and aligns
   to the top: on the baseline the columns' bottoms line up, which only
   images of one height kept level.
@@ -341,29 +338,28 @@ element helpers.
   This changed 6 of 911 cached mails.
 
 Postal changes litehtml in a few places, all recorded in
-`vendor/litehtml/VENDORED.md`.
-`document::rebuild_render_tree` is public: the boxes are built from the
-computed styles inside `createFromString`, before the snap, and must be built
-again after it. A block inside an inline-block no longer splits the inline
-around it, a litehtml bug that cut link-wrapped buttons in two. And a cell's
-`colspan` and `rowspan` are clamped as HTML parses them: `colspan="0"` read
-memory outside the table's columns. A `rowspan` ends at the table's last
-row: one past it gave the row no height, and a footer was drawn over the
-text above it. And a table's border starts under its `<caption>`, as its
-fill does: it ran through the caption's words. And `text-decoration: none` no longer
-shifts by -1, and `string_id` has a fixed underlying type, so the ids of
-names interned while parsing are in its range. And `text-align` has Blink's
-`-webkit-` values, which a table does not inherit, and `el_text::set_text`
-lets a word be replaced after parsing. And a `nowrap` span's words are
-one in the least width of the box they sit in, as in a browser. And the
-XML encoding sniff checks its bounds before it reads and fails on an
-unclosed quote. And what static analysers flag, for the CASA scan, is
-silenced at its cause where there is one. And a table resets the font it inherits
-only in quirks mode, as in Blink: in a standards document it dropped the
-bold round it and showed words a `font-size: 0` wrapper hid. With that, a
-`rem` on the root element is the initial size, not the root's own unset
-one, 0, which hid a mail set in `rem`. These changed 49 of 911 cached mails. And `vh` and
-`vmin` are 0, `vmax` is `vw`: a mail has no screen height, and
+`vendor/litehtml/VENDORED.md`. `document::rebuild_render_tree` is public: the
+boxes are built from the computed styles inside `createFromString`, before the
+snap, and must be built again after it. A block inside an inline-block no
+longer splits the inline around it, a litehtml bug that cut link-wrapped
+buttons in two. And a cell's `colspan` and `rowspan` are clamped as HTML
+parses them: `colspan="0"` read memory outside the table's columns. A
+`rowspan` ends at the table's last row: one past it gave the row no height,
+and a footer was drawn over the text above it. And a table's border starts
+under its `<caption>`, as its fill does: it ran through the caption's words.
+And `text-decoration: none` no longer shifts by -1, and `string_id` has a
+fixed underlying type, so the ids of names interned while parsing are in its
+range. And `text-align` has Blink's `-webkit-` values, which a table does not
+inherit, and `el_text::set_text` lets a word be replaced after parsing. And a
+`nowrap` span's words are one in the least width of the box they sit in, as in
+a browser. And the XML encoding sniff checks its bounds before it reads and
+fails on an unclosed quote. And what static analysers flag, for the CASA scan,
+is silenced at its cause where there is one. And a table resets the font it
+inherits only in quirks mode, as in Blink: in a standards document it dropped
+the bold round it and showed words a `font-size: 0` wrapper hid. With that, a
+`rem` on the root element is the initial size, not the root's own unset one,
+0, which hid a mail set in `rem`. These changed 49 of 911 cached mails. And
+`vh` and `vmin` are 0, `vmax` is `vw`: a mail has no screen height, and
 `min-height: 100vh` took the 1000 rows media queries are told.
 
 ### A mail too wide for the pane
@@ -377,11 +373,11 @@ past the last column is laid out a second time, from the HTML again:
   address set the least width of its column;
 - every `min-width` and every width in px goes, an image's apart, which
   cuts its label; `nowrap` wraps and `pre` becomes `pre-wrap`;
-- if text or a side of a box is still lost, each table round a box that
-  ends past the pane becomes blocks, one cell under another, and the layout runs once more. Each
-  cell of a row takes the first cell's alignment: three store badges set
-  left, centre and right stood as a staircase. This changed 13 of 911
-  cached mails at 40 columns.
+- if text or a side of a box is still lost, each table round a box that ends
+  past the pane becomes blocks, one cell under another, and the layout runs
+  once more. Each cell of a row takes the first cell's alignment: three store
+  badges set left, centre and right stood as a staircase. This changed 13 of
+  911 cached mails at 40 columns.
 
 A mail that loses only the side of a box past the pane, a table of 598 px
 with a border, is laid out again the same way.
@@ -425,8 +421,8 @@ before, and brought back the words two mails had lost.
 ### A process of its own
 
 `postal __lay-out <cols>` reads the HTML on stdin and writes the grid on
-stdout (`src/render/cell_grid.rs` has the format); the render thread runs one per
-Preview and kills it after 5 s. Two reasons:
+stdout (`src/render/cell_grid.rs` has the format); the render thread runs one
+per Preview and kills it after 5 s. Two reasons:
 
 - **Memory.** litehtml holds about 0.8 KB per byte of HTML while a document
   lives (one element per word, each over 3 KB), and the allocator keeps the
@@ -441,19 +437,19 @@ Preview and kills it after 5 s. Two reasons:
 Mail colours assume a white page. Postal asks the terminal for its background
 with OSC 11 at start (DA1 behind it, so a terminal that does not answer costs
 no wait), takes a dark one when there is no answer, and moves the mail onto it
-(`src/render/mail_colours.rs`): a background lighter than 0.6 luminance is the page
-and becomes the terminal's own; a grey section too close to the terminal's
-background becomes the terminal's too, or it would be moved into a grey slab,
-while a coloured one, or a box small enough to be a control, moves away from
-it, so a dark button stays visible on a dark terminal; text on a fill left
-in place moves until it reads (WCAG 4.5:1), and on the fill of a button or
-a badge it is white wherever white has 2.5:1, as brands label one button
-in black and the next in white; a grey border on the terminal's
+(`src/render/mail_colours.rs`): a background lighter than 0.6 luminance is the
+page and becomes the terminal's own; a grey section too close to the
+terminal's background becomes the terminal's too, or it would be moved into a
+grey slab, while a coloured one, or a box small enough to be a control, moves
+away from it, so a dark button stays visible on a dark terminal; text on a
+fill left in place moves until it reads (WCAG 4.5:1), and on the fill of a
+button or a badge it is white wherever white has 2.5:1, as brands label one
+button in black and the next in white; a grey border on the terminal's
 background is drawn dim like Postal's own.
 
 Text on the terminal's background has a role instead of the mail's colour
-(`src/render/palette.rs`, applied by `src/render/looks.rs`), so every mail reads in the
-same ink:
+(`src/render/palette.rs`, applied by `src/render/looks.rs`), so every mail
+reads in the same ink:
 
 - A grey, channels under 40 apart, is ordinary text and takes the
   terminal's fg when it is set off from what the mail put under it as well
@@ -476,12 +472,12 @@ colour. No 256- or 16-colour fallback: the target is a 24-bit terminal.
 
 ### Frames for section fills
 
-A section's fill is a slab of colour its text has to be moved against, and
-it reads differently on a light and a dark terminal. After layout, the fill
-of a section goes and a frame in its colour is drawn round it, so the text
-sits on the terminal's own background (`src/render/outlines.rs`, `src/render/region.rs`).
-The pass works on the grid, so the layout, and what fits the pane, does not
-change.
+A section's fill is a slab of colour its text has to be moved against, and it
+reads differently on a light and a dark terminal. After layout, the fill of a
+section goes and a frame in its colour is drawn round it, so the text sits on
+the terminal's own background (`src/render/outlines.rs`,
+`src/render/region.rs`). The pass works on the grid, so the layout, and what
+fits the pane, does not change.
 
 - A section fill is one not page-light, or a page-light one at least 10
   apart in some channel from the page: the colour most of the pane's two
@@ -528,21 +524,20 @@ tried: it framed chart bars and footer gutters and improved nothing.
 
 ### Blank rows
 
-Mail spaces its blocks with padding, margins and empty cells, rows of
-nothing each. After the frames are drawn, a run of equal rows that show
-only the sides of the frames they cross becomes one (`src/render/rendered_view.rs`):
-one blank row sets two blocks apart as well as five. A row with a fill left
-on it stays, since those rows are a drawing. On 539 cached mails at 74
-columns this cut the rows from 41594 to 34668. A row that shows only fills
-8 cells wide or more and is the row above it again goes too: a band of
-colour over a heading, or the padding of a fill, reads as one row. This
-changed 5 of 572.
+Mail spaces its blocks with padding, margins and empty cells, rows of nothing
+each. After the frames are drawn, a run of equal rows that show only the sides
+of the frames they cross becomes one (`src/render/rendered_view.rs`): one
+blank row sets two blocks apart as well as five. A row with a fill left on it
+stays, since those rows are a drawing. On 539 cached mails at 74 columns this
+cut the rows from 41594 to 34668. A row that shows only fills 8 cells wide or
+more and is the row above it again goes too: a band of colour over a heading,
+or the padding of a fill, reads as one row. This changed 5 of 572.
 
-A card pads its text with a blank row under the top of its frame and over
-the bottom. A row that shows only the sides of frames goes when the row
-above it shows only frames with a top corner among them, or the row below
-only frames with a bottom corner (`src/render/frame_padding.rs`): the frame sets
-the card apart already.
+A card pads its text with a blank row under the top of its frame and over the
+bottom. A row that shows only the sides of frames goes when the row above it
+shows only frames with a top corner among them, or the row below only frames
+with a bottom corner (`src/render/frame_padding.rs`): the frame sets the card
+apart already.
 
 On 388 cached mails at 74 columns, the rules for empty regions, the mail's
 card, frame padding, captions, icon names, boxes sized for pictures, file
@@ -554,8 +549,8 @@ mail drew itself, and the names cut to five letters or fewer from 195 to
 ### The footer
 
 Every mail ends the same way, an unsubscribe link, an address, a copyright
-line, in as many styles as there are senders. The rows are drawn muted, in
-the terminal's own colours with no fill, and stay links (`src/render/footer.rs`).
+line, in as many styles as there are senders. The rows are drawn muted, in the
+terminal's own colours with no fill, and stay links (`src/render/footer.rs`).
 
 The footer starts at the first row, in the last third of the mail or its
 last 8 rows, that shows `©`, `unsubscribe`, `copyright`, `all rights
