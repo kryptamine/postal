@@ -48,8 +48,11 @@ Windows is not supported.
 ### Signing in to Gmail
 
 Google has not verified Postal yet, so signing in to Gmail goes through a
-**"Google hasn't verified this app"** screen: click **Advanced**, then the
-**Go to … (unsafe)** link, and tick the box that grants access to your mail.
+**"Google hasn't verified this app"** screen: click **Go to Postal (unsafe)**,
+then tick the box that grants access to your mail.
+
+<img src="assets/gmail-unverified.png" alt="Google's warning: Google hasn't verified this app, with the Go to Postal (unsafe) link" width="600">
+
 Postal asks for full mail access because IMAP and SMTP need it; the token
 stays in your system's keychain, and your mail goes only between your
 computer and Google.
