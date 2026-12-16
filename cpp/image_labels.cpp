@@ -219,6 +219,34 @@ std::string ImageLabels::named(const element::ptr& img, const std::string& name,
     return name.substr(shared->second.size());
 }
 
+namespace
+{
+// The words of `node`, a text, a space or an inline box round them.
+std::string words_of(const element::ptr& node)
+{
+    std::string text;
+    shown_text(node, text);
+    return squeezed(text);
+}
+
+// Words run on either side of `img` in its line: `Sent with ♥ from
+// Berlin`, where its alt is a word of the sentence.
+bool in_sentence(const element::ptr& img)
+{
+    auto parent = img->parent();
+    style_display d = img->css().get_display();
+    if(!parent || (d != display_inline_block && d != display_inline)) return false;
+    const auto& kids = parent->children();
+    auto at = std::find(kids.begin(), kids.end(), img);
+    if(at == kids.end()) return false;
+    auto before =
+        std::find_if(std::make_reverse_iterator(at), kids.rend(), [](auto& k) { return !words_of(k).empty(); });
+    auto after = std::find_if(std::next(at), kids.end(), [](auto& k) { return !words_of(k).empty(); });
+    auto inline_text = [](const element::ptr& k) { return k->is_text() || k->css().get_display() == display_inline; };
+    return before != kids.rend() && after != kids.end() && inline_text(*before) && inline_text(*after);
+}
+} // namespace
+
 // What an image shows, before any cut to its box; empty when it goes.
 std::string ImageLabels::text_for(const element::ptr& el, bool icon, const element::ptr& link, bool sole)
 {
@@ -227,7 +255,10 @@ std::string ImageLabels::text_for(const element::ptr& el, bool icon, const eleme
     bool banner = alt.empty() && px_or(el->css().get_width(), 0) >= BANNER_PX;
     bool logo = logos.count(el.get()) && !banner && word_count(alt) <= NAME_WORDS;
     if(invisible(el) || logo || said_already(el, alt, mail_words)) return "";
-    std::string shown = shown_alt(alt, sole, icon);
+    // An icon in a sentence is one of its words, and the sentence reads
+    // wrong without it.
+    bool spoken = word_count(alt) <= 2 && in_sentence(el);
+    std::string shown = spoken ? shown_alt(alt, true, false) : shown_alt(alt, sole, icon);
     if(description(shown) && !told_in_pictures) shown.clear();
     if(!shown.empty() || !sole || icon) return named(el, shown, icon);
     if(redundant.count(link.get()) || !leads_out(link)) return "";
