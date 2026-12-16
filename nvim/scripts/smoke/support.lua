@@ -83,4 +83,20 @@ function s.answers()
 	end, s.sent())
 end
 
+-- The tags of `:help postal`, as a plugin manager generates them.
+vim.cmd.helptags("../doc")
+s.help_tags = {}
+for _, line in ipairs(vim.fn.readfile("../doc/tags")) do
+	s.help_tags[line:match("^[^\t]+")] = true
+end
+
+--- Fails unless `:help postal` documents each command of buffer `buf`.
+function s.documented(buf)
+	for name in pairs(vim.api.nvim_buf_get_commands(buf, {})) do
+		if not s.help_tags[":" .. name] then
+			s.fail("doc/postal.txt has no *:" .. name .. "*")
+		end
+	end
+end
+
 return s
