@@ -76,6 +76,11 @@ element helpers.
   covered no cell's centre, and the line under an Outlook signature or
   between a receipt's sections left only blank rows. This changed 144 of
   911 cached mails, a row each.
+  Margins collapse where litehtml added them: a list item takes the top
+  and bottom margins of its first and last child, as a block does, and an
+  empty block's own margins collapse through it. A `<li><p>` stood two
+  rows from the item before, and an unclosed `<p>` left two blank rows.
+  This changed 84 of 911 cached mails.
 - Backgrounds fill the cells whose centre lies in the box; text rows use the
   same rule. Translucent text and border colours blend onto the fill under
   them (or white on the page), so `rgba(0,0,0,0.5)` reads as secondary text
