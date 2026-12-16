@@ -534,10 +534,11 @@ std::vector<std::string> words_shown(const cg_grid& grid)
 bool fuller(const cg_grid& wide, const cg_grid& phone)
 {
     std::vector<std::string> more = words_shown(wide), less = words_shown(phone);
+    if(!std::includes(more.begin(), more.end(), less.begin(), less.end())) return false;
     size_t glyphs = 0;
     for(auto& w : more) glyphs += w.size();
-    for(auto& w : less) glyphs -= std::min(glyphs, w.size());
-    return glyphs >= MORE_GLYPHS && std::includes(more.begin(), more.end(), less.begin(), less.end());
+    for(auto& w : less) glyphs -= w.size();
+    return glyphs >= MORE_GLYPHS;
 }
 
 // A layout as on a desktop screen, loosened when it spills past the pane.

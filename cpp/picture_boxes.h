@@ -18,7 +18,7 @@ void fit_picture_boxes(const std::vector<litehtml::element::ptr>& pictures, cons
 // A box with words over a background image, never fetched, was sized for
 // it, as were the boxes inside: a hero of `height: 900px` stood as a slab
 // of fill under its words.
-void fit_backdrops(const litehtml::element::ptr& root, const Contents& contents, bool over_backdrop = false);
+void fit_backdrops(const litehtml::element::ptr& root, const Contents& contents);
 } // namespace cg
 
 #endif

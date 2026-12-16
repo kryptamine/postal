@@ -23,9 +23,6 @@ bool label(const element::ptr& el, const Holds& h)
     return tag_is(el, "a") || link_of(el) || h.linked;
 }
 
-// Past this width a picture is no icon a button carries beside its label.
-const float ICON_PX = 64;
-
 // A box that held a picture wider than an icon, gone now, is a band round
 // a logo: its one line of words left, a link, made it a button.
 bool held_picture(const element::ptr& el)
@@ -41,20 +38,12 @@ int cells_in(const element::ptr& el)
     return count;
 }
 
-bool bordered(const element::ptr& el)
+// A cell under `el` other than `cell` has a border on every side: a grid of data.
+bool boxed_cell(const element::ptr& el, const element::ptr& cell)
 {
-    const css_borders& b = el->css().get_borders();
-    for(const css_border* e : {&b.top, &b.bottom, &b.left, &b.right})
-        if(!shown(*e) || e->color.alpha == 0) return false;
-    return true;
-}
-
-// Another cell of `table` has a border on every side: a grid of data.
-bool bordered_cell(const element::ptr& el, const element::ptr& but)
-{
-    if(el != but && el->css().get_display() == display_table_cell && bordered(el)) return true;
+    if(el != cell && el->css().get_display() == display_table_cell && boxed(el)) return true;
     return std::any_of(el->children().begin(), el->children().end(),
-                       [&](const element::ptr& child) { return bordered_cell(child, but); });
+                       [&](const element::ptr& child) { return boxed_cell(child, cell); });
 }
 
 // A box with a border on every side and no fill of its own round a label.
@@ -63,12 +52,12 @@ bool bordered_cell(const element::ptr& el, const element::ptr& but)
 // outlined button under its text.
 bool outlined(const element::ptr& el)
 {
-    if(!bordered(el)) return false;
+    if(!boxed(el)) return false;
     if(el->css().get_display() != display_table_cell) return true;
     auto table = table_of(el);
     if(!table) return false;
     if(cells_in(table) == 1) return true;
-    return cells_of(el->parent()).size() == 1 && !bordered_cell(table, el);
+    return cells_of(el->parent()).size() == 1 && !boxed_cell(table, el);
 }
 
 // The border's colour, or the label's where the border is too light to

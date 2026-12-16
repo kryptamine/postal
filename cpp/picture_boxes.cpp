@@ -43,9 +43,8 @@ element::ptr drop_box(const element::ptr& picture, const Contents& contents)
     if(empty) empty->css().set_display(display_none);
     return emptied_cell;
 }
-} // namespace
 
-void fit_backdrops(const element::ptr& root, const Contents& contents, bool over_backdrop)
+void fit_over_backdrop(const element::ptr& root, const Contents& contents, bool over_backdrop)
 {
     const auto& images = root->css().get_bg().m_image;
     over_backdrop =
@@ -56,8 +55,11 @@ void fit_backdrops(const element::ptr& root, const Contents& contents, bool over
         root->css().set_min_height(css_length(0, css_units_px));
     }
 
-    for(auto& child : root->children()) fit_backdrops(child, contents, over_backdrop);
+    for(auto& child : root->children()) fit_over_backdrop(child, contents, over_backdrop);
 }
+} // namespace
+
+void fit_backdrops(const element::ptr& root, const Contents& contents) { fit_over_backdrop(root, contents, false); }
 
 void fit_picture_boxes(const std::vector<element::ptr>& pictures, const Contents& contents)
 {

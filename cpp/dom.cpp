@@ -62,6 +62,20 @@ std::vector<element::ptr> cells_of(const element::ptr& row)
     return cells;
 }
 
+bool boxed(const element::ptr& el)
+{
+    const css_borders& b = el->css().get_borders();
+    for(const css_border* e : {&b.top, &b.bottom, &b.left, &b.right})
+        if(!shown(*e) || e->color.alpha == 0) return false;
+    return true;
+}
+
+bool sized_icon(const element::ptr& img)
+{
+    float w = px_or(img->css().get_width(), -1), h = px_or(img->css().get_height(), -1);
+    return (w >= 0 || h >= 0) && w <= ICON_PX && h <= ICON_PX;
+}
+
 bool worded(const element::ptr& el)
 {
     std::string text;

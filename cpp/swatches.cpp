@@ -24,15 +24,12 @@ const float SWATCH_COLS = 2;
 // nothing. It is filled with its border's colour instead.
 void fill_marker(const element::ptr& el)
 {
-    if(unseen(el) || !bare(el) || el->css().get_display() == display_inline) return;
+    if(unseen(el) || !bare(el) || el->css().get_display() == display_inline || !boxed(el)) return;
     css_properties& css = el->css();
-    const css_borders& b = css.get_borders();
-    for(const css_border* e : {&b.top, &b.bottom, &b.left, &b.right})
-        if(!shown(*e) || e->color.alpha == 0) return;
     float w = px_or(css.get_width(), 0), h = px_or(css.get_height(), 0);
     if(w < CW || h >= SWATCH_PX || std::fabs(w - h) > SQUARE_SLACK) return;
     background bg = css.get_bg();
-    bg.m_color = b.top.color;
+    bg.m_color = css.get_borders().top.color;
     css.set_bg(bg);
     css.set_borders(css_borders());
 }

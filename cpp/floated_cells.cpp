@@ -11,15 +11,15 @@ void unfloat_cells(const element::ptr& root)
 {
     css_properties& css = root->css();
     const css_length& w = css.get_width();
+    bool floated = css.get_float() != float_none && (tag_is(root, "td") || tag_is(root, "th"));
     // A cell a mobile style floats a whole row wide is a column stacked
     // under the one before: kept in its row, its words stood a word a line.
-    bool stacked = !w.is_predefined() && w.units() == css_units_percentage && w.val() >= 100;
-    if(stacked && css.get_float() != float_none && (tag_is(root, "td") || tag_is(root, "th")))
+    if(floated && !w.is_predefined() && w.units() == css_units_percentage && w.val() >= 100)
     {
         css.set_float(float_none);
         css.set_display(display_block);
     }
-    else if(css.get_float() != float_none && (tag_is(root, "td") || tag_is(root, "th")))
+    else if(floated)
     {
         // A float is as wide as its words, which then never wrap, and one
         // floated right stood off the cell before it.
