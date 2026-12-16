@@ -35,6 +35,8 @@ struct Grants {
     /// The payload of the ID token.
     claims: String,
     requests: Vec<Form>,
+    /// Each token posted to `/revoke`, in order.
+    revocations: Vec<String>,
 }
 
 pub struct FakeOAuth {
@@ -60,6 +62,7 @@ impl FakeOAuth {
             rotating: false,
             claims: format!(r#"{{"email":"{EMAIL}","email_verified":true}}"#),
             requests: Vec::new(),
+            revocations: Vec::new(),
         }));
         let served = Arc::clone(&grants);
         thread::spawn(move || {
@@ -113,14 +116,24 @@ impl FakeOAuth {
         self.grants.lock().unwrap().down = false;
     }
 
-    /// Each form posted to the token or revocation endpoint, in order.
+    /// Each form posted to the token endpoint, in order.
     pub fn requests(&self) -> Vec<Form> {
         self.grants.lock().unwrap().requests.clone()
+    }
+
+    /// Each token posted to the revocation endpoint, in order.
+    pub fn revocations(&self) -> Vec<String> {
+        self.grants.lock().unwrap().revocations.clone()
     }
 }
 
 fn answer(stream: TcpStream, grants: &Mutex<Grants>) {
     let mut reader = BufReader::new(stream);
+    let mut request_line = String::new();
+    if reader.read_line(&mut request_line).unwrap_or(0) == 0 {
+        return;
+    }
+
     let mut length = 0;
     loop {
         let mut line = String::new();
@@ -143,8 +156,14 @@ fn answer(stream: TcpStream, grants: &Mutex<Grants>) {
     let mut body = vec![0; length];
     reader.read_exact(&mut body).unwrap();
     let form = query::parse(std::str::from_utf8(&body).unwrap());
-    let (status, json) = grant(&form, grants);
-    grants.lock().unwrap().requests.push(form);
+    let (status, json) = if request_line.starts_with("POST /revoke ") {
+        revoke(&form, grants)
+    } else {
+        let answer = grant(&form, grants);
+        grants.lock().unwrap().requests.push(form);
+        answer
+    };
+
     let response = format!(
         "HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{json}",
         json.len()
@@ -196,13 +215,24 @@ fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
                 ),
             )
         }
-        // Only a revocation posts a `token`, and Google answers it with `{}`.
-        None if field("token").is_some() => ("200 OK", "{}".to_owned()),
         _ => (
             "400 Bad Request",
             r#"{"error":"invalid_grant","error_description":"Bad Request"}"#.to_owned(),
         ),
     }
+}
+
+/// Google answers a revocation with `{}`; down, or without a token, 503.
+fn revoke(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
+    let mut grants = grants.lock().unwrap();
+    let Some(token) = form.get("token").filter(|_| !grants.down) else {
+        drop(grants);
+        return ("503 Service Unavailable", "{}".to_owned());
+    };
+
+    grants.revocations.push(token.clone());
+    drop(grants);
+    ("200 OK", "{}".to_owned())
 }
 
 /// An unsigned JWT: Postal takes it straight from the token endpoint over
