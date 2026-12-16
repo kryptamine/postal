@@ -3,6 +3,9 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/kryptamine/postal/security/policy
     about: Report it privately, never in a public issue.
-  - name: Question or idea
-    url: https://github.com/kryptamine/postal/discussions
-    about: Ask, or tell us how you use Postal, in Discussions.
+  - name: Feature request
+    url: https://github.com/kryptamine/postal/discussions/categories/feature-requests
+    about: Propose it in Discussions; one that is agreed on becomes an issue.
+  - name: Question
+    url: https://github.com/kryptamine/postal/discussions/categories/q-a
+    about: Ask how to do something, or whether your mail server works.

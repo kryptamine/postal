@@ -5,9 +5,11 @@ conversation first saves both of us work.
 
 ## Before you write code
 
-Open an issue for anything beyond a typo or an obvious bug, and settle the
-scope there. A pull request without one may be closed and turned into an
-issue.
+Propose a feature in
+[Feature requests](https://github.com/kryptamine/postal/discussions/categories/feature-requests);
+one agreed on becomes an issue, where the scope is settled. Anything beyond a
+typo or an obvious bug needs that issue first: a pull request without one may
+be closed and turned into one.
 
 Security problems go to [SECURITY.md](SECURITY.md), never to a public issue.
 
