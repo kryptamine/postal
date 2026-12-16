@@ -79,7 +79,8 @@ impl FakeOAuth {
     /// The `[oauth]` table that points Postal at this endpoint.
     pub fn config(&self) -> String {
         format!(
-            "\n[oauth]\nauthorization-url = \"http://127.0.0.1:{}/auth\"\ntoken-url = \"{}\"\n",
+            "\n[oauth]\nauthorization-url = \"http://127.0.0.1:{0}/auth\"\ntoken-url = \"{1}\"\n\
+             revoke-url = \"http://127.0.0.1:{0}/revoke\"\n",
             self.port,
             self.token_url()
         )
@@ -116,7 +117,7 @@ impl FakeOAuth {
         self.grants.lock().unwrap().down = false;
     }
 
-    /// Each form posted to the token endpoint, in order.
+    /// Each form posted to the token or revocation endpoint, in order.
     pub fn requests(&self) -> Vec<Form> {
         self.grants.lock().unwrap().requests.clone()
     }
@@ -199,6 +200,8 @@ fn grant(form: &Form, grants: &Mutex<Grants>) -> (&'static str, String) {
                 ),
             )
         }
+        // Only a revocation posts a `token`, and Google answers it with `{}`.
+        None if field("token").is_some() => ("200 OK", "{}".to_owned()),
         _ => (
             "400 Bad Request",
             r#"{"error":"invalid_grant","error_description":"Bad Request"}"#.to_owned(),

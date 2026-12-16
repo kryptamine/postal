@@ -87,7 +87,11 @@ impl Consent {
 
         let email: Address = grant.email.parse()?;
         let config = self.partial.account(email, client.provider);
-        let sign_in = SignIn::OAuth(Tokens::new(grant.refresh, self.endpoints, grant.access));
+        let sign_in = SignIn::OAuth(Box::new(Tokens::new(
+            grant.refresh,
+            self.endpoints,
+            grant.access,
+        )));
         verify(&config, &sign_in).await?;
         Ok(Granted::of(&self.partial, config, sign_in))
     }

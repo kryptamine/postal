@@ -10,6 +10,7 @@ mod landing;
 pub mod loopback;
 mod percent;
 pub mod pkce;
+pub mod revocation;
 pub mod token_endpoint;
 mod tokens;
 

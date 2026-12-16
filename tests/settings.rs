@@ -8,7 +8,7 @@ use std::{fs, os::unix::fs::PermissionsExt};
 use support::{
     fake_body::FakeBody,
     fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_oauth::{self, FakeOAuth, REFRESH_TOKEN},
     home::Home,
     quit, wait_for,
 };
@@ -415,13 +415,18 @@ fn add_account_opens_the_onboarding() {
 
 /// The first Account at a Gmail-like server, the second at an iCloud-like one.
 fn two(first: &FakeImap, second: &FakeImap) -> Home {
+    two_signed_in_at(first, second, fake_oauth::shared())
+}
+
+/// `two`, the first Account's tokens from `oauth`.
+fn two_signed_in_at(first: &FakeImap, second: &FakeImap, oauth: &FakeOAuth) -> Home {
     second.as_icloud();
     let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
     let home = Home::new(&format!(
         "email = \"{EMAIL}\"\n\n[imap]\n{}\n[secrets]\nstore = \"file\"\n{}\n\
          [[account]]\nemail = \"{OTHER}\"\nprovider = \"icloud\"\n\n[account.imap]\n{}",
         server(first.port),
-        fake_oauth::shared().config(),
+        oauth.config(),
         server(second.port),
     ));
     let secret = home.secret_path_of(OTHER);
@@ -502,6 +507,51 @@ fn an_unlink_that_cannot_delete_the_secret_fails() {
     wait_for(|| fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(&failed)));
     fs::set_permissions(&secrets, fs::Permissions::from_mode(0o700)).unwrap();
     assert!(home.secret_path_of(OTHER).exists());
+    quit(t);
+}
+
+/// Unlinks the first Account from Settings.
+fn unlink_first(t: &mut Terminal) {
+    settings(t);
+    t.send(Key::Char('d')).unwrap();
+    t.wait_until(|s| s.contains(&format!("Unlink {EMAIL}")))
+        .unwrap();
+    t.send(Key::Char('y')).unwrap();
+}
+
+// A copy of the refresh token left anywhere would still read the mail, so
+// Google is asked to revoke it.
+#[test]
+fn unlinking_an_oauth_account_revokes_its_token() {
+    let (first, second, oauth) = (inbox(), FakeImap::start(vec![]), FakeOAuth::start());
+    let home = two_signed_in_at(&first, &second, &oauth);
+    let mut t = postal(&home, false);
+    unlink_first(&mut t);
+    wait_for(|| {
+        let requests = oauth.requests();
+        requests
+            .iter()
+            .any(|form| form.get("token").map(String::as_str) == Some(REFRESH_TOKEN))
+    });
+
+    wait_for(|| !config(&home).contains(EMAIL));
+    quit(t);
+}
+
+// Offline or refused, the revocation does not hold the unlink up: the
+// local copy of the token goes anyway.
+#[test]
+fn an_unlink_forgets_the_account_when_the_revocation_fails() {
+    let (first, second, oauth) = (inbox(), FakeImap::start(vec![]), FakeOAuth::start());
+    let home = two_signed_in_at(&first, &second, &oauth);
+    let mut t = postal(&home, false);
+    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    oauth.down();
+    unlink_first(&mut t);
+    let failed = format!("revoking the token of {EMAIL} failed");
+    wait_for(|| fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(&failed)));
+    wait_for(|| !home.secret_path().exists());
+    assert!(!config(&home).contains(EMAIL), "{}", config(&home));
     quit(t);
 }
 
