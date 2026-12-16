@@ -183,7 +183,11 @@ element helpers.
 
   A box with pictures and no text, a space even, was sized for them: its
   height and min-height go, or a product photo's cell stood twelve rows
-  high. A spacer image (no `alt`, no link) keeps its box's gap.
+  high. A spacer image (no `alt`, no link, under 12 px on
+  a side) keeps its box's gap. One larger is a picture: a banner cut in
+  slices kept a cell's height for each, and a list's icon its column, the
+  words of every card standing three columns right of their title. This
+  changed 189 of 911 cached mails, by a few blank rows or columns.
 
   The outermost box round a gone picture that shows nothing else, no word
   and no label, goes too: its padding and fill framed only the picture, and
