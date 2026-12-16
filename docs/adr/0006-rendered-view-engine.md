@@ -243,7 +243,10 @@ element helpers.
   fill on the link inside an outlined box is no fill further in: counted
   as one, it kept the box a frame up to seven rows high. It goes, or it
   lay over the fill the box takes from its border. This changed 25 of 548
-  cached mails.
+  cached mails. A box that held a picture wider than
+  an icon, 64 px, is no button: a header band round a logo and the
+  account's name, a link, was cut back to a slab round the name once the
+  logo went.
 - A filled box at most 48 px wide holding a mark of up to three cells and
   no link, as the 1, 2, 3 of a mail's steps, is a badge: it loses its fill,
   which read as a block of colour three cells by two, and a mark set in a
