@@ -78,20 +78,23 @@ fn an_icon_or_an_alt_beside_the_same_text_is_dropped() {
 }
 
 // An icon that is all its link shows is named by its alt, which cut names
-// nothing; where its cell is too narrow, it is cut to fit there.
+// nothing; where its box is too narrow, it is cut to fit there.
 #[test]
 fn a_linked_icon_shows_its_whole_alt_where_it_fits() {
     let icon = "<a href=\"https://social.example\"><img src=\"https://cdn.example/i.png\" \
                 width=\"24\" height=\"24\" alt=\"Instagram\"></a>";
     let body = html(&format!(
-        "<p>Above</p><table style=\"width:40px\"><tr><td style=\"width:40px;max-width:40px;\
-         overflow:hidden\">{icon}</td></tr></table><p>Free</p>{icon}<p>End</p>"
+        "<p>Above</p><div style=\"width:40px\">{icon}<br>Ab</div><p>Free</p>{icon}<p>End</p>"
     ));
     let screen = preview(body, &DEFAULT, "Free");
     let rows = pane(&screen);
     let named: Vec<_> = rows.iter().filter(|r| r.contains("Ins")).collect();
     assert_eq!(named.len(), 2, "{}", rows.join("\n"));
-    assert!(named[0].contains('…') && !named[0].contains("Instagram"));
+    assert!(
+        named[0].contains('…') && !named[0].contains("Instagram"),
+        "{}",
+        rows.join("\n")
+    );
     assert!(named[1].contains("Instagram"));
 }
 
@@ -285,7 +288,7 @@ fn a_row_of_icons_drops_the_words_their_names_share() {
         .collect();
     let body = html(&format!(
         "<p>Follow us</p><table width=\"140\" style=\"display:inline-block\"><tr>{icons}</tr></table>\
-         <p>Thanks</p>"
+         <p>Thanks for reading, and see you at the next meetup in spring</p>"
     ));
     let screen = preview(body, &DEFAULT, "YouTube");
     let rows = pane(&screen);
@@ -300,6 +303,27 @@ fn a_row_of_icons_drops_the_words_their_names_share() {
         "{}",
         rows.join("\n")
     );
+}
+
+// The networks a sender is on, three icons and no word over the footer,
+// spoke only of the sender: `Facebook Instagram LinkedIn` goes.
+#[test]
+fn a_bar_of_network_icons_over_the_footer_goes() {
+    let icon = |name: &str| {
+        format!(
+            "<a href=\"https://{name}.example\"><img src=\"https://cdn.example/{name}.png\" \
+             width=\"24\" height=\"24\" alt=\"{name}\"></a>"
+        )
+    };
+    let icons: String = ["Facebook", "Instagram", "LinkedIn"]
+        .into_iter()
+        .map(icon)
+        .collect();
+    let body = html(&format!(
+        "<p>Your order has shipped and will arrive on Friday</p><div>{icons}</div><p>Unsubscribe</p>"
+    ));
+    let screen = preview(body, &DEFAULT, "Unsubscribe");
+    assert!(!screen.contains("Instagram"), "{}", screen.text());
 }
 
 // A link or a cell sized for its picture cut the picture's name to that
