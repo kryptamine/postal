@@ -111,6 +111,8 @@ bool LabelWidths::shrink_spilt()
     bool all = false;
     for(auto& g : grown)
     {
+        // A label in a box that went is laid nowhere and spills nothing.
+        if(!g.el->get_render_item()) continue;
         if(spills(g.el, cols)) spilt.push_back(table_of(g.el));
         all = all || past_pane(g.el, cols);
     }
