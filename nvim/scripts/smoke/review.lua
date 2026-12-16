@@ -205,6 +205,18 @@ if not pane_maps["<C-Q>"] or pane_maps.q or pane_maps["<C-C>"] then
 	fail("the pane maps " .. vim.inspect(vim.tbl_keys(pane_maps)))
 end
 
+-- The chat wraps in any window it lands in, under a config of `nowrap`
+vim.o.wrap = false
+local pane_win = vim.fn.bufwinid(pane_buf)
+vim.cmd.new()
+vim.cmd.buffer(pane_buf)
+local other_wraps = vim.wo.wrap
+vim.cmd.close()
+vim.o.wrap = true
+if not (vim.wo[pane_win].wrap and other_wraps) then
+	fail("the pane does not wrap in every window")
+end
+
 -- A narrow pane drops whole keys, never the count or the key list
 vim.api.nvim_win_set_width(vim.fn.bufwinid(pane_buf), 46)
 left("2 hunks left  \\a accept ")

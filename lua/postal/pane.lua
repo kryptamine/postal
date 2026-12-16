@@ -19,6 +19,24 @@ local panes = {}
 local Pane = {}
 Pane.__index = Pane
 
+local function lay_out(win, buf)
+	vim.wo[win].wrap = true
+	vim.wo[win].linebreak = true
+	vim.wo[win].breakindent = true
+	vim.wo[win].breakindentopt = "list:-1"
+	vim.wo[win].number = false
+	vim.wo[win].relativenumber = false
+	vim.wo[win].foldenable = false
+	vim.wo[win].list = false
+	-- A blank gutter, the pane's left margin; it draws no sign.
+	vim.wo[win].signcolumn = "yes:1"
+	vim.wo[win].statuscolumn = "  "
+	vim.wo[win].conceallevel = 2
+	vim.wo[win].concealcursor = "nc"
+	vim.wo[win].winbar = "%{%v:lua.require'postal.pane'.winbar(" .. buf .. ")%}"
+	vim.wo[win].statusline = "%{%v:lua.require'postal.pane'.statusline(" .. buf .. ")%}"
+end
+
 --- A pane for the mail in buffer `mail`, of `kind` from `postal.kinds`,
 --- shown at once; `actions` are `send(text)`, `stop()` and `close()`.
 function M.new(mail, kind, actions)
@@ -91,6 +109,16 @@ function Pane:buffer()
 	self:label(0, ME, "me")
 	keys.map(self.buf, self.keys)
 
+	-- Any window the chat lands in, not only the one `show` opens, wraps it.
+	vim.api.nvim_create_autocmd("BufWinEnter", {
+		buffer = self.buf,
+		callback = function()
+			for _, win in ipairs(vim.fn.win_findbuf(buf)) do
+				lay_out(win, buf)
+			end
+		end,
+	})
+
 	vim.api.nvim_create_autocmd({ "TextChanged", "TextChangedI" }, {
 		buffer = self.buf,
 		callback = function()
@@ -124,21 +152,6 @@ function Pane:show(focus)
 		local width = math.min(math.max(60, math.floor(vim.o.columns / 3)), math.floor(vim.o.columns / 2))
 		win = vim.api.nvim_open_win(buf, false, { split = "right", win = beside ~= -1 and beside or 0, width = width })
 		vim.wo[win].winfixwidth = true
-		vim.wo[win].wrap = true
-		vim.wo[win].linebreak = true
-		vim.wo[win].breakindent = true
-		vim.wo[win].breakindentopt = "list:-1"
-		vim.wo[win].number = false
-		vim.wo[win].relativenumber = false
-		vim.wo[win].foldenable = false
-		vim.wo[win].list = false
-		-- A blank gutter, the pane's left margin; it draws no sign.
-		vim.wo[win].signcolumn = "yes:1"
-		vim.wo[win].statuscolumn = "  "
-		vim.wo[win].conceallevel = 2
-		vim.wo[win].concealcursor = "nc"
-		vim.wo[win].winbar = "%{%v:lua.require'postal.pane'.winbar(" .. buf .. ")%}"
-		vim.wo[win].statusline = "%{%v:lua.require'postal.pane'.statusline(" .. buf .. ")%}"
 	end
 
 	if focus then
