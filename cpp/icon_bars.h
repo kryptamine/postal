@@ -9,11 +9,9 @@
 
 namespace cg
 {
-// Before the labels size them: the images under `root` no larger than an icon.
-std::set<const litehtml::element*> icons_under(const litehtml::element::ptr& root);
-// After the labels: hides each box in the last third of the mail's words
-// that shows no word and three or more of `icons`, each a link to a page
-// of its own.
+// Hides each box in the last third of the mail's words that shows no word
+// and three or more of `icons`, the labelled ones, each a link to a page of
+// its own.
 void drop_icon_bars(const litehtml::element::ptr& root, const std::set<const litehtml::element*>& icons);
 } // namespace cg
 
