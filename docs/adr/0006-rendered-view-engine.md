@@ -241,7 +241,9 @@ element helpers.
 - A button is the innermost box round one line of at most 40 columns, all
   of it a link's, with a fill that is not page-light, or with a border on
   every side and no such fill; a bordered cell counts only as the one cell
-  of its table, since in a table of several it is data that holds a link.
+  of its table, since in a table of several it is data that holds a link,
+  or as the one cell of its row in a table where no other cell is ruled:
+  a card's outlined button under its text stood as a frame four rows high.
   It loses its vertical padding, height and borders: padding was rows of
   fill, and a slab three rows high read as no button. So do the boxes round
   it in its own fill that show nothing else, and the height of transparent

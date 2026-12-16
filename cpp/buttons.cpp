@@ -41,16 +41,34 @@ int cells_in(const element::ptr& el)
     return count;
 }
 
-// A box with a border on every side and no fill of its own round a label.
-// A cell of a table with other cells is a cell of data that holds a link.
-bool outlined(const element::ptr& el)
+bool bordered(const element::ptr& el)
 {
     const css_borders& b = el->css().get_borders();
     for(const css_border* e : {&b.top, &b.bottom, &b.left, &b.right})
         if(!shown(*e) || e->color.alpha == 0) return false;
+    return true;
+}
+
+// Another cell of `table` has a border on every side: a grid of data.
+bool bordered_cell(const element::ptr& el, const element::ptr& but)
+{
+    if(el != but && el->css().get_display() == display_table_cell && bordered(el)) return true;
+    return std::any_of(el->children().begin(), el->children().end(),
+                       [&](const element::ptr& child) { return bordered_cell(child, but); });
+}
+
+// A box with a border on every side and no fill of its own round a label.
+// A cell of a table with other cells is a cell of data that holds a link,
+// unless it has its row to itself and no other cell is ruled: a card's
+// outlined button under its text.
+bool outlined(const element::ptr& el)
+{
+    if(!bordered(el)) return false;
     if(el->css().get_display() != display_table_cell) return true;
     auto table = table_of(el);
-    return table && cells_in(table) == 1;
+    if(!table) return false;
+    if(cells_in(table) == 1) return true;
+    return cells_of(el->parent()).size() == 1 && !bordered_cell(table, el);
 }
 
 // The border's colour, or the label's where the border is too light to
