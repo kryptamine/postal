@@ -28,6 +28,7 @@ vim.cmd("filetype off | filetype on")
 vim.v.errmsg = ""
 vim.cmd("silent! edit " .. vim.fn.fnameescape(messages .. "/7.eml"))
 local message_buf = vim.api.nvim_get_current_buf()
+s.documented(message_buf)
 if vim.bo.modifiable or not vim.bo.readonly or not vim.wo.wrap or vim.wo.spell then
 	fail("the Message can be changed, or is not wrapped")
 end

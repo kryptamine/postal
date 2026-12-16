@@ -26,6 +26,7 @@ vim.env.POSTAL_SEND_STATUS = nil
 if vim.fn.exists(":PostalSend") ~= 2 then
 	fail("no :PostalSend in a Draft Postal opened")
 end
+s.documented(0)
 
 -- Named, not taken from the filetype: 0.10 reads `mail.markdown` as `mail`
 -- and, with no `error` option yet, throws where no parser is found.

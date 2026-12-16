@@ -5,3 +5,4 @@ target/
 dist/
 mutants.out/
 mutants.out.old/
+doc/tags
