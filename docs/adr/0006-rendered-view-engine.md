@@ -391,6 +391,13 @@ outside the clip, so text there was never drawn and never counted as lost.
 On 539 cached mails this left 4 of 73 not fitting at 74 columns, long reply
 chains quoted many levels deep, and 33 at 40 columns.
 
+A `<blockquote>` nested deeper than four levels stands at the fourth's
+indent: its margin, padding and left border go. A reply chain quotes
+each mail a level deeper, three columns each, and at seventeen levels
+the oldest words stood in a column half the pane or lost past it. This
+changed 35 of 911 cached mails and left none of them not fitting, at 74
+columns or at 40.
+
 ### A mail set for a phone
 
 Media queries are answered with the pane's width, so a narrow pane gets
