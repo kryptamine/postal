@@ -6,10 +6,10 @@ help: ## list every target
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-8s %s\n", $$1, $$2}'
 
 fmt: ## format every Lua file with stylua
-	stylua ../lua .
+	stylua --config-path ../.stylua.toml ../lua .
 
 lint: ## fail if a Lua file is not formatted
-	stylua --check ../lua .
+	stylua --config-path ../.stylua.toml --check ../lua .
 
 # POSTAL_BIN runs a real postal; without it, scripts/postal-stub answers.
 smoke: ## complete a Draft's recipients and chat with a stub agent, headless
