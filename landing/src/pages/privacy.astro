@@ -127,8 +127,8 @@ import Prose from '@app/layouts/Prose.astro';
   <ul>
     <li>
       Your mail stays in the Cache until you unlink the Account or delete Postal's directories.
-      Unlinking a Google Account in Settings deletes its Messages from the Cache, its refresh token
-      and its entry in the config.
+      Unlinking a Google Account in Settings asks Google to revoke its refresh token, then deletes
+      its Messages from the Cache, the token and its entry in the config.
     </li>
     <li>The log keeps the current and the previous run only, each capped at 10 MB.</li>
     <li>
@@ -173,8 +173,9 @@ import Prose from '@app/layouts/Prose.astro';
   <h2>Removing your data</h2>
   <ul>
     <li>
-      Unlink an Account in Settings (<code>,</code>): Postal removes it from the config, deletes its
-      secret and its Messages from the Cache.
+      Unlink an Account in Settings (<code>,</code>): Postal has Google revoke a Google Account's
+      token, removes the Account from the config, deletes its secret and its Messages from the
+      Cache.
     </li>
     <li>Delete the directories above to remove everything Postal has stored.</li>
     <li>

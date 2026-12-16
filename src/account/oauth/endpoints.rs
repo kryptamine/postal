@@ -21,6 +21,7 @@ pub struct Endpoints {
 pub struct Overrides {
     authorization_url: Option<String>,
     token_url: Option<String>,
+    revoke_url: Option<String>,
     /// Seconds.
     redirect_timeout: Option<u64>,
 }
@@ -43,6 +44,12 @@ impl Endpoints {
     pub fn token_url(&self) -> &str {
         let url = self.overrides.token_url.as_deref();
         url.unwrap_or(self.client.token_url)
+    }
+
+    /// `None` where the Provider cannot revoke a token, whatever a test sets.
+    pub fn revoke_url(&self) -> Option<&str> {
+        let url = self.overrides.revoke_url.as_deref();
+        self.client.revoke_url.map(|own| url.unwrap_or(own))
     }
 
     pub fn redirect_timeout(&self) -> Duration {
