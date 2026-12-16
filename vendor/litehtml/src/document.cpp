@@ -624,14 +624,14 @@ namespace litehtml
         case css_units_vw:
             ret = pixel_t(m_media.width.value() * val.val() / 100.0f);
             break;
+        // Postal: a mail has no screen height to fill; `min-height: 100vh`
+        // stood as a thousand blank rows under a short notice.
         case css_units_vh:
-            ret = pixel_t(m_media.height.value() * val.val() / 100.0f);
-            break;
         case css_units_vmin:
-            ret = pixel_t(std::min(m_media.height.value(), m_media.width.value()) * val.val() / 100.0f);
+            ret = 0;
             break;
         case css_units_vmax:
-            ret = pixel_t(std::max(m_media.height.value(), m_media.width.value()) * val.val() / 100.0f);
+            ret = pixel_t(m_media.width.value() * val.val() / 100.0f);
             break;
         case css_units_rem:
             ret = pixel_t(m_root->css().get_font_size().value() * val.val());
