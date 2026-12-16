@@ -164,7 +164,10 @@ element helpers.
     tracking redirect's path names nothing (`[revolut.com]`); a link to
     `#` opens nothing, and its picture goes;
   - it is an icon, no side over 64 px, beside other text: it decorates that
-    text, and its `alt` rarely fits its box (`GitHub` in 32 px read `GitH`);
+    text, and its `alt` rarely fits its box (`GitHub` in 32 px read `GitH`).
+    One inline between two runs of words, with an `alt` of a word or two,
+    is a word of the sentence and keeps it: `Sent with from Berlin` lost
+    its `love`, and a payment its card's `Visa`;
   - its `alt` is already in the nearest text around it, within its table row
     and under 200 bytes, as an avatar's caption or a status icon's job name
     is (`Appfire` beside `Appfire · Sofia` read `Appfir Appfire`);
