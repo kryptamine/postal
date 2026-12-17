@@ -10,11 +10,23 @@ import Feature from '@app/components/Feature.astro';
 import rendered from '@app/assets/media/rendered.png';
 import onboarding from '@app/assets/media/onboarding.png';
 
-const budget = [
-  ['≤100 ms', 'from launch to the message list'],
-  ['≤16 ms', 'from a keypress to the redrawn screen'],
-  ['≤30 MB', 'of memory after scrolling the whole list'],
-  ['≤500 ms', 'from a new message on the server to its row'],
+// The limits of ADR 0001, each with its length in frames of a 60 Hz screen.
+const limits = [
+  {
+    what: 'Keypress to redrawn screen',
+    time: '16 ms',
+    frames: 1,
+  },
+  {
+    what: 'Launch to message list',
+    time: '100 ms',
+    frames: 6,
+  },
+  {
+    what: 'New message to its row',
+    time: '500 ms',
+    frames: 30,
+  },
 ];
 
 // Each description is HTML, for the keys and commands it names.
@@ -134,17 +146,34 @@ const providers = [
     />
   </section>
 
-  <section class="budget wrap" aria-label="Speed">
+  <section class="speed wrap" aria-labelledby="speed-title">
+    <div class="intro">
+      <h2 id="speed-title">A keypress redraws within one frame</h2>
+      <p class="prose-font">
+        Each block is one frame of a 60&nbsp;Hz screen. These are the limits Postal is built to,
+        with 10,000 messages in the cache. Scrolling through all of them keeps it within 30&nbsp;MB
+        of memory.
+      </p>
+    </div>
     <dl>
-      {budget.map(([figure, what]) => (
+      {limits.map(({ what, time, frames }) => (
         <div>
-          <dt>{figure}</dt>
-          <dd>{what}</dd>
+          <dt>{what}</dt>
+          <dd>
+            <span class="time">{time}</span>
+            <span class="frames" aria-hidden="true">
+              {Array.from({ length: frames }, () => (
+                <i />
+              ))}
+            </span>
+          </dd>
         </div>
       ))}
     </dl>
-    <p class="muted small">
-      Postal is built and tested against these targets, with 10,000 messages in the cache.
+    <p class="small">
+      <a href={`${site.repo}/blob/main/docs/adr/0001-performance-budget.md`}>
+        How each limit is checked
+      </a>
     </p>
   </section>
 
@@ -452,36 +481,65 @@ const providers = [
     color: var(--color-primary);
   }
 
-  .budget {
+  .speed {
     display: grid;
-    gap: var(--space-3);
-    padding-block: var(--space-4);
+    gap: var(--space-4);
+    padding-block: var(--space-8);
     border-top: 1px solid var(--color-rule);
   }
 
-  .budget dl {
+  .speed dl {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
-    gap: var(--space-4) var(--space-3);
+    gap: var(--space-3);
   }
 
-  .budget dl div {
+  .speed dl div {
     display: grid;
-    gap: var(--space-half);
-    align-content: start;
-    padding-top: var(--space-2);
-    border-top: 2px solid var(--color-text);
+    gap: var(--space-1);
   }
 
-  .budget dt {
-    font: var(--weight-display) var(--text-h2) / 1.05 var(--font-heading);
-    letter-spacing: var(--tracking-heading);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .budget dd {
+  .speed dt {
     color: var(--color-text-muted);
-    font-size: var(--text-caption);
+  }
+
+  .speed dd {
+    display: grid;
+    grid-template-columns: 4.5rem minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .speed .time {
+    font-weight: var(--weight-ui-strong);
+  }
+
+  /* Every row has the 30 columns of the longest, so a block is as wide in each. */
+  .speed .frames {
+    display: grid;
+    grid-template-columns: repeat(30, minmax(0, 1fr));
+    gap: 2px;
+  }
+
+  .speed .frames i {
+    height: var(--space-3);
+    background: var(--color-primary);
+  }
+
+  @media (min-width: 60rem) {
+    .speed dl div {
+      grid-template-columns: minmax(0, 3fr) minmax(0, 9fr);
+      gap: var(--space-4);
+      align-items: center;
+    }
+
+    .speed .frames {
+      gap: 4px;
+    }
+  }
+
+  .speed a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
   }
 
   .html {
