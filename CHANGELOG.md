@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.24.1](https://github.com/kryptamine/postal/compare/v0.24.0...v0.24.1) (2026-12-17)
+
+
+### Performance Improvements
+
+* **log:** hold 8,192 waiting log lines, not 128,000 ([be59af5](https://github.com/kryptamine/postal/commit/be59af5c7380a0e8eab1f7f5a89e4861ba8034b6))
+* **render:** keep a layout process waiting for the next mail ([55341eb](https://github.com/kryptamine/postal/commit/55341ebf7535efa32af559a60232cd4a70722680))
+
 ## [0.24.0](https://github.com/kryptamine/postal/compare/v0.23.0...v0.24.0) (2026-12-17)
 
 
