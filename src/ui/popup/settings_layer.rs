@@ -15,7 +15,6 @@ use crate::{
 
 const SETTINGS: &[Mode] = &[Mode::Settings];
 
-/// `Settings::key` reads the same keys; change the two together.
 pub const HELP: &[Binding] = &[
     Binding {
         group: "Settings",
@@ -87,7 +86,6 @@ pub const HELP: &[Binding] = &[
     },
 ];
 
-/// Settings takes every key.
 pub fn key(settings: &mut Settings, key: KeyEvent) -> Act {
     match settings.key(key) {
         settings::Step::Stay => Act::Stay,

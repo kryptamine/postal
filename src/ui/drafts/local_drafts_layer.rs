@@ -17,7 +17,6 @@ use crate::{
     ui::state::toast::Toast,
 };
 
-/// What a key does in Local Drafts.
 #[derive(Clone, Copy)]
 enum LocalKey {
     Down,
@@ -33,7 +32,6 @@ enum LocalKey {
 
 const LOCAL: &[Mode] = &[Mode::LocalDrafts];
 
-/// `local` below reads the same keys; change the two together.
 pub const HELP: &[Binding] = &[
     Binding {
         group: "Local Drafts",
@@ -91,7 +89,6 @@ pub const HELP: &[Binding] = &[
     },
 ];
 
-/// Local Drafts take every key.
 pub fn key(local: &mut LocalDrafts, key: KeyEvent) -> Act {
     match self::local(key) {
         Some(LocalKey::Down) => local.down(),

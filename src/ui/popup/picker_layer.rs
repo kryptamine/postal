@@ -14,7 +14,6 @@ use crate::{
     ui::popup::picker_popup::PickerPopup,
 };
 
-/// `key` reads these keys; change the two together.
 pub const HINTS: &[Hint] = &[
     Hint {
         keys: "↑↓",
@@ -50,7 +49,6 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
     Act::Stay
 }
 
-/// Shows the selected Folder, or moves Messages to it.
 fn choose(picker: &FolderPicker) -> Act {
     match (picker.purpose(), picker.chosen()) {
         (Purpose::MoveTo(_), Some(Shown::Folder(folder))) => {

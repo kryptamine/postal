@@ -2,7 +2,6 @@ use std::error::Error;
 
 use crate::{account::mailto_handler, cli::command_output};
 
-/// `postal setup-mailto`, or with `--remove` its undoing.
 pub fn run(remove: bool) -> Result<(), Box<dyn Error>> {
     let said = if remove {
         mailto_handler::remove()?.map_or_else(

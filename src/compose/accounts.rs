@@ -5,7 +5,6 @@ use crate::{
     domain::per_account::{AccountId, PerAccount},
 };
 
-/// The Accounts of this run.
 #[derive(Clone, Copy)]
 pub struct Accounts<'a>(pub &'a PerAccount<Config>);
 

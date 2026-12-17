@@ -67,7 +67,6 @@ pub fn folders(caches: &PerAccount<Cache>) -> Result<Vec<Folder>, Error> {
     Ok(folders)
 }
 
-/// Lists the Folders anew in an open Folder Picker.
 pub fn relist(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     if let Some(picker) = ui.screen.over.get_mut::<FolderPicker>() {
         picker.reload(folders(caches)?, ui.view.folder());

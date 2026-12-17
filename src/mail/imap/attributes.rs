@@ -11,7 +11,6 @@ pub fn uid(attributes: &[AttributeValue<'_>]) -> Option<Uid> {
     })
 }
 
-/// `None` when the answer carries no `FLAGS`.
 pub fn flags(attributes: &[AttributeValue<'_>]) -> Option<MessageFlags> {
     attributes.iter().find_map(|a| match a {
         AttributeValue::Flags(flags) => Some(MessageFlags::from_names(flags.iter().map(|f| &**f))),

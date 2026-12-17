@@ -103,7 +103,6 @@ pub fn run(linked: Option<Linked>) -> Result<(), Box<dyn Error>> {
     }
 }
 
-/// How the TUI ended.
 enum Left {
     Quit,
     Moved,

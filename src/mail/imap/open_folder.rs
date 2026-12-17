@@ -18,7 +18,6 @@ use crate::{
     domain::uid::Uid,
 };
 
-/// What a Correspondent is learnt from, for the pass over Sent.
 const ENVELOPE_ITEMS: &str = "(UID INTERNALDATE ENVELOPE)";
 
 /// A Folder as one open left it, borrowing the session: a command on its
@@ -438,7 +437,6 @@ impl<'a> OpenFolder<'a> {
     }
 }
 
-/// A Folder name as an IMAP quoted string.
 fn quoted(name: &str) -> String {
     format!("\"{}\"", name.replace('\\', "\\\\").replace('"', "\\\""))
 }

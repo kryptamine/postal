@@ -1,6 +1,5 @@
 use std::fmt::Write;
 
-/// `text` percent-encoded for a URL query, every byte but the unreserved ones.
 pub fn encode(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
     for byte in text.bytes() {

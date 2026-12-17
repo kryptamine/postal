@@ -29,7 +29,6 @@ pub struct PartialConfig {
     /// Where `config.toml` is, which a relative `signature-file` is beside.
     dir: PathBuf,
     accounts: Vec<Written>,
-    /// The display name of `From` every Account shares, unless it sets its own.
     pub name: Option<String>,
     imap: RawImap,
     smtp: RawSmtp,
@@ -42,7 +41,6 @@ pub struct PartialConfig {
     pub terminal: Terminal,
     pub contacts: ContactsChoice,
     pub update: UpdateChoice,
-    /// The format of every Account that sets none of its own.
     pub compose_format: ComposeFormat,
     /// How long a Send is held before it leaves, for `u` to take it back.
     pub send_delay: Duration,
@@ -89,7 +87,6 @@ struct RawConfig {
     account: Vec<RawAccount>,
 }
 
-/// One Account as written; what it leaves out is the top level's.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct RawAccount {
@@ -275,7 +272,6 @@ impl PartialConfig {
         })
     }
 
-    /// Every Account named, in the order written.
     pub fn configs(&self) -> Vec<Config> {
         self.accounts
             .iter()
@@ -308,24 +304,20 @@ impl PartialConfig {
         self.config(&written, provider)
     }
 
-    /// The Provider this address is written with, if it is.
     pub fn provider_of(&self, email: &Address) -> Option<Provider> {
         self.find(email).map(|written| written.raw.provider)
     }
 
-    /// The address as `config.toml` spells it, if it is written.
     pub fn spelled_of(&self, email: &Address) -> Option<&str> {
         self.find(email).map(Written::spelled)
     }
 
-    /// Every Account named, in the order written.
     pub fn accounts(&self) -> impl Iterator<Item = (&Address, Provider)> {
         self.accounts
             .iter()
             .map(|written| (&written.address, written.raw.provider))
     }
 
-    /// The signature of the Account at this address, if it is given one.
     pub fn signature_of(&self, email: &Address) -> Option<Signature> {
         self.signature(&self.find(email)?.raw)
     }

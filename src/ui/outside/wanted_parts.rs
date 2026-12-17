@@ -29,7 +29,6 @@ struct WantedOriginal {
     original: Original,
 }
 
-/// What waits on the fetch connection.
 enum Waiting {
     Attachment(Wanted),
     Original(WantedOriginal),

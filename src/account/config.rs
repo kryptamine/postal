@@ -97,7 +97,6 @@ impl Smtp {
     }
 }
 
-/// What follows the last `@`, without case.
 pub fn domain(email: &str) -> String {
     let domain = email.rsplit_once('@').map_or(email, |(_, domain)| domain);
     domain.trim().to_lowercase()
@@ -125,7 +124,6 @@ written! {
 }
 
 written! {
-    /// Whether a card in the Message List starts with its sender's avatar.
     #[derive(Default, Clone, Copy, PartialEq, Eq)]
     pub enum AvatarChoice {
         #[default]
@@ -144,10 +142,8 @@ impl AvatarChoice {
 }
 
 written! {
-    /// When new mail in an Inbox raises a desktop notification.
     #[derive(Default, Clone, Copy, PartialEq, Eq)]
     pub enum NotifyChoice {
-        /// Only while the terminal does not have focus.
         #[default]
         Unfocused = "unfocused",
         Always = "always",
@@ -228,7 +224,6 @@ impl<'de> Visitor<'de> for WrittenTerminal {
 written! {
     #[derive(Default, Clone, Copy, PartialEq, Eq)]
     pub enum TerminalApp {
-        /// Terminal.app.
         #[default]
         Terminal = "terminal",
         Ghostty = "ghostty",
@@ -262,7 +257,6 @@ pub enum Error {
 }
 
 impl Error {
-    /// `message` about byte `offset` of the file's `text`.
     pub fn invalid(path: &Path, text: &str, offset: usize, message: &str) -> Self {
         let before = text.get(..offset).unwrap_or(text);
         let line = before.rsplit('\n').next().unwrap_or_default();

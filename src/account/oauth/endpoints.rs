@@ -4,7 +4,6 @@ use serde::Deserialize;
 
 use super::Client;
 
-/// How long login waits for the browser when the config sets nothing.
 const REDIRECT_TIMEOUT: Duration = Duration::from_secs(5 * 60);
 
 /// Where the OAuth flow talks to a Provider, through Postal's client there.

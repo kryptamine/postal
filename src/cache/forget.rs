@@ -18,7 +18,6 @@ const TABLES: [&str; 9] = [
     "envelope_pass",
 ];
 
-/// Deletes every row of the Account `email` from the Cache in `dir`.
 pub fn forget(dir: &Path, email: &Address) -> Result<(), Error> {
     let (mut connection, _) = schema::open(dir)?;
     let transaction = connection.transaction()?;

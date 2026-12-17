@@ -81,7 +81,6 @@ impl Cache {
         })
     }
 
-    /// Drops `folder` and its rows, as for a Folder the server no longer has.
     pub fn remove_folder(&self, folder: &FolderName) -> Result<(), Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
@@ -91,7 +90,6 @@ impl Cache {
     }
 }
 
-/// Drops `folder` with its rows and its queued changes.
 fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     for table in ["message", "flag_change", "moved"] {

@@ -6,7 +6,6 @@ use crate::{
     domain::text_part::TextPart, domain::uid::Uid,
 };
 
-/// A Message whose body the index lacks.
 pub struct Unindexed {
     pub uid: Uid,
     pub key: BodyKey,

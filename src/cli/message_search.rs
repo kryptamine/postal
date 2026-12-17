@@ -14,10 +14,9 @@ use crate::{
     domain::thread::Key,
 };
 
-/// `postal message search`: the newest Threads with a Message matching the
-/// Query, words and operators, as the TUI's Search finds them (ADR 0023,
-/// ADR 0031), newest first. Those of Trash and Spam are listed when there
-/// are no others, else a note counts them (ADR 0044).
+/// Finds what the TUI's Search does (ADR 0023, ADR 0031), but newest first.
+/// Matches in Trash and Spam are listed when there are no others, else a
+/// note counts them (ADR 0044).
 impl Answers for MessageSearch {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let query = Query::parse(&self.query, Local::now());

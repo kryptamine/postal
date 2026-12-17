@@ -9,7 +9,6 @@ pub enum Purpose {
     Save,
 }
 
-/// One attachment picked, and what for.
 pub struct Wanted {
     pub account: AccountId,
     pub message: MessageRef,

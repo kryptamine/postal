@@ -77,7 +77,6 @@ impl Completion {
         self.selected
     }
 
-    /// Where in the Query the menu's word starts.
     pub const fn at(&self) -> usize {
         self.at
     }

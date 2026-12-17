@@ -7,7 +7,6 @@ use crate::{
     account::secret_key,
 };
 
-/// How the Account signs in to its servers, as its Provider decides.
 pub enum SignIn {
     OAuth(Tokens),
     /// A password, for a Provider with no OAuth (ADR 0003); SMTP takes

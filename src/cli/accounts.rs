@@ -8,7 +8,6 @@ pub fn emails() -> Result<Vec<Address>, Box<dyn Error>> {
     Ok(configs.into_iter().map(|c| c.email).collect())
 }
 
-/// The Account `account` names, else every one.
 pub fn named(account: Option<&str>) -> Result<Vec<Address>, Box<dyn Error>> {
     let emails = emails()?;
     let Some(account) = account else {

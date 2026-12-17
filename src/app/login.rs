@@ -4,7 +4,6 @@ use crate::{
     account::xdg, app::on_screen::on_screen, app::onboard::onboard, ui::onboarding::Start,
 };
 
-/// `postal login`: the Onboarding from the Provider list.
 #[expect(
     clippy::print_stdout,
     reason = "the terminal is restored, so stdout reaches the user"

@@ -25,7 +25,6 @@ use crate::{
     ui::list::search::Search,
 };
 
-/// The Message List's contents, selection and scroll position.
 pub struct InboxView {
     /// The Folder shown; on every run All Inboxes, or the Inbox with one
     /// Account.
@@ -96,7 +95,6 @@ impl InboxView {
         &self.accounts
     }
 
-    /// The Search under way, which shows its own rows.
     pub const fn search(&self) -> Option<&Search> {
         self.search.as_ref()
     }
@@ -128,7 +126,6 @@ impl InboxView {
         self.search.as_ref()?.left_out(row)
     }
 
-    /// Whether a Search still counts the matches of Trash and Spam.
     pub fn counting(&self) -> bool {
         self.search.as_ref().is_some_and(Search::counting)
     }
@@ -140,7 +137,6 @@ impl InboxView {
         }
     }
 
-    /// The row selected, of the Search's rows while one is under way.
     pub const fn selected(&self) -> usize {
         self.selected
     }
@@ -290,7 +286,6 @@ impl InboxView {
         }
     }
 
-    /// Selects the Thread `key` when it is shown.
     pub fn select(&mut self, key: Key) {
         let before = (self.selected_key(), self.selected_body());
         if let Some(row) = self.position(key) {
@@ -462,7 +457,6 @@ impl InboxView {
         self.selected_message().map(|m| m.body_key)
     }
 
-    /// The newest Message of the selected Thread.
     pub fn selected_message(&self) -> Option<&Message> {
         self.row(self.selected)
     }

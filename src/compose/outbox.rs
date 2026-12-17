@@ -17,10 +17,9 @@ use crate::{
 /// Only the user may read their own writing.
 const MODE: u32 = 0o600;
 
-/// The Messages sent and not yet accepted, in `outbox/`: each as it goes
-/// out in `<id>.eml`, `<id>.sending` once SMTP has it, `<id>.sent` once
-/// SMTP accepts it and until its copy is in Sent, its notes in `<id>.json`
-/// (ADR 0013).
+/// The Messages on their way out, in `outbox/`: `<id>.eml`, `<id>.sending`
+/// once SMTP has it, `<id>.sent` once accepted and until its copy is in
+/// Sent, with its notes in `<id>.json` (ADR 0013).
 pub struct Outbox {
     /// `None` without a data directory: nothing can be queued then.
     data: Option<PathBuf>,
@@ -28,7 +27,6 @@ pub struct Outbox {
     delay: Duration,
 }
 
-/// One Message in the Outbox.
 pub struct Queued {
     pub path: PathBuf,
     /// Accepted by SMTP; only its copy in Sent is left.
@@ -185,7 +183,6 @@ impl Outbox {
 }
 
 impl Queued {
-    /// The time it is held until, by its notes.
     pub fn hold_until(&self) -> Option<DateTime<Utc>> {
         self.notes.as_ref()?.hold_until
     }
@@ -235,7 +232,6 @@ impl Queued {
         notes.write(&self.path, MODE)
     }
 
-    /// Takes the Message out of the Outbox, with its notes.
     pub fn remove(&self) -> io::Result<()> {
         notes::remove_message(&self.path)
     }

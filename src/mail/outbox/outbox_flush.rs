@@ -46,10 +46,9 @@ impl Sender<'_> {
     }
 }
 
-/// Sends each Message in the Outbox over SMTP, then saves its copy to Sent,
-/// which Gmail does itself; one entry per Message SMTP accepted, naming the
-/// Gmail Thread it answers. Only an IMAP failure is returned: SMTP's
-/// failures leave a Message or give it back.
+/// Sends the Outbox over SMTP and saves each copy to Sent, which Gmail does
+/// itself; one entry per Message accepted, naming the Gmail Thread it answers.
+/// Only an IMAP failure is returned: SMTP's leave a Message or give it back.
 pub async fn flush(
     server: &mut ImapSession,
     cache: &Cache,

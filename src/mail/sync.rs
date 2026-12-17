@@ -84,10 +84,8 @@ impl Progress<'_> {
     };
 }
 
-/// A Folder as a resync left it.
 pub struct Resynced<'a> {
     pub open: OpenFolder<'a>,
-    /// What the resync wrote.
     pub changes: Changes,
     /// The oldest cached Message with its sequence number, as the open
     /// numbered it; `None` with none cached.

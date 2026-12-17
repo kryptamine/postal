@@ -52,7 +52,6 @@ fn unlazy(text: &str) -> String {
     out
 }
 
-/// Where each line of `text` that is `line` starts, in bytes.
 fn lines_at<'a>(text: &'a str, line: &'a str) -> impl Iterator<Item = usize> + 'a {
     let mut at = 0;
     text.split_inclusive('\n').filter_map(move |each| {

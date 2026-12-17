@@ -14,7 +14,6 @@ pub struct World<'a> {
     pub asks: &'a Routes<Ask>,
     pub outbox: &'a Outbox,
     pub accounts: Accounts<'a>,
-    /// Where `config.toml` is, which Settings writes.
     pub config_dir: &'a Path,
     /// Where Search finds Correspondents besides mail; Settings changes it.
     pub contacts: ContactsChoice,

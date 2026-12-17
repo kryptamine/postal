@@ -5,7 +5,6 @@ use std::{
 
 use serde::{Deserialize, Serialize};
 
-/// The Folder every run starts in, as IMAP names it in any case.
 pub const INBOX: &str = "INBOX";
 
 /// A Folder's name as the server gives it, modified UTF-7 and nested labels

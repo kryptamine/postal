@@ -17,7 +17,6 @@ pub struct Changes {
 }
 
 impl Changes {
-    /// Every cached row of the Folder gives way to `new`.
     pub const fn replacing(reported: Reported, new: Vec<NewMessage>) -> Self {
         Self {
             reported,

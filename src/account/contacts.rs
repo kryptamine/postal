@@ -11,7 +11,6 @@ pub const READS_CONTACTS: bool = cfg!(target_os = "macos");
 pub struct Contact {
     /// Lowercased.
     pub address: String,
-    /// The name the user gave the person; `None` when they gave none.
     pub name: Option<String>,
 }
 
@@ -31,7 +30,6 @@ pub enum Unavailable {
     Failed(String),
 }
 
-/// Where the people come from: the system's address book, or a test's.
 pub trait Source {
     fn people(&self) -> Result<Vec<Person>, Unavailable>;
 }
@@ -46,7 +44,6 @@ pub fn read(choice: ContactsChoice) -> Result<Vec<Contact>, Unavailable> {
     }
 }
 
-/// `read`, with what kept it from reading logged; none then.
 pub fn read_or_log(choice: ContactsChoice) -> Vec<Contact> {
     read(choice).unwrap_or_else(|error| {
         tracing::warn!("{error}");

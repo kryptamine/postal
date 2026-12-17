@@ -61,10 +61,9 @@ pub fn render(html: &str, width: u16, look: MailLook) -> Option<Vec<StyledLine>>
     lines.truncate(end);
     let start = lines.iter().position(|line| !blank(line)).unwrap_or(0);
     lines.drain(..start);
-    // Mail spaces its blocks with rows of padding, and one row sets them
-    // apart as well as five. Blank rows are alike by their text: what marks
-    // their cells carry shows nowhere.
-    // A band of colour two rows high is drawn as one, as a rule.
+    // One row sets blocks apart as well as five. Blank rows are alike by their
+    // text, as the marks of their cells show nowhere. A band of colour two
+    // rows high is drawn as one, as a rule.
     lines.dedup_by(|line, kept| {
         (kept.spacer() && line.spacer() && line.text == kept.text) || (kept.bar() && line == kept)
     });

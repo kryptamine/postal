@@ -41,8 +41,6 @@ struct Attachment<'a> {
     size: u64,
 }
 
-/// `postal message show`: one Message, its headers and its body as plain
-/// text, its attachments by name and size.
 impl Answers for MessageShow {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let emails = accounts::emails()?;

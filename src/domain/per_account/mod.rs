@@ -31,7 +31,6 @@ impl<T> PerAccount<T> {
         self.0.iter()
     }
 
-    /// The first Account whose `T` satisfies `matches`.
     pub fn position(&self, matches: impl Fn(&T) -> bool) -> Option<AccountId> {
         self.0.iter().position(matches).map(AccountId)
     }

@@ -1,4 +1,3 @@
-/// A 24-bit colour, as mail and the terminal give it.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub struct Rgb {
     pub r: u8,

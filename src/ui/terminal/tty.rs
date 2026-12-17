@@ -11,7 +11,6 @@ use crate::{
     ui::terminal::terminal_backend::{self, TerminalBackend},
 };
 
-/// The terminal the TUI draws on, and the input read from it.
 pub struct Tty<'a> {
     pub terminal: &'a mut Terminal<TerminalBackend>,
     pub events: &'a mut Input,

@@ -73,7 +73,6 @@ impl Value {
         }
     }
 
-    /// What it does, as its row says beside it.
     pub const fn detail(self) -> &'static str {
         match self {
             Self::Icons(IconChoice::Auto) => "Nerd Font in Ghostty, WezTerm and kitty",

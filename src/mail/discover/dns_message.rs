@@ -25,7 +25,6 @@ pub enum Error {
     Refused(u8),
 }
 
-/// A query numbered `id` for the SRV records of `name`, recursion desired.
 pub fn query(id: u16, name: &str) -> Result<Vec<u8>, Error> {
     let mut message = Vec::with_capacity(18 + name.len());
     message.extend(id.to_be_bytes());

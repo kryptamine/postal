@@ -56,7 +56,6 @@ fn element(tag: &str) -> Option<&str> {
     (!name.is_empty() && delimited).then_some(name)
 }
 
-/// Whether Postal knows the element `name`, whatever its case.
 fn known(name: &str) -> bool {
     breaks(name)
         || HIDDEN
@@ -65,7 +64,6 @@ fn known(name: &str) -> bool {
             .any(|known| known.eq_ignore_ascii_case(name))
 }
 
-/// Whether the element `name` breaks a line, whatever its case.
 pub fn breaks(name: &str) -> bool {
     BREAKING.iter().any(|tag| tag.eq_ignore_ascii_case(name))
 }

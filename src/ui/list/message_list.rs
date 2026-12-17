@@ -196,7 +196,6 @@ fn first_fitting(view: &InboxView, dated: Option<&DateTime<FixedOffset>>, height
     first
 }
 
-/// One card's Thread, among the Folder's Messages.
 struct Shown<'a> {
     messages: &'a [Message],
     thread: &'a Thread,

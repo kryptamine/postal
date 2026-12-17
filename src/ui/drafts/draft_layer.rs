@@ -15,7 +15,6 @@ use crate::{
     ui::state::mode::Mode,
 };
 
-/// What a key does while a Draft's preview is open.
 #[derive(Clone, Copy)]
 enum DraftKey {
     Send,
@@ -39,7 +38,6 @@ enum QueuedKey {
 
 const DRAFT: &[Mode] = &[Mode::Draft];
 
-/// `draft` and `queued` below read the same keys; change them together.
 pub const HELP: &[Binding] = &[
     Binding {
         group: "Draft",
@@ -112,7 +110,6 @@ pub const HELP: &[Binding] = &[
     },
 ];
 
-/// A Draft's preview takes every key, and an Outbox Message's.
 pub const fn key(preview: &mut DraftPreview, key: KeyEvent) -> Act {
     if preview.queued {
         return match queued(key) {

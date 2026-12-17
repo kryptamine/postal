@@ -27,8 +27,6 @@ struct Row<'a> {
     written: bool,
 }
 
-/// `postal correspondent list`: every Correspondent the Cache knows, and
-/// those of Contacts, best first, the Account the arguments name first.
 impl Answers for CorrespondentList {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let config = PartialConfig::load(&xdg::config_dir()?.join("config.toml"))?;

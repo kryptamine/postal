@@ -37,7 +37,6 @@ pub enum Row {
     SendDelay,
     /// Whether mailto: links open in Postal.
     Handler,
-    /// Whether a card starts with its sender's avatar.
     Avatars,
     /// The program a mailto: link runs in place of a terminal.
     TerminalCommand,
@@ -139,7 +138,6 @@ impl Settings {
         self.section
     }
 
-    /// The rows of the tab shown.
     pub fn rows(&self) -> impl Iterator<Item = Row> {
         self.rows_of(self.section)
     }

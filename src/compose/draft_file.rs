@@ -57,7 +57,6 @@ pub fn create(drafts: &Path, text: &str) -> io::Result<PathBuf> {
     Ok(path)
 }
 
-/// Where a new Draft's file in `drafts` goes, before it is written.
 pub fn named(drafts: &Path) -> PathBuf {
     drafts.join(format!("{}.eml", unique_id()))
 }

@@ -11,7 +11,6 @@ pub struct Mailto {
 }
 
 impl Mailto {
-    /// The error says what in the link does not parse.
     pub fn parse(link: &str) -> Result<Self, String> {
         let rest = link
             .get(..7)

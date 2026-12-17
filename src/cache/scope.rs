@@ -39,7 +39,6 @@ impl Scope {
         Ok(())
     }
 
-    /// Whether it reads no Folder at all.
     pub fn is_empty(&self) -> bool {
         self.accounts.iter().all(|(_, folders)| folders.is_empty())
     }
@@ -50,7 +49,6 @@ impl Scope {
         folders.iter().find(|f| f.name == *name)?.role
     }
 
-    /// Each Folder read, by its Account's address and its name.
     pub(super) fn places<'a>(&'a self, caches: &'a PerAccount<Cache>) -> Vec<(&'a str, &'a str)> {
         let each = |(account, folders): &'a (AccountId, Vec<Folder>)| {
             let email = caches[*account].email().as_str();

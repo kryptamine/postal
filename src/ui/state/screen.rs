@@ -138,7 +138,6 @@ impl Screen {
         }
     }
 
-    /// Whether `updated just now` shows at `now`.
     pub fn fresh(&self, now: Instant) -> bool {
         self.fresh_until().is_some_and(|until| now < until)
     }

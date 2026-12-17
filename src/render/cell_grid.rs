@@ -63,12 +63,10 @@ impl Cell {
         colour(self.bg)
     }
 
-    /// The background comes from a section or the page, not from a control.
     pub const fn panel(&self) -> bool {
         self.bg & BG_PANEL != 0
     }
 
-    /// The background comes from a box with rounded corners.
     pub const fn round(&self) -> bool {
         self.bg & BG_ROUND != 0
     }

@@ -17,12 +17,10 @@ pub const fn turns(status: Status) -> bool {
     matches!(status, Status::Syncing { .. } | Status::Updating)
 }
 
-/// The glyph at `now`.
 pub fn glyph(now: Instant) -> &'static str {
     FRAMES[usize::try_from(steps(now)).unwrap_or(0) % FRAMES.len()]
 }
 
-/// When the next glyph shows.
 pub fn next(now: Instant) -> Instant {
     *ORIGIN + STEP * steps(now).saturating_add(1)
 }

@@ -95,7 +95,6 @@ async fn ask(server: SocketAddr, name: &str) -> Result<Vec<Srv>, Box<dyn std::er
     }
 }
 
-/// The first `nameserver` of `/etc/resolv.conf`.
 fn system_resolver() -> Option<SocketAddr> {
     let text = std::fs::read_to_string("/etc/resolv.conf").ok()?;
     text.lines().find_map(|line| {

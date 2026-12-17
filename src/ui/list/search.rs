@@ -160,7 +160,6 @@ impl Search {
         self.completion.cycle(&mut self.query, forward)
     }
 
-    /// Fills the menu anew for the Query's last word.
     pub fn suggest(&mut self, caches: &PerAccount<Cache>) -> Result<(), cache::Error> {
         self.completion.suggest(&self.query, caches)
     }
@@ -212,7 +211,6 @@ impl Search {
         Ok(())
     }
 
-    /// Groups `found` into Threads and ranks them.
     fn rank(&mut self, found: cache::Candidates) {
         self.kept.clear();
         self.kept
@@ -247,7 +245,6 @@ impl Search {
         changed
     }
 
-    /// Whether the count of Trash and Spam's matches is still to come.
     pub fn counting(&self) -> bool {
         self.count.as_ref().is_some_and(LeftOutCount::waiting)
     }
@@ -283,7 +280,6 @@ impl Search {
         self.scope.role(newest.account, newest.folder.as_ref()?)
     }
 
-    /// The Threads holding a match.
     fn matches(&self) -> usize {
         self.hits.as_ref().map_or(self.threads.len(), Vec::len)
     }

@@ -56,7 +56,6 @@ impl Consent {
         })
     }
 
-    /// The code the browser came back with.
     pub async fn code(&self) -> Result<Credential, Error> {
         let waited = self.endpoints.redirect_timeout();
         let outcome = tokio::time::timeout(waited, self.loopback.outcome(&self.state))

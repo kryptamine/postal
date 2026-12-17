@@ -95,10 +95,9 @@ pub struct Arrivals {
 }
 
 impl Cache {
-    /// Fills `here` with the Messages of `folder` of the Threads `wanted`
-    /// keeps among those `arrivals` names, newest first, and `elsewhere`
-    /// with those Threads' Messages in other Folders whose body is cached,
-    /// oldest first. Allocates only to grow the slots (ADR 0001).
+    /// Fills `here` with `folder`'s Messages of the Threads `arrivals` names
+    /// and `wanted` keeps, newest first, `elsewhere` with their cached ones in
+    /// other Folders, oldest first. Allocates only to grow the slots (ADR 0001).
     pub fn window(
         &self,
         folder: &FolderName,

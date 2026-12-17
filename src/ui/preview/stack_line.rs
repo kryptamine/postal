@@ -1,4 +1,3 @@
-/// How Reading shows one line of its stack.
 #[derive(Clone, Copy)]
 pub enum StackLine {
     /// One line standing for this many folded Messages in a row.
