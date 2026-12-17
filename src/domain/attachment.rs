@@ -1,6 +1,5 @@
 use std::fmt::Write;
 
-/// A file a Message carries beside its text.
 pub struct Attachment<'a> {
     /// Its file name, else what it is: an attached Message's subject or the
     /// MIME type.

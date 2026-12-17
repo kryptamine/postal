@@ -14,7 +14,6 @@ use objc2_foundation::{NSArray, NSError, NSString};
 
 use crate::account::contacts::{Person, Source, Unavailable};
 
-/// The system's Contacts, through `CNContactStore`.
 pub struct AddressBook;
 
 impl Source for AddressBook {

@@ -20,9 +20,8 @@ pub enum Outline {
 }
 
 /// For each cell of `grid`: a section's fill gives way to a frame in its
-/// colour round every region of one fill, so text sits on the terminal's
-/// own background. With Nerd Font `icons`, a rounded button's fill ends in
-/// half circles. See docs/adr/0006-rendered-view-engine.md.
+/// colour, so text sits on the terminal's own background (ADR 0006). With Nerd
+/// Font `icons`, a rounded button's fill ends in half circles.
 pub fn of(grid: &CellGrid, icons: Icons) -> Vec<Outline> {
     let cells = grid.cells();
     let mut out = vec![Outline::Fill; cells.len()];

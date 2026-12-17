@@ -28,7 +28,6 @@ use crate::{
 /// IMAP command times out on its own, and a TUI waits on the lock meanwhile.
 const PATIENCE: Duration = Duration::from_secs(5 * 60);
 
-/// How one Account's sync ended.
 enum Outcome {
     Synced {
         folder: FolderName,
@@ -50,7 +49,6 @@ struct Row<'a> {
     new: Option<usize>,
     /// `synced`, `open`, `signed-out` or `failed`.
     outcome: &'static str,
-    /// What failed, for `failed`.
     error: Option<&'a str>,
 }
 
@@ -185,7 +183,6 @@ impl FolderSync {
     }
 }
 
-/// What a sync of each Account takes.
 #[derive(Clone, Copy)]
 struct Syncing<'a> {
     configs: &'a PerAccount<Config>,

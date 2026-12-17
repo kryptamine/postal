@@ -19,7 +19,6 @@ use crate::account::release::{
 /// The Team whose Developer ID signs every Release (scripts/sign-macos.sh).
 const TEAM_ID: &str = "98Q4XXFTRN";
 
-/// The running binary, which a Release replaces.
 #[derive(Clone)]
 pub struct Binary {
     path: PathBuf,
@@ -158,7 +157,6 @@ impl Scratch {
         Ok(Self(path))
     }
 
-    /// The binary inside `archive`, executable.
     fn unpack(&self, archive: &[u8]) -> Result<PathBuf, Box<dyn Error>> {
         let mut tar = Command::new("tar")
             .args(["-xzf", "-", "-C"])

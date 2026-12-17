@@ -67,7 +67,6 @@ impl Reader {
         }
     }
 
-    /// What every Account's mail says of its Correspondents.
     pub fn correspondence(&self) -> Result<Vec<Seen>, Error> {
         let mut statement = self
             .connection
@@ -158,7 +157,6 @@ impl Reader {
         self.with_bodies(account, rows)
     }
 
-    /// `rows` each once, with its body when cached.
     fn with_bodies(
         &self,
         account: &str,
@@ -176,7 +174,6 @@ impl Reader {
         Ok(kept)
     }
 
-    /// The raw body of `account`'s Message `key`; `None` when not cached.
     pub fn body(&self, account: &str, key: BodyKey) -> Result<Option<Vec<u8>>, Error> {
         Ok(self
             .connection

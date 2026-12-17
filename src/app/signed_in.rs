@@ -10,7 +10,6 @@ use crate::{
     ui::terminal_slot::TerminalSlot,
 };
 
-/// The Accounts the config names, each with its sign-in.
 pub async fn opened(
     slot: &mut TerminalSlot,
     dir: &Path,

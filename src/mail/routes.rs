@@ -2,7 +2,6 @@ use futures::channel::mpsc::UnboundedSender;
 
 use crate::domain::per_account::{AccountId, PerAccount};
 
-/// One channel per Account.
 pub struct Routes<T>(PerAccount<UnboundedSender<T>>);
 
 impl<T> Routes<T> {

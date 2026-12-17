@@ -44,7 +44,6 @@ impl FetchRequests {
         true
     }
 
-    /// Follows the fetch connection of `account` through `update`.
     pub fn notice(&mut self, account: AccountId, update: &Update) {
         if let Update::FetchLink(link) = update {
             self.links[account] = *link;

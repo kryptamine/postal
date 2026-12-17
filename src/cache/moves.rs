@@ -14,7 +14,6 @@ pub struct PendingMove {
     pub to: Destination,
 }
 
-/// Where a Delete, an Archive or a Move takes a Message.
 #[derive(PartialEq, Eq)]
 pub enum Goal {
     /// The Folder with this role, looked up when the move is sent.

@@ -60,7 +60,6 @@ fn heard() {
     std::process::exit(0);
 }
 
-/// What the TUI leaves in its terminal as it quits on SIGTERM.
 pub fn line() -> String {
     TARGET.get().cloned().flatten().map_or_else(
         || "postal: quit on SIGTERM".to_owned(),

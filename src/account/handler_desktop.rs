@@ -11,7 +11,6 @@ pub const CHOOSES_TERMINAL: bool = false;
 const MIME: &str = "x-scheme-handler/mailto";
 const ENTRY: &str = "postal.desktop";
 
-/// `$XDG_DATA_HOME/applications/postal.desktop`, the handler on Linux.
 pub fn path() -> Result<PathBuf, xdg::NoHome> {
     Ok(xdg::applications_dir()?.join(ENTRY))
 }

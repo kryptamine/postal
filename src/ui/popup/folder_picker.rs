@@ -13,7 +13,6 @@ use crate::{
     ui::input::field::Change,
 };
 
-/// What the Folder picked is for.
 #[derive(Clone, Copy)]
 pub enum Purpose {
     Show,

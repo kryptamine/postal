@@ -24,7 +24,6 @@ pub struct BodyPass {
     resting_until: Option<Instant>,
 }
 
-/// How one batch ended.
 enum Batch {
     /// This many bodies.
     Indexed(usize),

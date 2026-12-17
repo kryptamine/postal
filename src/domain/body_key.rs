@@ -15,7 +15,6 @@ impl BodyKey {
         )
     }
 
-    /// The key as the Cache stored it.
     pub const fn from_stored(key: i64) -> Self {
         Self(key)
     }

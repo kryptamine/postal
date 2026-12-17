@@ -17,7 +17,6 @@ pub enum Error {
     Bye(String),
     #[error("IMAP: {0}")]
     Imap(#[from] async_imap::error::Error),
-    /// No access token to sign in with.
     #[error(transparent)]
     Token(#[from] oauth::Error),
 }

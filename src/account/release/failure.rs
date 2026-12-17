@@ -1,4 +1,3 @@
-/// Why a Release was not installed.
 #[derive(Debug, thiserror::Error)]
 pub enum Failure {
     /// Its archive failed its sha256 or its signature: never tried again.

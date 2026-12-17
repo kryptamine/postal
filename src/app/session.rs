@@ -28,13 +28,11 @@ use crate::{
     ui::theme::Theme,
 };
 
-/// What a session opens on, besides its Accounts.
 pub struct Opening<'a> {
     /// What failed before it, toasted.
     pub failure: Option<&'static str>,
     /// A `mailto:` link whose Draft it composes once it starts.
     pub link: Option<Mailto>,
-    /// What the process before this one left, once it installed a Release.
     pub restarted: Option<Restarted>,
     /// Outlives the session, as a Release found or installed does.
     pub releases: &'a mut Releases,
@@ -117,7 +115,6 @@ fn send_delay(config: &PartialConfig) -> Duration {
     test.unwrap_or(config.send_delay)
 }
 
-/// The Status an Account starts in.
 const fn starting(sign_in: Option<&SignIn>) -> Status {
     match sign_in {
         Some(_) => Status::Live,

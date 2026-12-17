@@ -16,7 +16,6 @@ pub struct Correspondent {
     pub name: Option<String>,
     /// The address of the Account that knows it best.
     pub account: String,
-    /// Whether an Account wrote to it.
     pub written: bool,
 }
 
@@ -59,10 +58,9 @@ struct Tally {
     named_seen: Option<(DateTime<Utc>, String)>,
 }
 
-/// Every Correspondent of `seen` but the Accounts' own addresses and a
-/// no-reply one never written to: the Account `first`'s first, then those
-/// written to, then by how often and how lately at `now`. The name in
-/// `contacts` wins, and those only there follow in its order, of `first`.
+/// Every Correspondent of `seen`, by `Rank`, but the Accounts' own addresses
+/// and a no-reply one never written to. The name in `contacts` wins, and
+/// those only there follow in its order, of `first`.
 pub fn ranked(
     seen: Vec<Seen>,
     contacts: Vec<Contact>,

@@ -6,11 +6,9 @@ use crate::{
     domain::thread_id::ThreadId, domain::uid::Uid,
 };
 
-/// One Message as the Message List knows it.
 #[derive(Clone)]
 pub struct Message<A = AccountId> {
     pub uid: Uid,
-    /// Where the Message's body is cached.
     pub body_key: BodyKey,
     /// The server's `INTERNALDATE`: both the sort key and the date column.
     pub received: DateTime<FixedOffset>,

@@ -33,7 +33,6 @@ pub struct Job {
     pub own: Address,
 }
 
-/// The Preview of `job` at the width in its key.
 pub fn render(job: &Job) -> Preview {
     rendered(job, Links::Inline)
 }

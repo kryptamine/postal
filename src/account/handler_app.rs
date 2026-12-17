@@ -26,7 +26,6 @@ pub fn install(postal: &Path) -> Result<PathBuf, Box<dyn Error>> {
     Ok(app)
 }
 
-/// Has the installed app make itself the handler, running `postal`.
 pub fn register(postal: &Path) -> Result<(), Box<dyn Error>> {
     let mut register = Command::new(postal_app::executable()?);
     register.arg("register").arg(postal);

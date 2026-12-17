@@ -25,7 +25,6 @@ struct Row<'a> {
     total: Option<usize>,
 }
 
-/// `postal folder list`: every Account's Folders as the last sync left them.
 impl Answers for FolderList {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let emails = accounts::emails()?;

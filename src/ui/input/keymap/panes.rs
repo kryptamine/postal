@@ -697,7 +697,6 @@ const _: () = {
     }
 };
 
-/// The panes' bindings and the shared ones, in `PANES` order.
 pub fn pane_bindings() -> impl Iterator<Item = &'static Binding> + Clone {
     PANES.iter().map(|keys| &keys.binding)
 }

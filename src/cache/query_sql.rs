@@ -89,7 +89,6 @@ impl Select {
         }
     }
 
-    /// Calls `each` with every row, newest first, until it breaks.
     pub fn rows(
         &self,
         connection: &Connection,

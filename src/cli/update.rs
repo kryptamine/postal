@@ -5,7 +5,6 @@ use crate::{
     cli::command_output,
 };
 
-/// Replaces the running binary with the latest release, when that is newer.
 pub fn run() -> Result<(), Box<dyn Error>> {
     let binary = Binary::running()?;
     let running = Version::running()?;

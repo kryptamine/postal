@@ -1,7 +1,6 @@
 use crate::account::{method::Method, oauth::client, written::written};
 
 written! {
-    /// Where an Account's mail lives, and so how it signs in.
     #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
     pub enum Provider {
         #[default]

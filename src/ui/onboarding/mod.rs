@@ -144,7 +144,6 @@ impl<'h> Field<'h> {
     }
 }
 
-/// How a text field was left.
 enum Typed {
     Entered,
     Back,
@@ -340,7 +339,6 @@ impl Screen<'_> {
         }
     }
 
-    /// Whether the user tries again after `error`.
     async fn retries(&mut self, error: &str) -> io::Result<bool> {
         loop {
             match self.key(&Step::Failed { error }).await? {
@@ -527,7 +525,6 @@ async fn app_password(
     }
 }
 
-/// Where a sign-in at a generic Provider is.
 enum Stage {
     Address,
     Servers,

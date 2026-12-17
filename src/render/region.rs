@@ -53,7 +53,6 @@ pub struct Region<'a> {
     right: usize,
     colour: Rgb,
     boxed: bool,
-    /// The box filled had rounded corners.
     round: bool,
 }
 
@@ -141,9 +140,8 @@ impl<'a> Region<'a> {
     }
 
     /// The frame of a `boxed` region: each grid cell it is drawn in, and its
-    /// glyph. An edge with text on it moves a cell out, where every cell there
-    /// is blank, has no fill and is `unclaimed`; where not, a level edge is
-    /// not drawn.
+    /// glyph. An edge with text on it moves out onto blank, unfilled,
+    /// `unclaimed` cells; where it cannot, a level edge is not drawn.
     pub fn frame(&self, unclaimed: impl Fn(usize) -> bool) -> Vec<(usize, &'static str)> {
         let free = |i: usize| {
             let cell = &self.cells[i];

@@ -3,7 +3,6 @@ use ratatui::layout::Position;
 
 use crate::ui::input::field::{self, Stroke};
 
-/// The `?` popup's filter and scroll position.
 #[derive(Default)]
 pub struct Help {
     /// What the rows are narrowed to; empty for all of them.

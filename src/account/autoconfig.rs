@@ -8,9 +8,7 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields, default, rename_all = "kebab-case")]
 pub struct Autoconfig {
-    /// The domain's own autoconfig document.
     pub domain_url: String,
-    /// Thunderbird's ISPDB.
     pub ispdb_url: String,
     /// The DNS server asked for SRV records; else `/etc/resolv.conf`'s.
     pub dns_server: Option<SocketAddr>,

@@ -15,13 +15,11 @@ const TEXT: &str = "text/plain; charset=utf-8";
 /// Enough for the request line and headers of any browser.
 const HEAD_LIMIT: usize = 16 * 1024;
 
-/// What the consent page sent the browser back with.
 pub enum Outcome {
     Code(Credential),
     Refused(String),
 }
 
-/// The listener on `127.0.0.1` that the consent page redirects to.
 pub struct Loopback {
     listener: TcpListener,
     pub redirect_uri: String,

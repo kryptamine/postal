@@ -11,7 +11,6 @@ use crate::account::{
     contacts_fake,
 };
 
-/// The first argument that makes `postal` the Contacts process.
 const ARG: &str = "__contacts";
 
 /// Contacts read by `postal` started again as a process of its own: the

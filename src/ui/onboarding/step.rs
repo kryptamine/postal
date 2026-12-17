@@ -1,7 +1,6 @@
 use super::server_form::ServerForm;
 use crate::account::provider::Provider;
 
-/// What the Onboarding screen shows.
 pub enum Step<'a> {
     /// The Provider list, with the one at `selected` chosen.
     Providers {
@@ -21,7 +20,6 @@ pub enum Step<'a> {
         provider: Provider,
         problem: Option<&'a str>,
     },
-    /// The servers of a generic Provider being looked up.
     LookingUp {
         heading: &'a str,
     },

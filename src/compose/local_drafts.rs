@@ -5,8 +5,6 @@ use crate::{
     compose::outbox::Outbox,
 };
 
-/// Local Drafts as shown: every Draft and Outbox Message, and the row
-/// selected.
 pub struct LocalDrafts {
     rows: Vec<LocalDraft>,
     selected: usize,
@@ -52,7 +50,6 @@ impl LocalDrafts {
         self.selected
     }
 
-    /// When the rows were last read from disk.
     pub const fn listed(&self) -> Instant {
         self.listed
     }

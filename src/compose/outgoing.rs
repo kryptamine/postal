@@ -40,7 +40,6 @@ impl Outgoing<'_> {
         Ok(message.formatted())
     }
 
-    /// Who `draft` goes to, as SMTP is told.
     pub fn envelope(self, draft: &Draft) -> Result<Envelope, String> {
         let to = draft.to.iter().chain(draft.cc.iter());
         let to = to.map(|mailbox| mailbox.email.clone()).collect();

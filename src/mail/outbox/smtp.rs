@@ -14,13 +14,11 @@ use crate::{account::config::Config, account::oauth, account::sign_in::SignIn};
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    /// The OAuth access token could not be refreshed.
     #[error(transparent)]
     Token(#[from] oauth::Error),
     /// The connection failed, or the server refused: its answer, as it said it.
     #[error("SMTP: {0}")]
     Smtp(#[from] smtp::Error),
-    /// The Send outlasted its limit, the server gone silent.
     #[error("SMTP: no answer within {} s", .0.as_secs())]
     TimedOut(Duration),
 }

@@ -11,8 +11,6 @@ use crate::{
     domain::folder_name::INBOX,
 };
 
-/// `postal message list`: the newest Threads of a Folder, by default every
-/// Account's Inbox.
 impl Answers for MessageList {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
         let wanted = accounts::named(self.account.as_deref())?;

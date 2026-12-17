@@ -5,7 +5,7 @@ pub struct Reported {
     pub state: SyncState,
     /// The server's Message count of the Folder.
     pub exists: u32,
-    /// The server's count over the whole Inbox.
+    /// The server's Unread count over the whole Folder.
     pub unread: usize,
 }
 

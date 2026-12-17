@@ -36,7 +36,6 @@ impl Icons {
         }
     }
 
-    /// Marks a Thread or a Message with an attachment.
     pub const fn attachment(self) -> &'static str {
         match self {
             Self::Nerd => "\u{f03e2}",

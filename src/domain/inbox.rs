@@ -1,6 +1,5 @@
 use crate::domain::message::Message;
 
-/// The Messages a Search reads from the Cache.
 pub struct Inbox {
     /// Newest first.
     pub messages: Vec<Message>,

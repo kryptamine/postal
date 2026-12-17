@@ -161,7 +161,6 @@ impl ConfigFile {
         }
     }
 
-    /// The display name every Account shares; `None` writes none.
     pub fn set_name(&mut self, name: Option<&str>) {
         let root = self.document.as_table_mut();
         match name {
@@ -208,7 +207,6 @@ impl ConfigFile {
         self.set_choice("update", update, UpdateChoice::key);
     }
 
-    /// The top-level format, for each Account that sets none.
     pub fn set_compose_format(&mut self, format: ComposeFormat) {
         self.set_choice("compose-format", format, ComposeFormat::key);
     }
@@ -292,7 +290,6 @@ fn space_tables(root: &mut Table) {
     }
 }
 
-/// `email` and `provider` ahead of every other top-level key.
 fn rank(key: &str) -> u8 {
     match key {
         "email" => 0,
@@ -328,7 +325,6 @@ fn tabled(root: &mut Table) {
     }
 }
 
-/// The `[[account]]` tables, made when there are none.
 fn accounts_mut(root: &mut Table) -> Option<&mut ArrayOfTables> {
     let empty = Item::ArrayOfTables(ArrayOfTables::new());
     root.entry("account")
@@ -344,7 +340,6 @@ fn account_mut<'a>(root: &'a mut Table, email: &Address) -> Option<&'a mut Table
     accounts.find(|account| names(account, email))
 }
 
-/// The default Provider is left out.
 fn set_provider(account: &mut Table, provider: Provider) {
     if provider == Provider::default() {
         account.remove("provider");

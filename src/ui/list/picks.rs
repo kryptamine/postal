@@ -27,7 +27,6 @@ impl Picks {
         }
     }
 
-    /// The rows picked with the selection on row `selected`.
     pub fn range(&self, selected: usize) -> Option<RangeInclusive<usize>> {
         let (_, row) = self.anchor?;
         Some(row.min(selected)..=row.max(selected))

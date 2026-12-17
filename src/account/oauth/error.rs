@@ -2,7 +2,6 @@ use std::fmt;
 
 use crate::account::provider::Provider;
 
-/// A token request that failed at `provider`.
 #[derive(Debug)]
 pub struct Error {
     pub(super) provider: Provider,
@@ -11,14 +10,11 @@ pub struct Error {
 
 #[derive(Debug)]
 pub enum Kind {
-    /// The token endpoint could not be reached or broke off.
     Http(String),
-    /// The token endpoint answered with an OAuth error code.
     Refused {
         error: String,
         description: Option<String>,
     },
-    /// An answer Postal cannot read.
     Invalid(String),
 }
 
@@ -28,7 +24,6 @@ impl Error {
         matches!(&self.kind, Kind::Refused { error, .. } if error == "invalid_grant")
     }
 
-    /// The network failed, not the Provider.
     pub const fn unreachable(&self) -> bool {
         matches!(self.kind, Kind::Http(_))
     }

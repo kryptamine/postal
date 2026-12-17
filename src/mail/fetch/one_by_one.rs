@@ -1,9 +1,8 @@
 use crate::{domain::uid::Uid, mail::imap, mail::sync::Error};
 
-/// `fetch` of `uids`, none asked for when empty; when the server refuses the
-/// batch, each is asked again alone, so one Message it cannot serve does not
-/// take the rest with it. A spent download quota is not one Message's
-/// fault, so it is returned rather than asked again.
+/// `fetch` of `uids`; when the server refuses the batch, each is asked again
+/// alone, so one Message it cannot serve does not take the rest with it. A
+/// spent download quota is no one Message's fault, so it is returned.
 pub async fn fetch<T>(
     uids: &[Uid],
     what: &str,

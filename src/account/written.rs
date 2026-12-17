@@ -13,7 +13,6 @@ macro_rules! written {
         }
 
         impl $name {
-            /// How `config.toml` spells it.
             pub const fn key(self) -> &'static str {
                 match self {
                     $(Self::$variant => $key,)+

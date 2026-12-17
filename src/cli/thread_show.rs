@@ -76,7 +76,6 @@ impl Answers for ThreadShow {
     }
 }
 
-/// The Account a Thread ID names, and its Thread.
 fn named(id: &str) -> Result<(String, Vec<ThreadMessage>), Box<dyn Error>> {
     let emails = accounts::emails()?;
     let key = ids::parse_thread(id, &emails)?;
@@ -117,7 +116,6 @@ fn opened(path: &Path) -> Result<(String, Vec<ThreadMessage>), Box<dyn Error>> {
     Ok((account, thread))
 }
 
-/// The Thread `answering` names in `account`.
 fn answered(account: &str, answering: &Answering) -> Result<Vec<ThreadMessage>, Box<dyn Error>> {
     let reader = Reader::open(&xdg::cache_dir()?)?;
     let thread = reader

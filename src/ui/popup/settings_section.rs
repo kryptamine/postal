@@ -55,7 +55,6 @@ impl Section {
         }
     }
 
-    /// What the tab sets, under its heading.
     pub const fn about(self) -> &'static str {
         match self {
             Self::Accounts => "the Accounts Postal signs in to, each with its Signature",

@@ -42,7 +42,6 @@ pub fn handle(
     }
 }
 
-/// Acts on one key in the layer taking them.
 fn on_top(key: KeyEvent, screen: &mut Screen) -> Step {
     let Some(layer) = screen.over.top_mut() else {
         return Step::Stay;

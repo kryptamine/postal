@@ -150,7 +150,6 @@ impl HelpPopup<'_> {
     }
 }
 
-/// One row of the body.
 #[derive(Clone, Copy)]
 enum Line {
     Group(&'static str),

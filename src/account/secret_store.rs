@@ -16,7 +16,6 @@ written! {
 }
 
 impl SecretStore {
-    /// The secret of `email`; `None` without one.
     pub fn read(self, dir: &Path, email: &str) -> Result<Option<Credential>, Box<dyn Error>> {
         Ok(match self {
             Self::Keychain => keychain::read(email, &dir.join("config.toml"))?,
@@ -49,13 +48,11 @@ impl SecretStore {
         Ok(Some(secret))
     }
 
-    /// Deletes the secret under `key` and under where it was kept before.
     pub fn forget(self, dir: &Path, key: &SecretKey) -> Result<(), Box<dyn Error>> {
         self.delete(dir, &key.now)?;
         self.delete(dir, &key.before)
     }
 
-    /// Replaces any secret of `email`.
     pub fn write(self, dir: &Path, email: &str, secret: &Credential) -> Result<(), Box<dyn Error>> {
         match self {
             Self::Keychain => keychain::write(email, secret, &dir.join("config.toml"))?,

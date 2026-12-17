@@ -57,7 +57,6 @@ pub fn append(dom: &RcDom, parent: &Handle, child: Handle) {
     dom.append(parent, NodeOrText::AppendNode(child));
 }
 
-/// Moves every child of `from` to the end of `to`.
 pub fn adopt_children(dom: &RcDom, from: &Handle, to: &Handle) {
     for child in children(from) {
         dom.remove_from_parent(&child);

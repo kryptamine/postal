@@ -14,7 +14,6 @@ pub struct SentPass {
 }
 
 impl Cache {
-    /// Learns from a Message the Outbox sent.
     pub fn sent(&self, sent: &Correspondence) -> Result<(), Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;

@@ -133,7 +133,6 @@ impl Theme {
         (own(edge), own(face))
     }
 
-    /// The style of the sender of `message`: muted for the Account's own.
     pub const fn sender_of(&self, message: &Message) -> Style {
         if message.from_me {
             self.muted

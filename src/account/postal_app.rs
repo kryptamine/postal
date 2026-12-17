@@ -12,7 +12,6 @@ const EXECUTABLE: &str = "Contents/MacOS/postal-mailto";
 /// threads of their own.
 static UNPACKING: Mutex<()> = Mutex::new(());
 
-/// `~/Applications/Postal.app`.
 pub fn path() -> Result<PathBuf, xdg::NoHome> {
     Ok(xdg::home_dir()?.join("Applications").join(APP))
 }

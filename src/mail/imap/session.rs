@@ -351,7 +351,6 @@ fn role(attributes: &[NameAttribute<'_>]) -> Option<Role> {
     })
 }
 
-/// The text of a `BYE`; `None` for any other response.
 fn bye(response: &Response<'_>) -> Option<String> {
     match response {
         Response::Data {

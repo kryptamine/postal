@@ -11,7 +11,6 @@ use crate::{
     ui::state::showing::Showing,
 };
 
-/// Acts on one key the panes take.
 pub fn act(
     action: Option<Action>,
     view: &mut InboxView,

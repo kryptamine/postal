@@ -11,10 +11,9 @@ const OPENER: &str = if cfg!(target_os = "macos") {
     "xdg-open"
 };
 
-/// Hands `target`, a URL or a file, to the desktop's opener and returns at
-/// once; a thread waits for it and hands `exited` how it went. Its output
-/// would draw over the screen, so it has none, and its own process group
-/// keeps it out of the terminal's.
+/// Hands `target`, a URL or a file, to the desktop's opener; a thread waits
+/// for it and hands `exited` how it went. Its output would draw over the
+/// screen, and its own process group keeps it out of the terminal's.
 pub fn open(
     target: impl AsRef<OsStr>,
     exited: impl FnOnce(io::Result<()>) + Send + 'static,

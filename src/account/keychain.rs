@@ -36,7 +36,6 @@ pub fn read(account: &str, config: &Path) -> Result<Option<Credential>, Error> {
     }
 }
 
-/// Stores the credential of `account` in the OS keychain, replacing any.
 pub fn write(account: &str, secret: &Credential, config: &Path) -> Result<(), Error> {
     forced_failure()
         .map_or_else(

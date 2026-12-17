@@ -127,7 +127,6 @@ pub fn settle(dir: &Path) {
     }
 }
 
-/// Deletes the Cache in `dir`, if there is one.
 pub fn delete(dir: &Path) -> Result<(), Error> {
     remove(&dir.join(FILE))
 }
