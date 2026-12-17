@@ -9,13 +9,14 @@ shell alike.
 
 ## Rules
 
-- Comment only a declaration or block whose intent is not obvious at a glance.
-  Obvious code gets none, public or not; a comment that only expands the
-  identifier's name is worse than silence.
+- **Default to no comment**, public or not. Write one only for what the name,
+  type and body cannot say: a why, a unit, a contract, what `None` means, a
+  trap. The test: delete it; if a reader who has never seen the file would
+  break nothing, leave it deleted.
+- A documented neighbour is no reason to document a field, variant or function.
 - **A comment is at most three lines.** A hard cap. A longer explanation belongs
   in `docs/adr/`, with one line in the code pointing at it.
-- Explain the gist of the thing the comment sits on: what it does, plus the why
-  when that is not obvious. Call sites move, so leave out who calls it and when.
+- Call sites move, so leave out who calls the thing and when.
 - A measured value is worth stating. Its provenance (which issue, session
   or commit) lives in `git log` and `docs/adr/`.
 - State a contract where it is relied on, rather than where a caller might one
@@ -37,6 +38,16 @@ Bad, restates the code and names the caller:
 // Called by sync_mailbox on every tick.
 // Parses the envelope from the raw message.
 pub fn parse_envelope(body: &str) -> Option<Envelope> { ... }
+```
+
+Bad, expands the name:
+
+```rust
+/// What a key does in Local Drafts.
+enum LocalKey { ... }
+
+/// Closes the Search's menu.
+fn close_menu(&mut self) { ... }
 ```
 
 Good, what the signature cannot state:

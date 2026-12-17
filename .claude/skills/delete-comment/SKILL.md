@@ -5,8 +5,9 @@ description: "Audit the code comments of a path or of the whole repository: dele
 
 # Delete comment
 
-Audit every comment in the scope the user names: a path, a layer of `src/`,
-or the whole repository. With no scope given, ask for one. `vendor/` keeps
+Audit every comment in the scope named: a path, a layer of `src/`, the whole
+repository, or the branch, which is only the comments that
+`git diff origin/main...HEAD` adds or changes. With no scope given, ask for one. `vendor/` keeps
 upstream's comments and is never in scope.
 
 Read [AGENTS.md](../../../AGENTS.md) and
