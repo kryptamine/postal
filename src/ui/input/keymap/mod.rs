@@ -1,9 +1,14 @@
 mod action;
+mod acts;
 mod binding;
+mod bound;
 mod key;
+mod keys;
 mod panes;
 
 pub use action::{Action, By, Direction, Move, Outside, Scroll};
 pub use binding::{Binding, HELP_HINT, Hint};
+pub use bound::listed;
 pub use key::{Key, pressed};
-pub use panes::{action, pane_bindings};
+pub use keys::Keys;
+pub use panes::{PANES, action};

@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
@@ -6,7 +6,7 @@ use crate::{
     ui::exit::Exit,
     ui::frame::theme::Theme,
     ui::input::field::{self, Stroke},
-    ui::input::keymap::Hint,
+    ui::input::keymap::{Hint, Key},
     ui::input::step::Steer,
     ui::input::step::Step,
     ui::popup::folder_picker::{FolderPicker, Purpose},
@@ -14,35 +14,72 @@ use crate::{
     ui::popup::picker_popup::PickerPopup,
 };
 
-pub const HINTS: &[Hint] = &[
-    Hint {
-        keys: "↑↓ ^n/^p",
-        description: "select",
+#[derive(Clone, Copy)]
+enum PickerKey {
+    Down,
+    Up,
+    Open,
+    Close,
+}
+
+struct Row {
+    hint: Hint,
+    keys: &'static [(Key, PickerKey)],
+}
+
+const ROWS: [Row; 3] = [
+    Row {
+        hint: Hint {
+            keys: "↑↓ ^n/^p",
+            description: "select",
+        },
+        keys: &[
+            (Key::Down, PickerKey::Down),
+            (Key::Up, PickerKey::Up),
+            (Key::Ctrl("n"), PickerKey::Down),
+            (Key::Ctrl("p"), PickerKey::Up),
+        ],
     },
-    Hint {
-        keys: "enter",
-        description: "open",
+    Row {
+        hint: Hint {
+            keys: "enter",
+            description: "open",
+        },
+        keys: &[(Key::Enter, PickerKey::Open)],
     },
-    Hint {
-        keys: "esc",
-        description: "close",
+    Row {
+        hint: Hint {
+            keys: "esc",
+            description: "close",
+        },
+        keys: &[(Key::Esc, PickerKey::Close)],
     },
 ];
 
+pub const HINTS: &[Hint] = &{
+    let mut hints = [ROWS[0].hint; ROWS.len()];
+    let mut i = 0;
+    while i < ROWS.len() {
+        hints[i] = ROWS[i].hint;
+        i += 1;
+    }
+
+    hints
+};
+
 /// The Folder Picker takes every key; every character is the Query's.
 pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
-    let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-    match key.code {
-        KeyCode::Char('n') if ctrl => picker.down(),
-        KeyCode::Char('p') if ctrl => picker.up(),
-        KeyCode::Down if !ctrl => picker.down(),
-        KeyCode::Up if !ctrl => picker.up(),
-        _ => match field::stroke(key) {
+    let mut bound = ROWS.iter().flat_map(|row| row.keys);
+    match bound.find(|(k, _)| k.matches(key)) {
+        Some((_, PickerKey::Down)) => picker.down(),
+        Some((_, PickerKey::Up)) => picker.up(),
+        Some((_, PickerKey::Open)) => return choose(picker),
+        Some((_, PickerKey::Close)) => return Act::Close(Step::Stay),
+        None => match field::stroke(key) {
             Some(Stroke::Change(change)) => picker.edit(change),
-            Some(Stroke::Submit) => return choose(picker),
-            Some(Stroke::Back) => return Act::Close(Step::Stay),
             Some(Stroke::Cancel) => return Act::Step(Step::Exit(Exit::Quit)),
-            None => {}
+            // The rows took Enter and Esc.
+            Some(Stroke::Submit | Stroke::Back) | None => {}
         },
     }
 

@@ -8,12 +8,13 @@ use crate::{
     ui::drafts::draft_preview::DraftPreview,
     ui::drafts::local_drafts_layer,
     ui::frame::theme::Theme,
-    ui::input::keymap::{self, Binding, Hint},
+    ui::input::keymap::{Binding, Hint, PANES},
     ui::popup::folder_picker::FolderPicker,
     ui::popup::hints_layer,
     ui::popup::layer_act::Act,
     ui::popup::picker_layer,
     ui::popup::settings::Settings,
+    ui::popup::settings_keys,
     ui::popup::settings_layer,
     ui::preview::attachment_hints::AttachmentHints,
     ui::preview::hinted_on::HintedOn,
@@ -35,7 +36,7 @@ pub enum Layer {
 impl Layer {
     pub fn key(&mut self, key: KeyEvent) -> Act {
         match self {
-            Self::Settings(settings) => settings_layer::key(settings, key),
+            Self::Settings(settings) => settings.key(key),
             Self::Draft(preview) => draft_layer::key(preview, key),
             Self::LocalDrafts(local) => local_drafts_layer::key(local, key),
             Self::Picker(picker) => picker_layer::key(picker, key),
@@ -109,9 +110,10 @@ impl Layer {
 /// The bindings listed in `mode` now, for the `?` popup and the hint line:
 /// the panes' and the shared ones, then every layer's.
 pub fn bindings(mode: Mode, signed_out: bool) -> impl Iterator<Item = &'static Binding> + Clone {
-    keymap::pane_bindings()
-        .chain(draft_layer::HELP)
-        .chain(local_drafts_layer::HELP)
-        .chain(settings_layer::HELP)
+    PANES
+        .bindings()
+        .chain(draft_layer::KEYS.bindings())
+        .chain(local_drafts_layer::KEYS.bindings())
+        .chain(settings_keys::KEYS.bindings())
         .filter(move |b| b.shown_in(mode, signed_out))
 }

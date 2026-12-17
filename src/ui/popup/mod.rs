@@ -9,6 +9,7 @@ pub mod over;
 mod picker_layer;
 mod picker_popup;
 pub mod settings;
+mod settings_keys;
 mod settings_layer;
 pub mod settings_mode;
 mod settings_popup;
