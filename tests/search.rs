@@ -738,7 +738,8 @@ fn the_count_is_by_smart_case_and_capped_as_the_list_is() {
         .unwrap();
     t.send(Key::Ctrl('u')).unwrap();
     t.send_str("Weekly").unwrap();
-    let screen = t.snapshot_after(|s| list(s).contains("more in")).unwrap();
-    assert!(list(&screen).contains("1 more in Trash"), "{screen}");
+    // Until it is counted anew, the row may still say what `digest` had.
+    t.wait_until(|s| hint_line(s).contains("/Weekly") && list(s).contains(" 1 more in Trash"))
+        .unwrap();
     quit(t);
 }
