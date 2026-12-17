@@ -44,4 +44,15 @@ const { text } = Astro.props;
     background: var(--code-bg);
     font-size: var(--text-caption);
   }
+
+  /* On a narrow phone the command needs the whole width, so the button goes under it. */
+  @media (max-width: 29.99rem) {
+    .copy {
+      position: static;
+      translate: none;
+      justify-content: center;
+      width: 100%;
+      margin-top: var(--space-1);
+    }
+  }
 </style>
