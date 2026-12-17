@@ -123,10 +123,15 @@ pub fn holder() -> io::Result<Option<Holder>> {
 /// The terminal on standard input, as `/dev/ttys003`.
 pub fn tty() -> Option<String> {
     let mut name = [0u8; 256];
-    // SAFETY: the buffer is writable for the length given.
-    let failed =
-        unsafe { libc::ttyname_r(libc::STDIN_FILENO, name.as_mut_ptr().cast(), name.len()) };
-    if failed != 0 {
+    let mut ask = || {
+        // SAFETY: the buffer is writable for the length given.
+        unsafe { libc::ttyname_r(libc::STDIN_FILENO, name.as_mut_ptr().cast(), name.len()) }
+    };
+
+    // While other terminals open and close, macOS may answer ERANGE whatever
+    // the buffer's length, and the name when asked again.
+    let answer = (0..TTY_TRIES).map(|_| ask()).find(|&e| e != libc::ERANGE);
+    if answer != Some(0) {
         return None;
     }
 
@@ -135,6 +140,7 @@ pub fn tty() -> Option<String> {
 }
 
 const LOCK: &str = "postal.lock";
+const TTY_TRIES: usize = 16;
 
 /// Where the lock lives: beside the Outbox it guards, so processes that
 /// keep their Caches apart still send one Outbox once. Without a data
