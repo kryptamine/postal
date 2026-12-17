@@ -84,15 +84,16 @@ jobs:
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy --all-targets --all-features -- -D warnings
 
-  # macOS runners queue for minutes, so a pull request tests on Linux only;
-  # main tests on both, and a macOS-only break shows there after the merge.
+  # macOS runners are scarce: a job waits minutes or is dropped with none. So
+  # macOS runs only on release-please's pull request, before a release; until
+  # then `make check` on a Mac covers it.
   test:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest", "macos-latest"]') }}
+        os: ${{ fromJSON(startsWith(github.head_ref, 'release-please--') && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
