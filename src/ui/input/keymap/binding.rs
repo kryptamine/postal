@@ -19,6 +19,7 @@ impl Binding {
     }
 }
 
+#[derive(Clone, Copy)]
 pub struct Hint {
     pub keys: &'static str,
     pub description: &'static str,

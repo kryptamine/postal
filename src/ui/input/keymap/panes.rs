@@ -4,38 +4,13 @@ use crate::{
     compose::recipients::Recipients,
     ui::input::field::{self, Change, Stroke},
     ui::input::keymap::Outside,
-    ui::input::keymap::{Action, Binding, By, Direction, Hint, Key, Move, Scroll},
+    ui::input::keymap::{
+        Action, Binding, By, Direction, Hint, Key, Keys, Move, Scroll, acts::Acts, bound::Bound,
+        listed,
+    },
     ui::input::wanted::Purpose,
     ui::state::mode::Mode,
 };
-
-/// A row of the panes' keymap and what its keys do.
-struct PaneKeys {
-    binding: Binding,
-    /// What `binding.keys[i]` does, and `binding.aliases[i]` when there are
-    /// aliases.
-    actions: &'static [Action],
-    /// Where the keys act; the Query's are listed with the list's.
-    acts: &'static [Mode],
-}
-
-impl PaneKeys {
-    fn action(&self, key: KeyEvent) -> Option<Action> {
-        let at = |keys: &[Key]| keys.iter().position(|k| k.matches(key));
-        let i = at(self.binding.keys).or_else(|| at(self.binding.aliases))?;
-        self.actions.get(i).copied()
-    }
-}
-
-/// Keys that act where they are listed.
-const fn listed(binding: Binding, actions: &'static [Action]) -> PaneKeys {
-    let acts = binding.modes;
-    PaneKeys {
-        binding,
-        actions,
-        acts,
-    }
-}
 
 const LIST: &[Mode] = &[Mode::List];
 const READING: &[Mode] = &[Mode::Reading];
@@ -66,9 +41,8 @@ const HALF_PAGE: &[Action] = &[
 ];
 const MOVE: &[Action] = &[Action::Move(Move::Down), Action::Move(Move::Up)];
 
-/// The panes' keymap and the keys every layer shares, as the hint line and
-/// the `?` popup show them and `action` reads them.
-const PANES: [PaneKeys; 45] = [
+/// The panes' keymap and the keys every layer shares.
+pub const PANES: Keys<Action> = Keys::new(&[
     listed(
         Binding {
             group: "Navigate",
@@ -204,7 +178,7 @@ const PANES: [PaneKeys; 45] = [
         },
         &[Action::Back, Action::Back],
     ),
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Message",
             modes: LIST,
@@ -218,7 +192,7 @@ const PANES: [PaneKeys; 45] = [
             }),
         },
         actions: HALF_PAGE,
-        acts: &[Mode::List, Mode::Query, Mode::Menu],
+        acts: Acts::AlsoIn(TYPING),
     },
     listed(
         Binding {
@@ -511,7 +485,6 @@ const PANES: [PaneKeys; 45] = [
         },
         &[Action::Release],
     ),
-    // The layers read `?` and `^c` themselves; these rows list them there.
     listed(
         Binding {
             group: "App",
@@ -539,7 +512,7 @@ const PANES: [PaneKeys; 45] = [
         },
         &[Action::Quit],
     ),
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "App",
             modes: &[
@@ -556,7 +529,7 @@ const PANES: [PaneKeys; 45] = [
             hint: None,
         },
         actions: &[Action::Quit],
-        acts: &[Mode::Reading, Mode::Query, Mode::Menu],
+        acts: Acts::AlsoIn(TYPING),
     },
     listed(
         Binding {
@@ -585,7 +558,7 @@ const PANES: [PaneKeys; 45] = [
         },
         &[Action::Search],
     ),
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -596,9 +569,9 @@ const PANES: [PaneKeys; 45] = [
             hint: None,
         },
         actions: MOVE,
-        acts: QUERY,
+        acts: Acts::OnlyIn(QUERY),
     },
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -612,9 +585,9 @@ const PANES: [PaneKeys; 45] = [
             Action::Complete(Direction::Down),
             Action::Complete(Direction::Up),
         ],
-        acts: TYPING,
+        acts: Acts::OnlyIn(TYPING),
     },
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -628,9 +601,9 @@ const PANES: [PaneKeys; 45] = [
             Action::Complete(Direction::Down),
             Action::Complete(Direction::Up),
         ],
-        acts: MENU,
+        acts: Acts::OnlyIn(MENU),
     },
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -641,9 +614,9 @@ const PANES: [PaneKeys; 45] = [
             hint: None,
         },
         actions: &[Action::Accept],
-        acts: MENU,
+        acts: Acts::OnlyIn(MENU),
     },
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -654,9 +627,9 @@ const PANES: [PaneKeys; 45] = [
             hint: None,
         },
         actions: &[Action::KeepQuery],
-        acts: QUERY,
+        acts: Acts::OnlyIn(QUERY),
     },
-    PaneKeys {
+    Bound {
         binding: Binding {
             group: "Search",
             modes: LIST,
@@ -667,7 +640,7 @@ const PANES: [PaneKeys; 45] = [
             hint: None,
         },
         actions: &[Action::EndSearch],
-        acts: &[Mode::List, Mode::Query, Mode::Menu],
+        acts: Acts::AlsoIn(TYPING),
     },
     listed(
         Binding {
@@ -684,22 +657,7 @@ const PANES: [PaneKeys; 45] = [
         },
         &[Action::Folders],
     ),
-];
-
-// A key or an alias without its action would do nothing, silently.
-const _: () = {
-    let mut i = 0;
-    while i < PANES.len() {
-        let (binding, actions) = (&PANES[i].binding, PANES[i].actions.len());
-        assert!(binding.keys.len() == actions);
-        assert!(binding.aliases.is_empty() || binding.aliases.len() == actions);
-        i += 1;
-    }
-};
-
-pub fn pane_bindings() -> impl Iterator<Item = &'static Binding> + Clone {
-    PANES.iter().map(|keys| &keys.binding)
-}
+]);
 
 /// The first row acting in `mode` that binds `key`; while the Query is
 /// typed, any other character goes into it, and `Ctrl-U` clears it.
@@ -713,9 +671,5 @@ pub fn action(key: KeyEvent, mode: Mode) -> Option<Action> {
         return Some(Action::Edit(Change::Clear));
     }
 
-    PANES
-        .iter()
-        .filter(|keys| keys.acts.contains(&mode))
-        .find_map(|keys| keys.action(key))
-        .or_else(|| change.map(Action::Edit))
+    PANES.action(key, mode).or_else(|| change.map(Action::Edit))
 }

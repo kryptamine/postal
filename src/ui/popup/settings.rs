@@ -4,7 +4,7 @@ use std::{
     time::Duration,
 };
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 
 use crate::{
     account::config::{
@@ -17,11 +17,15 @@ use crate::{
     account::provider::Provider,
     account::secret_key,
     domain::address::Address,
-    ui::input::field::{self, Stroke},
-    ui::input::step::Live,
+    ui::exit::Exit,
+    ui::input::field::{self, Change, Stroke},
+    ui::input::step::{Live, Step},
+    ui::popup::layer_act::Act,
+    ui::popup::settings_keys::{KEYS, SettingsKey},
     ui::popup::settings_mode::{Field, Mode},
     ui::popup::settings_section::Section,
     ui::popup::settings_value::Value,
+    ui::state::mode,
 };
 
 /// One row of a Settings tab the selection can rest on.
@@ -49,25 +53,6 @@ enum Effect {
     Reload,
     /// Written, and read anew wherever it is used.
     Saved,
-}
-
-/// What a key in Settings leaves to the event loop.
-pub enum Step {
-    Stay,
-    /// Settings closed; `reload` when a setting the running Accounts read
-    /// at start changed.
-    Close {
-        reload: bool,
-    },
-    Help,
-    AddAccount,
-    Unlink(Address),
-    /// The sign-in of the Account at this address, run again.
-    SignIn(Address),
-    /// The editor on the signature of the Account at this address.
-    Signature(Address),
-    Live(Live),
-    Quit,
 }
 
 /// The settings of `config.toml`, each change written at once.
@@ -191,59 +176,54 @@ impl Settings {
         self.failure = None;
     }
 
-    pub fn key(&mut self, key: KeyEvent) -> Step {
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        if ctrl && key.code == KeyCode::Char('c') {
-            return Step::Quit;
-        }
-
+    pub fn key(&mut self, key: KeyEvent) -> Act {
         match std::mem::replace(&mut self.mode, Mode::Browsing) {
             Mode::Browsing => {}
             Mode::Typing(typing, typed) => return self.type_into(typing, typed, key),
             Mode::Unlinking(email) => {
-                return match key.code {
-                    KeyCode::Char('y' | 'Y') if !ctrl => Step::Unlink(email),
-                    _ => Step::Stay,
+                return match field::stroke(key) {
+                    Some(Stroke::Change(Change::Type('y' | 'Y'))) => {
+                        Act::Step(Step::Exit(Exit::Unlink(email)))
+                    }
+                    Some(Stroke::Cancel) => Act::Step(Step::Exit(Exit::Quit)),
+                    _ => Act::Stay,
                 };
             }
         }
 
-        if ctrl {
-            return Step::Stay;
-        }
-
         let last = self.rows().count().saturating_sub(1);
-        match key.code {
-            KeyCode::Tab | KeyCode::Char('l') | KeyCode::Right => self.switch(true),
-            KeyCode::BackTab | KeyCode::Char('h') | KeyCode::Left => self.switch(false),
-            KeyCode::Char('j') | KeyCode::Down => self.selected = (self.selected + 1).min(last),
-            KeyCode::Char('k') | KeyCode::Up => self.selected = self.selected.saturating_sub(1),
-            KeyCode::Char('d') | KeyCode::Backspace => {
+        match KEYS.action(key, mode::Mode::Settings) {
+            Some(SettingsKey::NextTab) => self.switch(true),
+            Some(SettingsKey::PreviousTab) => self.switch(false),
+            Some(SettingsKey::Down) => self.selected = (self.selected + 1).min(last),
+            Some(SettingsKey::Up) => self.selected = self.selected.saturating_sub(1),
+            Some(SettingsKey::Unlink) => {
                 if let Row::Account(account) = self.selected() {
                     self.failure = None;
                     self.mode = Mode::Unlinking(self.accounts[account].0.clone());
                 }
             }
-            KeyCode::Char('L') => {
+            Some(SettingsKey::SignIn) => {
                 if let Row::Account(account) = self.selected() {
-                    return Step::SignIn(self.accounts[account].0.clone());
+                    return Act::Step(Step::SignIn(self.accounts[account].0.clone()));
                 }
             }
-            KeyCode::Enter => return self.act(),
-            KeyCode::Char('?') => return Step::Help,
-            KeyCode::Char('q' | ',') | KeyCode::Esc => {
-                return Step::Close {
-                    reload: self.reload,
-                };
+            Some(SettingsKey::Change) => return self.act(),
+            Some(SettingsKey::Close) => {
+                return Act::Close(if self.reload {
+                    Step::Exit(Exit::Reload)
+                } else {
+                    Step::Stay
+                });
             }
-            _ => {}
+            None => return Act::shared(key, mode::Mode::Settings),
         }
 
-        Step::Stay
+        Act::Stay
     }
 
     /// A key while `typing` is edited: Enter saves it, Esc leaves it as it was.
-    fn type_into(&mut self, typing: Field, mut typed: String, key: KeyEvent) -> Step {
+    fn type_into(&mut self, typing: Field, mut typed: String, key: KeyEvent) -> Act {
         match field::stroke(key) {
             Some(Stroke::Submit) => {
                 let text = Some(typed.trim().to_owned()).filter(|text| !text.is_empty());
@@ -259,7 +239,7 @@ impl Settings {
                 };
             }
             Some(Stroke::Back) => {}
-            Some(Stroke::Cancel) => return Step::Quit,
+            Some(Stroke::Cancel) => return Act::Step(Step::Exit(Exit::Quit)),
             stroke => {
                 if let Some(Stroke::Change(change)) = stroke {
                     change.apply(&mut typed);
@@ -269,19 +249,19 @@ impl Settings {
             }
         }
 
-        Step::Stay
+        Act::Stay
     }
 
-    fn act(&mut self) -> Step {
+    fn act(&mut self) -> Act {
         match self.selected() {
             Row::Account(_) => {}
             Row::Signature(account) => {
                 if let Some((email, _)) = self.accounts.get(account) {
                     self.failure = None;
-                    return Step::Signature(email.clone());
+                    return Act::Step(Step::Signature(email.clone()));
                 }
             }
-            Row::Add => return Step::AddAccount,
+            Row::Add => return Act::Step(Step::Exit(Exit::AddAccount)),
             Row::Name => {
                 self.mode = Mode::Typing(Field::Name, self.name.clone().unwrap_or_default());
             }
@@ -302,13 +282,13 @@ impl Settings {
             Row::Choice(value) => return self.choose(value),
         }
 
-        Step::Stay
+        Act::Stay
     }
 
     /// Puts `value` in effect, unless it is already.
-    fn choose(&mut self, value: Value) -> Step {
+    fn choose(&mut self, value: Value) -> Act {
         if self.in_effect(value) {
-            return Step::Stay;
+            return Act::Stay;
         }
 
         self.apply(|settings| match value {
@@ -339,18 +319,18 @@ impl Settings {
     }
 
     /// Makes one change and hands on its `Effect`; a failure is kept.
-    fn apply(&mut self, change: impl FnOnce(&mut Self) -> Result<Effect, Box<dyn Error>>) -> Step {
+    fn apply(&mut self, change: impl FnOnce(&mut Self) -> Result<Effect, Box<dyn Error>>) -> Act {
         self.failure = None;
         match change(self) {
-            Ok(Effect::Live(live)) => Step::Live(live),
+            Ok(Effect::Live(live)) => Act::Step(Step::Live(live)),
             Ok(Effect::Reload) => {
                 self.reload = true;
-                Step::Stay
+                Act::Stay
             }
-            Ok(Effect::Saved) => Step::Stay,
+            Ok(Effect::Saved) => Act::Stay,
             Err(error) => {
                 self.fail(&*error);
-                Step::Stay
+                Act::Stay
             }
         }
     }

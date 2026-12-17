@@ -1,4 +1,4 @@
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
@@ -6,9 +6,8 @@ use crate::{
     render::mail_look::MailLook,
     ui::drafts::draft_pane::{self, DraftPane},
     ui::drafts::draft_preview::DraftPreview,
-    ui::exit::Exit,
     ui::frame::theme::Theme,
-    ui::input::keymap::{Binding, Hint, Key},
+    ui::input::keymap::{Binding, Hint, Key, Keys, listed},
     ui::input::step::{Drafting, Step},
     ui::popup::layer_act::Act,
     ui::preview::previews::Previews,
@@ -16,7 +15,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-enum DraftKey {
+pub enum DraftKey {
     Send,
     Edit,
     /// Closes the preview, the Draft kept in Local Drafts.
@@ -24,105 +23,105 @@ enum DraftKey {
     Discard,
     /// The HTML of a Markdown Draft as sent, or its text.
     SwitchView,
-    Help,
-    Quit,
-}
-
-/// What a key does while an Outbox Message is shown read-only.
-#[derive(Clone, Copy)]
-enum QueuedKey {
+    /// Closes an Outbox Message, shown read-only.
     Close,
-    Help,
-    Quit,
 }
 
 const DRAFT: &[Mode] = &[Mode::Draft];
 
-pub const HELP: &[Binding] = &[
-    Binding {
-        group: "Draft",
-        modes: DRAFT,
-        signed_out: false,
-        keys: &[Key::Char("y")],
-        aliases: &[],
-        description: "send the Draft",
-        hint: Some(Hint {
-            keys: "y",
-            description: "send",
-        }),
-    },
-    Binding {
-        group: "Draft",
-        modes: DRAFT,
-        signed_out: false,
-        keys: &[Key::Char("e")],
-        aliases: &[],
-        description: "edit it again",
-        hint: Some(Hint {
-            keys: "e",
-            description: "edit",
-        }),
-    },
-    Binding {
-        group: "Draft",
-        modes: DRAFT,
-        signed_out: false,
-        keys: &[Key::Char("q")],
-        aliases: &[Key::Esc],
-        description: "keep it in Local Drafts",
-        hint: Some(Hint {
-            keys: "q",
-            description: "keep",
-        }),
-    },
-    Binding {
-        group: "Draft",
-        modes: DRAFT,
-        signed_out: false,
-        keys: &[Key::Char("d")],
-        aliases: &[],
-        description: "discard it; u brings it back",
-        hint: Some(Hint {
-            keys: "d",
-            description: "discard",
-        }),
-    },
-    Binding {
-        group: "Draft",
-        modes: DRAFT,
-        signed_out: false,
-        keys: &[Key::Char("v")],
-        aliases: &[],
-        description: "a Markdown Draft's HTML as sent / its text",
-        hint: None,
-    },
-    Binding {
-        group: "Outbox",
-        modes: &[Mode::Queued],
-        signed_out: false,
-        keys: &[Key::Char("q")],
-        aliases: &[Key::Esc],
-        description: "back to Local Drafts",
-        hint: Some(Hint {
-            keys: "q",
-            description: "back",
-        }),
-    },
-];
+pub const KEYS: Keys<DraftKey> = Keys::new(&[
+    listed(
+        Binding {
+            group: "Draft",
+            modes: DRAFT,
+            signed_out: false,
+            keys: &[Key::Char("y")],
+            aliases: &[],
+            description: "send the Draft",
+            hint: Some(Hint {
+                keys: "y",
+                description: "send",
+            }),
+        },
+        &[DraftKey::Send],
+    ),
+    listed(
+        Binding {
+            group: "Draft",
+            modes: DRAFT,
+            signed_out: false,
+            keys: &[Key::Char("e")],
+            aliases: &[],
+            description: "edit it again",
+            hint: Some(Hint {
+                keys: "e",
+                description: "edit",
+            }),
+        },
+        &[DraftKey::Edit],
+    ),
+    listed(
+        Binding {
+            group: "Draft",
+            modes: DRAFT,
+            signed_out: false,
+            keys: &[Key::Char("q")],
+            aliases: &[Key::Esc],
+            description: "keep it in Local Drafts",
+            hint: Some(Hint {
+                keys: "q",
+                description: "keep",
+            }),
+        },
+        &[DraftKey::Keep],
+    ),
+    listed(
+        Binding {
+            group: "Draft",
+            modes: DRAFT,
+            signed_out: false,
+            keys: &[Key::Char("d")],
+            aliases: &[],
+            description: "discard it; u brings it back",
+            hint: Some(Hint {
+                keys: "d",
+                description: "discard",
+            }),
+        },
+        &[DraftKey::Discard],
+    ),
+    listed(
+        Binding {
+            group: "Draft",
+            modes: DRAFT,
+            signed_out: false,
+            keys: &[Key::Char("v")],
+            aliases: &[],
+            description: "a Markdown Draft's HTML as sent / its text",
+            hint: None,
+        },
+        &[DraftKey::SwitchView],
+    ),
+    listed(
+        Binding {
+            group: "Outbox",
+            modes: &[Mode::Queued],
+            signed_out: false,
+            keys: &[Key::Char("q")],
+            aliases: &[Key::Esc],
+            description: "back to Local Drafts",
+            hint: Some(Hint {
+                keys: "q",
+                description: "back",
+            }),
+        },
+        &[DraftKey::Close],
+    ),
+]);
 
-pub const fn key(preview: &mut DraftPreview, key: KeyEvent) -> Act {
-    if preview.queued {
-        return match queued(key) {
-            Some(QueuedKey::Close) => Act::Close(Step::Stay),
-            Some(QueuedKey::Help) => Act::Help,
-            Some(QueuedKey::Quit) => Act::Step(Step::Exit(Exit::Quit)),
-            None => Act::Stay,
-        };
-    }
-
-    match draft(key) {
-        Some(DraftKey::Quit) => Act::Step(Step::Exit(Exit::Quit)),
-        Some(DraftKey::Help) => Act::Help,
+pub fn key(preview: &mut DraftPreview, key: KeyEvent) -> Act {
+    let mode = mode(preview);
+    match KEYS.action(key, mode) {
         Some(DraftKey::Send) => Act::Step(Step::Draft(Drafting::Send)),
         Some(DraftKey::Edit) => Act::Step(Step::Draft(Drafting::Edit)),
         Some(DraftKey::Keep) => Act::Step(Step::Draft(Drafting::Keep)),
@@ -131,7 +130,8 @@ pub const fn key(preview: &mut DraftPreview, key: KeyEvent) -> Act {
             preview.view = preview.view.other();
             Act::Stay
         }
-        None => Act::Stay,
+        Some(DraftKey::Close) => Act::Close(Step::Stay),
+        None => Act::shared(key, mode),
     }
 }
 
@@ -183,36 +183,5 @@ pub fn lay_out(
     let format = accounts.outgoing(account).config.compose_format;
     if let Some(job) = preview.wanted(format, draft_pane::text_width(body), look) {
         previews.lay_out(account, job);
-    }
-}
-
-const fn draft(key: KeyEvent) -> Option<DraftKey> {
-    if key.modifiers.contains(KeyModifiers::CONTROL) {
-        return match key.code {
-            KeyCode::Char('c') => Some(DraftKey::Quit),
-            _ => None,
-        };
-    }
-
-    match key.code {
-        KeyCode::Char('y') => Some(DraftKey::Send),
-        KeyCode::Char('e') => Some(DraftKey::Edit),
-        KeyCode::Char('d') => Some(DraftKey::Discard),
-        KeyCode::Char('q') | KeyCode::Esc => Some(DraftKey::Keep),
-        KeyCode::Char('v') => Some(DraftKey::SwitchView),
-        KeyCode::Char('?') => Some(DraftKey::Help),
-        _ => None,
-    }
-}
-
-const fn queued(key: KeyEvent) -> Option<QueuedKey> {
-    match key.code {
-        KeyCode::Char('c') if key.modifiers.contains(KeyModifiers::CONTROL) => {
-            Some(QueuedKey::Quit)
-        }
-        _ if key.modifiers.contains(KeyModifiers::CONTROL) => None,
-        KeyCode::Char('q') | KeyCode::Esc => Some(QueuedKey::Close),
-        KeyCode::Char('?') => Some(QueuedKey::Help),
-        _ => None,
     }
 }

@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
@@ -8,9 +8,8 @@ use crate::{
     compose::local_drafts::LocalDrafts,
     ui::drafts::draft_preview::DraftPreview,
     ui::drafts::local_drafts_pane::LocalDraftsPane,
-    ui::exit::Exit,
     ui::frame::theme::Theme,
-    ui::input::keymap::{Binding, Hint, Key},
+    ui::input::keymap::{Binding, Hint, Key, Keys, listed},
     ui::input::step::{Drafting, Steer, Step},
     ui::popup::layer_act::Act,
     ui::state::mode::Mode,
@@ -18,7 +17,7 @@ use crate::{
 };
 
 #[derive(Clone, Copy)]
-enum LocalKey {
+pub enum LocalKey {
     Down,
     Up,
     /// A Draft's preview, or an Outbox Message read-only.
@@ -26,71 +25,84 @@ enum LocalKey {
     Discard,
     Undo,
     Close,
-    Help,
-    Quit,
 }
 
 const LOCAL: &[Mode] = &[Mode::LocalDrafts];
 
-pub const HELP: &[Binding] = &[
-    Binding {
-        group: "Local Drafts",
-        modes: LOCAL,
-        signed_out: false,
-        keys: &[Key::Char("j"), Key::Char("k")],
-        aliases: &[Key::Down, Key::Up],
-        description: "next / previous",
-        hint: Some(Hint {
-            keys: "j/k",
-            description: "move",
-        }),
-    },
-    Binding {
-        group: "Local Drafts",
-        modes: LOCAL,
-        signed_out: false,
-        keys: &[Key::Enter],
-        aliases: &[],
-        description: "open the Draft or the Outbox Message",
-        hint: Some(Hint {
-            keys: "Enter",
-            description: "open",
-        }),
-    },
-    Binding {
-        group: "Local Drafts",
-        modes: LOCAL,
-        signed_out: false,
-        keys: &[Key::Backspace],
-        aliases: &[],
-        description: "discard the Draft",
-        hint: None,
-    },
-    Binding {
-        group: "Local Drafts",
-        modes: LOCAL,
-        signed_out: false,
-        keys: &[Key::Char("u")],
-        aliases: &[],
-        description: "undo a discard",
-        hint: None,
-    },
-    Binding {
-        group: "Local Drafts",
-        modes: LOCAL,
-        signed_out: false,
-        keys: &[Key::Char("q")],
-        aliases: &[Key::Esc],
-        description: "back to the Message List",
-        hint: Some(Hint {
-            keys: "q",
-            description: "back",
-        }),
-    },
-];
+pub const KEYS: Keys<LocalKey> = Keys::new(&[
+    listed(
+        Binding {
+            group: "Local Drafts",
+            modes: LOCAL,
+            signed_out: false,
+            keys: &[Key::Char("j"), Key::Char("k")],
+            aliases: &[Key::Down, Key::Up],
+            description: "next / previous",
+            hint: Some(Hint {
+                keys: "j/k",
+                description: "move",
+            }),
+        },
+        &[LocalKey::Down, LocalKey::Up],
+    ),
+    listed(
+        Binding {
+            group: "Local Drafts",
+            modes: LOCAL,
+            signed_out: false,
+            keys: &[Key::Enter],
+            aliases: &[],
+            description: "open the Draft or the Outbox Message",
+            hint: Some(Hint {
+                keys: "Enter",
+                description: "open",
+            }),
+        },
+        &[LocalKey::Open],
+    ),
+    listed(
+        Binding {
+            group: "Local Drafts",
+            modes: LOCAL,
+            signed_out: false,
+            keys: &[Key::Backspace],
+            aliases: &[],
+            description: "discard the Draft",
+            hint: None,
+        },
+        &[LocalKey::Discard],
+    ),
+    listed(
+        Binding {
+            group: "Local Drafts",
+            modes: LOCAL,
+            signed_out: false,
+            keys: &[Key::Char("u")],
+            aliases: &[],
+            description: "undo a discard",
+            hint: None,
+        },
+        &[LocalKey::Undo],
+    ),
+    listed(
+        Binding {
+            group: "Local Drafts",
+            modes: LOCAL,
+            signed_out: false,
+            keys: &[Key::Char("q")],
+            aliases: &[Key::Esc],
+            description: "back to the Message List",
+            hint: Some(Hint {
+                keys: "q",
+                description: "back",
+            }),
+        },
+        &[LocalKey::Close],
+    ),
+]);
 
 pub fn key(local: &mut LocalDrafts, key: KeyEvent) -> Act {
-    match self::local(key) {
+    match KEYS.action(key, Mode::LocalDrafts) {
         Some(LocalKey::Down) => local.down(),
         Some(LocalKey::Up) => local.up(),
         Some(LocalKey::Open) => {
@@ -105,9 +117,7 @@ pub fn key(local: &mut LocalDrafts, key: KeyEvent) -> Act {
         }
         Some(LocalKey::Undo) => return Act::Step(Step::Steer(Steer::Undo)),
         Some(LocalKey::Close) => return Act::Close(Step::Stay),
-        Some(LocalKey::Help) => return Act::Help,
-        Some(LocalKey::Quit) => return Act::Step(Step::Exit(Exit::Quit)),
-        None => {}
+        None => return Act::shared(key, Mode::LocalDrafts),
     }
 
     Act::Stay
@@ -137,25 +147,5 @@ fn open(path: PathBuf, queued: bool) -> Act {
             tracing::error!("reading the Draft failed: {error}");
             Act::Toast(Toast::error("could not read the Draft"))
         }
-    }
-}
-
-const fn local(key: KeyEvent) -> Option<LocalKey> {
-    if key.modifiers.contains(KeyModifiers::CONTROL) {
-        return match key.code {
-            KeyCode::Char('c') => Some(LocalKey::Quit),
-            _ => None,
-        };
-    }
-
-    match key.code {
-        KeyCode::Char('j') | KeyCode::Down => Some(LocalKey::Down),
-        KeyCode::Char('k') | KeyCode::Up => Some(LocalKey::Up),
-        KeyCode::Enter => Some(LocalKey::Open),
-        KeyCode::Backspace => Some(LocalKey::Discard),
-        KeyCode::Char('u') => Some(LocalKey::Undo),
-        KeyCode::Char('q') | KeyCode::Esc => Some(LocalKey::Close),
-        KeyCode::Char('?') => Some(LocalKey::Help),
-        _ => None,
     }
 }
