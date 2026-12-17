@@ -64,7 +64,10 @@ end
 --- Each message the stub agents logged, in the order they came.
 function s.sent()
 	local messages = {}
-	for _, line in ipairs(vim.fn.filereadable(s.agent_log) == 1 and vim.fn.readfile(s.agent_log) or {}) do
+	local lines = vim.fn.filereadable(s.agent_log) == 1 and vim.fn.readfile(s.agent_log, "b") or {}
+	-- Past the last newline: nothing, or a line an agent is still writing
+	table.remove(lines)
+	for _, line in ipairs(lines) do
 		table.insert(messages, vim.json.decode(line, { luanil = { object = true, array = true } }))
 	end
 
