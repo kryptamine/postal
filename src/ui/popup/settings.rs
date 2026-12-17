@@ -202,7 +202,7 @@ impl Settings {
             Mode::Typing(typing, typed) => return self.type_into(typing, typed, key),
             Mode::Unlinking(email) => {
                 return match key.code {
-                    KeyCode::Char('y' | 'Y') => Step::Unlink(email),
+                    KeyCode::Char('y' | 'Y') if !ctrl => Step::Unlink(email),
                     _ => Step::Stay,
                 };
             }

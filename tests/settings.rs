@@ -92,6 +92,27 @@ fn settings_shows_a_tab_per_section() {
     quit(t);
 }
 
+// The arrows move between the tabs as `l` and `h` do, and `?` names them.
+#[test]
+fn the_arrows_switch_the_tab_and_the_help_lists_them() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    t.send(Key::Right).unwrap();
+    t.wait_until(|s| s.contains("Nerd Font glyphs or plain symbols"))
+        .unwrap();
+    t.send(Key::Left).unwrap();
+    t.wait_until(|s| s.contains("the Accounts Postal signs in to"))
+        .unwrap();
+
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("→ / ←")).unwrap();
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| !s.contains("→ / ←")).unwrap();
+    quit(t);
+}
+
 // Icons change without leaving the screen, and stay changed next run.
 #[test]
 fn icons_change_and_redraw_at_once() {
@@ -550,15 +571,20 @@ fn an_unlink_forgets_the_account_when_the_revocation_fails() {
     quit(t);
 }
 
-// Any key but `y` keeps the Account.
+// Any key but `y` keeps the Account, Ctrl-Y too.
 #[test]
-fn n_keeps_the_account() {
+fn any_key_but_y_keeps_the_account() {
     let first = inbox();
     let second = FakeImap::start(vec![]);
     let home = two(&first, &second);
     let before = config(&home);
     let mut t = postal(&home, false);
     settings(&mut t);
+    t.send(Key::Char('d')).unwrap();
+    t.wait_until(|s| s.contains(&format!("Unlink {EMAIL}")))
+        .unwrap();
+    t.send(Key::Ctrl('y')).unwrap();
+    t.wait_until(|s| !s.contains("Unlink")).unwrap();
     t.send(Key::Char('d')).unwrap();
     t.wait_until(|s| s.contains(&format!("Unlink {EMAIL}")))
         .unwrap();

@@ -16,7 +16,7 @@ use crate::{
 
 pub const HINTS: &[Hint] = &[
     Hint {
-        keys: "↑↓",
+        keys: "↑↓ ^n/^p",
         description: "select",
     },
     Hint {
@@ -35,8 +35,8 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
     match key.code {
         KeyCode::Char('n') if ctrl => picker.down(),
         KeyCode::Char('p') if ctrl => picker.up(),
-        KeyCode::Down => picker.down(),
-        KeyCode::Up => picker.up(),
+        KeyCode::Down if !ctrl => picker.down(),
+        KeyCode::Up if !ctrl => picker.up(),
         _ => match field::stroke(key) {
             Some(Stroke::Change(change)) => picker.edit(change),
             Some(Stroke::Submit) => return choose(picker),
