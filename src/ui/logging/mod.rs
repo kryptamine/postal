@@ -8,12 +8,16 @@ use std::{
     sync::Mutex,
 };
 
-use tracing_appender::non_blocking::WorkerGuard;
+use tracing_appender::non_blocking::{NonBlockingBuilder, WorkerGuard};
 use tracing_subscriber::EnvFilter;
 
 use self::capped_file::CappedFile;
 
 const CAP: u64 = 10 * 1024 * 1024;
+
+/// Lines waiting for the writer thread, past which a line is lost. Their
+/// slots are allocated up front: the default, 128,000, takes 4 MB.
+const WAITING: usize = 8192;
 
 /// Flushing drops the guard, which waits for the writer thread to drain.
 static GUARD: Mutex<Option<WorkerGuard>> = Mutex::new(None);
@@ -59,7 +63,9 @@ pub fn init(path: &Path, verbosity: usize) -> Result<(), Error> {
     }
 
     let file = fs::File::create(path).map_err(open_error)?;
-    let (writer, guard) = tracing_appender::non_blocking(CappedFile::new(file, cap()));
+    let (writer, guard) = NonBlockingBuilder::default()
+        .buffered_lines_limit(WAITING)
+        .finish(CappedFile::new(file, cap()));
     // Without the `tracing-log` bridge, `log` records are dropped: async-imap's
     // trace logs the sign-in with the access token in clear.
     tracing_subscriber::fmt()
