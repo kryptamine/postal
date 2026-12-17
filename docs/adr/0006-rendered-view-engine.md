@@ -420,9 +420,10 @@ before, and brought back the words two mails had lost.
 
 ### A process of its own
 
-`postal __lay-out <cols>` reads the HTML on stdin and writes the grid on
-stdout (`src/render/cell_grid.rs` has the format); the render thread runs one
-per Preview and kills it after 5 s. Two reasons:
+`postal __lay-out spare` reads the cols, two little-endian bytes, then the
+HTML on stdin and writes the grid on stdout (`src/render/cell_grid.rs` has the
+format); the render thread runs one per Preview and kills it after 5 s. Two
+reasons:
 
 - **Memory.** litehtml holds about 0.8 KB per byte of HTML while a document
   lives (one element per word, each over 3 KB), and the allocator keeps the
@@ -431,6 +432,15 @@ per Preview and kills it after 5 s. Two reasons:
   An exited process hands all of it back.
 - **Hostile input.** Mail is untrusted, and litehtml is C++. A crash ends the
   layout process only; the Preview falls back to the text View.
+
+**One is kept waiting** (`src/render/spare_process.rs`). On 934 cached mails
+at 74 columns a layout took 22 ms at the median in a process started for it
+and 14 ms in one already waiting, with the same grid. Each layout takes the
+waiting process and, once the HTML is handed over, starts the next; none is
+started at launch, so a user of plain text alone never has one. A process
+still lays out one mail and exits, so both reasons above hold. Waiting, it
+has a footprint of 3 MB, and it ends when its stdin closes, however Postal
+exits.
 
 ### Colours
 

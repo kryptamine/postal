@@ -1,15 +1,15 @@
 use std::{
     io::{self, Read, Write},
-    process::{Command, ExitCode, Stdio},
+    process::ExitCode,
     sync::mpsc,
     thread,
     time::Duration,
 };
 
-use crate::{render::cell_grid::CellGrid, render::litehtml};
+use crate::{render::cell_grid::CellGrid, render::litehtml, render::spare_process};
 
 /// The first argument that makes `postal` the layout process.
-const ARG: &str = "__lay-out";
+pub const ARG: &str = "__lay-out";
 /// Far past what any mail takes, about 0.2 s for 400 KB; past it the
 /// engine is taken to hang, and the process is killed.
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -18,14 +18,7 @@ const TIMEOUT: Duration = Duration::from_secs(5);
 /// memory is not handed back to the system after a document, and a crash
 /// on hostile mail ends only that process. See ADR 0006.
 pub fn lay_out(html: &str, cols: u16) -> Option<CellGrid> {
-    let exe = std::env::current_exe().ok()?;
-    let mut child = Command::new(exe)
-        .arg(ARG)
-        .arg(cols.to_string())
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
+    let mut child = spare_process::take()
         .inspect_err(|error| tracing::warn!("starting the layout process failed: {error}"))
         .ok()?;
 
@@ -39,10 +32,13 @@ pub fn lay_out(html: &str, cols: u16) -> Option<CellGrid> {
 
     // The child reads all of it before it writes anything, and dropping
     // stdin closes it, which ends the HTML.
-    let written = child
-        .stdin
-        .take()
-        .map(|mut stdin| stdin.write_all(html.as_bytes()));
+    let written = child.stdin.take().map(|mut stdin| {
+        stdin.write_all(&cols.to_le_bytes())?;
+        stdin.write_all(html.as_bytes())
+    });
+
+    // After the HTML is handed over, so starting it delays no layout.
+    spare_process::keep();
     let bytes = output.recv_timeout(TIMEOUT).ok().and_then(Result::ok);
     if bytes.is_none() {
         child.kill().ok();
@@ -59,6 +55,8 @@ pub fn lay_out(html: &str, cols: u16) -> Option<CellGrid> {
 
 /// The layout process's whole run, when `postal` was started as one:
 /// HTML on stdin, the grid on stdout: encoded, or as text after `text`.
+/// A bare `<cols>` stays: an open Postal of an older Release whose binary
+/// was replaced starts this one so.
 pub fn serve() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
     if args.next()? != ARG {
@@ -68,8 +66,21 @@ pub fn serve() -> Option<ExitCode> {
     // `text` goes before the cols, so a build without it fails on it.
     let first = args.next();
     let text = first.as_deref().is_some_and(|arg| arg == "text");
-    let cols = if text { args.next() } else { first };
-    let cols = cols.and_then(|cols| cols.to_str()?.parse().ok());
+    let cols = if first
+        .as_deref()
+        .is_some_and(|arg| arg == spare_process::ARG)
+    {
+        let mut cols = [0; 2];
+        if io::stdin().read_exact(&mut cols).is_err() {
+            return Some(ExitCode::SUCCESS);
+        }
+
+        Some(u16::from_le_bytes(cols))
+    } else {
+        let cols = if text { args.next() } else { first };
+        cols.and_then(|cols| cols.to_str()?.parse().ok())
+    };
+
     let mut html = String::new();
     let grid = cols
         .filter(|_| io::stdin().read_to_string(&mut html).is_ok())
