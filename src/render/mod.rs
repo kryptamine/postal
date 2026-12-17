@@ -34,6 +34,7 @@ pub mod rendered_previews;
 mod rendered_view;
 pub mod rgb;
 pub mod signature;
+mod spare_process;
 pub mod stack_str;
 pub mod styled_line;
 pub mod view;
