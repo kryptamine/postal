@@ -26,6 +26,12 @@ Write in English, whatever language the request came in. Add no "Generated
 with" line or other attribution, for the same reason
 [AGENTS.md](../../../AGENTS.md) forbids a co-author trailer in a commit.
 
+## Before the body: the comments
+
+Run the [delete-comment](../delete-comment/SKILL.md) skill with the branch as
+its scope, and commit what it deletes before the body is written. The pass
+made while writing the code misses what its author finds useful.
+
 ## Summary
 
 Pick the smallest view that makes the key point clear, and put a line of why
