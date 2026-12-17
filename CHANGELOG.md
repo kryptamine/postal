@@ -1,5 +1,37 @@
 # Changelog
 
+## [0.24.0](https://github.com/kryptamine/postal/compare/v0.23.0...v0.24.0) (2026-12-17)
+
+
+### Features
+
+* **landing:** draw the speed limits in screen frames ([4377cea](https://github.com/kryptamine/postal/commit/4377cea2b98d7595353e3ac4d5adc3bbf838accc))
+* **render:** drop the bar of network icons over a mail's footer ([5b6dc48](https://github.com/kryptamine/postal/commit/5b6dc487b4a20a6eddc2954bed038edc0c4f027c))
+
+
+### Bug Fixes
+
+* **landing:** keep the install section inside a phone's width ([afd9699](https://github.com/kryptamine/postal/commit/afd9699b9ef2860a4fe9f7c5131d844082ff6ed4))
+* **landing:** put the copy button under the command on a phone ([7c60481](https://github.com/kryptamine/postal/commit/7c6048182031e794dfebc11460b2d86172cc86ca))
+* **render:** collapse margins through a list item and an empty block ([928a1f8](https://github.com/kryptamine/postal/commit/928a1f856f733c1f4151111f42b57d49877e9174))
+* **render:** draw a fill under half a row high as a rule ([a81462f](https://github.com/kryptamine/postal/commit/a81462fc202c89e0d66964abe184fe7225908419))
+* **render:** draw a small ring or box with no words as a swatch ([32f0228](https://github.com/kryptamine/postal/commit/32f0228e171b1fe97abc51fdad441bdf6aeada2a))
+* **render:** drop sub-column padding round a page-light inline fill ([f569c92](https://github.com/kryptamine/postal/commit/f569c92bb22d18bc2a157988b500818eb7a207d6))
+* **render:** give a stacked row's cells the first cell's alignment ([743a6b4](https://github.com/kryptamine/postal/commit/743a6b4b3d29aad6a77fb24065198a8d4b5b8859))
+* **render:** give viewport-height units no length ([b9e4843](https://github.com/kryptamine/postal/commit/b9e4843329a463739cad4e08e1e6a244d388d4c4))
+* **render:** ignore min-width and max-width on a table cell ([d9c9117](https://github.com/kryptamine/postal/commit/d9c911790208229f12c930f0cbcc62b3e3a7d615))
+* **render:** keep a band that held a logo from becoming a button ([c78bb28](https://github.com/kryptamine/postal/commit/c78bb2881171bf4759a8a35f3a3187798eb909dc))
+* **render:** keep the alt of an icon that stands inside a sentence ([e98a4dc](https://github.com/kryptamine/postal/commit/e98a4dc18138046a7906db13bcac4c29d5cfb802))
+* **render:** let a box over a background image shrink to its words ([8800f27](https://github.com/kryptamine/postal/commit/8800f27ac58b30a050410fcaa6c301b8b3c8336d))
+* **render:** let a picture's box shrink though a space sits beside it ([ccd1b72](https://github.com/kryptamine/postal/commit/ccd1b7283544604a90fd3a2273f1568b96aaea0b))
+* **render:** reset a table's font in quirks mode only ([35a64a6](https://github.com/kryptamine/postal/commit/35a64a6dbaeaf744e70d695ec4e2203c6de1798a))
+* **render:** stack a floated cell a mobile style sets full width ([3c89b74](https://github.com/kryptamine/postal/commit/3c89b7482c2aa41f393a1f85abd752ad5267dafc))
+* **render:** stop indenting quotes past the fourth level ([da438cb](https://github.com/kryptamine/postal/commit/da438cbd95255dca795464eca71a217d532d3f05))
+* **render:** take a bar's icons from the labels kept ([a934af1](https://github.com/kryptamine/postal/commit/a934af1d4f81b4ecfba14f10dececd75ff69213c))
+* **render:** take a large image with no alt for a picture, not a spacer ([eeced35](https://github.com/kryptamine/postal/commit/eeced35bbc0ce0bbc058bdd74114d01de025b7f7))
+* **render:** take an outlined cell alone in its row for a button ([1c1ff8e](https://github.com/kryptamine/postal/commit/1c1ff8ecda78fea1467c2f863ae48dd2052c543c))
+* **render:** take the desktop layout that shows what the phone one hides ([c495efe](https://github.com/kryptamine/postal/commit/c495efeeb66e4f7349b55f1d7e9ffaf7adac4d15))
+
 ## [0.23.0](https://github.com/kryptamine/postal/compare/v0.22.1...v0.23.0) (2026-12-16)
 
 
