@@ -237,6 +237,7 @@ fn a_query_narrows_the_picker_and_enter_shows_the_folder_live() {
         .snapshot_after(|s| picked(s) == ["Work 2 / 2", "Work/Clients 1 / 1"])
         .unwrap();
     assert!(picker(&screen)[0].ends_with("wrk"), "{screen}");
+    assert!(screen.contains("↑↓ ^n/^p select"), "{screen}");
     // `^n` and the arrows move; the selection is drawn in reverse video.
     t.send(Key::Ctrl('n')).unwrap();
     t.send(Key::Enter).unwrap();

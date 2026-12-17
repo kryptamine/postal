@@ -40,6 +40,17 @@ pub const HELP: &[Binding] = &[
             description: "section",
         }),
     },
+    // As more aliases they would widen the column, and cut the descriptions
+    // of a narrow popup.
+    Binding {
+        group: "Settings",
+        modes: SETTINGS,
+        signed_out: false,
+        keys: &[Key::Right, Key::Left],
+        aliases: &[],
+        description: "next / previous section",
+        hint: None,
+    },
     Binding {
         group: "Settings",
         modes: SETTINGS,

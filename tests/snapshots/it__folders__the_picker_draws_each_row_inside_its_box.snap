@@ -18,7 +18,7 @@ size: 50x16  cursor: 3,5
 │                                                │
 │                                                │
 └────────────────────────────────────────────────┘
- ↑↓ select  enter open  esc close
+ ↑↓ ^n/^p select  enter open  esc close
 
 styles:
 0: 0-1 dim; 2-7 fg=4 bold; 8-49 dim
@@ -36,4 +36,4 @@ styles:
 12: 0 dim; 49 dim
 13: 0 dim; 49 dim
 14: 0-49 dim
-15: 1-2 fg=3 bold; 3-9 dim; 12-16 fg=3 bold; 17-21 dim; 24-26 fg=3 bold; 27-32 dim
+15: 1-8 fg=3 bold; 9-15 dim; 18-22 fg=3 bold; 23-27 dim; 30-32 fg=3 bold; 33-38 dim

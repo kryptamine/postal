@@ -15,6 +15,7 @@ pub enum Key {
     Up,
     Down,
     Left,
+    Right,
     Home,
     End,
     PageUp,
@@ -37,6 +38,7 @@ impl Key {
             | (Self::Up, KeyCode::Up)
             | (Self::Down, KeyCode::Down)
             | (Self::Left, KeyCode::Left)
+            | (Self::Right, KeyCode::Right)
             | (Self::Home, KeyCode::Home)
             | (Self::End, KeyCode::End)
             | (Self::PageUp, KeyCode::PageUp)
@@ -67,6 +69,7 @@ impl Key {
                 Self::Up => part("↑"),
                 Self::Down => part("↓"),
                 Self::Left => part("←"),
+                Self::Right => part("→"),
                 Self::Home => part("Home"),
                 Self::End => part("End"),
                 Self::PageUp => part("PgUp"),

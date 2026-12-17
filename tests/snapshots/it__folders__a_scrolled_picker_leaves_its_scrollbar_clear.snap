@@ -12,7 +12,7 @@ size: 30x10  cursor: 1,4
 │ 󰉋 A folder whose n… 1 / 1 ▐│
 │ 󰉋 alpha                 0  │
 └────────────────────────────┘
- ↑↓ select  enter open
+ ↑↓ ^n/^p select  enter open
 
 styles:
 0: 0 dim; 1-9 fg=4 bold; 10-29 dim
@@ -24,4 +24,4 @@ styles:
 6: 0 dim; 28-29 dim
 7: 0 dim; 26 dim; 29 dim
 8: 0-29 dim
-9: 1-2 fg=3 bold; 3-9 dim; 12-16 fg=3 bold; 17-21 dim
+9: 1-8 fg=3 bold; 9-15 dim; 18-22 fg=3 bold; 23-27 dim
