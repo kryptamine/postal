@@ -55,10 +55,16 @@ impl Editor {
         fs::write(self.dir.path().join("go"), "").unwrap();
     }
 
+    /// Whether it was started, which the lock says by then.
+    fn opened(&self) -> bool {
+        self.dir.path().join("opened").exists()
+    }
+
     fn command(&self) -> String {
-        let (go, next) = (self.dir.path().join("go"), self.dir.path().join("next"));
+        let [opened, go, next] = ["opened", "go", "next"].map(|name| self.dir.path().join(name));
         format!(
-            "sh -c 'while [ ! -e {} ]; do sleep 0.05; done; cp {} \"$0\"'",
+            "sh -c ': > {}; while [ ! -e {} ]; do sleep 0.05; done; cp {} \"$0\"'",
+            opened.display(),
             go.display(),
             next.display()
         )
@@ -174,7 +180,7 @@ fn with_the_editor_open_the_session_moves_at_once_and_the_draft_follows() {
     let mut first = postal(&home, &editor.command());
     first.wait_until(listed).unwrap();
     first.send(Key::Char('c')).unwrap();
-    wait_for(|| drafts(&home).len() == 1);
+    wait_for(|| editor.opened());
 
     let mut second = postal(&home, &editor.command());
     second.wait_until(|s| s.contains(ASKED)).unwrap();

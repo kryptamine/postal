@@ -445,7 +445,9 @@ fn folder_list_heads_the_folders_of_each_account() {
     t.wait_until(|s| s.contains("Alpha news") && s.contains("Bravo notes"))
         .unwrap();
     t.send(Key::Char('f')).unwrap();
-    t.wait_until(both_listed).unwrap();
+    // A Trash for each: either Account may be the last to list its Folders.
+    let trashes = |s: &Screen| picked(s).iter().filter(|r| r.starts_with("Trash")).count();
+    t.wait_until(|s| trashes(s) == 2).unwrap();
     quit(t);
 
     let output = two

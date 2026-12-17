@@ -311,6 +311,9 @@ fn evicted() -> (FakeImap, FakeSmtp, Home) {
     // Reading unfolds the Unread Message, which fetches its body.
     let mut t = postal(&home, "true");
     t.wait_until(listed).unwrap();
+    // Cached now, the answer's body is not asked for again beside Ada's.
+    let answer = imap.msgid(FIRST_UID + 1).cast_signed();
+    wait_for(|| bodies(&home).contains(&answer));
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.contains("Line one")).unwrap();
     t.send(Key::Ctrl('c')).unwrap();
@@ -331,6 +334,7 @@ fn evicted() -> (FakeImap, FakeSmtp, Home) {
 fn a_compose_drops_a_reply_still_waiting_for_its_body() {
     let (imap, _smtp, home) = evicted();
     let ada = imap.msgid(FIRST_UID).cast_signed();
+    imap.clear_commands();
     let mut t = postal(&home, "true");
     t.wait_until(|s| listed(s) && s.contains("My answer"))
         .unwrap();
@@ -338,6 +342,9 @@ fn a_compose_drops_a_reply_still_waiting_for_its_body() {
     t.send(Key::Char('r')).unwrap();
     t.wait_until(|s| s.contains("fetching the Message…"))
         .unwrap();
+    // The Compose takes back a fetch not yet sent, and no body would come.
+    let asked = format!("UID FETCH {FIRST_UID} (UID BODY.PEEK[HEADER]");
+    wait_for(|| imap.commands().iter().any(|c| c.starts_with(&asked)));
     // Left as the template, the Compose keeps no Draft.
     t.send(Key::Char('c')).unwrap();
     t.wait_until(|s| listed(s) && !s.contains("fetching the Message…"))
@@ -437,10 +444,18 @@ fn a_reply_waits_for_bodies_from_each_folder_of_its_thread() {
     drop(cache);
 
     imap.clear_commands();
+    imap.deliver(
+        FakeMessage::new("Cy", "Lunch", "2024-11-21T09:00:00Z").body(FakeBody::plain(
+            "Shall we have lunch on Thursday?\r\n\r\nBy the fountain",
+        )),
+    );
     let mut t = postal(&home, "true");
-    t.wait_until(|s| s.contains("Count me in")).unwrap();
-    // Until the fetch connection is up, a Reply opens on what is cached.
-    wait_for(|| imap.commands().iter().any(|c| c == "EXAMINE \"INBOX\""));
+    t.wait_until(|s| s.contains("Count me in") && s.contains("Lunch"))
+        .unwrap();
+    // Until the TUI sees the fetch connection up, a Reply opens on what is
+    // cached: a body only it can fetch says it does.
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| s.contains("By the fountain")).unwrap();
     t.send(Key::Char('/')).unwrap();
     t.send_str("weekly").unwrap();
     t.wait_until(|s| s.contains("Re: Weekly notes")).unwrap();
