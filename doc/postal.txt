@@ -38,7 +38,8 @@ it with lazy.nvim or |vim.pack|, on the release tag of the `postal` you run.
 
 In a Draft ~
 - `To:`, `Cc:` and `Attach:` complete as you type, through blink.cmp when
-  installed and Neovim's own menu otherwise.
+  installed and Neovim's own menu otherwise. With more than one account,
+  `From:` completes the accounts, and changing it changes the sender.
 - `To:` and `Cc:` mark a recipient a send would refuse, and an address no
   mail holds. The headers mark no recipient and an empty `Subject:`.
 - The body warns when it mentions an attachment and no `Attach:` names a

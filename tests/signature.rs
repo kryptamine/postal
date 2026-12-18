@@ -268,7 +268,10 @@ fn each_account_has_its_own_signature() {
     t.send(Key::Char('k')).unwrap();
     t.send(Key::Char('c')).unwrap();
     t.wait_until(|s| saved(s) && both(s)).unwrap();
-    assert_eq!(editor.opened(), "To: \nCc: \nSubject: \n\n");
+    assert_eq!(
+        editor.opened(),
+        format!("From: {OTHER}\nTo: \nCc: \nSubject: \n\n")
+    );
 
     t.send(Key::Char(',')).unwrap();
     t.wait_until(|s| s.contains("Secrets") && s.contains("First"))
@@ -296,7 +299,7 @@ fn each_account_has_its_own_signature() {
     quit(t);
     assert_eq!(
         editor.opened(),
-        "To: \nCc: \nSubject: \n\n\n-- \nZoë Example\nPostal\n"
+        format!("From: {OTHER}\nTo: \nCc: \nSubject: \n\n\n-- \nZoë Example\nPostal\n")
     );
 }
 

@@ -20,6 +20,7 @@ mod body_index;
 mod browser_view;
 mod cache;
 mod compose;
+mod compose_from;
 mod config;
 mod contacts;
 mod correspondent_list;

@@ -7,6 +7,7 @@ use crate::{
     compose::draft_file,
     compose::draft_notes::DraftNotes,
     compose::editor,
+    compose::from_line,
     compose::mailto::Mailto,
     compose::notes,
     domain::per_account::PerAccount,
@@ -43,8 +44,9 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
     let from = accounts.place(None);
     let signature = from.map_or(Ok(None), |from| accounts.outgoing(from).signature());
     let block = signature.as_ref().ok().and_then(Option::as_deref);
-    let path = draft_file::create(&draft_file::dir()?, &link.draft(block))?;
-    let notes = DraftNotes {
+    let head = from.map_or_else(String::new, |from| from_line::line(accounts, from));
+    let path = draft_file::create(&draft_file::dir()?, &format!("{head}{}", link.draft(block)))?;
+    let mut notes = DraftNotes {
         account: from
             .and_then(|from| accounts.noted(from))
             .map(str::to_owned),
@@ -52,7 +54,10 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
     };
 
     draft_file::note(&path, &notes)?;
-    editor::edit_draft(&path, accounts.format(notes.account.as_deref()))?;
+    editor::edit_draft(&path, &accounts.editor_env(notes.account.as_deref()))?;
+    if let Err(error) = from_line::follow(accounts, &path, &mut notes) {
+        eprintln!("postal: could not follow the Draft's From: {error}");
+    }
     if let Err(error) = &signature {
         eprintln!("postal: could not read the signature: {error}");
     }
@@ -61,7 +66,7 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
         eprintln!("postal: the link's Bcc is dropped: a Draft has none");
     }
 
-    if draft_file::untouched(&path, &draft_file::template(block)) {
+    if draft_file::untouched(&path, &format!("{head}{}", draft_file::template(block))) {
         notes::remove_message(&path)?;
         eprintln!("postal: empty Draft dropped");
     }

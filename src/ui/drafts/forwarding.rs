@@ -2,10 +2,11 @@ use std::{io, path::PathBuf};
 
 use crate::{
     compose::draft_file, compose::draft_notes::DraftNotes, compose::forward_draft,
-    compose::forwarded, domain::message::Message, mail::awaited_parts::AwaitedParts,
-    mail::fetch_requests::FetchRequests, mail::status::Status, ui::drafts::awaiting::Waiting,
-    ui::drafts::composing, ui::error::Error, ui::state::screen::Screen, ui::state::toast::Toast,
-    ui::state::ui::Ui, ui::terminal::tty::Tty, ui::world::World,
+    compose::forwarded, compose::from_line, domain::message::Message,
+    mail::awaited_parts::AwaitedParts, mail::fetch_requests::FetchRequests, mail::status::Status,
+    ui::drafts::awaiting::Waiting, ui::drafts::composing, ui::error::Error,
+    ui::state::screen::Screen, ui::state::toast::Toast, ui::state::ui::Ui, ui::terminal::tty::Tty,
+    ui::world::World,
 };
 
 /// Forward of the selected Message, in Reading of the one at the cursor,
@@ -106,6 +107,7 @@ fn open(
             .map(|(index, (name, bytes))| forwarded::write(&path, index, name, bytes))
             .collect::<io::Result<Vec<PathBuf>>>()?;
         let text = forward_draft::forward(&raw, message, composing::block(&signature), &attached);
+        let text = format!("{}{text}", from_line::line(accounts, account));
         draft_file::create_at(&path, &text)?;
         Ok(path)
     });
@@ -119,7 +121,7 @@ fn open(
         }
     };
 
-    let notes = DraftNotes {
+    let mut notes = DraftNotes {
         account: accounts.noted(account).map(str::to_owned),
         answering: None,
     };
@@ -128,7 +130,7 @@ fn open(
         tracing::error!("noting the Account of a Draft failed: {error}");
     }
 
-    let exit = composing::in_editor(tty, accounts, &path, notes.account.as_deref())?;
+    let exit = composing::in_editor(tty, accounts, &path, &mut notes)?;
     composing::written(screen, world, path, notes, exit);
     composing::toast_unread(screen, &signature);
     Ok(())

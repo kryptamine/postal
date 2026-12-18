@@ -10,9 +10,11 @@ use crate::{
     domain::answering::Answering,
 };
 
-/// A Draft's file as read: `To`, `Cc`, `Subject` and `Attach` lines, a
-/// blank line, then the body. Postal adds every other header itself.
+/// A Draft's file as read: `From`, `To`, `Cc`, `Subject` and `Attach`
+/// lines, a blank line, then the body. Postal adds every other header itself.
 pub struct Draft {
+    /// The Account it goes out from, when the file names one.
+    pub from: Option<Mailbox>,
     pub to: Mailboxes,
     pub cc: Mailboxes,
     pub subject: String,
@@ -26,9 +28,11 @@ impl Draft {
     pub fn parse(text: &str) -> Result<Self, String> {
         let text = text.replace("\r\n", "\n");
         let (head, body) = text.split_once("\n\n").unwrap_or((&text, ""));
-        let (mut to, mut cc, mut subject, mut attached) = (None, None, None, Vec::new());
+        let (mut from, mut to, mut cc) = (None, None, None);
+        let (mut subject, mut attached) = (None, Vec::new());
         for (name, value) in fields(head)? {
             let slot = match name.to_ascii_lowercase().as_str() {
+                "from" => &mut from,
                 "to" => &mut to,
                 "cc" => &mut cc,
                 "subject" => &mut subject,
@@ -41,7 +45,7 @@ impl Draft {
                 }
                 _ => {
                     return Err(format!(
-                        "unknown header `{name}`: only To, Cc, Subject and Attach"
+                        "unknown header `{name}`: only From, To, Cc, Subject and Attach"
                     ));
                 }
             };
@@ -53,6 +57,13 @@ impl Draft {
 
         let to = to.filter(|to| !to.is_empty()).ok_or("`To` is empty")?;
         Ok(Self {
+            from: match from.filter(|from| !from.is_empty()) {
+                Some(from) => Some(
+                    from.parse()
+                        .map_err(|_bad| format!("`From` holds a bad address: {from}"))?,
+                ),
+                None => None,
+            },
             to: addresses("To", &to)?,
             cc: match cc.filter(|cc| !cc.is_empty()) {
                 Some(cc) => addresses("Cc", &cc)?,

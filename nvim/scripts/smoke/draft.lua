@@ -135,6 +135,17 @@ for typed, want_path in pairs({ ["Documents/rep"] = "Documents/report.pdf", ["~/
 	end
 end
 
+-- `From:` completes the Accounts Postal names, past its colon alone
+vim.env.POSTAL_ACCOUNTS = "Zoë <me@example.com>\nme@icloud.example"
+vim.api.nvim_buf_set_lines(0, 0, 0, false, { "From: icl" })
+local from_start, froms = at(1, #"From: icl")
+local before_colon = at(1, #"Fro")
+vim.api.nvim_buf_set_lines(0, 0, 1, false, {})
+vim.env.POSTAL_ACCOUNTS = nil
+if from_start ~= #"From: " or not vim.deep_equal(froms, { "me@icloud.example" }) or before_colon ~= -3 then
+	fail("`From: icl` offered " .. vim.inspect(froms) .. " from " .. from_start .. ", before its colon " .. before_colon)
+end
+
 -- Each `Attach:` line shows its file's size or what is wrong with it, and
 -- the files over Postal's limit together say so before a send refuses them;
 -- a folded header is read whole, as Postal reads it

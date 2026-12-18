@@ -2,6 +2,7 @@ use crossterm::event::KeyEvent;
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
+    account::config::ComposeFormat,
     compose::accounts::Accounts,
     render::mail_look::MailLook,
     ui::drafts::draft_pane::{self, DraftPane},
@@ -150,17 +151,16 @@ pub fn draw(
     accounts: Accounts,
     body: Rect,
 ) {
-    // The `From` a Send adds.
-    let outgoing = accounts
-        .place(preview.account.as_deref())
-        .map(|account| accounts.outgoing(account));
-    let from = outgoing.map(|outgoing| outgoing.from().to_string());
-
-    let format = accounts.format(preview.account.as_deref());
+    let sender = preview.sender(accounts);
+    let format = sender.as_ref().map_or_else(
+        |_| ComposeFormat::default(),
+        |&account| accounts.outgoing(account).config.compose_format,
+    );
     let pane = DraftPane {
         theme,
         preview,
-        from: from.as_deref().unwrap_or_default(),
+        // The `From` a Send adds.
+        sender: sender.map(|account| accounts.outgoing(account).from().to_string()),
         rendered: preview.rendered(format, draft_pane::text_width(body)),
     };
 
@@ -176,7 +176,7 @@ pub fn lay_out(
     previews: &Previews,
     look: MailLook,
 ) {
-    let Some(account) = accounts.place(preview.account.as_deref()) else {
+    let Ok(account) = preview.sender(accounts) else {
         return;
     };
 
