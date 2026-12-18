@@ -7,6 +7,7 @@ use tokio::time::Instant;
 
 use crate::{
     compose::accounts::Accounts,
+    compose::draft,
     compose::draft_file,
     compose::draft_notes::DraftNotes,
     compose::editor,
@@ -63,7 +64,7 @@ pub fn compose(
         return Ok(());
     };
 
-    let mut notes = DraftNotes {
+    let notes = DraftNotes {
         account: from
             .and_then(|from| accounts.noted(from))
             .map(str::to_owned),
@@ -74,7 +75,7 @@ pub fn compose(
         tracing::error!("noting the Account of a Draft failed: {error}");
     }
 
-    let exit = in_editor(tty, accounts, &path, &mut notes)?;
+    let exit = in_editor(tty, accounts, &path, notes.account.as_deref())?;
     if draft_file::untouched(&path, &template) {
         drop_untouched(screen, &path);
         return Ok(());
@@ -127,12 +128,12 @@ pub fn reply(
     let message = &reply.message;
     if let Some(path) = answered_by(message, world.accounts) {
         // It was found among the Drafts of the Account the Message reached.
-        let mut notes = DraftNotes {
+        let notes = DraftNotes {
             account: world.accounts.noted(message.account).map(str::to_owned),
             answering: None,
         };
 
-        let exit = in_editor(tty, world.accounts, &path, &mut notes)?;
+        let exit = in_editor(tty, world.accounts, &path, notes.account.as_deref())?;
         written(screen, world, path, notes, exit);
         return Ok(());
     }
@@ -230,7 +231,7 @@ fn answer(
     };
 
     // Without its notes, the Draft no longer answers once it leaves the screen.
-    let mut notes = DraftNotes {
+    let notes = DraftNotes {
         account: accounts.noted(account).map(str::to_owned),
         answering: Some(answering),
     };
@@ -239,7 +240,7 @@ fn answer(
         tracing::error!("noting what a Draft answers failed: {error}");
     }
 
-    let exit = in_editor(tty, accounts, &path, &mut notes)?;
+    let exit = in_editor(tty, accounts, &path, notes.account.as_deref())?;
     written(screen, world, path, notes, exit);
     // After the editor, where a Toast would have run out.
     toast_unread(screen, &signature);
@@ -266,9 +267,9 @@ pub fn edit(
     screen: &mut Screen,
     world: World,
     path: PathBuf,
-    mut notes: DraftNotes,
+    notes: DraftNotes,
 ) -> Result<(), Error> {
-    let exit = in_editor(tty, world.accounts, &path, &mut notes)?;
+    let exit = in_editor(tty, world.accounts, &path, notes.account.as_deref())?;
     preview(screen, path, notes);
     if matches!(exit, EditorExit::Send) {
         send(screen, world);
@@ -277,18 +278,19 @@ pub fn edit(
     Ok(())
 }
 
-/// The editor on the Draft at `path`, told what the Account `notes` name
-/// sends; then `notes` follow its `From:`.
+/// The editor on the Draft at `path`, told what the Account its `From`
+/// names sends, else the one `noted`; then its signature follows `From`.
 pub fn in_editor(
     tty: &mut Tty,
     accounts: Accounts,
     path: &Path,
-    notes: &mut DraftNotes,
+    noted: Option<&str>,
 ) -> Result<EditorExit, Error> {
-    let env = accounts.editor_env(notes.account.as_deref());
+    let from = std::fs::read_to_string(path).map_or(None, |text| draft::from_address(&text));
+    let env = accounts.editor_env(from.as_deref().or(noted));
     let exit = tty.outside(|| editor::edit_to_send(path, &env))?;
-    if let Err(error) = from_line::follow(accounts, path, notes) {
-        tracing::error!("following the From of a Draft failed: {error}");
+    if let Err(error) = from_line::resign(accounts, path) {
+        tracing::error!("signing a Draft as its From names failed: {error}");
     }
 
     Ok(exit)

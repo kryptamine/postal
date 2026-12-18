@@ -57,13 +57,13 @@ impl Draft {
 
         let to = to.filter(|to| !to.is_empty()).ok_or("`To` is empty")?;
         Ok(Self {
-            from: match from.filter(|from| !from.is_empty()) {
-                Some(from) => Some(
+            from: from
+                .filter(|from| !from.is_empty())
+                .map(|from| {
                     from.parse()
-                        .map_err(|_bad| format!("`From` holds a bad address: {from}"))?,
-                ),
-                None => None,
-            },
+                        .map_err(|_bad| format!("`From` holds a bad address: {from}"))
+                })
+                .transpose()?,
             to: addresses("To", &to)?,
             cc: match cc.filter(|cc| !cc.is_empty()) {
                 Some(cc) => addresses("Cc", &cc)?,
@@ -154,6 +154,13 @@ impl Draft {
 
         built.map_err(|error| error.to_string())
     }
+}
+
+/// The address `From` names, from a Draft that need not parse; none when
+/// it names none or does not parse.
+pub fn from_address(text: &str) -> Option<String> {
+    let from: Mailbox = header(text, "From")?.parse().ok()?;
+    Some(from.email.to_string())
 }
 
 /// Header `name` as written, from a Draft that need not parse.
