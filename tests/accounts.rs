@@ -4,26 +4,23 @@
 
 use crate::support;
 
-use std::{fs, os::unix::fs::PermissionsExt};
+use std::fs;
 
 use support::{
     card::selected_subject,
     editor::{saved, sending},
     fake_body::FakeBody,
-    fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
-    fake_oauth,
+    fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::{picked, picker},
     quit,
     screen::hint_line,
+    two_accounts::{self, OTHER},
     wait_for,
 };
 use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
-
-/// The second Account, at iCloud.
-const OTHER: &str = "me@icloud.example";
 
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Plans\n\nHi Bob\n";
 
@@ -64,20 +61,7 @@ fn two_with(first: Vec<FakeMessage>, second: Vec<FakeMessage>) -> Two {
 fn two_on(first: FakeImap, second: FakeImap) -> Two {
     let bravo = FIRST_UID + u32::try_from(second.subjects("INBOX").len()).unwrap() - 1;
     let smtp = (FakeSmtp::start(), FakeSmtp::start());
-    let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
-    let home = Home::new(&format!(
-        "email = \"{EMAIL}\"\n\n[imap]\n{}\n[smtp]\n{}\n[secrets]\nstore = \"file\"\n{}\n\
-         [[account]]\nemail = \"{OTHER}\"\nprovider = \"icloud\"\n\n\
-         [account.imap]\n{}\n[account.smtp]\n{}",
-        server(first.port),
-        server(smtp.0.port),
-        fake_oauth::shared().config(),
-        server(second.port),
-        server(smtp.1.port),
-    ));
-    let secret = home.secret_path_of(OTHER);
-    fs::write(&secret, format!("{APP_PASSWORD}\n")).unwrap();
-    fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
+    let home = two_accounts::home([&first, &second], [&smtp.0, &smtp.1], ["", ""]);
     let editor = tempfile::tempdir().unwrap();
     fs::write(editor.path().join("next"), WRITTEN).unwrap();
     Two {

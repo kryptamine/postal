@@ -9,16 +9,14 @@ use mail_parser::MessageParser;
 use support::{
     editor::{saved, sending},
     fake_body::FakeBody,
-    fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{EMAIL, FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
     quit,
+    two_accounts::{self, OTHER},
 };
 use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
-
-const OTHER: &str = "me@icloud.example";
 
 /// How the quote's first line names Ada's Message.
 const SAID: &str = "On Mon, 18 Nov 2024 09:00, Ada Lovelace wrote:";
@@ -248,19 +246,11 @@ fn each_account_has_its_own_signature() {
         "2024-11-19T09:00:00Z",
     )]);
     second.as_icloud();
-    let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
-    let home = Home::new(&format!(
-        "email = \"{EMAIL}\"\nsignature = \"First\"\n\n[imap]\n{}\n[smtp]\n{}\n\
-         [secrets]\nstore = \"file\"\n{}\n\
-         [[account]]\nemail = \"{OTHER}\"\nprovider = \"icloud\"\n\n[account.imap]\n{}",
-        server(first.port),
-        server(smtp.port),
-        fake_oauth::shared().config(),
-        server(second.port),
-    ));
-    let secret = home.secret_path_of(OTHER);
-    fs::write(&secret, format!("{APP_PASSWORD}\n")).unwrap();
-    fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
+    let home = two_accounts::home(
+        [&first, &second],
+        [&smtp, &smtp],
+        ["signature = \"First\"\n", ""],
+    );
     let editor = Editor::new();
     let mut t = postal(&home, &editor.command());
     let both = |s: &Screen| listed(s) && s.contains("Bravo notes") && !s.contains("Secrets");

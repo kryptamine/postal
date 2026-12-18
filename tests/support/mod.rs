@@ -30,6 +30,7 @@ pub mod rendered;
 pub mod screen;
 pub mod search;
 mod settled;
+pub mod two_accounts;
 mod wait;
 
 pub use ahead::ahead;
