@@ -132,7 +132,6 @@ fn a_draft_goes_out_from_the_account_its_from_names_under_its_signature() {
     assert_eq!(body(&received[0].data), "\r\n-- \r\nSecond\r\n");
 }
 
-// The notes follow the line, so the Draft is listed under its sender too.
 #[test]
 fn local_drafts_lists_a_draft_under_the_account_its_from_names() {
     let two = two();

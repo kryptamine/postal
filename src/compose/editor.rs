@@ -15,7 +15,6 @@ const SEND_VAR: &str = "POSTAL_SEND_STATUS";
 /// Not 1, which an editor's own error and a bare `:cquit` exit with (ADR 0037).
 const SEND_STATUS: i32 = 100;
 
-/// What the editor on a Draft is told.
 pub struct DraftEnv {
     pub format: ComposeFormat,
     /// Each Account's `From`, as a Draft's line names it.
@@ -28,7 +27,6 @@ pub fn edit(path: &Path) -> io::Result<()> {
     run(path, None, false).map(drop)
 }
 
-/// [`edit`] on a Draft, told `env`.
 pub fn edit_draft(path: &Path, env: &DraftEnv) -> io::Result<()> {
     run(path, Some(env), false).map(drop)
 }
