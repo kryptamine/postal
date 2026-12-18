@@ -5,11 +5,11 @@ use crate::{
     account::xdg,
     compose::accounts::Accounts,
     compose::draft_file,
-    compose::draft_notes::DraftNotes,
     compose::editor,
     compose::from_line,
     compose::mailto::Mailto,
     compose::notes,
+    compose::opening::Opening,
     domain::per_account::PerAccount,
     mail::sync_lock::{Kind, SyncLock},
 };
@@ -41,23 +41,15 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
         .into_iter()
         .collect();
     let accounts = Accounts(&configs);
-    let from = accounts.place(None);
-    let signature = from.map_or(Ok(None), |from| accounts.outgoing(from).signature());
-    let block = signature.as_ref().ok().and_then(Option::as_deref);
-    let head = from.map_or_else(String::new, |from| from_line::line(accounts, from));
-    let path = draft_file::create(&draft_file::dir()?, &format!("{head}{}", link.draft(block)))?;
-    let notes = DraftNotes {
-        account: from
-            .and_then(|from| accounts.noted(from))
-            .map(str::to_owned),
-        answering: None,
-    };
-
+    let opening = Opening::compose(accounts, accounts.place(None), Some(link));
+    let (notes, signature) = (opening.notes, opening.signature);
+    let path = draft_file::create(&draft_file::dir()?, &opening.text)?;
     draft_file::note(&path, &notes)?;
     editor::edit_draft(&path, &accounts.editor_env(notes.account.as_deref()))?;
     if let Err(error) = from_line::resign(accounts, &path) {
         eprintln!("postal: could not sign the Draft as its From names: {error}");
     }
+
     if let Err(error) = &signature {
         eprintln!("postal: could not read the signature: {error}");
     }
@@ -66,7 +58,7 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
         eprintln!("postal: the link's Bcc is dropped: a Draft has none");
     }
 
-    if draft_file::untouched(&path, &format!("{head}{}", draft_file::template(block))) {
+    if draft_file::untouched(&path, &opening.template) {
         notes::remove_message(&path)?;
         eprintln!("postal: empty Draft dropped");
     }
