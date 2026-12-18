@@ -1,7 +1,8 @@
 -- A blink.cmp source of Correspondents for the recipients of a Postal
--- Draft, and of paths for its `Attach:` lines.
+-- Draft, of the Accounts for its `From:` and of paths for its `Attach:` lines.
 local attach = require("postal.attach")
 local recipients = require("postal.recipients")
+local sender = require("postal.sender")
 
 local Source = {}
 
@@ -29,6 +30,15 @@ function Source:get_completions(context, callback)
 		end, attach.list(typed))
 		-- Each `/` typed opens another directory, so blink asks on every key.
 		callback({ items = items, is_incomplete_forward = true, is_incomplete_backward = true })
+		return
+	end
+
+	local from_start = sender.start(context.bufnr, row, col)
+	if from_start then
+		local items = vim.tbl_map(function(from)
+			return { label = from, kind = types.Text, textEdit = { newText = from, range = range(from_start) } }
+		end, sender.list())
+		callback({ items = items, is_incomplete_forward = false, is_incomplete_backward = false })
 		return
 	end
 

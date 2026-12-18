@@ -2,11 +2,13 @@ use std::{io, path::PathBuf, sync::Arc};
 
 use crate::{
     account::config::ComposeFormat,
+    compose::accounts::Accounts,
     compose::draft::Draft,
     compose::draft_notes::DraftNotes,
     compose::markdown,
     compose::notes::Notes,
     domain::answering::Answering,
+    domain::per_account::AccountId,
     render::html_job::{HtmlJob, LaidOut},
     render::mail_look::MailLook,
     render::styled_line::StyledLine,
@@ -85,6 +87,12 @@ impl DraftPreview {
             laid_out: None,
             asked: None,
         }
+    }
+
+    /// The Account it goes out from; the error says why it has none.
+    pub fn sender(&self, accounts: Accounts) -> Result<AccountId, String> {
+        let draft = self.draft.as_ref().map_err(String::clone)?;
+        accounts.sender(draft.from.as_ref(), self.account.as_deref())
     }
 
     /// Whether the body shows as its HTML: a Markdown Draft's, unless `v`

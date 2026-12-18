@@ -1,7 +1,6 @@
--- Completes a Postal Draft's recipients and `Attach:` paths as they are
--- typed, parses a Markdown Draft's body as Markdown, sends it with
--- `:PostalSend`, and chats with an ACP agent about it, a Signature or a
--- Message through `:PostalAgent`.
+-- Completes a Draft's recipients, `From:` and `Attach:` paths, reads a
+-- Markdown Draft's body as Markdown, sends it with `:PostalSend`, and chats
+-- with an ACP agent about it, a Signature or a Message via `:PostalAgent`.
 local agent = require("postal.agent")
 local attach = require("postal.attach")
 local checks = require("postal.checks")
@@ -16,6 +15,7 @@ local markdown = require("postal.markdown")
 local prompts = require("postal.prompts")
 local recipients = require("postal.recipients")
 local send = require("postal.send")
+local sender = require("postal.sender")
 
 local M = {}
 
@@ -180,22 +180,31 @@ function M.setup(opts)
 	end
 end
 
--- What the last `findstart` found under the cursor: "attach" or "recipient".
+-- What the last `findstart` found under the cursor: "attach", "from" or
+-- "recipient".
 local completing
 
---- `:h complete-functions` over the recipient or the `Attach:` path under
---- the cursor.
+--- `:h complete-functions` over the recipient, the `From:` or the `Attach:`
+--- path under the cursor.
 function M.omnifunc(findstart, base)
 	if findstart == 1 then
 		local row, col = unpack(vim.api.nvim_win_get_cursor(0))
 		local start = attach.start(0, row, col)
-		completing = start and "attach" or "recipient"
+		local from = not start and sender.start(0, row, col)
+		completing = start and "attach" or from and "from" or "recipient"
 		-- -3 leaves completion without an error message.
-		return start or recipients.start(0, row, col) or -3
+		return start or from or recipients.start(0, row, col) or -3
 	end
 
 	if completing == "attach" then
 		return { words = attach.list(base), refresh = "always" }
+	end
+
+	if completing == "from" then
+		local words = vim.tbl_filter(function(from)
+			return recipients.matches({ address = from }, base)
+		end, sender.list())
+		return { words = words, refresh = "always" }
 	end
 
 	local items = {}

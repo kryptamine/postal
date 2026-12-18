@@ -48,7 +48,7 @@ impl Widget for LocalDraftsPane<'_> {
         let offset = (self.local.selected() + 1).saturating_sub(fitting);
         let rows = self.local.rows().iter().enumerate().skip(offset);
         let rest = list.width.saturating_sub(KIND);
-        let several = self.accounts.0.len() > 1;
+        let several = self.accounts.several();
         let from_width = if several { rest * FROM_SHARE / 100 } else { 0 };
         let to_width = rest * TO_SHARE / 100;
         for ((index, row), y) in rows.take(fitting).zip(list.y..) {

@@ -16,8 +16,9 @@ use crate::{
 pub struct DraftPane<'a> {
     pub theme: &'a Theme,
     pub preview: &'a DraftPreview,
-    /// The `From` Postal adds, as it will read.
-    pub from: &'a str,
+    /// The `From` Postal adds, as it will read, or why the Draft has no
+    /// Account to go out from.
+    pub sender: Result<String, String>,
     /// The body as its HTML is laid out, in place of its text.
     pub rendered: Option<&'a [StyledLine]>,
 }
@@ -53,7 +54,7 @@ impl DraftPane<'_> {
     fn lines(&self) -> Vec<Line<'_>> {
         let preview = self.preview;
         let mut lines = Vec::new();
-        let error = preview.draft.as_ref().err().or(preview.failure.as_ref());
+        let error = self.sender.as_ref().err().or(preview.failure.as_ref());
         if let Some(error) = error {
             lines.push(Line::styled(error.as_str(), self.theme.error));
         }
@@ -74,7 +75,14 @@ impl DraftPane<'_> {
             ])
         };
 
-        lines.push(field("From    ", self.from.to_owned()));
+        let from = self.sender.clone().unwrap_or_else(|_| {
+            draft
+                .from
+                .as_ref()
+                .map(ToString::to_string)
+                .unwrap_or_default()
+        });
+        lines.push(field("From    ", from));
         lines.push(field("To      ", draft.to.to_string()));
         if draft.cc.iter().next().is_some() {
             lines.push(field("Cc      ", draft.cc.to_string()));
