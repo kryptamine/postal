@@ -13,7 +13,8 @@ pub struct LocalDraft {
     pub subject: String,
     /// Its `Attach:` lines naming a file.
     pub attached: usize,
-    /// The address of the Account it goes out from, as its notes name it.
+    /// The address of the Account it goes out from, as its `From` names
+    /// it, else its notes.
     pub account: Option<String>,
     /// In the Outbox, the time its Send is held until.
     pub hold_until: Option<DateTime<Utc>>,
@@ -22,7 +23,7 @@ pub struct LocalDraft {
 impl LocalDraft {
     fn new(path: PathBuf, queued: bool, text: &str, account: Option<String>) -> Self {
         Self {
-            account,
+            account: draft::from_address(text).or(account),
             path,
             queued,
             hold_until: None,

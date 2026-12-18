@@ -82,9 +82,13 @@ pub fn untouched(path: &Path, template: &str) -> bool {
     })
 }
 
-/// Writes `text` over the Draft at `path`, with its notes.
+/// Writes a discarded Draft's `text` back to its file, with its notes.
 pub fn restore(path: &Path, text: &str, notes: &DraftNotes) -> io::Result<()> {
     note(path, notes)?;
+    write(path, text)
+}
+
+pub fn write(path: &Path, text: &str) -> io::Result<()> {
     atomic_file::write(path, text.as_bytes(), MODE)
 }
 

@@ -1,10 +1,8 @@
 use std::{io, path::Path};
 
-use lettre::message::Mailbox;
-
 use crate::{
     compose::accounts::Accounts, compose::draft, compose::draft_file,
-    compose::draft_notes::DraftNotes, domain::per_account::AccountId,
+    domain::per_account::AccountId,
 };
 
 /// The `From:` line a new Draft of `account` opens on; none with one
@@ -17,40 +15,32 @@ pub fn line(accounts: Accounts, account: AccountId) -> String {
     }
 }
 
-/// After the editor on the Draft at `path`: when its `From:` names another
-/// Account, `notes` name it too, and its signature takes the place of the
-/// one before. A `From:` that names none is left for the preview to refuse.
-pub fn follow(accounts: Accounts, path: &Path, notes: &mut DraftNotes) -> io::Result<()> {
+/// After the editor on the Draft at `path`: when its `From:` names an
+/// Account whose signature it lacks, that signature takes the place of
+/// another Account's. A `From:` that names none is left for the preview.
+pub fn resign(accounts: Accounts, path: &Path) -> io::Result<()> {
     let text = std::fs::read_to_string(path)?;
-    let from = draft::header(&text, "From").and_then(|from| from.parse::<Mailbox>().ok());
-    let Some(chosen) = from.and_then(|from| accounts.of(from.email.as_ref())) else {
+    let Some(chosen) = draft::from_address(&text).and_then(|from| accounts.of(&from)) else {
         return Ok(());
     };
 
-    let before = accounts.place(notes.account.as_deref());
-    if before == Some(chosen) {
+    // On a line of its own, as the head above it ends in a line break; a
+    // signature that does not read is left as it stands.
+    let block = |account| {
+        let signature = accounts.outgoing(account).signature().ok().flatten();
+        signature.map(|signature| format!("\n{signature}"))
+    };
+    let after = block(chosen);
+    if after.as_ref().is_some_and(|after| text.contains(after)) {
         return Ok(());
     }
 
-    // A signature that does not read is left as it stands.
-    let signature = |account| accounts.outgoing(account).signature().ok().flatten();
-    let signed = before.and_then(|before| {
-        resigned(
-            &text,
-            signature(before).as_deref(),
-            signature(chosen).as_deref(),
-        )
-    });
+    let others = accounts.0.iter().filter(|&(account, _)| account != chosen);
+    let mut blocks = others.filter_map(|(account, _)| block(account));
+    let Some(before) = blocks.find(|before| text.contains(before)) else {
+        return Ok(());
+    };
 
-    notes.account = accounts.noted(chosen).map(str::to_owned);
-    draft_file::restore(path, signed.as_deref().unwrap_or(&text), notes)
-}
-
-/// `text` with the signature block `before` swapped for `after`, or taken
-/// out for none; `None` when `text` does not hold `before` as written.
-fn resigned(text: &str, before: Option<&str>, after: Option<&str>) -> Option<String> {
-    // On a line of its own: the head above it ends in a line break.
-    let before = format!("\n{}", before?);
-    text.contains(&before)
-        .then(|| text.replacen(&before, &format!("\n{}", after.unwrap_or_default()), 1))
+    let after = after.unwrap_or_else(|| "\n".to_owned());
+    draft_file::write(path, &text.replacen(&before, &after, 1))
 }

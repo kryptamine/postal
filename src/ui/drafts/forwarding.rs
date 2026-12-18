@@ -121,7 +121,7 @@ fn open(
         }
     };
 
-    let mut notes = DraftNotes {
+    let notes = DraftNotes {
         account: accounts.noted(account).map(str::to_owned),
         answering: None,
     };
@@ -130,7 +130,7 @@ fn open(
         tracing::error!("noting the Account of a Draft failed: {error}");
     }
 
-    let exit = composing::in_editor(tty, accounts, &path, &mut notes)?;
+    let exit = composing::in_editor(tty, accounts, &path, notes.account.as_deref())?;
     composing::written(screen, world, path, notes, exit);
     composing::toast_unread(screen, &signature);
     Ok(())

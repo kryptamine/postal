@@ -46,7 +46,7 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
     let block = signature.as_ref().ok().and_then(Option::as_deref);
     let head = from.map_or_else(String::new, |from| from_line::line(accounts, from));
     let path = draft_file::create(&draft_file::dir()?, &format!("{head}{}", link.draft(block)))?;
-    let mut notes = DraftNotes {
+    let notes = DraftNotes {
         account: from
             .and_then(|from| accounts.noted(from))
             .map(str::to_owned),
@@ -55,8 +55,8 @@ fn compose(link: &Mailto) -> Result<(), Box<dyn Error>> {
 
     draft_file::note(&path, &notes)?;
     editor::edit_draft(&path, &accounts.editor_env(notes.account.as_deref()))?;
-    if let Err(error) = from_line::follow(accounts, &path, &mut notes) {
-        eprintln!("postal: could not follow the Draft's From: {error}");
+    if let Err(error) = from_line::resign(accounts, &path) {
+        eprintln!("postal: could not sign the Draft as its From names: {error}");
     }
     if let Err(error) = &signature {
         eprintln!("postal: could not read the signature: {error}");

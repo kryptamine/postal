@@ -12,6 +12,7 @@ use crate::{
     cli::answer::{Answer, Answers},
     cli::args::CorrespondentList,
     cli::correspondent::{self, Correspondent},
+    compose::draft,
     compose::notes::Notes,
     domain::address::Address,
 };
@@ -52,10 +53,12 @@ impl Answers for CorrespondentList {
     }
 }
 
-/// The address `--draft`'s notes or `--account` name; `None` for neither.
+/// The address `--draft`'s `From` or notes or `--account` name; `None`
+/// for none.
 fn first_account(list: &CorrespondentList) -> io::Result<Option<String>> {
     if let Some(draft) = &list.draft {
-        return Ok(Notes::read(draft)?.and_then(|notes| notes.account));
+        let from = draft::from_address(&std::fs::read_to_string(draft)?);
+        return Ok(from.or(Notes::read(draft)?.and_then(|notes| notes.account)));
     }
 
     Ok(list.account.clone())
