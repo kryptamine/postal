@@ -15,6 +15,7 @@ use crate::{
     compose::from_line,
     compose::mailto::Mailto,
     compose::notes::{self, Notes},
+    compose::opening::Opening,
     compose::outbox::Outbox,
     compose::recipients::Recipients,
     compose::reply_draft,
@@ -53,22 +54,14 @@ pub fn compose(
     link: Option<&Mailto>,
 ) -> Result<(), Error> {
     let accounts = world.accounts;
-    let signature = from.map_or(Ok(None), |from| accounts.outgoing(from).signature());
-    let head = from.map_or_else(String::new, |from| from_line::line(accounts, from));
-    let template = format!("{head}{}", draft_file::template(block(&signature)));
-    let text = link.map_or_else(
-        || template.clone(),
-        |link| format!("{head}{}", link.draft(block(&signature))),
-    );
+    let Opening {
+        text,
+        template,
+        notes,
+        signature,
+    } = Opening::compose(accounts, from, link);
     let Some(path) = create(screen, &text) else {
         return Ok(());
-    };
-
-    let notes = DraftNotes {
-        account: from
-            .and_then(|from| accounts.noted(from))
-            .map(str::to_owned),
-        answering: None,
     };
 
     if let Err(error) = draft_file::note(&path, &notes) {
