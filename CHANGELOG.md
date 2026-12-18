@@ -1,5 +1,18 @@
 # Changelog
 
+## [0.25.0](https://github.com/kryptamine/postal/compare/v0.24.1...v0.25.0) (2026-12-18)
+
+
+### Features
+
+* **compose:** show and change the sending Account with a From line ([9fc689a](https://github.com/kryptamine/postal/commit/9fc689a90d4d9ee4a6047f42c41c288975bbf4f1)), closes [#425](https://github.com/kryptamine/postal/issues/425)
+
+
+### Bug Fixes
+
+* **takeover:** ask for the terminal's name again when macOS balks ([bdbd346](https://github.com/kryptamine/postal/commit/bdbd346f39d7424696dcab42af7dde18c82f66d1))
+* **ui:** name every key Settings and the Folder Picker take ([07b6905](https://github.com/kryptamine/postal/commit/07b69053c1d21727a1010761bd469535dea1d93f)), closes [#416](https://github.com/kryptamine/postal/issues/416)
+
 ## [0.24.1](https://github.com/kryptamine/postal/compare/v0.24.0...v0.24.1) (2026-12-17)
 
 
