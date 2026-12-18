@@ -4,22 +4,20 @@
 
 use crate::support;
 
-use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
+use std::{fs, path::PathBuf};
 
 use mail_parser::MessageParser;
 use support::{
     editor::{saved, sending},
-    fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage},
-    fake_oauth,
+    fake_imap::{EMAIL, FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
     quit,
+    two_accounts::{self, OTHER},
 };
 use tempfile::TempDir;
 use termlens::{Key, Screen, Terminal};
-
-const OTHER: &str = "me@icloud.example";
 
 /// Two Accounts, each signing and sending through its own SMTP server; the
 /// first Account's Message is the newer, so the top row.
@@ -42,21 +40,11 @@ fn two() -> Two {
     )]);
     second.as_icloud();
     let smtp = (FakeSmtp::start(), FakeSmtp::start());
-    let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
-    let home = Home::new(&format!(
-        "email = \"{EMAIL}\"\nsignature = \"First\"\n\n[imap]\n{}\n[smtp]\n{}\n\
-         [secrets]\nstore = \"file\"\n{}\n\
-         [[account]]\nemail = \"{OTHER}\"\nprovider = \"icloud\"\nsignature = \"Second\"\n\n\
-         [account.imap]\n{}\n[account.smtp]\n{}",
-        server(first.port),
-        server(smtp.0.port),
-        fake_oauth::shared().config(),
-        server(second.port),
-        server(smtp.1.port),
-    ));
-    let secret = home.secret_path_of(OTHER);
-    fs::write(&secret, format!("{APP_PASSWORD}\n")).unwrap();
-    fs::set_permissions(&secret, fs::Permissions::from_mode(0o600)).unwrap();
+    let home = two_accounts::home(
+        [&first, &second],
+        [&smtp.0, &smtp.1],
+        ["signature = \"First\"\n", "signature = \"Second\"\n"],
+    );
     Two {
         _imap: (first, second),
         smtp,
