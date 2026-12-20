@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.25.1](https://github.com/kryptamine/postal/compare/v0.25.0...v0.25.1) (2026-12-20)
+
+
+### Bug Fixes
+
+* **imap:** open the Folder again for a body never told of ([a43f871](https://github.com/kryptamine/postal/commit/a43f871a8ea0088ccc08a31d120fbc666d23cda4))
+* **imap:** open the Folder anew before asking for a newer Message ([7919f3b](https://github.com/kryptamine/postal/commit/7919f3b7014e35824645e7f82fb1b469505c3acf))
+
 ## [0.25.0](https://github.com/kryptamine/postal/compare/v0.24.1...v0.25.0) (2026-12-18)
 
 
