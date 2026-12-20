@@ -134,6 +134,25 @@ fn a_body_not_answered_for_until_the_message_is_told_of_is_asked_again() {
     assert_eq!(times, 2, "{commands:#?}");
 }
 
+// The sync connection hears of a Message first: the fetch connection, not
+// even told of it as its fetch ends, would call a new Message gone.
+#[test]
+fn a_body_of_a_message_never_told_of_comes_once_the_folder_is_opened_again() {
+    let server = FakeImap::start(numbered(1));
+    server.keep_silent_on_untold();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    wait_for(|| idling(&server));
+
+    let body = FakeBody::plain("Body number 2");
+    server.deliver(message("Sender", "Subject 2", 2, body));
+    wait_for(|| home.cached_bodies() == 2);
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| previewed(s, 2)).unwrap();
+    quit(t);
+}
+
 // A body the server answers nothing for is not on its way: left as
 // loading, the Preview would wait for it forever.
 #[test]
