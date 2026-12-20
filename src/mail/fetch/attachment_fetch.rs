@@ -29,7 +29,7 @@ pub async fn fetch(
     let AttachmentRequest { message, index } = request;
     let index = *index;
     let uid = message.uid;
-    let fetched = part_fetch::in_folder(server, &message.folder, async |open| {
+    let fetched = part_fetch::of_message(server, message, async |open| {
         open.attachment(uid, index).await
     });
 

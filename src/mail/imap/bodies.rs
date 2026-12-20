@@ -15,36 +15,10 @@ use super::{
 };
 use crate::domain::uid::Uid;
 
-/// Each of `uids` as `Plan` fetches it, `(uid, raw)`; a UID the server did
-/// not answer for is left out.
+/// Each of `uids` as `Plan` fetches it, `(uid, raw)`: a `BODYSTRUCTURE`
+/// first, then one fetch per set of sections their Plans share. A UID the
+/// server did not answer for is left out.
 pub async fn fetch(
-    session: &mut Session<Box<dyn Transport>>,
-    pushed: &mut Vec<Pushed>,
-    uids: &[Uid],
-) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
-    let told = pushed.len();
-    let mut bodies = planned(session, pushed, uids).await?;
-    let unanswered: Vec<Uid> = uids
-        .iter()
-        .filter(|uid| !bodies.iter().any(|(answered, _)| answered == *uid))
-        .copied()
-        .collect();
-    // Gmail does not answer for a Message this connection was not told of
-    // yet, and tells of it as that command ends: asked again, it answers.
-    let grew = pushed
-        .iter()
-        .skip(told)
-        .any(|pushed| matches!(pushed, Pushed::Exists(_)));
-    if grew && !unanswered.is_empty() {
-        bodies.extend(planned(session, pushed, &unanswered).await?);
-    }
-
-    Ok(bodies)
-}
-
-/// A `BODYSTRUCTURE` of each of `uids` first, then one fetch per set of
-/// sections their Plans share.
-async fn planned(
     session: &mut Session<Box<dyn Transport>>,
     pushed: &mut Vec<Pushed>,
     uids: &[Uid],

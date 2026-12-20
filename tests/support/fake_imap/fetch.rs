@@ -80,7 +80,7 @@ pub(super) fn answer_fetch(
         server.enqueue_data(fetch(seq, stored, &asked));
     }
 
-    if untold && !folder.silent_on_untold {
+    if untold {
         view.announce(server, folder);
     }
 
