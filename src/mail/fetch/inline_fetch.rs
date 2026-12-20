@@ -25,7 +25,7 @@ pub async fn fetch(
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let InlineRequest { message, ids } = request;
-    let fetched = part_fetch::in_folder(server, &message.folder, async |open| {
+    let fetched = part_fetch::of_message(server, message, async |open| {
         open.inline_images(message.uid, ids).await
     });
 

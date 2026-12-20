@@ -286,44 +286,7 @@ impl<'a> OpenFolder<'a> {
     /// Each of `uids` as the Preview needs it, its header and text parts in
     /// MIME; a UID the server did not answer for is left out.
     pub async fn bodies(&mut self, uids: &[Uid]) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
-        let mut bodies = self.told_bodies(uids).await?;
-        let untold: Vec<Uid> = uids
-            .iter()
-            .filter(|uid| self.state.uid_next.is_none_or(|next| **uid >= next))
-            .filter(|uid| !bodies.iter().any(|(answered, _)| answered == *uid))
-            .copied()
-            .collect();
-        // Gmail may not tell this connection of a Message another one knows:
-        // only a new open is sure to show it.
-        if !untold.is_empty() && self.reopen().await? {
-            bodies.extend(self.told_bodies(&untold).await?);
-        }
-
-        Ok(bodies)
-    }
-
-    async fn told_bodies(&mut self, uids: &[Uid]) -> Result<Vec<(Uid, Vec<u8>)>, Error> {
         bodies::fetch(&mut self.server.session, &mut self.server.pending, uids).await
-    }
-
-    /// Opens this Folder anew; false when it is gone or its UIDs no longer hold.
-    async fn reopen(&mut self) -> Result<bool, Error> {
-        let (folder, mode) = (self.opening.folder().clone(), self.opening.mode());
-        let Some(reopened) = self.server.reopen(&folder, mode).await? else {
-            return Ok(false);
-        };
-
-        let OpenFolder {
-            exists,
-            state,
-            opening,
-            ..
-        } = reopened;
-        let hold = self.uids_hold(state.uid_validity);
-        self.exists = exists;
-        self.state = state;
-        self.opening = opening;
-        Ok(hold)
     }
 
     /// The attachment at `index` of `uid`, in the order the Message's

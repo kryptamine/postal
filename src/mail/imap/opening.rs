@@ -29,10 +29,6 @@ impl Opening {
         &self.folder
     }
 
-    pub const fn mode(&self) -> Mode {
-        self.mode
-    }
-
     /// Whether `folder` opened as `mode` asks nothing more of the server.
     pub fn covers(&self, folder: &FolderName, mode: Mode) -> bool {
         self.folder == *folder && (self.mode == Mode::Select || mode == Mode::Examine)

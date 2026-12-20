@@ -16,7 +16,7 @@ use crate::{
     mail::fetch::inline_fetch::{self, InlineFetched},
     mail::fetch::part_fetch,
     mail::fetch::unfetched::Unfetched,
-    mail::imap::{ImapSession, Mode},
+    mail::imap::ImapSession,
     mail::passes::spare_work::SpareWork,
     mail::sync::Error,
     mail::update::Update,
@@ -115,7 +115,7 @@ impl Pending {
 
             self.oneshots.pop_front();
         } else if let Some((folder, uids)) = self.bodies.front() {
-            if let Some(mut open) = server.open(folder, Mode::Examine).await? {
+            if let Some(mut open) = server.open_holding(folder, uids).await? {
                 body_fetch::fetch_each(&mut open, cache, folder, uids, send).await?;
                 self.bodies.pop_front();
             } else {
@@ -195,7 +195,7 @@ async fn fetch_awaited(
         AwaitedPart::Bodies(folder, uids) => (folder, uids),
     };
 
-    if let Some(mut open) = server.open(folder, Mode::Examine).await? {
+    if let Some(mut open) = server.open_holding(folder, uids).await? {
         return body_fetch::fetch_each(&mut open, cache, folder, uids, send).await;
     }
 

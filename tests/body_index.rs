@@ -117,6 +117,26 @@ fn mail_arriving_after_the_pass_is_indexed_too() {
     quit(t);
 }
 
+// Too far from the selection for the Preview to fetch it: a pass that asks
+// before the Folder shows the Message would index it without its body.
+#[test]
+fn mail_the_preview_never_fetches_is_indexed_with_its_body() {
+    let server = FakeImap::start(messages(30));
+    let home = Home::for_server(&server);
+    let mut t = started(&server, &home);
+    wait_for(|| found(&home, "word0x") == ["Subject 0"]);
+    // The last pass to open the Inbox anew, which would show it the Message.
+    wait_for(|| log_says(&home, "read every envelope of INBOX"));
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| s.contains(" 30/30 ")).unwrap();
+
+    let body = FakeBody::plain(&past_the_snippet("latecomer"));
+    server.deliver(FakeMessage::new("Sender", "Late", "2024-03-02T00:00:00Z").body(body));
+    wait_for(|| log_says(&home, "indexed 1 bodies of INBOX"));
+    assert_eq!(found(&home, "latecomer"), ["Late"]);
+    quit(t);
+}
+
 #[test]
 fn an_expunged_message_leaves_the_index() {
     let server = FakeImap::start(messages(2));

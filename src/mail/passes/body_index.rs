@@ -2,7 +2,7 @@ use std::time::{Duration, Instant};
 
 use crate::{
     cache::{Cache, Indexed},
-    mail::imap::{ImapSession, Mode},
+    mail::imap::ImapSession,
     mail::passes::snippet,
     mail::passes::snippets,
     mail::sync::Error,
@@ -103,7 +103,8 @@ async fn batch(
         return Ok(Batch::NoneLeft);
     };
 
-    let Some(mut open) = server.open(&folder, Mode::Examine).await? else {
+    let uids: Vec<_> = pending.iter().map(|p| p.uid).collect();
+    let Some(mut open) = server.open_holding(&folder, &uids).await? else {
         return Ok(Batch::NoneLeft);
     };
 

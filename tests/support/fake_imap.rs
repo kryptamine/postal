@@ -133,9 +133,6 @@ struct Folder {
     /// Messages delivered and expunged since the last announcement, which
     /// it tells as an `EXISTS` and an `EXPUNGE` each.
     fleeting: u32,
-    /// Leaves a `UID FETCH` of a Message the connection was not told of
-    /// with no word of it.
-    silent_on_untold: bool,
 }
 
 impl Folder {
@@ -150,7 +147,6 @@ impl Folder {
             mirrors: false,
             uid_next_lag: 0,
             fleeting: 0,
-            silent_on_untold: false,
         }
     }
 
@@ -621,12 +617,6 @@ impl FakeImap {
     /// own with the UID, as Gmail tells a flag another connection changed.
     pub fn tell_flags_after_bodies(&self) {
         self.inbox.lock().unwrap().flags_after_bodies = true;
-    }
-
-    /// Answers a `UID FETCH` of a Message the connection was not told of
-    /// without telling of it, until the Folder is opened again.
-    pub fn keep_silent_on_untold(&self) {
-        self.inbox.lock().unwrap().inbox().silent_on_untold = true;
     }
 
     pub fn refuse_body(&self, uid: u32) {
