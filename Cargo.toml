@@ -16,7 +16,8 @@ charset = "0.1.5"
 chrono = { version = "0.4.45", features = ["serde"] }
 clap = { version = "4.6.10", default-features = false, features = ["std", "derive", "help", "usage", "error-context", "suggestions", "color"] }
 comrak = { version = "1.4.0", default-features = false }
-crossterm = { version = "0.29", features = ["event-stream"] }
+# `use-dev-tty`: the default reader drops a key that comes with a resize.
+crossterm = { version = "0.29", features = ["event-stream", "use-dev-tty"] }
 futures = "0.3.34"
 html2text = { version = "0.17.4", features = ["css"] }
 html5ever = "0.40.1"

@@ -128,3 +128,20 @@ fn the_preview_shows_from_twenty_columns() {
         support::quit(t);
     }
 }
+
+// A key that comes with a resize is read at once, not with the key after it.
+#[test]
+fn a_key_that_comes_with_a_resize_is_not_lost() {
+    let server = FakeImap::start(vec![message()]);
+    let home = Home::for_server(&server);
+    let mut t = started(home.terminal());
+    // The two meet in one read of the terminal only now and then.
+    for round in 0..100 {
+        t.resize(if round % 2 == 0 { 100 } else { 80 }, 24).unwrap();
+        t.send(Key::Char('f')).unwrap();
+        t.wait_until(|s| !picker(s).is_empty()).unwrap();
+        support::escape(&mut t, |s| picker(s).is_empty());
+    }
+
+    support::quit(t);
+}
