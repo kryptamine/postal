@@ -77,7 +77,10 @@ fn message(attributes: &[AttributeValue<'_>], origin: Origin<'_>) -> Option<NewM
     let structure = attributes::structure(attributes);
     let row = Message {
         uid,
-        body_key: BodyKey::new(gmail_id, origin.uid_validity, uid.get()),
+        body_key: gmail_id.map_or_else(
+            || BodyKey::of_uid(origin.folder, origin.uid_validity, uid),
+            BodyKey::of_gmail,
+        ),
         received,
         unread: flags.unread,
         answered: flags.answered,

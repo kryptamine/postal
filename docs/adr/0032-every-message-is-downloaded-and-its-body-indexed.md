@@ -93,9 +93,8 @@ entry holds it:
   a UIDVALIDITY change) leaves it without the body and `bodied` at 0, and
   the pass fetches the body again.
 - A Message Gmail files under several labels shares one body key (ADR 0005),
-  `X-GM-MSGID`, and each copy is indexed from one fetch. Elsewhere the key
-  is UIDVALIDITY and UID, which two Folders may share, so only the row
-  fetched is indexed.
+  `X-GM-MSGID`, and each copy is indexed from one fetch. Elsewhere no
+  two rows share one.
 - A row replaced while its batch was on the wire, with another body key,
   is left for the next batch.
 - `message_unbodied`, a partial index, finds the next batch without

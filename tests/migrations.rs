@@ -10,6 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     home::Home,
+    picker::show_until,
     postal, quit, wait_for,
 };
 use termlens::{Key, Screen};
@@ -122,6 +123,49 @@ fn a_cache_of_schema_32_survives() {
 #[test]
 fn a_cache_of_schema_33_survives() {
     survives(33);
+}
+
+#[test]
+fn a_cache_of_schema_34_survives() {
+    survives(34);
+}
+
+// Before schema 35 two Folders under one UIDVALIDITY shared a body key, and
+// the body cached under it was the other Folder's.
+#[test]
+fn a_body_two_folders_shared_is_fetched_for_each() {
+    let server = FakeImap::start(vec![message("Alice", "Inbox one", "2024-03-01T09:00:00Z")]);
+    server.without_gmail();
+    // Past the Snippet, so the Preview alone shows it.
+    let past = format!("{}blueprint", "Filler words. ".repeat(20));
+    let plans = FakeMessage::new("Bob", "Plans", "2024-02-01T09:00:00Z");
+    let plans = plans.body(FakeBody::plain(&past));
+    server.add_folder("Projects", &[], vec![plans]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Inbox one")).unwrap();
+    let cached = |sql: &str| -> i64 {
+        let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+        cache.query_row(sql, [], |row| row.get(0)).unwrap()
+    };
+    wait_for(|| cached("SELECT count(*) FROM message") == 2);
+    quit(t);
+
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    cache
+        .execute_batch(
+            "UPDATE body SET key = 4294967397;
+             UPDATE message SET body_key = 4294967397;
+             PRAGMA user_version = 34;",
+        )
+        .unwrap();
+    drop(cache);
+
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Inbox one")).unwrap();
+    show_until(&mut t, "projects", "Projects", "blueprint");
+    quit(t);
+    assert_eq!(cached("SELECT count(DISTINCT body_key) FROM message"), 2);
 }
 
 // Not a check: writes the fixture of this Postal's schema, with `sqlite3`.

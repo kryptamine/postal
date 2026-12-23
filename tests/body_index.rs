@@ -404,8 +404,8 @@ fn a_folder_never_opened_shows_its_newest_mail_at_once() {
     quit(t);
 }
 
-// Outside Gmail a body key is UIDVALIDITY and UID, which two Folders may
-// share: one Folder's body must not be indexed under the other's Message.
+// Outside Gmail UIDs start over in each Folder, and two may have one
+// UIDVALIDITY: neither body is indexed under the other's Message.
 #[test]
 fn folders_sharing_a_uidvalidity_keep_their_own_bodies() {
     let server = FakeImap::start(vec![

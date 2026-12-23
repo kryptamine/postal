@@ -373,6 +373,7 @@ impl<'a> OpenFolder<'a> {
         progress: impl Fn(u32),
     ) -> Result<Vec<NewMessage>, Error> {
         let origin = Origin {
+            folder: self.opening.folder(),
             uid_validity: self.state.uid_validity,
             email: &self.server.email,
         };
