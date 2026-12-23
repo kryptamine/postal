@@ -55,7 +55,9 @@ stops asking after every rebuild; without one the build stays ad-hoc.
 **Check.** Before anything is uploaded, each archive is unpacked on a runner
 that did not build it and runs `postal --version`: a Linux one in an Ubuntu
 22.04 container, checked to load no libstdc++, a macOS one with Gatekeeper
-assessing the binary. Only when all four pass are they attached to the
+assessing the binary. The arm64 macOS one is checked on an Intel runner, for
+its architecture and by Gatekeeper but not run: arm64 runners ran out and held
+a finished release back. Only when all four pass are they attached to the
 release. This runs only for a release, as macOS runners are scarce and
 costly: a failure is fixed and the run rerun, and the assets land on the
 same tag. A run that cannot be rerun, since a rerun keeps the workflow of
