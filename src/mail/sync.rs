@@ -48,6 +48,8 @@ pub enum Error {
     Cache(#[from] cache::Error),
     #[error("the server no longer has {0}")]
     Gone(FolderName),
+    #[error("{0} was opened again during its resync")]
+    Reopened(FolderName),
 }
 
 impl Error {
@@ -55,7 +57,7 @@ impl Error {
     pub fn outage(&self) -> Outage {
         match self {
             Self::Imap(source) => source.outage().unwrap_or(Outage::Failed),
-            Self::Cache(_) | Self::Gone(_) => Outage::Failed,
+            Self::Cache(_) | Self::Gone(_) | Self::Reopened(_) => Outage::Failed,
         }
     }
 
@@ -107,22 +109,25 @@ pub async fn resync<'a>(
     progress: Progress<'_>,
 ) -> Result<Option<Resynced<'a>>, Error> {
     (progress.report)(Status::Updating);
-    let brought = loop {
+    let (brought, opening) = loop {
         let Some(open) = server.reopen(folder, mode.open).await? else {
             return Ok(None);
         };
 
+        let opening = open.opening.clone();
         // None written: the other connection refetched the Folder meanwhile,
         // under a UIDVALIDITY this open may not have.
         if let Some(brought) = bring(open, cache, folder, mode, progress).await? {
-            break brought;
+            break (brought, opening);
         }
     };
 
     (progress.report)(Status::Live);
-    // Still open: this only borrows it again, past the loop.
-    let open = server.open(folder, mode.open).await?;
-    Ok(open.map(|open| Resynced {
+    // Borrowed again past the loop; `None` here would read as a Folder gone.
+    let open = server
+        .resume(&opening)
+        .ok_or_else(|| Error::Reopened(folder.clone()))?;
+    Ok(Some(Resynced {
         open,
         new: brought.new,
         replaced: brought.replaced,
