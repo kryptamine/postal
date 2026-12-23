@@ -62,13 +62,13 @@
   ],
   "customManagers": [
     {
-      "description": "The StyLua CI checks with, kept on the release a fresh install gets",
+      "description": "The StyLua and Neovim CI runs, kept on the release a fresh install gets",
       "customType": "regex",
       "managerFilePatterns": [
         "/^\\.github/workflows/.+\\.yml$/"
       ],
       "matchStrings": [
-        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+version: (?<currentValue>\\S+)"
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\s+version: v?(?<currentValue>\\S+)"
       ],
       "extractVersionTemplate": "^v?(?<version>.*)$"
     }
