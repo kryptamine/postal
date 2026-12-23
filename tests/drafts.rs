@@ -9,6 +9,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf};
 
 use support::{
     editor::{saved, sending},
+    escape,
     fake_imap::{FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
@@ -190,9 +191,7 @@ fn an_outbox_message_shows_read_only_with_its_last_error() {
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains("back to Local Drafts"))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains(" Outbox ") && s.contains("Hi Bob"))
-        .unwrap();
+    escape(&mut t, |s| s.contains(" Outbox ") && s.contains("Hi Bob"));
 
     t.send(Key::Char('q')).unwrap();
     t.wait_until(|s| local(s) && !s.contains("Hi Bob")).unwrap();
@@ -504,7 +503,6 @@ fn a_draft_preview_wraps_inside_its_padding_and_has_help() {
 
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains("send the Draft")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("send the Draft")).unwrap();
+    escape(&mut t, |s| !s.contains("send the Draft"));
     quit(t);
 }

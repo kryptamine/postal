@@ -11,6 +11,7 @@ use std::{
 };
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FakeImap, FakeMessage, INBOX, Outage},
     home::Home,
@@ -374,8 +375,7 @@ impl Run {
         self.t.send(Key::Char('?')).unwrap();
         let help = |s: &Screen| s.contains(" Help ") && s.contains("esc close");
         self.t.wait_until(help).unwrap();
-        self.t.send(Key::Esc).unwrap();
-        self.t.wait_until(|s| !help(s)).unwrap();
+        escape(&mut self.t, |s| !help(s));
     }
 
     fn select_newest(&mut self) {

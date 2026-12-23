@@ -1,5 +1,7 @@
 use termlens::{Key, Screen, Terminal};
 
+use super::escape;
+
 /// The popup's rows inside its border, trimmed: the columns between the
 /// corners of the box titled `Folders`. Empty until the whole box is drawn,
 /// since a snapshot can land between the bytes of one frame.
@@ -78,8 +80,7 @@ pub fn wait_picked(t: &mut Terminal, row: &str) {
     t.send(Key::Char('f')).unwrap();
     t.wait_until(|s| picked(s).iter().any(|r| r == row))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| picker(s).is_empty()).unwrap();
+    escape(t, |s| picker(s).is_empty());
 }
 
 /// Opens the picker, types `query` and shows the best match.

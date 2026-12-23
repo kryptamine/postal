@@ -9,6 +9,7 @@ use std::fs;
 use support::{
     browser::Browser,
     editor::SendingEditor,
+    escape,
     fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage, LOGIN_USER},
     fake_smtp::FakeSmtp,
     home::Home,
@@ -208,9 +209,9 @@ fn a_refused_password_writes_nothing_and_keeps_the_address_for_the_next_try() {
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.contains("App-specific password:") && s.contains(&"•".repeat(14)))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Your iCloud address:") && s.contains(EMAIL))
-        .unwrap();
+    escape(&mut t, |s| {
+        s.contains("Your iCloud address:") && s.contains(EMAIL)
+    });
     t.send(Key::Enter).unwrap();
     type_password(&mut t, APP_PASSWORD);
     t.wait_until(|s| s.contains(&format!("Signed in as {EMAIL}.")))

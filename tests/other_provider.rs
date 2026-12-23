@@ -9,6 +9,7 @@ use std::{fs, os::unix::fs::PermissionsExt};
 use support::{
     client_config::{client_config, incoming, outgoing},
     editor::sending,
+    escape,
     fake_autoconfig::{self, FakeAutoconfig},
     fake_dns::FakeDns,
     fake_imap::{APP_PASSWORD, EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage},
@@ -246,9 +247,7 @@ fn a_refused_password_keeps_the_servers_for_the_next_try() {
             && s.contains("none")
     };
     t.wait_until(servers).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Your address:") && s.contains(EMAIL))
-        .unwrap();
+    escape(&mut t, |s| s.contains("Your address:") && s.contains(EMAIL));
     t.send(Key::Enter).unwrap();
     t.wait_until(servers).unwrap();
     t.send(Key::Enter).unwrap();
@@ -617,9 +616,9 @@ fn esc_skips_a_lookup_to_the_guess() {
     t.wait_until(|s| s.contains(&format!("Looking up the servers for {EMAIL}")))
         .unwrap();
     let skipped = std::time::Instant::now();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Guessed from the domain") && s.contains("imap.example.com"))
-        .unwrap();
+    escape(&mut t, |s| {
+        s.contains("Guessed from the domain") && s.contains("imap.example.com")
+    });
     // Sooner than the lookup's own four seconds would give up.
     assert!(skipped.elapsed() < std::time::Duration::from_secs(3));
     leave(t);

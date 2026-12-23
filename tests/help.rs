@@ -6,6 +6,7 @@ use crate::support;
 use std::{fmt::Write, time::Duration};
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Stall},
     home::Home,
@@ -178,8 +179,7 @@ fn the_help_popup_scrolls_by_a_row_and_by_half_its_height() {
     top_after(Key::Ctrl('d'), 7);
     let screen = t.screen();
     assert!(!screen.contains("/d"), "{screen}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("to filter by key")).unwrap();
+    escape(&mut t, |s| s.contains("to filter by key"));
     quit_from_help(t);
 }
 
@@ -212,9 +212,9 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
     t.wait_until(|s| s.contains("move to a Folder") && s.contains("esc clear"))
         .unwrap();
 
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Navigate") && s.contains("to filter by key"))
-        .unwrap();
+    escape(&mut t, |s| {
+        s.contains("Navigate") && s.contains("to filter by key")
+    });
 
     // Enter keeps the filter, and the popup's keys work over it again.
     t.send(Key::Char('/')).unwrap();
@@ -228,8 +228,7 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
 }
 
 fn quit_from_help(mut t: Terminal) {
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !popup_open(s)).unwrap();
+    escape(&mut t, |s| !popup_open(s));
     quit(t);
 }
 
@@ -251,8 +250,7 @@ fn q_and_esc_close_the_popup_without_quitting_and_other_keys_are_ignored() {
 
     t.send(Key::Char('?')).unwrap();
     t.wait_until(popup_open).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !popup_open(s)).unwrap();
+    escape(&mut t, |s| !popup_open(s));
 
     // Esc on the main screen must not quit. The pause keeps the terminal
     // from reading Esc and the next key as one Alt chord.

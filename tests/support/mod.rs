@@ -9,6 +9,7 @@ pub mod browser;
 pub mod card;
 pub mod client_config;
 pub mod editor;
+mod escape;
 pub mod fake_autoconfig;
 pub mod fake_body;
 pub mod fake_codesign;
@@ -34,6 +35,7 @@ pub mod two_accounts;
 mod wait;
 
 pub use ahead::ahead;
+pub use escape::escape;
 pub use postal::postal;
 pub use quit::quit;
 pub use settled::settled;

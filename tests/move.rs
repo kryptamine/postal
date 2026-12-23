@@ -6,6 +6,7 @@ use crate::support;
 use std::fs;
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     home::Home,
@@ -80,8 +81,7 @@ fn m_moves_the_selected_thread_to_the_folder_picked() {
         !move_rows(&screen).iter().any(|r| r.contains("Inbox")),
         "{screen}"
     );
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| mover(s).is_empty()).unwrap();
+    escape(&mut t, |s| mover(s).is_empty());
 
     move_to(&mut t, "work");
     let screen = t

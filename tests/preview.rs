@@ -1,6 +1,7 @@
 use crate::support;
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
@@ -393,9 +394,7 @@ fn a_body_fetched_before_a_renumbering_is_not_written_after_it() {
     });
 
     server.renumber_folder("Projects", new_plans());
-    t.send(Key::Esc).unwrap();
-    // Sent at once, the next key would make an Alt chord of the Escape.
-    t.wait_until(|s| !hint_line(s).contains("/plans")).unwrap();
+    escape(&mut t, |s| !hint_line(s).contains("/plans"));
     show(&mut t, "projects");
     wait_for(|| {
         rows(

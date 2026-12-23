@@ -6,6 +6,7 @@ use crate::support;
 use std::{fs, os::unix::fs::PermissionsExt};
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage},
     fake_oauth::{self, FakeOAuth, REFRESH_TOKEN},
@@ -108,8 +109,7 @@ fn the_arrows_switch_the_tab_and_the_help_lists_them() {
 
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains("→ / ←")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("→ / ←")).unwrap();
+    escape(&mut t, |s| !s.contains("→ / ←"));
     quit(t);
 }
 
@@ -133,9 +133,7 @@ fn icons_change_and_redraw_at_once() {
         config(&home)
     );
 
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains(ANSWERED) && !s.contains("Secrets"))
-        .unwrap();
+    escape(&mut t, |s| s.contains(ANSWERED) && !s.contains("Secrets"));
     quit(t);
 }
 
@@ -429,8 +427,7 @@ fn add_account_opens_the_onboarding() {
     t.wait_until(|s| s.contains("iCloud") && !s.contains("Weekly notes"))
         .unwrap();
 
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    escape(&mut t, |s| s.contains("Weekly notes"));
     quit(t);
 }
 
@@ -721,8 +718,7 @@ fn narrow_settings_lays_out_each_tab() {
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains(" Help ") && s.contains("unlink the Acc"))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains(" Help ")).unwrap();
+    escape(&mut t, |s| !s.contains(" Help "));
     quit(t);
     insta::assert_snapshot!(shots.join("\n\n"));
 }
