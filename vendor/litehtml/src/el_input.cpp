@@ -111,7 +111,7 @@ namespace litehtml
                 }
                 if(size > 0)
                 {
-                    css_token tok(DIMENSION, static_cast<float>(std::min(size, max_control_size)), css_number_integer, "ch");
+                    css_token tok(DIMENSION, static_cast<float>(size), css_number_integer, "ch");
                     add_attr_property(_width_, {tok});
                 }
             }
@@ -568,7 +568,7 @@ namespace litehtml
                     html_parse_non_negative_integer(attr, chars);
                 }
                 const auto ch_width = fm.ch_width > 0_px ? fm.ch_width : pixel_t(8);
-                sz.width            = pixel_t(std::min(chars, max_control_size)) * ch_width;
+                sz.width            = pixel_t(chars) * ch_width;
                 sz.height           = fm.height;
             }
             break;

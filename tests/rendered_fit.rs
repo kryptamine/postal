@@ -112,3 +112,39 @@ fn a_long_address_breaks_at_its_wbr() {
         rows.join("\n")
     );
 }
+
+// The rule is the row's: under every cell it would cut the row in pieces.
+#[test]
+fn a_stacked_row_keeps_one_rule() {
+    let body = page("a-stacked-row-keeps-one-rule");
+    let screen = preview(body, &DEFAULT, "limaooooooooo");
+    let rows = pane(&screen);
+    // The frame of the pane itself starts a column earlier.
+    let rules = rows.iter().filter(|r| r.starts_with(" ─")).count();
+    assert_eq!(rules, 2, "{}", rows.join("\n"));
+    let (last, _) = at(&screen, "foxtrotooooooooo");
+    assert_eq!(at(&screen, "golfooooooooo").0, last + 2);
+}
+
+// The sizes a form asks for would push the rest of the mail out of reach.
+#[test]
+fn form_controls_keep_to_a_few_rows() {
+    let body = page("form-controls-keep-to-a-few-rows");
+    let screen = preview(body, &DEFAULT, "After");
+    let text = screen.text();
+    for shown in [
+        "Chosen ▾",
+        "✓",
+        "Listed",
+        "Field",
+        "First line",
+        "Third line",
+    ] {
+        assert!(screen.contains(shown), "no {shown:?} in\n{text}");
+    }
+
+    assert!(
+        at(&screen, "After").0 - at(&screen, "Before").0 < 30,
+        "{text}"
+    );
+}

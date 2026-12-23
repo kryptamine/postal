@@ -72,7 +72,7 @@ namespace litehtml
         {
             html_parse_non_negative_integer(attr, size);
         }
-        m_size = size > 0 ? std::min(size, max_control_size) : (m_multiple ? 4 : 1);
+        m_size = size > 0 ? size : (m_multiple ? 4 : 1);
 
         if(is_listbox())
         {

@@ -6,7 +6,6 @@
 #include "hidden.h"
 
 #include <algorithm>
-#include <cstdlib>
 #include <utility>
 
 using namespace litehtml;
@@ -259,33 +258,7 @@ void snap_box(const element::ptr& el, uint32_t fill)
 
     for(auto& child : el->children()) snap_box(child, fill);
 }
-
-// The rows of a table that collapses its borders draw theirs on their cells:
-// such a table is laid out with separate borders, where a row draws none.
-void border_cells(const element::ptr& el)
-{
-    for(auto& child : el->children()) border_cells(child);
-    if(!tag_is(el, "tr") || el->css().get_border_collapse() != border_collapse_collapse) return;
-    const css_borders& row = el->css().get_borders();
-    for(auto& cell : cells_of(el))
-    {
-        css_borders b = cell->css().get_borders();
-        if(!shown(b.top)) b.top = row.top;
-        // A cell that spans rows ends under another row's rule.
-        if(!shown(b.bottom) && std::strtol(cell->get_attr("rowspan", "1"), nullptr, 10) <= 1) b.bottom = row.bottom;
-        cell->css().set_borders(b);
-        // A rule under each row sets it apart from the next.
-        css_margins p = cell->css().get_padding();
-        if(!shown(row.bottom) || !under_a_row(p.top)) continue;
-        p.top.set_value(0, css_units_px);
-        cell->css().set_padding(p);
-    }
-}
 } // namespace
 
-void snap_tree(const element::ptr& root)
-{
-    border_cells(root);
-    snap_box(root, 0);
-}
+void snap_tree(const element::ptr& root) { snap_box(root, 0); }
 } // namespace cg

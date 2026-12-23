@@ -1,5 +1,7 @@
 #include "stacking.h"
 
+#include "row_borders.h"
+
 #include <vector>
 
 using namespace litehtml;
@@ -21,6 +23,7 @@ void as_blocks(const element::ptr& el, bool top)
 {
     style_display d = el->css().get_display();
     if(!table_part(d) || (table(d) && !top)) return;
+    if(d == display_table_row) one_rule(el);
     el->css().set_display(display_block);
     el->css().set_width(css_length::predef_value(sizing_auto));
     // Cells set left, centre and right in a row stood as a staircase once

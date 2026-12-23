@@ -60,7 +60,7 @@ namespace litehtml
         }
         if(cols > 0)
         {
-            css_token tok(DIMENSION, static_cast<float>(std::min(cols, max_control_size)), css_number_integer, "ch");
+            css_token tok(DIMENSION, static_cast<float>(cols), css_number_integer, "ch");
             add_attr_property(_width_, {tok});
         }
 
@@ -71,7 +71,7 @@ namespace litehtml
         }
         if(rows > 0)
         {
-            css_token tok(DIMENSION, static_cast<float>(std::min(rows, max_control_size)) * 1.6f + 0.5f, css_number_number, "em");
+            css_token tok(DIMENSION, static_cast<float>(rows) * 1.6f + 0.5f, css_number_number, "em");
             add_attr_property(_height_, {tok});
         }
     }
@@ -208,8 +208,8 @@ namespace litehtml
         {
             html_parse_non_negative_integer(attr, rows);
         }
-        sz.width  = pixel_t(std::min(cols, max_control_size)) * ch_width;
-        sz.height = pixel_t(std::min(rows, max_control_size)) * line_h;
+        sz.width  = pixel_t(cols) * ch_width;
+        sz.height = pixel_t(rows) * line_h;
     }
 
     void el_textarea::fill_rect(uint_ptr hdc, const position& pos, const web_color& color, const clipping* clip_chain)

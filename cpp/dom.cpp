@@ -58,7 +58,8 @@ std::vector<element::ptr> cells_of(const element::ptr& row)
 {
     std::vector<element::ptr> cells;
     for(auto& child : row->children())
-        if(tag_is(child, "td") || tag_is(child, "th")) cells.push_back(child);
+        if(tag_is(child, "td") || tag_is(child, "th") || child->css().get_display() == display_table_cell)
+            cells.push_back(child);
     return cells;
 }
 
