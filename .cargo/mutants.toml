@@ -156,6 +156,9 @@ exclude_re = [
     # Skipped: an element's text starts with its first text node's, so that
     # node decides alike; only a style sheet's own text tells them apart.
     'render/html_preview/repeats\.rs:.*replace && with \|\| in visit',
+    # Equivalent on macOS, which counts the peak in bytes: times 1, over 1
+    # and a byte more are alike.
+    'render/memory_limit\.rs:.*replace \* with [+/] in peak',
     # Login's five minutes for the browser: a test cannot wait them out, and
     # tests set `redirect-timeout`.
     'oauth/endpoints\.rs:\d+:\d+: replace \* with \+$',

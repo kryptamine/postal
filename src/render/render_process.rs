@@ -6,7 +6,9 @@ use std::{
     time::Duration,
 };
 
-use crate::{render::cell_grid::CellGrid, render::litehtml, render::spare_process};
+use crate::{
+    render::cell_grid::CellGrid, render::litehtml, render::memory_limit, render::spare_process,
+};
 
 /// The first argument that makes `postal` the layout process.
 pub const ARG: &str = "__lay-out";
@@ -84,7 +86,11 @@ pub fn serve() -> Option<ExitCode> {
     let mut html = String::new();
     let grid = cols
         .filter(|_| io::stdin().read_to_string(&mut html).is_ok())
-        .and_then(|cols| litehtml::lay_out(&html, cols));
+        .and_then(|cols| {
+            // Not before the HTML is here: a spare process waits for hours.
+            memory_limit::keep();
+            litehtml::lay_out(&html, cols)
+        });
     let bytes = grid.map(|grid| {
         if text {
             grid.text().into_bytes()

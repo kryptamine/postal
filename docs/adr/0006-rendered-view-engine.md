@@ -432,6 +432,12 @@ reasons:
   An exited process hands all of it back.
 - **Hostile input.** Mail is untrusted, and litehtml is C++. A crash ends the
   layout process only; the Preview falls back to the text View.
+- **A limit on memory.** The five seconds a layout may take were enough for
+  550 KB of nested `<div>` to hold over 2 GB. A thread of the layout process
+  (`memory_limit.rs`) watches its peak while it lays a mail out and ends it
+  512 MB up; the Preview falls back to the text View. The largest cached
+  mails take under 100 MB. It counts gumbo, litehtml and Rust alike: a cap in
+  `operator new` missed gumbo, and `RLIMIT_AS` is not enforced on macOS.
 - **A limit on depth in the text View.** It runs in Postal itself, and its
   pass over the DOM calls itself once a level: a 25 KB mail of 5,000 nested
   `<div>` ran the render thread out of stack, which ended Postal. The DOM is
