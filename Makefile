@@ -71,7 +71,7 @@ deny: ## check the dependencies' advisories, licenses and sources
 	cargo deny check
 
 # nextest runs the tests of every binary in parallel; cargo test runs one
-# binary after another (91 s against 28 s on 12 cores).
+# binary after another. How many at once is in .config/nextest.toml.
 test: ## run every Rust test (needs cargo-nextest)
 	cargo nextest run
 
@@ -90,7 +90,7 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
 	@mkdir -p target
 	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base main HEAD) > target/mutants.diff
-	cargo mutants --in-diff target/mutants.diff --output target --jobs 3
+	NEXTEST_TEST_THREADS=num-cpus cargo mutants --in-diff target/mutants.diff --output target --jobs 3
 
 nvim: ## format, lint and smoke-test the Neovim plugin
 	$(MAKE) -C nvim check
