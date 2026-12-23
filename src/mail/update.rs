@@ -14,6 +14,9 @@ pub enum Update {
     Folders,
     /// The server no longer has this Folder; the sync went back to the Inbox.
     FolderGone(FolderName),
+    /// The Folder was cached anew under a new UIDVALIDITY: its UIDs name
+    /// other Messages than before.
+    Refetched(FolderName),
     Bodies(FolderName, Fetched),
     Attachment(AttachmentFetched),
     Inline(InlineFetched),

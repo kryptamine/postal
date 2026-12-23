@@ -7,7 +7,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
-    picker::wait_picked,
+    picker::{show_until, wait_picked},
     postal, quit,
     screen::hint_line,
     wait_for,
@@ -399,4 +399,52 @@ fn ctrl_r_says_updating_until_the_resync_ends() {
     t.wait_until(|s| !hint_line(s).contains("updating…"))
         .unwrap();
     quit(t);
+}
+
+// The fetch connection may cache the shown Folder anew under IDLE. What this
+// connection hears belongs to the old numbering, whose UIDs would be written
+// among the new ones: it selects the Folder again instead.
+#[test]
+fn a_shown_folder_refetched_under_idle_is_selected_again() {
+    let server = FakeImap::start(four_messages());
+    // The Folder pass walks it alone, so Projects keeps its newest page only.
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
+    let plans = message("Bob", "Plans", "2024-02-01T09:00:00Z");
+    server.add_folder("Projects", &[], vec![plans]);
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    show_until(&mut t, "projects", "Projects", "Body of Plans");
+    let cached = |sql: &str| -> i64 {
+        let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+        let sql = format!("SELECT {sql} FROM message WHERE mailbox = 'Projects'");
+        cache.query_row(&sql, [], |row| row.get(0)).unwrap()
+    };
+
+    let strangers = (1..=300).map(|n| {
+        let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
+        message("Yan", &format!("Stranger {n}"), &date.to_rfc3339())
+    });
+    server.renumber_folder("Projects", strangers.collect());
+    // The UID of a Message newer than the fetch connection's open opens the
+    // Folder anew, which finds it renumbered.
+    wait_for(|| {
+        std::fs::read_to_string(home.log_path())
+            .unwrap()
+            .contains("UIDVALIDITY of Projects changed")
+    });
+    wait_for(|| cached("min(uid)") == 201);
+
+    server.clear_commands();
+    server.deliver_to(
+        "Projects",
+        message("Yan", "One more", "2024-06-01T09:00:00Z"),
+    );
+    wait_for(|| cached("max(uid)") == 301);
+    quit(t);
+    let commands = server.commands();
+    let at = |sent: &str| commands.iter().position(|c| c.starts_with(sent));
+    assert!(
+        at("SELECT \"Projects\"").is_some_and(|select| Some(select) < at("UID FETCH 301:*")),
+        "{commands:#?}"
+    );
 }

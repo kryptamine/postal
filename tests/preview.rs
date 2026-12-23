@@ -291,15 +291,17 @@ fn folders_sharing_a_uidvalidity_preview_their_own_bodies() {
 }
 
 /// Projects holding one Message, "Old plans", under UID `FIRST_UID`, cached
-/// with its body yet to be fetched.
+/// with its body yet to be fetched. The Folder pass walks All Mail alone and
+/// the index has the body, so only its Preview opens Projects again.
 fn with_old_plans(server: &FakeImap, home: &Home) {
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
     let plans = message("Bob", "Old plans", 1, FakeBody::plain("The old body"));
     server.add_folder("Projects", &[], vec![plans]);
     let t = postal(home, 120);
     let cached = || {
         rows(
             home,
-            "SELECT count(*) FROM message WHERE subject = 'Old plans'",
+            "SELECT count(*) FROM message WHERE subject = 'Old plans' AND bodied",
         )
     };
     wait_for(|| cached() == 1);
@@ -314,10 +316,13 @@ fn rows(home: &Home, count: &str) -> i64 {
 
 /// Enough Messages that `FIRST_UID` names the newest once they are numbered
 /// from 1.
-fn strangers() -> Vec<FakeMessage> {
-    (1..=FIRST_UID)
-        .map(|_| message("Yan", "Stranger", 2, FakeBody::plain("Not yours")))
-        .collect()
+fn new_plans() -> Vec<FakeMessage> {
+    // Past the Snippet, so the Preview alone shows it.
+    let body = format!("{}strangersbody", "Filler words. ".repeat(20));
+    let plans = |day| message("Yan", "New plans", day, FakeBody::plain(&body));
+    let mut all: Vec<_> = (1..FIRST_UID).map(|_| plans(2)).collect();
+    all.push(plans(3));
+    all
 }
 
 fn search(t: &mut Terminal, words: &str, subject: &str) {
@@ -327,19 +332,25 @@ fn search(t: &mut Terminal, words: &str, subject: &str) {
 }
 
 // The Cache's UID names another Message once the server renumbered the
-// Folder: its body must not show under the cached one.
+// Folder: its body must not show under the cached one. The Folder is then
+// cached anew, and the refusal of that UID does not outlive the old rows.
 #[test]
-fn a_renumbered_folder_previews_no_other_messages_body() {
+fn a_renumbered_folder_previews_each_message_with_its_own_body() {
     let server = FakeImap::start(numbered(1));
     let home = Home::for_server(&server);
     with_old_plans(&server, &home);
 
-    server.renumber_folder("Projects", strangers());
+    server.renumber_folder("Projects", new_plans());
+    server.stall(Stall::Examined);
     let mut t = postal(&home, 120);
     t.wait_until(|s| previewed(s, 1)).unwrap();
     search(&mut t, "plans", "Old plans");
     t.wait_until(|s| s.contains("Couldn't load: the server renumbered its Folder"))
         .unwrap();
+
+    server.release();
+    wait_selected(&mut t, "New plans");
+    t.wait_until(|s| s.contains("strangersbody")).unwrap();
     quit(t);
 }
 
@@ -348,15 +359,13 @@ fn a_body_whose_folder_is_gone_says_so() {
     let server = FakeImap::start(numbered(1));
     let home = Home::for_server(&server);
     with_old_plans(&server, &home);
-    let listed = || {
-        let log = std::fs::read_to_string(home.log_path()).unwrap();
-        log.matches("listed 2 Folders").count()
-    };
-
-    // Once both connections listed the Folders, nothing else tells of it.
-    let before = listed();
     let mut t = postal(&home, 120);
-    wait_for(|| listed() == before + 2);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    // Once both connections listed the Folders, nothing else tells of it.
+    wait_for(|| {
+        let log = std::fs::read_to_string(home.log_path()).unwrap();
+        log.matches("listed 3 Folders").count() == 2
+    });
     server.remove_folder("Projects");
     search(&mut t, "plans", "Old plans");
     t.wait_until(|s| s.contains("Couldn't load: its Folder is gone"))
@@ -383,13 +392,13 @@ fn a_body_fetched_before_a_renumbering_is_not_written_after_it() {
             .contains(&uid_fetch(&FIRST_UID.to_string()))
     });
 
-    server.renumber_folder("Projects", strangers());
+    server.renumber_folder("Projects", new_plans());
     t.send(Key::Esc).unwrap();
     show(&mut t, "projects");
     wait_for(|| {
         rows(
             &home,
-            "SELECT count(*) FROM message WHERE subject = 'Stranger'",
+            "SELECT count(*) FROM message WHERE subject = 'New plans'",
         ) == 101
     });
     server.release();

@@ -260,6 +260,11 @@ fn resync_for(
         return Ok(Some("IDLE announcements were dropped"));
     }
 
+    let known = cache.state(folder)?;
+    if known.is_some_and(|known| known.uid_validity != sequence.uid_validity()) {
+        return Ok(Some("the Folder was refetched under a new UIDVALIDITY"));
+    }
+
     // Rows the fetch connection added below the numbered ones take this
     // connection's own SELECT to number.
     let backfilled = matches!(
@@ -303,7 +308,12 @@ async fn resynced(
     send(Update::Inbox);
     snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     let uids = cache.uids(folder)?;
-    Ok(Some(SequenceNumbers::new(open.opening, oldest, uids)))
+    Ok(Some(SequenceNumbers::new(
+        open.opening,
+        open.state.uid_validity,
+        oldest,
+        uids,
+    )))
 }
 
 /// The rows of the Folder of `sequence` that `pushed` changes, plus the

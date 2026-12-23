@@ -29,18 +29,25 @@ impl Unreached {
 
 /// Examines `folder` to read `uids`, which another connection may have told
 /// of: the server answers nothing for a Message newer than this one's open,
-/// so such a UID opens `folder` anew.
+/// so such a UID opens `folder` anew. `renumbered` takes `folder` when it
+/// is, for the Folder pass to refetch.
 pub async fn examine<'a>(
     server: &'a mut ImapSession,
     cache: &Cache,
     folder: &FolderName,
     uids: &[Uid],
+    renumbered: &mut Vec<FolderName>,
 ) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
     let next = server
         .opened(folder, Mode::Examine)
         .and_then(|state| state.uid_next);
     let told = uids.iter().all(|&uid| next.is_some_and(|next| uid < next));
-    open(server, cache, folder, Mode::Examine, told).await
+    let opened = open(server, cache, folder, Mode::Examine, told).await?;
+    if matches!(opened, Err(Unreached::Renumbered)) && !renumbered.contains(folder) {
+        renumbered.push(folder.clone());
+    }
+
+    Ok(opened)
 }
 
 /// Selects `folder` to change Messages in it. IDLE told this connection of

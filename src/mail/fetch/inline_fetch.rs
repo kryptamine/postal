@@ -1,7 +1,7 @@
 use crate::{
-    cache::Cache, domain::inline_image::InlineImage, domain::message_ref::MessageRef,
-    mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched, mail::imap::ImapSession,
-    mail::sync::Error, mail::update::Update,
+    cache::Cache, domain::folder_name::FolderName, domain::inline_image::InlineImage,
+    domain::message_ref::MessageRef, mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched,
+    mail::imap::ImapSession, mail::sync::Error, mail::update::Update,
 };
 
 /// The parts a Message's HTML shows by `cid:`, by their `Content-ID`.
@@ -23,10 +23,11 @@ pub async fn fetch(
     server: &mut ImapSession,
     cache: &Cache,
     request: &InlineRequest,
+    renumbered: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let InlineRequest { message, ids } = request;
-    let fetched = part_fetch::of_message(server, cache, message, async |open| {
+    let fetched = part_fetch::of_message(server, cache, message, renumbered, async |open| {
         open.inline_images(message.uid, ids).await
     });
 

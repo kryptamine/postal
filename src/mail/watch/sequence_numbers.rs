@@ -8,6 +8,8 @@ use crate::mail::imap::Opening;
 pub struct SequenceNumbers {
     /// The `SELECT` that numbered them.
     opening: Opening,
+    /// What the `uids` hold under.
+    uid_validity: u32,
     /// Messages on the server older than every cached one.
     older: u32,
     /// The cached UIDs, ascending.
@@ -17,11 +19,17 @@ pub struct SequenceNumbers {
 impl SequenceNumbers {
     /// Numbers the ascending `uids` from `oldest`, a UID and the sequence
     /// number the open gave it; a row cached below it since is left out.
-    pub fn new(opening: Opening, oldest: Option<(Uid, u32)>, mut uids: Vec<Uid>) -> Self {
+    pub fn new(
+        opening: Opening,
+        uid_validity: u32,
+        oldest: Option<(Uid, u32)>,
+        mut uids: Vec<Uid>,
+    ) -> Self {
         let (oldest, sequence) = oldest.unwrap_or((Uid::new(0), 1));
         uids.retain(|&uid| uid >= oldest);
         Self {
             opening,
+            uid_validity,
             older: sequence - 1,
             uids,
         }
@@ -33,6 +41,10 @@ impl SequenceNumbers {
 
     pub const fn opening(&self) -> &Opening {
         &self.opening
+    }
+
+    pub const fn uid_validity(&self) -> u32 {
+        self.uid_validity
     }
 
     pub fn uid(&self, sequence: u32) -> Option<Uid> {
