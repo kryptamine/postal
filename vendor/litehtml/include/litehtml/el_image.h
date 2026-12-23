@@ -16,8 +16,8 @@ namespace litehtml
       public:
         el_image(const document::ptr& doc);
 
-        // Postal: shows another image in the box, with its styles as computed.
-        void set_src(const std::string& src);
+        // Postal: shows the container's image `id` in the box, with its styles as computed.
+        void set_image(uint_ptr id);
 
         bool is_replaced() const override;
         void parse_attributes() override;

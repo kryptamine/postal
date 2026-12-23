@@ -344,7 +344,7 @@ snap, and must be built again after it. A `rowspan` ends at the table's last
 row: one past it gave the row no height, and a footer was drawn over the text
 above it. And `text-align` has Blink's `-webkit-` values, which a table does
 not inherit, `el_text::set_text` lets a word be replaced after parsing, and
-`el_image::set_src` an image's source. And a `nowrap` span's words are one in
+`el_image::set_image` shows a label in an image's box. And a `nowrap` span's words are one in
 the least width of the box they sit in, as in a browser. And the XML encoding
 sniff checks its bounds before it reads and fails on an unclosed quote. And
 what static analysers flag, for the CASA scan, is silenced at its cause where

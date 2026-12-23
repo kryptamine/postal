@@ -6,6 +6,7 @@
 
 #include <litehtml.h>
 
+#include <algorithm>
 #include <vector>
 
 namespace cg
@@ -19,6 +20,11 @@ struct Box
     {
         return in.r0 <= in.r1 && r0 <= in.r0 && r1 >= in.r1 && c0 <= in.c0 && c1 >= in.c1;
     }
+    [[nodiscard]] bool holds(int row, int col) const { return row >= r0 && row <= r1 && col >= c0 && col <= c1; }
+    [[nodiscard]] Box within(const Box& o) const
+    {
+        return {std::max(r0, o.r0), std::min(r1, o.r1), std::max(c0, o.c0), std::min(c1, o.c1)};
+    }
 };
 
 // The cells whose centre lies in `p`.
@@ -27,7 +33,6 @@ Box cells_of(const litehtml::position& p);
 bool is(const cg_cell& c, const char* glyph);
 // Sets the first `n` bytes of `g` as the glyph, cut to fit the cell.
 void set_glyph(cg_cell& c, const char* g, size_t n);
-bool centre_in(int row, int col, const litehtml::position& p);
 // A corner rounded 4 px or more on both axes is drawn round, as `╭`.
 bool rounded(litehtml::pixel_t x, litehtml::pixel_t y);
 

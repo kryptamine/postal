@@ -3,21 +3,25 @@
 #ifndef CG_GEOMETRY_H
 #define CG_GEOMETRY_H
 
+#include <algorithm>
 #include <cmath>
 
 namespace cg
 {
 const float CW = 8, CH = 16;
 
+// A mail can set a length no int holds.
+inline int whole(float cells) { return int(std::clamp(cells, -1e9f, 1e9f)); }
+
 // The cells whose centre lies in [a, a + len). Text rows use it too, so a
 // line and the box around it round the same way.
 inline void span(float a, float len, float unit, int& first, int& last)
 {
-    first = int(std::ceil(a / unit - 0.5f));
-    last = int(std::ceil((a + len) / unit - 0.5f)) - 1;
+    first = whole(std::ceil(a / unit - 0.5f));
+    last = whole(std::ceil((a + len) / unit - 0.5f)) - 1;
 }
 
-inline int first_cell(float a, float unit) { return int(std::ceil(a / unit - 0.5f)); }
+inline int first_cell(float a, float unit) { return whole(std::ceil(a / unit - 0.5f)); }
 
 // Whole rows. Half a row rounds up above a box and down below it, so the
 // 8px under one paragraph and the 8px over the next make one row together.

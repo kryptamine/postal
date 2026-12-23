@@ -90,10 +90,9 @@ void litehtml::el_image::compute_styles(bool recursive)
     }
 }
 
-void litehtml::el_image::set_src(const std::string& src)
+void litehtml::el_image::set_image(uint_ptr id)
 {
-    m_src      = src;
-    m_image_id = get_document()->container()->load_image(m_src, {}, false);
+    m_image_id = id;
 }
 
 std::string litehtml::el_image::dump_get_name()

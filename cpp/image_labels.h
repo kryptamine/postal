@@ -27,8 +27,8 @@ class ImageLabels
     [[nodiscard]] const std::vector<litehtml::element::ptr>& pictures() const { return pictured; }
     // Icons kept as labels.
     [[nodiscard]] const std::set<const litehtml::element*>& icons() const { return labelled_icons; }
-    // The label of an image `label` kept, by the src it gave it.
-    [[nodiscard]] const std::string* of(const std::string& src) const;
+    // The label of an image `label` kept, by the id it gave it.
+    [[nodiscard]] const std::string* of(litehtml::uint_ptr image) const;
 
   private:
     void walk(const litehtml::element::ptr& el);
@@ -36,7 +36,8 @@ class ImageLabels
     std::string text_for(const litehtml::element::ptr& el, bool icon, const litehtml::element::ptr& link, bool sole);
     [[nodiscard]] std::string named(const litehtml::element::ptr& img, const std::string& name, bool icon) const;
 
-    std::map<std::string, std::string> labels;
+    // Each at its image's id less one: litehtml takes no id of 0.
+    std::vector<std::string> labels;
     LabelWidths label_widths;
     MailWords mail_words;
     std::set<const litehtml::element*> redundant;

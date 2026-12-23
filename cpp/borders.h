@@ -14,7 +14,8 @@ struct Frame
 {
     Box box{};
     litehtml::borders b;
-    std::vector<litehtml::position> clips;
+    // The cells it may draw in.
+    Box clip{};
 };
 
 // Draws every recorded frame into `grid`, stepping horizontal edges off

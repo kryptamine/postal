@@ -42,9 +42,9 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
 - `el_text::allow_soft_wrap_before` in `include/litehtml/el_text.h` lets a
   line break before a word that touches the one before it, for a mail too
   wide for its pane (`cpp/loosen.cpp`).
-- `el_image::set_src` in `include/litehtml/el_image.h` shows another image
-  in the box and leaves its styles, so `cpp/image_labels.cpp` can give each
-  image a source of its own.
+- `el_image::set_image` in `include/litehtml/el_image.h` gives the box an
+  image of the container's by id and leaves its styles, so
+  `cpp/image_labels.cpp` can show a label in it.
 - `render_item_image::calc_intrinsic_size` in `src/render_image.cpp` takes
   the width an image sets as its least one, and shrinks an image sized by a
   share of its box only when it sets a `min-width`. A label is text: a cell
