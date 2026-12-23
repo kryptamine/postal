@@ -1,18 +1,10 @@
 use std::time::Duration;
 
 use crate::{
-    cache::Cache,
-    domain::folder_name::FolderName,
-    domain::uid::Uid,
-    mail::imap::{ImapSession, Mode},
-    mail::passes::body_index::BodyPass,
-    mail::passes::envelope_pass,
-    mail::passes::folder_pass::FolderPass,
-    mail::passes::index_progress::IndexProgress,
-    mail::passes::sent_pass,
-    mail::passes::snippets,
-    mail::sync::Error,
-    mail::update::Update,
+    cache::Cache, domain::folder_name::FolderName, domain::uid::Uid, mail::cached_uids,
+    mail::imap::ImapSession, mail::passes::body_index::BodyPass, mail::passes::envelope_pass,
+    mail::passes::folder_pass::FolderPass, mail::passes::index_progress::IndexProgress,
+    mail::passes::sent_pass, mail::passes::snippets, mail::sync::Error, mail::update::Update,
 };
 
 /// How long the fetch connection goes without a request before the pass
@@ -145,11 +137,11 @@ impl SpareWork {
                 };
 
                 let written = || send(Update::Inbox);
-                let more = match server.open(folder, Mode::Examine).await? {
-                    Some(mut open) => {
+                let more = match cached_uids::examine(server, cache, folder, &[*below]).await? {
+                    Ok(mut open) => {
                         snippets::batch(&mut open, cache, folder, Some(*below), written).await?
                     }
-                    None => false,
+                    Err(_) => false,
                 };
 
                 if !more {

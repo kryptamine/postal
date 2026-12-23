@@ -22,7 +22,8 @@ pub async fn fetch(
     Ok(())
 }
 
-/// One batch of what `fetch` cuts; `false` when none was left to cut.
+/// One batch of what `fetch` cuts; `false` when none was left to
+/// cut, or `folder` was refetched under a new UIDVALIDITY meanwhile.
 pub async fn batch(
     open: &mut OpenFolder<'_>,
     cache: &Cache,
@@ -36,7 +37,10 @@ pub async fn batch(
     }
 
     let snippets = cut(open, &pending).await?;
-    cache.write_snippets(folder, &snippets)?;
+    if !cache.write_snippets(folder, open.state.uid_validity, &snippets)? {
+        return Ok(false);
+    }
+
     tracing::info!("cut {} Snippets", snippets.len());
     written();
     Ok(true)

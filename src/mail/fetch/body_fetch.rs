@@ -1,8 +1,8 @@
 use crate::{
     cache::Cache, domain::folder_name::FolderName, domain::message_ref::MessageRef,
-    domain::uid::Uid, mail::fetch::attachment_fetch::AttachmentRequest,
-    mail::fetch::inline_fetch::InlineRequest, mail::fetch::part_fetch, mail::imap::OpenFolder,
-    mail::sync::Error, mail::update::Update,
+    domain::uid::Uid, mail::cached_uids::Unreached,
+    mail::fetch::attachment_fetch::AttachmentRequest, mail::fetch::inline_fetch::InlineRequest,
+    mail::fetch::part_fetch, mail::imap::OpenFolder, mail::sync::Error, mail::update::Update,
 };
 
 /// Work for the fetch connection, as its channel carries it.
@@ -116,7 +116,11 @@ async fn fetch(
         }
     };
 
-    cache.write_bodies(folder, &bodies)?;
+    if !cache.write_bodies(folder, open.state.uid_validity, &bodies)? {
+        let reason = Unreached::Renumbered.reason().to_owned();
+        return Ok(Fetched::Refused { uids, reason });
+    }
+
     tracing::debug!("fetched {} of {} bodies", bodies.len(), uids.len());
     Ok(Fetched::Stored(
         bodies.into_iter().map(|(uid, _)| uid).collect(),

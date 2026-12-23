@@ -3,6 +3,7 @@ use std::time::{Duration, Instant};
 use crate::{
     cache::{Cache, Indexed},
     domain::folder_name::FolderName,
+    mail::cached_uids,
     mail::imap::ImapSession,
     mail::passes::snippet,
     mail::passes::snippets,
@@ -23,16 +24,16 @@ const OVER_QUOTA: Duration = Duration::from_secs(24 * 60 * 60);
 pub struct BodyPass {
     more: bool,
     resting_until: Option<Instant>,
-    /// Folders this connection could not open: asked for first again, one
+    /// Folders whose UIDs did not reach their Messages: asked for first again, one
     /// would hold back the bodies of every other.
-    unopened: Vec<FolderName>,
+    unreached: Vec<FolderName>,
 }
 
 enum Batch {
     /// This many bodies.
     Indexed(usize),
-    /// None: the Folder they are in did not open, and joined those skipped.
-    Unopened,
+    /// None: the UIDs of their Folder reach no Message, and it joined those skipped.
+    Unreached,
     NoneLeft,
     OverQuota,
 }
@@ -42,7 +43,7 @@ impl BodyPass {
         Self {
             more: true,
             resting_until: None,
-            unopened: Vec::new(),
+            unreached: Vec::new(),
         }
     }
 
@@ -57,7 +58,7 @@ impl BodyPass {
 
     /// On a new connection, where a Folder refused before may open.
     pub fn reconnected(&mut self) {
-        self.unopened.clear();
+        self.unreached.clear();
         self.wake();
     }
 
@@ -76,8 +77,8 @@ impl BodyPass {
             return Ok(());
         }
 
-        match batch(server, cache, BATCH, &mut self.unopened, send).await? {
-            Batch::Indexed(_) | Batch::Unopened => {}
+        match batch(server, cache, BATCH, &mut self.unreached, send).await? {
+            Batch::Indexed(_) | Batch::Unreached => {}
             Batch::NoneLeft => self.more = false,
             Batch::OverQuota => self.resting_until = Some(Instant::now() + OVER_QUOTA),
         }
@@ -94,11 +95,11 @@ pub async fn index_newest(
     count: usize,
 ) -> Result<(), Error> {
     let mut left = count;
-    let mut unopened = Vec::new();
+    let mut unreached = Vec::new();
     while left > 0 {
-        match batch(server, cache, left.min(BATCH), &mut unopened, &|_| {}).await? {
+        match batch(server, cache, left.min(BATCH), &mut unreached, &|_| {}).await? {
             Batch::Indexed(indexed) => left = left.saturating_sub(indexed),
-            Batch::Unopened => {}
+            Batch::Unreached => {}
             Batch::NoneLeft | Batch::OverQuota => return Ok(()),
         }
     }
@@ -112,17 +113,17 @@ async fn batch(
     server: &mut ImapSession,
     cache: &Cache,
     limit: usize,
-    unopened: &mut Vec<FolderName>,
+    unreached: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<Batch, Error> {
-    let Some((folder, pending)) = cache.unindexed_bodies(limit, unopened)? else {
+    let Some((folder, pending)) = cache.unindexed_bodies(limit, unreached)? else {
         return Ok(Batch::NoneLeft);
     };
 
     let uids: Vec<_> = pending.iter().map(|p| p.uid).collect();
-    let Some(mut open) = server.open_holding(&folder, &uids).await? else {
-        unopened.push(folder);
-        return Ok(Batch::Unopened);
+    let Ok(mut open) = cached_uids::examine(server, cache, &folder, &uids).await? else {
+        unreached.push(folder);
+        return Ok(Batch::Unreached);
     };
 
     let parts: Vec<_> = pending

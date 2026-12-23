@@ -150,6 +150,28 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
     transaction.commit()
 }
 
+/// Whether UIDs read under `uid_validity` still name the rows of the Folder:
+/// a refetch may have replaced them while a fetch was on the wire.
+pub(super) fn uids_hold(
+    connection: &Connection,
+    key: FolderKey<'_>,
+    uid_validity: u32,
+) -> rusqlite::Result<bool> {
+    let held = connection
+        .prepare_cached("SELECT uid_validity FROM mailbox WHERE account = ?1 AND name = ?2")?
+        .query_row(params![key.account, key.folder], |row| {
+            row.get::<_, Option<u32>>(0)
+        })
+        .optional()?
+        .flatten();
+    if held != Some(uid_validity) {
+        tracing::info!("{} was renumbered under a fetch: none written", key.folder);
+        return Ok(false);
+    }
+
+    Ok(true)
+}
+
 fn write_state(
     connection: &Connection,
     key: FolderKey<'_>,

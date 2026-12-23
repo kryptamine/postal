@@ -7,6 +7,7 @@ use crate::{
     domain::folder_name::FolderName,
     domain::message_ref::MessageRef,
     domain::uid::Uid,
+    mail::cached_uids,
     mail::edge_pager,
     mail::fetch::attachment_fetch::{self, AttachmentFetched, AttachmentRequest},
     mail::fetch::backfill::{self, Backfill},
@@ -14,7 +15,6 @@ use crate::{
         self, AwaitedRequest, BodyRequest, Fetched, OneShot, Request, Standing,
     },
     mail::fetch::inline_fetch::{self, InlineFetched},
-    mail::fetch::part_fetch,
     mail::fetch::unfetched::Unfetched,
     mail::imap::ImapSession,
     mail::passes::spare_work::SpareWork,
@@ -108,19 +108,17 @@ impl Pending {
         } else if let Some(oneshot) = self.oneshots.front() {
             match oneshot {
                 OneShot::Attachment(request) => {
-                    attachment_fetch::fetch(server, request, send).await?;
+                    attachment_fetch::fetch(server, cache, request, send).await?;
                 }
-                OneShot::Inline(request) => inline_fetch::fetch(server, request, send).await?,
+                OneShot::Inline(request) => {
+                    inline_fetch::fetch(server, cache, request, send).await?;
+                }
             }
 
             self.oneshots.pop_front();
         } else if let Some((folder, uids)) = self.bodies.front() {
-            if let Some(mut open) = server.open_holding(folder, uids).await? {
-                body_fetch::fetch_each(&mut open, cache, folder, uids, send).await?;
-                self.bodies.pop_front();
-            } else {
-                self.bodies.clear();
-            }
+            fetch_bodies(server, cache, folder, uids, send).await?;
+            self.bodies.pop_front();
         } else if let Some(folder) = &self.older {
             fetch_backfill(server, cache, folder, spare, send).await?;
             self.older = None;
@@ -181,30 +179,41 @@ fn parts(request: AwaitedRequest) -> VecDeque<AwaitedPart> {
     bodies.chain(attachments).collect()
 }
 
-/// Bodies whose Folder is gone are refused.
 async fn fetch_awaited(
     server: &mut ImapSession,
     cache: &Cache,
     part: &AwaitedPart,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let (folder, uids) = match part {
+    match part {
         AwaitedPart::Attachment(request) => {
-            return attachment_fetch::fetch(server, request, send).await;
+            attachment_fetch::fetch(server, cache, request, send).await
         }
-        AwaitedPart::Bodies(folder, uids) => (folder, uids),
-    };
-
-    if let Some(mut open) = server.open_holding(folder, uids).await? {
-        return body_fetch::fetch_each(&mut open, cache, folder, uids, send).await;
+        AwaitedPart::Bodies(folder, uids) => fetch_bodies(server, cache, folder, uids, send).await,
     }
+}
 
-    let gone = Fetched::Refused {
-        uids: uids.clone(),
-        reason: part_fetch::FOLDER_GONE.to_owned(),
+/// The bodies of `uids`, refused when the UIDs reach no Message.
+async fn fetch_bodies(
+    server: &mut ImapSession,
+    cache: &Cache,
+    folder: &FolderName,
+    uids: &[Uid],
+    send: &impl Fn(Update),
+) -> Result<(), Error> {
+    let why = match cached_uids::examine(server, cache, folder, uids).await? {
+        Ok(mut open) => {
+            return body_fetch::fetch_each(&mut open, cache, folder, uids, send).await;
+        }
+        Err(why) => why,
     };
 
-    send(Update::Bodies(folder.clone(), gone));
+    let refused = Fetched::Refused {
+        uids: uids.to_vec(),
+        reason: why.reason().to_owned(),
+    };
+
+    send(Update::Bodies(folder.clone(), refused));
     Ok(())
 }
 

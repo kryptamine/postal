@@ -1,6 +1,7 @@
 use crate::{
-    domain::message_ref::MessageRef, mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched,
-    mail::imap::ImapSession, mail::sync::Error, mail::update::Update,
+    cache::Cache, domain::message_ref::MessageRef, mail::fetch::part_fetch,
+    mail::fetch::unfetched::Unfetched, mail::imap::ImapSession, mail::sync::Error,
+    mail::update::Update,
 };
 
 /// An attachment wanted, by its place among its Message's.
@@ -23,13 +24,14 @@ pub struct AttachmentFetched {
 /// than a refusal is returned.
 pub async fn fetch(
     server: &mut ImapSession,
+    cache: &Cache,
     request: &AttachmentRequest,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let AttachmentRequest { message, index } = request;
     let index = *index;
     let uid = message.uid;
-    let fetched = part_fetch::of_message(server, message, async |open| {
+    let fetched = part_fetch::of_message(server, cache, message, async |open| {
         open.attachment(uid, index).await
     });
 

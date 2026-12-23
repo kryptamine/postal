@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Error};
+use super::{Cache, Error, state};
 use crate::{domain::body_key::BodyKey, domain::folder_name::FolderName, domain::uid::Uid};
 
 /// The raw bodies kept, in bytes; past it the least recently used go first.
@@ -46,10 +46,15 @@ impl Cache {
     pub fn write_bodies(
         &self,
         folder: &FolderName,
+        uid_validity: u32,
         bodies: &[(Uid, Vec<u8>)],
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
+            if !state::uids_hold(&transaction, self.key(folder), uid_validity)? {
+                return Ok(false);
+            }
+
             let mut insert = transaction.prepare_cached(
                 "INSERT OR REPLACE INTO body (account, key, raw, size, used)
                  SELECT account, body_key, ?2, ?3, (SELECT coalesce(max(used), 0) + 1 FROM body)
@@ -61,7 +66,8 @@ impl Cache {
 
             drop(insert);
             evict(&transaction)?;
-            transaction.commit()
+            transaction.commit()?;
+            Ok(true)
         })
     }
 }

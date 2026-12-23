@@ -3,7 +3,7 @@ use crate::{
     domain::folder::Role,
     domain::folder_name::FolderName,
     domain::uid::Uid,
-    mail::changes::queued_folder,
+    mail::cached_uids,
     mail::imap::{ImapSession, Moved},
     mail::role_folder,
     mail::sync::{self, Error},
@@ -75,7 +75,7 @@ async fn move_group(
         return Ok(None);
     }
 
-    let Some(mut open) = queued_folder::select(server, cache, &first.from).await? else {
+    let Ok(mut open) = cached_uids::select(server, cache, &first.from).await? else {
         tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
         refused(cache, group, send)?;
         return Ok(None);
@@ -113,7 +113,7 @@ async fn erase(
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let from = &group[0].from;
-    let Some(mut open) = queued_folder::select(server, cache, from).await? else {
+    let Ok(mut open) = cached_uids::select(server, cache, from).await? else {
         tracing::warn!("{} erases in {from} taken back", group.len());
         return refused(cache, group, send);
     };
