@@ -78,7 +78,13 @@ fn finds(t: &mut Terminal, query: &str, found: &[&str]) {
 fn each_operator_narrows_the_search_alone_and_with_words() {
     let server = FakeImap::start(people());
     let home = Home::for_server(&server);
-    let mut t = postal(&home);
+    // Selected between two Queries, Ada's Message would soon be Read.
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("POSTAL_DWELL", "600")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
     t.wait_until(|s| s.contains("Bernoulli")).unwrap();
 
     t.send(Key::Char('/')).unwrap();
