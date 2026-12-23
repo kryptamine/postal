@@ -34,6 +34,7 @@ meaning changes.
 ## Before merging
 
 - [ ] `make check` passes locally.
+- [ ] `delete-comment` ran over the final diff, review fixes included.
 - [ ] Tests cover the new behaviour through the fake servers.
 - [ ] One logical change per commit, Conventional Commits, no co-author
       trailer.
