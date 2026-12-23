@@ -140,12 +140,16 @@ fn clear(connection: &Connection, key: FolderKey<'_>, uid_validity: u32) -> rusq
 
     // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
     // name the same Messages, and an Undo still needs them.
-    connection.execute(
-        "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1
-           AND NOT EXISTS (SELECT 1 FROM mailbox WHERE account = ?2 AND name = ?1
-                             AND uid_validity = ?3)",
+    let held: bool = connection.query_row(
+        "SELECT EXISTS (SELECT 1 FROM mailbox WHERE account = ?2 AND name = ?1
+                          AND uid_validity = ?3)",
         params![folder, account, uid_validity],
+        |row| row.get(0),
     )?;
+    if !held {
+        moves::uproot(connection, key)?;
+    }
+
     moves::unname(connection, key, uid_validity)
 }
 
