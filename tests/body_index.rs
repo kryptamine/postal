@@ -666,3 +666,39 @@ fn a_folder_that_does_not_open_leaves_the_others_indexed() {
     wait_for(|| found(&home, "newerword") == ["Newer"]);
     quit(t);
 }
+
+// Passed over for its UIDs, a renumbered Folder comes back into the walk and
+// the index once it is cached anew, whole, though the first try is cut short.
+#[test]
+fn a_renumbered_folder_is_cached_and_indexed_anew() {
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![newer()]);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| found(&home, "newerword") == ["Newer"]);
+    quit(t);
+
+    let strangers = (0..150).map(|n| {
+        FakeMessage::new("Yan", &format!("Stranger {n}"), "2024-05-01T09:00:00Z")
+            .body(FakeBody::plain(&past_the_snippet(&format!("stranger{n}x"))))
+    });
+    server.renumber_folder("Projects", strangers.collect());
+    server.clear_commands();
+    server.stall(Stall::Examined);
+    let t = started(&server, &home);
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("FETCH 51:*"))
+    });
+    server.fail(Outage::Offline);
+    server.release();
+    server.recover();
+    wait_for(|| cached(&home, "Projects") == 150);
+    wait_for(|| found(&home, "stranger0x") == ["Stranger 0"]);
+    wait_for(|| found(&home, "stranger149x") == ["Stranger 149"]);
+    assert_eq!(found(&home, "newerword"), Vec::<String>::new());
+    quit(t);
+}

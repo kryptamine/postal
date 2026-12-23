@@ -71,6 +71,11 @@ impl SpareWork {
         }
     }
 
+    /// Where a fetch names a Folder it found renumbered, to be refetched.
+    pub const fn renumbered(&mut self) -> &mut Vec<FolderName> {
+        self.folders.renumbered()
+    }
+
     pub fn reconnected(&mut self) {
         self.bodies.reconnected();
     }
@@ -137,7 +142,9 @@ impl SpareWork {
                 };
 
                 let written = || send(Update::Inbox);
-                let more = match cached_uids::examine(server, cache, folder, &[*below]).await? {
+                let (uids, renumbered) = ([*below], self.folders.renumbered());
+                let opened = cached_uids::examine(server, cache, folder, &uids, renumbered);
+                let more = match opened.await? {
                     Ok(mut open) => {
                         snippets::batch(&mut open, cache, folder, Some(*below), written).await?
                     }
@@ -158,10 +165,16 @@ impl SpareWork {
                 self.turn = turn.after();
                 match turn {
                     Turn::Folders => {
-                        self.folders.step(server, cache, send).await?;
+                        if let Some(folder) = self.folders.step(server, cache, send).await? {
+                            self.bodies.refetched(&folder);
+                        }
+
                         self.bodies.wake();
                     }
-                    Turn::Bodies => self.bodies.step(server, cache, send).await?,
+                    Turn::Bodies => {
+                        let renumbered = self.folders.renumbered();
+                        self.bodies.step(server, cache, renumbered, send).await?;
+                    }
                     Turn::Envelopes => {
                         self.envelopes_due = envelope_pass::step(server, cache, send).await?;
                     }
@@ -169,7 +182,8 @@ impl SpareWork {
             }
             Work::Recheck => {
                 self.bodies.wake();
-                self.bodies.step(server, cache, send).await?;
+                let renumbered = self.folders.renumbered();
+                self.bodies.step(server, cache, renumbered, send).await?;
             }
         }
 

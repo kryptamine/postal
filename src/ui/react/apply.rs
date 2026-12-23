@@ -45,6 +45,7 @@ pub fn apply(
 
             relist(ui, caches)?;
         }
+        Update::Refetched(folder) => previews.refetched(account, &folder),
         Update::Bodies(folder, fetched) => previews.fetched(account, &folder, fetched),
         // Taken before the screen: an Attachment and inline images by the
         // parts asked for, arrivals by the Notifier.

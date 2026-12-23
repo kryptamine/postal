@@ -154,3 +154,19 @@ a Folder is walked whole only as the Folder pass says above.
 These pages go before the three passes take turns: in turn with them each
 waited on a body batch and an envelope step, one Folder every 3.7 s on
 Gmail, a minute for 17. Back to back, one comes about every second.
+
+## Amendment: a renumbered Folder is cached anew
+
+A cached UID names its Message only while the Folder keeps its UIDVALIDITY.
+The sync connection notices a new one when it opens the Folder it shows, so
+a Folder nobody opened stayed cached under dead UIDs: its bodies could not
+be fetched, and the Folder pass took it for whole.
+
+Every fetch by a cached UID now compares the two (`mail::cached_uids`) and
+refuses on a mismatch. The Folder pass then puts the newest page in place of
+the old rows, ahead of the other passes, and walks the Folder again. It does
+so for the shown Folder as well, as the fetch connection does not know which
+one that is; the Message List holds that one page until the walk or a
+Backfill brings the rest, and the sync connection selects the Folder again
+at its next announcement. A Folder the server will not open is left to the
+next `LIST`: a refusal may pass, and its rows would be lost.

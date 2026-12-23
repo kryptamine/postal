@@ -612,6 +612,8 @@ fn an_attachment_of_a_renumbered_folder_is_not_fetched() {
     let server = FakeImap::start(vec![newest]);
     let theirs = message("Ada", "Contract", 18, contract());
     server.add_folder("Projects", &[], vec![theirs]);
+    // The Folder pass walks it alone, so it leaves Projects as it was.
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
     let home = Home::for_server(&server);
     let mut t = postal(&home, 120);
     t.wait_until(|s| s.contains("Hello")).unwrap();

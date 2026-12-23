@@ -256,7 +256,7 @@ impl Previews {
         Ok(())
     }
 
-    /// Forgets what it knew by UID: those were another Folder's. Rendered
+    /// Forgets what it knew by UID: `folder` has others. Rendered
     /// Previews are kept by body, shared across Folders.
     fn switch(&mut self, account: AccountId, folder: &FolderName) {
         self.account = Some(account);
@@ -336,6 +336,13 @@ impl Previews {
                     self.refused.insert(uid, format!("Couldn't load: {reason}"));
                 }
             }
+        }
+    }
+
+    /// `folder` has other UIDs now: what was known by the old ones goes.
+    pub fn refetched(&mut self, account: AccountId, folder: &FolderName) {
+        if self.account == Some(account) && self.folder == *folder {
+            self.switch(account, folder);
         }
     }
 

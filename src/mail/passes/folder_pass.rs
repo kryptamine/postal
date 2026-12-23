@@ -37,6 +37,8 @@ pub struct FolderPass {
     left: Option<VecDeque<FolderName>>,
     /// Every listed Folder but the Inbox whose newest page is still to come.
     unopened: VecDeque<FolderName>,
+    /// Folders found under a UIDVALIDITY the Cache does not have.
+    renumbered: Vec<FolderName>,
     resting_until: Option<Instant>,
 }
 
@@ -46,6 +48,7 @@ impl FolderPass {
             walked: Vec::new(),
             left: None,
             unopened: VecDeque::new(),
+            renumbered: Vec::new(),
             resting_until: None,
         }
     }
@@ -54,10 +57,14 @@ impl FolderPass {
         &self.walked
     }
 
+    pub const fn renumbered(&mut self) -> &mut Vec<FolderName> {
+        &mut self.renumbered
+    }
+
     /// Whether a Folder's newest page is still to come, which goes before
     /// the other passes' turns.
     pub fn opening(&self) -> bool {
-        !self.unopened.is_empty() && self.due()
+        !(self.unopened.is_empty() && self.renumbered.is_empty()) && self.due()
     }
 
     pub fn due(&self) -> bool {
@@ -65,18 +72,37 @@ impl FolderPass {
             .resting_until
             .is_some_and(|until| Instant::now() < until);
         let walking = self.left.as_ref().is_none_or(|left| !left.is_empty());
-        !resting && (walking || !self.unopened.is_empty())
+        !resting && (walking || !self.unopened.is_empty() || !self.renumbered.is_empty())
     }
 
-    /// Lists the Folders on the first step, then fetches the newest page of
-    /// each, then one page of the first not yet whole; none the sync
-    /// connection's first fetch is on, or will be: a Preview would wait.
+    /// Refetches a renumbered Folder, which it returns, else lists the Folders
+    /// once, then fetches the newest page of each, then one page of the first
+    /// not whole; none the sync connection's first fetch is on, or will be.
     pub async fn step(
         &mut self,
         server: &mut ImapSession,
         cache: &Cache,
         send: &impl Fn(Update),
-    ) -> Result<(), Error> {
+    ) -> Result<Option<FolderName>, Error> {
+        let renumbered = self
+            .renumbered
+            .iter()
+            .position(|f| edge_pager::may_page(cache, f));
+        if let Some(at) = renumbered {
+            // Kept until done: a dropped connection leaves it to the next.
+            let refetched = refetch(server, cache, &self.renumbered[at], send).await?;
+            let folder = self.renumbered.remove(at);
+            if refetched
+                && let Some(left) = &mut self.left
+                && self.walked.contains(&folder)
+                && !left.contains(&folder)
+            {
+                left.push_front(folder.clone());
+            }
+
+            return Ok(refetched.then_some(folder));
+        }
+
         if self.left.is_none() {
             cache.list_folders(&server.folders().await?)?;
             send(Update::Folders);
@@ -96,11 +122,11 @@ impl FolderPass {
                 page(server, cache, &folder, send).await?;
             }
 
-            return Ok(());
+            return Ok(None);
         }
 
         let Some(left) = &mut self.left else {
-            return Ok(());
+            return Ok(None);
         };
 
         let inbox_synced = cache.state(FolderName::inbox())?.is_some();
@@ -109,14 +135,19 @@ impl FolderPass {
         });
         let Some(at) = next else {
             self.resting_until = Some(Instant::now() + FIRST_FETCH_WAIT);
-            return Ok(());
+            return Ok(None);
         };
 
-        if !page(server, cache, &left[at], send).await? {
-            left.remove(at);
+        let more = page(server, cache, &left[at], send).await?;
+        // The page opened it, so it tells whether that is why none came.
+        if !more
+            && let Some(folder) = left.remove(at)
+            && moved(server, cache, &folder)?
+        {
+            self.renumbered.push(folder);
         }
 
-        Ok(())
+        Ok(None)
     }
 }
 
@@ -130,6 +161,43 @@ fn walked(folders: Vec<Folder>) -> Vec<FolderName> {
         .into_iter()
         .filter(|f| !all || f.role == Some(Role::All));
     first.chain(last).map(|f| f.name).collect()
+}
+
+/// Whether the open `folder` has another UIDVALIDITY than the Cache's.
+fn moved(server: &ImapSession, cache: &Cache, folder: &FolderName) -> Result<bool, Error> {
+    let opened = server.opened(folder, Mode::Examine);
+    let known = cache.state(folder)?;
+    Ok(opened
+        .zip(known)
+        .is_some_and(|(opened, known)| opened.uid_validity != known.uid_validity))
+}
+
+/// Puts the newest page of `folder` in place of the rows cached under its
+/// old UIDVALIDITY, unless the sync connection did first. False when the
+/// server refused it.
+async fn refetch(
+    server: &mut ImapSession,
+    cache: &Cache,
+    folder: &FolderName,
+    send: &impl Fn(Update),
+) -> Result<bool, Error> {
+    if moved(server, cache, folder)? || server.opened(folder, Mode::Examine).is_none() {
+        let resynced = sync::resync(server, cache, folder, FIRST_PAGE, sync::Progress::SILENT);
+        match resynced.await {
+            Ok(Some(_)) => {}
+            Ok(None) => return Ok(false),
+            Err(Error::Imap(error)) if error.refusal().is_some() => {
+                tracing::warn!("refetching {folder} was refused: {error}");
+                return Ok(false);
+            }
+            Err(error) => return Err(error),
+        }
+    }
+
+    // The rows first: the bodies asked for next are theirs.
+    send(Update::Inbox);
+    send(Update::Refetched(folder.clone()));
+    Ok(true)
 }
 
 /// The newest page of `folder` when it was never synced, else the page
@@ -165,7 +233,7 @@ async fn page(
 
 /// The page older than every cached one; whether more is left. Nothing
 /// below means the server has nothing older, or the Folder is gone or
-/// renumbered: the sync connection's to refetch.
+/// renumbered.
 async fn older(
     server: &mut ImapSession,
     cache: &Cache,
