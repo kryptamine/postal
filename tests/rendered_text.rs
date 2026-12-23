@@ -593,3 +593,65 @@ fn a_float_stands_off_the_text_beside_it() {
     let rows = pane(&screen).join("\n");
     assert!(rows.contains("a  ID: 23cc4"), "{rows}");
 }
+
+// litehtml draws no border of a row in a table laid out with separate
+// borders, as Postal lays out every one.
+#[test]
+fn a_collapsed_row_draws_its_rule_under_itself() {
+    let body = page("a-collapsed-row-draws-its-rule-under-itself");
+    let screen = preview(body, &DEFAULT, "Second row");
+    let (first, col) = at(&screen, "First row");
+    let (second, _) = at(&screen, "Second row");
+    assert_eq!(second, first + 2, "{}", screen.text());
+    assert_eq!(screen.cell(first + 1, col).unwrap().contents(), "─");
+}
+
+// Drawn over each other, `Upper line` and `Lower line` read `Lowerrline`.
+#[test]
+fn lines_aligned_to_the_top_stay_apart() {
+    let body = page("lines-aligned-to-the-top-stay-apart");
+    let screen = preview(body, &DEFAULT, "Lower line");
+    assert_eq!(at(&screen, "Upper line").0 + 1, at(&screen, "Lower line").0);
+}
+
+// A share of a page in pixels is a few cells: a table that holds to it, or
+// a word that may break anywhere, came out as columns of letters.
+#[test]
+fn a_table_of_fixed_layout_keeps_its_words_whole() {
+    let body = page("a-table-of-fixed-layout-keeps-its-words-whole");
+    let screen = preview(body, &DEFAULT, "The end");
+    assert!(
+        screen.contains("Extraordinary The end"),
+        "{}",
+        screen.text()
+    );
+}
+
+// A dotted end hides words that the pane has the rows for.
+#[test]
+fn a_clipped_line_wraps_rather_than_ends_in_dots() {
+    let body = page("a-clipped-line-wraps-rather-than-ends-in-dots");
+    let screen = preview(body, &DEFAULT, "runs again");
+    assert!(screen.contains("The server stopped"), "{}", screen.text());
+}
+
+// The end of a sentence after a link, or a bracket before one, starts no
+// line of its own.
+#[test]
+fn punctuation_stays_on_the_word_beside_it() {
+    let filler = "word ".repeat(13);
+    let body = html(&format!(
+        "<p>{filler}<b>goodbye</b>.</p><p>{filler}Name &lt;<a href=\"mailto:a@b.example\">a@b.example</a>&gt;</p>"
+    ));
+    let screen = preview(body, &DEFAULT, "a@b.example");
+    assert!(screen.contains("goodbye."), "{}", screen.text());
+    assert!(screen.contains("<a@b.example>"), "{}", screen.text());
+}
+
+// The column between two cells comes out of such a width already.
+#[test]
+fn a_wide_enough_border_box_cell_keeps_its_words() {
+    let body = page("a-wide-enough-border-box-cell-keeps-its-words");
+    let screen = preview(body, &DEFAULT, "Date paid");
+    assert!(screen.contains("Amount due Date paid"), "{}", screen.text());
+}

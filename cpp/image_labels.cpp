@@ -9,6 +9,8 @@
 #include "shared_prefix.h"
 #include "text.h"
 
+#include <litehtml/el_image.h>
+
 #include <algorithm>
 #include <array>
 #include <set>
@@ -278,9 +280,9 @@ void ImageLabels::label_one(const element::ptr& el)
 
     // Each image gets a src of its own: one icon file carries many alts.
     std::string key = "postal:image/" + std::to_string(labels.size());
-    el->set_attr("src", key.c_str());
-    el->parse_attributes();
+    // Before the src: the container keeps only one that has a label.
     labels.emplace(key, label);
+    if(auto image = std::dynamic_pointer_cast<el_image>(el)) image->set_src(key);
     if(icon) labelled_icons.insert(el.get());
 }
 

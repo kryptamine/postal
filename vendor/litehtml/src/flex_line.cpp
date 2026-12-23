@@ -291,67 +291,43 @@ bool litehtml::flex_line::fix_min_max_violations()
 
 bool litehtml::flex_line::distribute_main_auto_margins(pixel_t free_main_size)
 {
-    if(free_main_size > 0_px && (num_auto_margin_main_start || num_auto_margin_main_end))
+    const int auto_margins = num_auto_margin_main_start + num_auto_margin_main_end;
+    if(free_main_size <= 0_px || auto_margins == 0)
     {
-        // Keep the existing gap-free rounding; with gaps, divide space among the auto margins.
-        const bool has_gaps = gap_size() != 0_px;
-        const int  divisor =
-            has_gaps ? num_auto_margin_main_start + num_auto_margin_main_end : static_cast<int>(items.size() * 2);
-        pixel_t add = free_main_size / divisor;
-        for(auto& item : items)
-        {
-            if(!item->auto_margin_main_start.is_default())
-            {
-                item->auto_margin_main_start  = add;
-                item->main_size              += add;
-                main_size                    += add;
-                free_main_size               -= add;
-            }
-            if(!item->auto_margin_main_end.is_default())
-            {
-                item->auto_margin_main_end  = add;
-                item->main_size            += add;
-                main_size                  += add;
-                free_main_size             -= add;
-            }
-        }
-
-        if(!has_gaps)
-        {
-            pixel_t distribute_step = 1_px;
-            while(free_main_size > 0_px)
-            {
-                for(auto& item : items)
-                {
-                    if(!item->auto_margin_main_start.is_default())
-                    {
-                        item->auto_margin_main_start  = pixel_t(item->auto_margin_main_start) + distribute_step;
-                        free_main_size               -= distribute_step;
-                        if(free_main_size < distribute_step)
-                        {
-                            break;
-                        }
-                    }
-                    if(!item->auto_margin_main_end.is_default())
-                    {
-                        item->auto_margin_main_end  = pixel_t(item->auto_margin_main_end) + distribute_step;
-                        free_main_size             -= distribute_step;
-                        if(free_main_size < distribute_step)
-                        {
-                            break;
-                        }
-                    }
-                }
-            }
-        }
-        return true;
+        return false;
     }
-    return false;
+
+    // The auto margins absorb all the positive free space on the line, so the item and the
+    // line main sizes must grow by the same amount. Split the space equally and give the
+    // rounding remainder to the last margin, leaving no free space for justify-content.
+    const pixel_t add         = free_main_size / auto_margins;
+    pixel_t       distributed = 0_px;
+    int           remaining   = auto_margins;
+    for(auto& item : items)
+    {
+        if(!item->auto_margin_main_start.is_default())
+        {
+            const pixel_t value           = --remaining == 0 ? free_main_size - distributed : add;
+            distributed                  += value;
+            item->auto_margin_main_start  = value;
+            item->main_size              += value;
+            main_size                    += value;
+        }
+        if(!item->auto_margin_main_end.is_default())
+        {
+            const pixel_t value         = --remaining == 0 ? free_main_size - distributed : add;
+            distributed                += value;
+            item->auto_margin_main_end  = value;
+            item->main_size            += value;
+            main_size                  += value;
+        }
+    }
+    return true;
 }
 
 void litehtml::flex_line::init(pixel_t container_main_size, bool fit_container, bool is_row_direction,
-                               const litehtml::containing_block_context& self_size,
-                               litehtml::formatting_context*             fmt_ctx)
+                               bool stretch_to_height, const litehtml::containing_block_context& self_size,
+                               litehtml::formatting_context* fmt_ctx)
 {
     first_baseline.set(0_px, baseline::baseline_type_none);
     last_baseline.set(0_px, baseline::baseline_type_none);
@@ -393,10 +369,18 @@ void litehtml::flex_line::init(pixel_t container_main_size, bool fit_container, 
         /// Find line first/last baseline
         for(auto& item : items)
         {
-            item->el->render(0_px, 0_px,
-                             self_size.new_width(item->main_size - item->el->render_offset_width(),
-                                                 containing_block_context::size_mode_exact_width),
-                             fmt_ctx, false);
+            auto size = self_size.new_width(item->main_size - item->el->render_offset_width(),
+                                            containing_block_context::size_mode_exact_width);
+            if(stretch_to_height && item->can_reuse_layout() &&
+               is_one_of(item->align & 0xFF, flex_align_items_stretch, flex_align_items_normal) &&
+               item->el->css().get_height().is_auto_or_none() && !item->auto_margin_cross_start &&
+               !item->auto_margin_cross_end)
+            {
+                size.height.value =
+                    self_size.height.value - item->el->content_offset_height() + item->el->box_sizing_height();
+                size.size_mode |= containing_block_context::size_mode_exact_height;
+            }
+            item->render(0_px, 0_px, size, fmt_ctx);
             item->el->pos().width = item->main_size - item->el->content_offset_width();
 
             if((item->align & 0xFF) == flex_align_items_baseline)
@@ -490,36 +474,41 @@ void litehtml::flex_line::init(pixel_t container_main_size, bool fit_container, 
             // intrinsic size doesn't include width property processing, so we need to check it here
             if(item->el->css().get_width().is_intrinsic_sizing())
             {
-                render_width = item->el->resolve_intrinsic_width(item->el->css().get_width(), self_size.width);
+                render_width = item->el->resolve_intrinsic_width(item->el->css().get_width(), self_size.render_width);
             } else if(!item->el->css().get_width().is_predefined())
             {
-                render_width = item->el->css().get_width().calc_percent(self_size.width);
+                render_width = item->el->css().get_width().calc_percent(self_size.render_width);
             } else if(item->stretch_full_width)
             {
                 render_width = item->stretch_render_width;
             } else
             {
-                render_width = std::min(self_size.width.value, item->el->get_intrinsic_max_size().width) -
+                render_width = std::min(self_size.render_width.value, item->el->get_intrinsic_max_size().width) -
                                item->el->render_offset_width();
                 render_width =
                     std::max(render_width, item->el->get_intrinsic_min_size().width - item->el->render_offset_width());
             }
-            item->el->render(0_px, 0_px,
-                             self_size.new_width_height(render_width,
-                                                        item->main_size - item->el->content_offset_height() +
-                                                            item->el->box_sizing_height(),
-                                                        containing_block_context::size_mode_exact_width |
-                                                            containing_block_context::size_mode_exact_height),
-                             fmt_ctx, false);
-            main_size += item->el->height();
-            if(item->el->css().get_display() != display_table)
+            uint32_t size_mode = containing_block_context::size_mode_exact_width |
+                                 containing_block_context::size_mode_exact_height;
+            if(!item->main_size_definite)
             {
-                item->main_size = item->el->height();
+                size_mode |= containing_block_context::size_mode_indefinite_height;
             }
-            cross_size = std::max(cross_size, item->el->width());
+            item->render(
+                0_px, 0_px,
+                self_size.new_width_height(
+                    render_width, item->main_size - item->el->content_offset_height() + item->el->box_sizing_height(),
+                    size_mode),
+                fmt_ctx);
+            main_size += item->el->height();
+            // The item's used main size, including a table wrapper's content minimum, is what
+            // justify-content works with (CSS Flexbox 9.7 "flex base size is its final main size").
+            item->main_size = item->el->height();
+            cross_size      = std::max(cross_size, item->el->width());
         }
 
-        if(!fit_container)
+        // An auto-height column can still have free space supplied by min-height.
+        if(!fit_container || main_size + gap_size() < container_main_size)
         {
             distribute_free_space(container_main_size - gap_size());
         }
@@ -531,12 +520,66 @@ void litehtml::flex_line::init(pixel_t container_main_size, bool fit_container, 
     }
 }
 
+void litehtml::flex_line::calc_baseline_positions()
+{
+    // In a column flex container the cross axis is horizontal. Baseline-aligned items
+    // share a common left border edge; the group is flushed to the line's cross-start
+    // (first baseline) or cross-end (last baseline) edge.
+    first_baseline_left = 0_px;
+    last_baseline_left  = 0_px;
+
+    pixel_t first_extent = 0_px;
+    pixel_t last_extent  = 0_px;
+    bool    first_found  = false;
+    bool    last_found   = false;
+    for(const auto& item : items)
+    {
+        if((item->align & 0xFF) != flex_align_items_baseline || item->auto_margin_cross_start ||
+           item->auto_margin_cross_end)
+        {
+            continue;
+        }
+        const bool    last         = (item->align & flex_align_items_last) != 0;
+        const bool    flush_right  = reverse_cross != last;
+        const auto&   item_margins = item->el->get_margins();
+        const pixel_t extent       = flush_right ? item->el->content_width() + item_margins.right : item_margins.left;
+        if(last)
+        {
+            if(!last_found || extent > last_extent)
+            {
+                last_extent = extent;
+            }
+            last_found = true;
+        } else
+        {
+            if(!first_found || extent > first_extent)
+            {
+                first_extent = extent;
+            }
+            first_found = true;
+        }
+    }
+    if(first_found)
+    {
+        first_baseline_left = reverse_cross ? cross_start + cross_size - first_extent : cross_start + first_extent;
+    }
+    if(last_found)
+    {
+        last_baseline_left = reverse_cross ? cross_start + last_extent : cross_start + cross_size - last_extent;
+    }
+}
+
 litehtml::pixel_t litehtml::flex_line::calculate_items_position(pixel_t                         container_main_size,
                                                                 flex_justify_content            justify_content,
                                                                 bool                            is_row_direction,
                                                                 const containing_block_context& self_size,
                                                                 formatting_context*             fmt_ctx)
 {
+    if(!is_row_direction)
+    {
+        calc_baseline_positions();
+    }
+
     /// Distribute main axis free space for auto-margins
     pixel_t free_main_size = container_main_size - main_size - gap_size();
     distribute_main_auto_margins(free_main_size);
@@ -562,9 +605,12 @@ litehtml::pixel_t litehtml::flex_line::calculate_items_position(pixel_t         
         break;
     case flex_justify_content_space_around:
     case flex_justify_content_space_evenly:
-        // If the leftover free-space is negative or there is only a single flex item on the line, this
-        // value is identical to center
-        if(items.size() == 1 || free_main_size < 0_px)
+        // The fallback alignment is "safe center" (CSS Box Alignment 3): if the leftover free-space is
+        // negative the items overflow and are aligned to the start; for a single flex item it is center.
+        if(free_main_size < 0_px)
+        {
+            justify_content = flex_justify_content_start;
+        } else if(items.size() == 1)
         {
             justify_content = flex_justify_content_center;
         }
@@ -587,11 +633,13 @@ litehtml::pixel_t litehtml::flex_line::calculate_items_position(pixel_t         
         main_pos = free_main_size;
         break;
     case flex_justify_content_left:
-    case flex_justify_content_start:
         main_pos = 0_px;
         break;
+    case flex_justify_content_start:
+        main_pos = logical_main_reverse ? free_main_size : 0_px;
+        break;
     case flex_justify_content_end:
-        main_pos = free_main_size;
+        main_pos = logical_main_reverse ? 0_px : free_main_size;
         break;
     case flex_justify_content_flex_end:
         if(!reverse_main)
@@ -648,6 +696,7 @@ litehtml::pixel_t litehtml::flex_line::calculate_items_position(pixel_t         
             item_remainder -= distribute_step;
         }
         height = std::max(height, item->el->bottom());
+        item->el->apply_relative_shift(self_size);
     }
     return height;
 }

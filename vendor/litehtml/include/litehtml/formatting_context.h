@@ -2,7 +2,6 @@
 #define LITEHTML_FORMATTING_CONTEXT_H
 
 #include "types.h"
-#include <list>
 
 namespace litehtml
 {
@@ -16,6 +15,7 @@ namespace litehtml
             pixel_t top;              // element top position
             pixel_t left;             // element left position
             pixel_t width;            // maximum width available for element
+            pixel_t available_width;  // line width between floats, excluding element margins
         };
 
         struct el_position
@@ -26,8 +26,8 @@ namespace litehtml
         };
 
       private:
-        std::list<floated_box> m_floats_left;
-        std::list<floated_box> m_floats_right;
+        std::vector<floated_box> m_floats_left;
+        std::vector<floated_box> m_floats_right;
         pixel_pixel_cache      m_cache_line_left;
         pixel_pixel_cache      m_cache_line_right;
         pixel_t                m_current_top;
@@ -51,8 +51,12 @@ namespace litehtml
             m_current_top  -= y;
         }
 
-        void         add_float(const std::shared_ptr<render_item>& el, int context);
-        void         clear_floats(int context);
+        void add_float(const std::shared_ptr<render_item>& el, int context);
+        void clear_floats(int context);
+        bool has_floats() const
+        {
+            return !m_floats_left.empty() || !m_floats_right.empty();
+        }
         new_position place_to_left(const el_position& el_pos) const;
         new_position place_to_right(const el_position& el_pos) const;
         pixel_t      get_floats_height(element_float el_float = float_none) const;

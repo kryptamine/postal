@@ -8,9 +8,13 @@
 
 namespace cg
 {
-// Every box under `root` may shrink and wrap: no least width, no width in
-// px but an image's or one of `swatches`, and no `nowrap`.
+// Every box under `root` may shrink and wrap: no least width, no `nowrap`,
+// no width in px but an image's or one of `swatches`, and a break between
+// two spans that touch.
 void loosen(const litehtml::element::ptr& root, const std::vector<litehtml::element::ptr>& swatches);
+// Lets a cell be narrower than the label of an image in it. True when there
+// is one: a cut name is the last resort.
+bool cut_labels(const litehtml::element::ptr& root);
 } // namespace cg
 
 #endif

@@ -1,37 +1,27 @@
 # litehtml
 
 Vendored from https://github.com/litehtml/litehtml at commit
-`69254c75c415a093f89324eaadcd059a47d42c97` (2026-11-18): `include/`, `src/`
+`9e829c8ecd492cdcaeb26f003621e228a1042f0d` (2026-12-22): `include/`, `src/`
 (with the bundled gumbo in `src/gumbo/`) and `LICENSE`. Built by `build.rs`.
 See `docs/adr/0006-rendered-view-engine.md`.
 
 Postal's changes, marked `Postal:` in the source unless said otherwise:
 
+- `size`, `cols` and `rows` of a form control are at most 1000
+  (`html_tag::max_control_size`, unmarked where `el_select.cpp`,
+  `el_textarea.cpp` and `el_input.cpp` use it): `<select size=1000000>`
+  took 15 GB.
 - `document::rebuild_render_tree` is public in
   `include/litehtml/document.h`, so `cpp/cell_grid.cpp` can rebuild the boxes
   after it snaps the computed styles to whole cells.
-- `render_item::split_inlines` in `src/render_item.cpp` recurses only into
-  inline children. It went into inline-blocks too, so a link around an
-  inline-block button with a block inside cut the button's box in two empty
-  halves, one above its label and one below.
-- `table_grid::add_cell` in `src/table.cpp` clamps `colspan` to 1..1000 and
-  `rowspan` to 1..65534, as HTML parses them. A `colspan="0"` made the cell
-  span to the column before the first, a read outside the grid's columns
-  that laid the table out differently from run to run.
 - `table_grid::finish` in `src/table.cpp` cuts a `rowspan` at the table's last
   row, as HTML does. A cell of `rowspan="3"` in a table of one row gave that
   row no height, and the text after the table was drawn over the cell's.
-- `style::parse_text_decoration_line` in `src/style.cpp` skips `none`, the
-  value at index 0, which shifted 1 by -1: undefined behaviour on nearly
-  every mail.
-- `string_id` in `include/litehtml/string_id.h` has `int` as its fixed
-  underlying type. Names interned while parsing get ids past the last
-  enumerator, out of the range of an enum without one: undefined behaviour
-  that UBSan reports on most mail.
 - `text_align` in `include/litehtml/css_values.h` has the `-webkit-left`,
   `-webkit-right` and `-webkit-center` values Blink maps an `align`
-  attribute and `<center>` to (`html_tag::map_align_attribute`,
-  `master_css.h`). They lay out as left, right and centre
+  attribute and `<center>` to (`html_tag::map_align_attribute`, unmarked
+  where `el_div.cpp`, `el_para.cpp`, `el_td.cpp` and `el_tr.cpp` call it,
+  and `master_css.h`). They lay out as left, right and centre
   (`css_properties::get_text_align`), and a table does not inherit them
   (`css_properties::compute`): text in a table under `<td align=center>`
   stood centred where a browser sets it left.
@@ -44,6 +34,29 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   tags through it too. Each element holds its own styles, a few KB: a mail
   indented for its tables had 45,000 of them, 235 MB to parse.
   Line feeds and tabs stay one element each.
+  It breaks no line after a hyphen, as upstream does: that cut addresses
+  and links in two.
+- A line may break at a `<wbr>`: `follows_wbr` in `src/document.cpp`.
+  Upstream keeps text that no space parts on one line, and mail servers
+  put a `<wbr>` in long links.
+- `el_text::allow_soft_wrap_before` in `include/litehtml/el_text.h` lets a
+  line break before a word that touches the one before it, for a mail too
+  wide for its pane (`cpp/loosen.cpp`).
+- `el_image::set_src` in `include/litehtml/el_image.h` shows another image
+  in the box and leaves its styles, so `cpp/image_labels.cpp` can give each
+  image a source of its own.
+- `render_item_image::calc_intrinsic_size` in `src/render_image.cpp` takes
+  the width an image sets as its least one, and shrinks an image sized by a
+  share of its box only when it sets a `min-width`. A label is text: a cell
+  sized without it cut the name short, or against the next one.
+- `css_properties::compute` in `src/css_properties.cpp` does not read
+  `direction`, `text-overflow`, `overflow-wrap`, `word-break` and
+  `table-layout`, which keep their initial values. A user style cannot do
+  it: an author's `!important` wins over it. On a grid of cells they cut
+  words short, or in two, and a terminal orders right-to-left text itself.
+- `master_css.h` leaves out upstream's `text-align` of a table and a `th`
+  and its rules for the blocks in an `align`ed one, unmarked:
+  `cpp/alignment.cpp` moves those blocks, and a `th` stays on the left.
 - `render_item_inline_context::calc_intrinsic_size` in
   `src/render_inline_context.cpp` counts a run of `white-space: nowrap`
   words inside wrapping text as one in the box's least width. Only the
@@ -56,13 +69,6 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   the spec says: it tested the start index against -1, never true, and
   took the rest of the declaration as the encoding. Unreachable from
   Postal, which passes UTF-8 as certain; kept for static analysers.
-- `html_tag::draw_background` in `src/html_tag.cpp` moves a table's border
-  box under its captions, as it moves the fill. The border was drawn from
-  the caption's top, through the caption's words. And
-  `render_item_table::_render` in `src/render_table.cpp` tests the
-  captions' height after it adds the border's back: a caption as high as
-  the border is thick, every one-line caption on a grid of cells, summed
-  to 0 and the cells stayed under it.
 - What cppcheck and flawfinder flag, for the CASA scan, with no change in
   behaviour: default initialisers for the fields cppcheck finds without one
   (`css_grid.h`, `css_properties.h`, `css_selector.h`,
@@ -73,15 +79,6 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   `flawfinder: ignore` (`util.h`, `error.c`, `os_types.h`); and
   `get_current_template_insertion_mode` reads the mode as an `intptr_t`
   before the cast (`parser.c`).
-- `master_css.h` no longer resets a table's `font-size`, `font-weight`
-  and `font-style`; `document::finalize_from_external_root` in
-  `src/document.cpp` adds that rule in quirks mode only, as Blink's
-  `quirks.css` does. In a standards document a table lost the bold of
-  the box round it, and showed words a `font-size: 0` wrapper hid.
-- `css_properties::compute_font` in `src/css_properties.cpp` takes a
-  `rem` font size on the root element as the initial size. It read the
-  root's own size, not yet set, as 0: `<html style="font-size:1rem">`
-  hid every word sized in `rem`, once a table no longer reset its font.
 - `document::to_pixels` in `src/document.cpp` takes `vh` and `vmin` as 0
   and `vmax` as `vw`: a mail has no screen height, and the 1000 rows media
   queries are told made `min-height: 100vh` a thousand blank rows.

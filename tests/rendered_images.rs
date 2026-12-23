@@ -481,3 +481,15 @@ fn a_column_emptied_of_its_picture_gives_up_its_width() {
     let (_, end) = at(&screen, "End");
     assert!(words <= end + 4, "{}", screen.text());
 }
+
+// Each badge takes a share of its cell, and the cell only the badge's label.
+#[test]
+fn two_badges_side_by_side_are_set_apart() {
+    let body = page("two-badges-side-by-side-are-set-apart");
+    let screen = preview(body, &DEFAULT, "Google Play");
+    assert!(
+        screen.contains("Download on the App Store Get it on Google Play"),
+        "{}",
+        screen.text()
+    );
+}

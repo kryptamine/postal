@@ -9,8 +9,9 @@ void litehtml::document_container::split_text(const char* text, const std::funct
     // space, a `pre` one as its text. A line feed or a tab stays alone.
     std::u32string spaces;
     std::u32string str_in = static_cast<const char32_t*>(utf8_to_utf32(text));
-    for(auto c : str_in)
+    for(size_t i = 0; i < str_in.size(); ++i)
     {
+        const char32_t c = str_in[i];
         if(c != ' ' && !spaces.empty())
         {
             on_space(utf32_to_utf8(spaces));
@@ -46,6 +47,7 @@ void litehtml::document_container::split_text(const char* text, const std::funct
         } else
         {
             str += c;
+            // Postal: no break after a hyphen: it cut addresses and links in two.
         }
     }
     if(!str.empty())

@@ -96,3 +96,19 @@ fn columns_too_wide_for_the_pane_stack() {
         screen.text()
     );
 }
+
+// Mail servers put a `<wbr>` in a long address for the line to break at.
+#[test]
+fn a_long_address_breaks_at_its_wbr() {
+    let filler = "word ".repeat(9);
+    let body = html(&format!(
+        "<p>{filler}long.address.of.a.person<wbr>@mail.example.com</p>"
+    ));
+    let screen = preview(body, &DEFAULT, "@mail.example.com");
+    let rows = pane(&screen);
+    assert!(
+        rows.iter().any(|r| r.trim() == "@mail.example.com"),
+        "{}",
+        rows.join("\n")
+    );
+}

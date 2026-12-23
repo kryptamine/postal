@@ -40,8 +40,8 @@ bool zero_value(std::string_view value)
            std::all_of(value.begin(), value.end(), [](char c) { return c == '0' || c == '.'; });
 }
 
-// litehtml does not parse `opacity`, so inline `opacity: 0` preheaders
-// are checked from the style attribute directly.
+// Only an inline `opacity: 0` hides a preheader: a stylesheet sets it on words
+// an animation then fades in, and those are read.
 bool zero_opacity(const element::ptr& el)
 {
     const char* raw = el->get_attr("style");
@@ -70,7 +70,7 @@ bool has_border(const css_borders& b)
 bool collapsed_clip(const css_properties& css)
 {
     const css_length& max_h = css.get_max_height();
-    return css.get_overflow() == overflow_hidden && !max_h.is_predefined() && max_h.val() <= 0 &&
+    return css.get_overflow_y() == overflow_hidden && !max_h.is_predefined() && max_h.val() <= 0 &&
            !has_border(css.get_borders());
 }
 

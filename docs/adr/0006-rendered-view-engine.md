@@ -340,27 +340,33 @@ element helpers.
 Postal changes litehtml in a few places, all recorded in
 `vendor/litehtml/VENDORED.md`. `document::rebuild_render_tree` is public: the
 boxes are built from the computed styles inside `createFromString`, before the
-snap, and must be built again after it. A block inside an inline-block no
-longer splits the inline around it, a litehtml bug that cut link-wrapped
-buttons in two. And a cell's `colspan` and `rowspan` are clamped as HTML
-parses them: `colspan="0"` read memory outside the table's columns. A
-`rowspan` ends at the table's last row: one past it gave the row no height,
-and a footer was drawn over the text above it. And a table's border starts
-under its `<caption>`, as its fill does: it ran through the caption's words.
-And `text-decoration: none` no longer shifts by -1, and `string_id` has a
-fixed underlying type, so the ids of names interned while parsing are in its
-range. And `text-align` has Blink's `-webkit-` values, which a table does not
-inherit, and `el_text::set_text` lets a word be replaced after parsing. And a
-`nowrap` span's words are one in the least width of the box they sit in, as in
-a browser. And the XML encoding sniff checks its bounds before it reads and
-fails on an unclosed quote. And what static analysers flag, for the CASA scan,
-is silenced at its cause where there is one. And a table resets the font it
-inherits only in quirks mode, as in Blink: in a standards document it dropped
-the bold round it and showed words a `font-size: 0` wrapper hid. With that, a
-`rem` on the root element is the initial size, not the root's own unset one,
-0, which hid a mail set in `rem`. These changed 49 of 911 cached mails. And
-`vh` and `vmin` are 0, `vmax` is `vw`: a mail has no screen height, and
-`min-height: 100vh` took the 1000 rows media queries are told.
+snap, and must be built again after it. A `rowspan` ends at the table's last
+row: one past it gave the row no height, and a footer was drawn over the text
+above it. And `text-align` has Blink's `-webkit-` values, which a table does
+not inherit, `el_text::set_text` lets a word be replaced after parsing, and
+`el_image::set_src` an image's source. And a `nowrap` span's words are one in
+the least width of the box they sit in, as in a browser. And the XML encoding
+sniff checks its bounds before it reads and fails on an unclosed quote. And
+what static analysers flag, for the CASA scan, is silenced at its cause where
+there is one. And `vh` and `vmin` are 0, `vmax` is `vw`: a mail has no screen
+height, and `min-height: 100vh` took the 1000 rows media queries are told.
+
+litehtml reads some properties that a browser honours and a grid of cells
+cannot: `table-layout: fixed` gave a column of 30 px four cells and cut its
+words, `word-break` and `overflow-wrap` cut words anywhere, `text-overflow`
+hid the end of a line the pane had rows for, and `direction` moved the words
+of a line that the terminal orders itself. They keep their initial values. An
+image sized by a share of its cell gives the cell its label's width, where a
+browser would let it shrink to nothing.
+
+In a table laid out with separate borders, as every one is here, a row draws
+no border: a collapsed table's rows give theirs to their cells. A column
+`cell_gaps.cpp` puts between two cells comes out of a width in px, which is
+that of the content alone. And an inline box aligned to the top or the bottom
+of its line stands on the baseline: its lines were drawn over each other.
+
+Moving litehtml from 69254c75 to 9e829c8e, with these rules, changed 545 of
+1253 cached mails at 74 columns, and every one fits as before.
 
 ### A mail too wide for the pane
 
@@ -369,15 +375,19 @@ past the last column is laid out a second time, from the HTML again:
 
 - a word over 16 cells is parsed in pieces a line may break between, after
   a mark of an address (`/ ? & = . _ - : , ; @ % + #`) once a piece is 8
-  cells, and anywhere at 24: litehtml has no `overflow-wrap`, and a long
-  address set the least width of its column;
+  cells, and anywhere at 24: a long address set the least width of its
+  column, and `overflow-wrap` would cut it at any letter;
+- a line may break where two elements meet with no space, as between the
+  spans of highlighted code;
 - every `min-width` and every width in px goes, an image's apart, which
   cuts its label; `nowrap` wraps and `pre` becomes `pre-wrap`;
 - if text or a side of a box is still lost, each table round a box that ends
   past the pane becomes blocks, one cell under another, and the layout runs
   once more. Each cell of a row takes the first cell's alignment: three store
   badges set left, centre and right stood as a staircase. This changed 13 of
-  911 cached mails at 40 columns.
+  911 cached mails at 40 columns;
+- and if it still is, a cell may be narrower than the label of its image,
+  which is cut.
 
 A mail that loses only the side of a box past the pane, a table of 598 px
 with a border, is laid out again the same way.

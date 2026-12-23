@@ -34,12 +34,16 @@ bool touching(const element::ptr& left, const element::ptr& right)
     return (l && (r || shows_swatch(right))) || (r && shows_swatch(left));
 }
 
-// A whole column: less would snap away with the padding.
+// A whole column: less would snap away with the padding. It comes out of a
+// width in px, which leaves room for it: a cell's width is its content's.
 void pad(const element::ptr& cell, css_length css_margins::* side)
 {
-    css_margins p = cell->css().get_padding();
+    css_properties& css = cell->css();
+    css_margins p = css.get_padding();
     (p.*side).set_value(CW, css_units_px);
-    cell->css().set_padding(p);
+    css.set_padding(p);
+    if(css.get_box_sizing() == box_sizing_border_box) return;
+    if(float width = px_or(css.get_width(), 0); width >= 2 * CW) css.set_width(css_length(width - CW, css_units_px));
 }
 } // namespace
 

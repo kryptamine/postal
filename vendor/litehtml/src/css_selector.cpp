@@ -3,6 +3,7 @@
 #include "css_parser.h"
 #include "internal.h"
 #include "document.h"
+#include <algorithm>
 #include <set>
 
 namespace litehtml
@@ -499,11 +500,13 @@ namespace litehtml
             "focus",
             "focus-visible",
             "focus-within",
-            // Form state pseudo-classes: matched against the checked/disabled
-            // ATTRIBUTES kept in sync by the embedding application (litehtml
-            // has no UI state of its own).
+            // Form state pseudo-classes. :checked/:disabled/:enabled are matched against
+            // the attributes; :placeholder-shown is derived from the control's
+            // current value and placeholder attribute.
             "checked",
             "disabled",
+            "enabled",
+            "placeholder-shown",
             // Tree-Structural pseudo-classes  https://www.w3.org/TR/selectors-4/#structural-pseudos
             "root",
             "empty",
@@ -937,6 +940,45 @@ namespace litehtml
         }
         *this = *ptr;
         return true;
+    }
+
+    bool has_selection_pseudo_element(const css_element_selector& selector)
+    {
+        return std::any_of(selector.m_attrs.begin(), selector.m_attrs.end(), [](const css_attribute_selector& attr) {
+            return attr.type == select_pseudo_element && attr.name == _selection_;
+        });
+    }
+
+    bool is_universal_selection_selector(const css_selector& selector)
+    {
+        if(selector.m_left || selector.m_right.m_tag != star_id)
+        {
+            return false;
+        }
+        bool has_selection = false;
+        for(const auto& attr : selector.m_right.m_attrs)
+        {
+            if(attr.type == select_pseudo_element && attr.name == _selection_)
+            {
+                has_selection = true;
+            } else
+            {
+                return false;
+            }
+        }
+        return has_selection;
+    }
+
+    css_selector selector_without_selection_pseudo_element(const css_selector& selector)
+    {
+        css_selector result = selector;
+        auto&        attrs  = result.m_right.m_attrs;
+        attrs.erase(std::remove_if(attrs.begin(), attrs.end(),
+                                   [](const css_attribute_selector& attr) {
+                                       return attr.type == select_pseudo_element && attr.name == _selection_;
+                                   }),
+                    attrs.end());
+        return result;
     }
 
 } // namespace litehtml
