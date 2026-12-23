@@ -26,6 +26,7 @@ jobs:
     outputs:
       all: ${{ github.event_name != 'pull_request' }}
       rust: ${{ steps.rust.outputs.rust }}
+      cpp: ${{ steps.parts.outputs.cpp }}
       deny: ${{ steps.parts.outputs.deny }}
       nvim: ${{ steps.parts.outputs.nvim }}
       landing: ${{ steps.parts.outputs.landing }}
@@ -52,6 +53,14 @@ jobs:
         uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
         with:
           filters: |
+            cpp:
+              - 'cpp/**'
+              - 'vendor/**'
+              - .clang-format
+              - .clang-tidy
+              - compile_flags.txt
+              - Makefile
+              - .github/workflows/ci.yml
             deny:
               - Cargo.toml
               - Cargo.lock
@@ -83,6 +92,20 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets -- -D warnings
       - run: cargo clippy --all-targets --all-features -- -D warnings
+
+  cpp:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.cpp == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      # Pinned: a newer release adds checks that fail a change it is not about.
+      LLVM_VERSION: 23.1.8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: pipx install "clang-format==$LLVM_VERSION"
+      - run: pipx install "clang-tidy==$LLVM_VERSION"
+      - run: make lint-cpp
 
   # macOS runners are scarce: a job waits minutes or is dropped with none. So
   # macOS runs only on release-please's pull request, before a release; until
@@ -189,7 +212,7 @@ jobs:
   # would skip it, and a skipped check passes; a job skipped by path passes.
   ci:
     if: always()
-    needs: [changes, lint, test, alloc, deny, nvim-lint, nvim-smoke, landing]
+    needs: [changes, lint, cpp, test, alloc, deny, nvim-lint, nvim-smoke, landing]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.changes.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true
