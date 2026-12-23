@@ -464,7 +464,7 @@ fn a_folder_named_in_modified_utf7_shows_decoded_and_opens_by_its_server_name() 
 
     t.send(Key::Char('f')).unwrap();
     t.send_str("архив").unwrap();
-    t.wait_until(|s| picked(s).first().is_some_and(|f| f == "Архив"))
+    t.wait_until(|s| picked(s).first().is_some_and(|f| f.starts_with("Архив")))
         .unwrap();
     t.send(Key::Enter).unwrap();
     let screen = t
@@ -515,8 +515,13 @@ fn opened(home: &Home, size: (u16, u16)) -> (Terminal, Screen) {
         .unwrap();
     t.wait_until(|s| s.contains("Inbox newest")).unwrap();
     t.send(Key::Char('f')).unwrap();
+    // Each Folder's counts come on their own; Local Drafts has none.
+    let counted = |row: &String| row.ends_with(|c: char| c.is_ascii_digit());
     let screen = t
-        .snapshot_after(|s| picker(s).iter().any(|r| r.contains("1 / 1")) && s.contains("Trash"))
+        .snapshot_after(|s| {
+            let rows = picked(s);
+            s.contains("Trash") && rows.iter().filter(|r| !counted(r)).count() == 1
+        })
         .unwrap();
     (t, screen)
 }
