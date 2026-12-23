@@ -394,6 +394,8 @@ fn a_body_fetched_before_a_renumbering_is_not_written_after_it() {
 
     server.renumber_folder("Projects", new_plans());
     t.send(Key::Esc).unwrap();
+    // Sent at once, the next key would make an Alt chord of the Escape.
+    t.wait_until(|s| !hint_line(s).contains("/plans")).unwrap();
     show(&mut t, "projects");
     wait_for(|| {
         rows(
