@@ -11,7 +11,7 @@ pub struct PendingMove {
     pub id: i64,
     pub from: FolderName,
     pub uid: Uid,
-    /// What `uid` holds under; `None` for a Folder never synced.
+    /// What `uid` holds under; `None` when an older Postal did not say.
     pub uid_validity: Option<u32>,
     pub to: Destination,
 }
@@ -73,10 +73,13 @@ impl Cache {
                 "DELETE FROM moved WHERE batch = ?1 AND at_away AND at_uid IS NULL",
                 [batch],
             )?;
-            // Gmail's All Mail keeps what an Undo copies out of it.
+            // Gmail's All Mail keeps what an Undo copies out of it. The UID is
+            // another row's in a Folder cached under another UIDVALIDITY.
             let arrived: Vec<(String, Uid)> = transaction
                 .prepare_cached(
                     "SELECT away, at_uid FROM moved m WHERE batch = ?1 AND want_away AND at_away
+                       AND EXISTS (SELECT 1 FROM mailbox b WHERE b.account = m.account
+                         AND b.name = m.away AND b.uid_validity = m.at_uid_validity)
                        AND NOT (thread IS NOT NULL AND EXISTS (SELECT 1 FROM mailbox b
                          WHERE b.account = m.account AND b.name = m.away AND b.role = ?2))",
                 )?
@@ -117,16 +120,14 @@ impl Cache {
     pub fn pending_moves(&self) -> Result<Vec<PendingMove>, Error> {
         let connection = self.connection();
         let mut statement = connection.prepare_cached(
-            "SELECT id, want_away, mailbox, away, at_uid, to_role, to_folder,
-                    (SELECT uid_validity FROM mailbox b WHERE b.account = moved.account
-                       AND b.name = CASE WHEN want_away THEN mailbox ELSE away END)
+            "SELECT id, want_away, mailbox, away, at_uid, to_role, to_folder, at_uid_validity
              FROM moved
              WHERE account = ?1 AND want_away != at_away AND at_uid IS NOT NULL
              ORDER BY want_away,
                  CASE WHEN want_away THEN mailbox ELSE away END,
                  CASE WHEN want_away THEN coalesce('r' || to_role, 'f' || to_folder)
                       ELSE mailbox END,
-                 at_uid",
+                 at_uid_validity, at_uid",
         )?;
         let pending = statement
             .query_map([self.email()], |row| {
@@ -163,24 +164,26 @@ impl Cache {
         Ok(pending)
     }
 
-    /// The server made `pending`, into `to` under `uid` there when it said.
+    /// The server made `pending`, into `to` under the UID there and its
+    /// UIDVALIDITY when it said.
     /// False when the Message is out of reach of the Undo that wants it back.
     pub fn arrived(
         &self,
         pending: &PendingMove,
         to: &FolderName,
-        uid: Option<Uid>,
+        named: Option<(Uid, u32)>,
     ) -> Result<bool, Error> {
         let away = matches!(pending.to, Destination::Goal(_));
+        let (uid, uid_validity) = named.unzip();
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             transaction
                 .prepare_cached(
-                    "UPDATE moved SET at_away = ?2, at_uid = ?3,
+                    "UPDATE moved SET at_away = ?2, at_uid = ?3, at_uid_validity = ?5,
                          away = CASE WHEN ?2 THEN ?4 ELSE away END
                      WHERE id = ?1",
                 )?
-                .execute(params![pending.id, away, uid, to])?;
+                .execute(params![pending.id, away, uid, to, uid_validity])?;
             // Back where it was, or away unnamed: nothing can move it now.
             let reached = uid.is_some() || !wanted_back(&transaction, pending.id)?;
             if uid.is_none() {
@@ -249,15 +252,20 @@ pub(super) fn settle(connection: &Connection, key: FolderKey<'_>) -> rusqlite::R
     Ok(())
 }
 
-/// Once `key` is renumbered, no UID names what was moved into it: an Undo
-/// cannot reach it.
-pub(super) fn unname(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
+/// Once `key` is under `uid_validity`, no UID names what was moved into it
+/// under another: an Undo cannot reach it.
+pub(super) fn unname(
+    connection: &Connection,
+    key: FolderKey<'_>,
+    uid_validity: u32,
+) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     let undone: Vec<i64> = connection
         .prepare_cached(
-            "SELECT id FROM moved WHERE account = ?2 AND away = ?1 AND at_away AND NOT want_away",
+            "SELECT id FROM moved WHERE account = ?2 AND away = ?1 AND at_away AND NOT want_away
+               AND at_uid_validity IS NOT ?3",
         )?
-        .query_map(params![folder, account], |row| row.get(0))?
+        .query_map(params![folder, account, uid_validity], |row| row.get(0))?
         .collect::<Result<_, _>>()?;
     for id in undone {
         lose(connection, id)?;
@@ -265,8 +273,9 @@ pub(super) fn unname(connection: &Connection, key: FolderKey<'_>) -> rusqlite::R
 
     connection
         .execute(
-            "UPDATE moved SET at_uid = NULL WHERE account = ?2 AND away = ?1 AND at_away",
-            params![folder, account],
+            "UPDATE moved SET at_uid = NULL WHERE account = ?2 AND away = ?1 AND at_away
+               AND at_uid_validity IS NOT ?3",
+            params![folder, account, uid_validity],
         )
         .map(drop)
 }
@@ -425,8 +434,10 @@ fn queue(
         None => connection
             .prepare_cached(&format!(
                 "INSERT INTO moved (batch, to_role, to_folder, want_away, at_away, at_uid,
-                                    mailbox, uid, {MOVED_ROW})
-                 SELECT ?1, ?5, ?6, 1, 0, uid, mailbox, uid, {MOVED_ROW} FROM message
+                                    at_uid_validity, mailbox, uid, {MOVED_ROW})
+                 SELECT ?1, ?5, ?6, 1, 0, uid,
+                        (SELECT uid_validity FROM mailbox WHERE account = ?4 AND name = ?2),
+                        mailbox, uid, {MOVED_ROW} FROM message
                  WHERE account = ?4 AND mailbox = ?2 AND uid = ?3"
             ))?
             .execute(params![

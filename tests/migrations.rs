@@ -130,6 +130,11 @@ fn a_cache_of_schema_34_survives() {
     survives(34);
 }
 
+#[test]
+fn a_cache_of_schema_35_survives() {
+    survives(35);
+}
+
 // Before schema 35 two Folders under one UIDVALIDITY shared a body key, and
 // the body cached under it was the other Folder's.
 #[test]
@@ -156,6 +161,7 @@ fn a_body_two_folders_shared_is_fetched_for_each() {
         .execute_batch(
             "UPDATE body SET key = 4294967397;
              UPDATE message SET body_key = 4294967397;
+             ALTER TABLE moved DROP COLUMN at_uid_validity;
              PRAGMA user_version = 34;",
         )
         .unwrap();

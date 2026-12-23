@@ -11,12 +11,12 @@ pub fn read(response: &Response<'_>, moved: &mut Vec<Moved>) -> bool {
         return false;
     };
 
-    if let Some(ResponseCode::CopyUid(_, from, to)) = &outcome.code {
-        moved.extend(
-            uids(from)
-                .zip(uids(to))
-                .map(|(from, to)| Moved { from, to }),
-        );
+    if let Some(ResponseCode::CopyUid(uid_validity, from, to)) = &outcome.code {
+        moved.extend(uids(from).zip(uids(to)).map(|(from, to)| Moved {
+            from,
+            to,
+            uid_validity: *uid_validity,
+        }));
     }
 
     true

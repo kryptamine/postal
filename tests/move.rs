@@ -7,7 +7,7 @@ use std::fs;
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     home::Home,
     picker::{move_rows, mover, show_until},
     postal, quit,
@@ -366,4 +366,61 @@ fn undo_brings_back_the_last_thread_archived_off_the_inbox() {
     assert!(hint_line(&screen).contains("restored"), "{screen}");
     wait_for(|| server.subjects(ARCHIVE).is_empty() && server.subjects(INBOX) == ["Newest"]);
     quit(t);
+}
+
+fn cached(home: &Home, sql: &str) -> i64 {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    cache.query_row(sql, [], |row| row.get(0)).unwrap()
+}
+
+/// Newest moved to Work, which the fetch connection, held on a body, has
+/// yet to fetch for the first time.
+fn moved_ahead_of_the_first_fetch(server: &FakeImap, home: &Home) -> Terminal {
+    server.without_gmail();
+    server.stall(Stall::Body);
+    let mut t = postal(home);
+    t.wait_until(|s| list(s).contains("Newest")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    move_to(&mut t, "work");
+    wait_for(|| server.subjects("Work") == ["Newest"]);
+    let named = "SELECT count(*) FROM moved WHERE at_away AND at_uid IS NOT NULL";
+    wait_for(|| cached(home, named) == 1);
+    t
+}
+
+const IN_WORK: &str = "SELECT count(*) FROM message WHERE mailbox = 'Work'";
+
+// The first fetch of a Folder gives it a UIDVALIDITY in the Cache, the one
+// the move was told: its UIDs still name what was moved there.
+#[test]
+fn an_undo_reaches_a_folder_fetched_for_the_first_time_since() {
+    let server = server();
+    let home = Home::for_server(&server);
+    let mut t = moved_ahead_of_the_first_fetch(&server, &home);
+    server.release();
+    wait_for(|| cached(&home, IN_WORK) == 1);
+
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("restored")).unwrap();
+    wait_for(|| server.subjects("Work").is_empty() && server.subjects(INBOX).len() == 3);
+    quit(t);
+}
+
+// The Cache never knew the UIDVALIDITY the move was told, so only the move
+// itself can tell that its UID is a stranger's by now.
+#[test]
+fn an_undo_leaves_a_folder_renumbered_before_its_first_fetch() {
+    let server = server();
+    let home = Home::for_server(&server);
+    let mut t = moved_ahead_of_the_first_fetch(&server, &home);
+    let stranger = |_| message("Yan", "Stranger", "2024-02-01T09:00:00Z");
+    server.renumber_folder("Work", (1..=FIRST_UID).map(stranger).collect());
+    server.release();
+    wait_for(|| cached(&home, IN_WORK) >= 100);
+
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("nothing to undo"))
+        .unwrap();
+    quit(t);
+    assert_eq!(moves(&server).len(), 1, "{:#?}", moves(&server));
 }

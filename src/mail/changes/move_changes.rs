@@ -27,7 +27,9 @@ pub async fn send(
         found: Vec::new(),
     };
     let mut landed: Vec<FolderName> = Vec::new();
-    for group in pending.chunk_by(|a, b| (&a.from, &a.to) == (&b.from, &b.to)) {
+    for group in pending
+        .chunk_by(|a, b| (&a.from, a.uid_validity, &a.to) == (&b.from, b.uid_validity, &b.to))
+    {
         let to = if group[0].to == Destination::Goal(Goal::Erase) {
             erase(server, cache, group, send).await?;
             None
@@ -75,7 +77,7 @@ async fn move_group(
         return Ok(None);
     }
 
-    let opened = cached_uids::select(server, cache, &first.from, first.uid_validity);
+    let opened = cached_uids::select(server, &first.from, first.uid_validity);
     let Ok(mut open) = opened.await? else {
         tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
         refused(cache, group, send)?;
@@ -114,7 +116,7 @@ async fn erase(
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let from = &group[0].from;
-    let opened = cached_uids::select(server, cache, from, group[0].uid_validity);
+    let opened = cached_uids::select(server, from, group[0].uid_validity);
     let Ok(mut open) = opened.await? else {
         tracing::warn!("{} erases in {from} taken back", group.len());
         return refused(cache, group, send);
@@ -248,7 +250,7 @@ fn record(
         moved
             .iter()
             .find(|moved| moved.from == uid)
-            .map(|moved| moved.to)
+            .map(|moved| (moved.to, moved.uid_validity))
     };
     let mut reached = true;
     for m in group {

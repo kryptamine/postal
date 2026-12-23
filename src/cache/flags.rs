@@ -9,7 +9,7 @@ use crate::{
 /// A Folder's flag changes for the server.
 pub struct FolderFlags {
     pub folder: FolderName,
-    /// What the UIDs hold under; `None` for a Folder never synced.
+    /// What the UIDs hold under; `None` when the Cache cannot tell.
     pub uid_validity: Option<u32>,
     pub changes: Vec<FlagChange>,
 }
