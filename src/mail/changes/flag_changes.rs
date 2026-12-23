@@ -1,6 +1,6 @@
 use crate::{
-    cache::Cache, domain::flag::Flag, domain::uid::Uid, mail::changes::queued_folder,
-    mail::imap::ImapSession, mail::sync::Error,
+    cache::Cache, domain::flag::Flag, domain::uid::Uid, mail::cached_uids, mail::imap::ImapSession,
+    mail::sync::Error,
 };
 
 /// Stores every flag change the Cache holds for the server, selecting each
@@ -8,7 +8,7 @@ use crate::{
 /// those of a Folder gone or with new UIDs.
 pub async fn send(server: &mut ImapSession, cache: &Cache) -> Result<(), Error> {
     for (folder, changes) in cache.pending_flags()? {
-        let Some(mut open) = queued_folder::select(server, cache, &folder).await? else {
+        let Ok(mut open) = cached_uids::select(server, cache, &folder).await? else {
             tracing::warn!("{} flag changes in {folder} dropped", changes.len());
             cache.flags_sent(&folder, &changes)?;
             continue;

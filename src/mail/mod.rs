@@ -1,3 +1,4 @@
+mod cached_uids;
 mod changes;
 mod connection;
 pub mod discover;

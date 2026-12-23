@@ -4,9 +4,10 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
-    picker::show_until,
+    picker::{show, show_until},
     quit,
     screen::hint_line,
+    search::wait_selected,
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -286,6 +287,116 @@ fn folders_sharing_a_uidvalidity_preview_their_own_bodies() {
     let mut t = postal(&home, 120);
     t.wait_until(|s| previewed(s, 1)).unwrap();
     show_until(&mut t, "projects", "Projects", "blueprint");
+    quit(t);
+}
+
+/// Projects holding one Message, "Old plans", under UID `FIRST_UID`, cached
+/// with its body yet to be fetched.
+fn with_old_plans(server: &FakeImap, home: &Home) {
+    let plans = message("Bob", "Old plans", 1, FakeBody::plain("The old body"));
+    server.add_folder("Projects", &[], vec![plans]);
+    let t = postal(home, 120);
+    let cached = || {
+        rows(
+            home,
+            "SELECT count(*) FROM message WHERE subject = 'Old plans'",
+        )
+    };
+    wait_for(|| cached() == 1);
+    quit(t);
+}
+
+fn rows(home: &Home, count: &str) -> i64 {
+    rusqlite::Connection::open(home.cache_path())
+        .and_then(|cache| cache.query_row(count, [], |row| row.get(0)))
+        .unwrap_or(0)
+}
+
+/// Enough Messages that `FIRST_UID` names the newest once they are numbered
+/// from 1.
+fn strangers() -> Vec<FakeMessage> {
+    (1..=FIRST_UID)
+        .map(|_| message("Yan", "Stranger", 2, FakeBody::plain("Not yours")))
+        .collect()
+}
+
+fn search(t: &mut Terminal, words: &str, subject: &str) {
+    t.send(Key::Char('/')).unwrap();
+    t.send_str(words).unwrap();
+    wait_selected(t, subject);
+}
+
+// The Cache's UID names another Message once the server renumbered the
+// Folder: its body must not show under the cached one.
+#[test]
+fn a_renumbered_folder_previews_no_other_messages_body() {
+    let server = FakeImap::start(numbered(1));
+    let home = Home::for_server(&server);
+    with_old_plans(&server, &home);
+
+    server.renumber_folder("Projects", strangers());
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    search(&mut t, "plans", "Old plans");
+    t.wait_until(|s| s.contains("Couldn't load: the server renumbered its Folder"))
+        .unwrap();
+    quit(t);
+}
+
+#[test]
+fn a_body_whose_folder_is_gone_says_so() {
+    let server = FakeImap::start(numbered(1));
+    let home = Home::for_server(&server);
+    with_old_plans(&server, &home);
+    let listed = || {
+        let log = std::fs::read_to_string(home.log_path()).unwrap();
+        log.matches("listed 2 Folders").count()
+    };
+
+    // Once both connections listed the Folders, nothing else tells of it.
+    let before = listed();
+    let mut t = postal(&home, 120);
+    wait_for(|| listed() == before + 2);
+    server.remove_folder("Projects");
+    search(&mut t, "plans", "Old plans");
+    t.wait_until(|s| s.contains("Couldn't load: its Folder is gone"))
+        .unwrap();
+    quit(t);
+}
+
+// The Folder may be refetched while a body is on the wire: the UID it was
+// asked by names another row by the time it comes.
+#[test]
+fn a_body_fetched_before_a_renumbering_is_not_written_after_it() {
+    let server = FakeImap::start(numbered(1));
+    let home = Home::for_server(&server);
+    with_old_plans(&server, &home);
+
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    server.clear_commands();
+    server.stall(Stall::Body);
+    search(&mut t, "plans", "Old plans");
+    wait_for(|| {
+        server
+            .commands()
+            .contains(&uid_fetch(&FIRST_UID.to_string()))
+    });
+
+    server.renumber_folder("Projects", strangers());
+    t.send(Key::Esc).unwrap();
+    show(&mut t, "projects");
+    wait_for(|| {
+        rows(
+            &home,
+            "SELECT count(*) FROM message WHERE subject = 'Stranger'",
+        ) == 101
+    });
+    server.release();
+    wait_for(|| {
+        let log = std::fs::read_to_string(home.log_path()).unwrap();
+        log.contains("Projects was renumbered under a fetch")
+    });
     quit(t);
 }
 

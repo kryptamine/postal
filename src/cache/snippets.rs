@@ -1,6 +1,6 @@
 use rusqlite::{Row, params};
 
-use super::{Cache, Error};
+use super::{Cache, Error, state};
 use crate::{
     domain::folder_name::FolderName, domain::text_part::TextPart,
     domain::transfer_encoding::TransferEncoding, domain::uid::Uid,
@@ -35,14 +35,20 @@ impl Cache {
     }
 
     /// Writes one batch of Snippets in one transaction; a UID no longer
-    /// cached is ignored.
+    /// cached is ignored. False, with nothing written, unless `folder` still
+    /// has the `uid_validity` they were fetched under.
     pub fn write_snippets(
         &self,
         folder: &FolderName,
+        uid_validity: u32,
         snippets: &[(Uid, String)],
-    ) -> Result<(), Error> {
+    ) -> Result<bool, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
+            if !state::uids_hold(&transaction, self.key(folder), uid_validity)? {
+                return Ok(false);
+            }
+
             let mut update = transaction.prepare_cached(
                 "UPDATE message SET snippet = ?2 WHERE account = ?4 AND mailbox = ?3 AND uid = ?1",
             )?;
@@ -51,7 +57,8 @@ impl Cache {
             }
 
             drop(update);
-            transaction.commit()
+            transaction.commit()?;
+            Ok(true)
         })
     }
 }

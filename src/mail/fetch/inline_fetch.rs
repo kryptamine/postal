@@ -1,7 +1,7 @@
 use crate::{
-    domain::inline_image::InlineImage, domain::message_ref::MessageRef, mail::fetch::part_fetch,
-    mail::fetch::unfetched::Unfetched, mail::imap::ImapSession, mail::sync::Error,
-    mail::update::Update,
+    cache::Cache, domain::inline_image::InlineImage, domain::message_ref::MessageRef,
+    mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched, mail::imap::ImapSession,
+    mail::sync::Error, mail::update::Update,
 };
 
 /// The parts a Message's HTML shows by `cid:`, by their `Content-ID`.
@@ -21,11 +21,12 @@ pub struct InlineFetched {
 /// is never cached. Only a failure other than a refusal is returned.
 pub async fn fetch(
     server: &mut ImapSession,
+    cache: &Cache,
     request: &InlineRequest,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let InlineRequest { message, ids } = request;
-    let fetched = part_fetch::of_message(server, message, async |open| {
+    let fetched = part_fetch::of_message(server, cache, message, async |open| {
         open.inline_images(message.uid, ids).await
     });
 

@@ -16,7 +16,10 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
-    quit, wait_for,
+    picker::show_until,
+    quit,
+    search::wait_selected,
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -599,6 +602,44 @@ fn an_attachment_picked_offline_says_so() {
     t.wait_until(|s| s.contains("offline · not downloaded"))
         .unwrap();
     quit(t);
+}
+
+// The part asked for by its UID is another Message's once the server
+// renumbered the Folder: it must not be saved as this one's.
+#[test]
+fn an_attachment_of_a_renumbered_folder_is_not_fetched() {
+    let newest = message("Ada", "Hello", 19, FakeBody::plain("Hi"));
+    let server = FakeImap::start(vec![newest]);
+    let theirs = message("Ada", "Contract", 18, contract());
+    server.add_folder("Projects", &[], vec![theirs]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    show_until(&mut t, "projects", "Projects", "report.pdf");
+    quit(t);
+
+    let stranger = |_| message("Yan", "Stranger", 20, contract());
+    server.renumber_folder("Projects", (1..=FIRST_UID).map(stranger).collect());
+    server.clear_commands();
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("contract").unwrap();
+    wait_selected(&mut t, "Contract");
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("a report.pdf")).unwrap();
+    t.send(Key::Char('a')).unwrap();
+    t.wait_until(|s| s.contains("the server renumbered its Folder"))
+        .unwrap();
+    quit(t);
+    let part = format!("UID FETCH {FIRST_UID} (UID BODY.PEEK[2])");
+    assert!(
+        !server.commands().contains(&part),
+        "{:#?}",
+        server.commands()
+    );
 }
 
 // Mail names the file: one naming a path outside the download directory

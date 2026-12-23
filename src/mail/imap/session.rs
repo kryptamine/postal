@@ -144,20 +144,10 @@ impl ImapSession {
         self.reopen(folder, mode).await
     }
 
-    /// `open` to read `uids`, which another connection may have told of: the
-    /// server answers nothing for a Message newer than this one's open, so
-    /// such a UID opens `folder` anew.
-    pub async fn open_holding(
-        &mut self,
-        folder: &FolderName,
-        uids: &[Uid],
-    ) -> Result<Option<OpenFolder<'_>>, Error> {
-        let next = self.open.as_ref().and_then(|o| o.state.uid_next);
-        if uids.iter().all(|&uid| next.is_some_and(|next| uid < next)) {
-            self.open(folder, Mode::Examine).await
-        } else {
-            self.reopen(folder, Mode::Examine).await
-        }
+    /// What the open Folder told of itself, if `open` would answer it.
+    pub fn opened(&self, folder: &FolderName, mode: Mode) -> Option<SyncState> {
+        let open = self.open.as_ref()?;
+        open.opening.covers(folder, mode).then_some(open.state)
     }
 
     /// Opens `folder` as `mode` on the wire, for this moment's counts, and
