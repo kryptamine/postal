@@ -13,7 +13,7 @@ use support::{
     picker::{picked, picker, show, show_until, wait_picked},
     postal,
     screen::{hint_line, list},
-    search::{quit, wait_selected},
+    search::{above, quit, wait_selected},
     wait_for,
 };
 use termlens::{Key, Terminal};
@@ -85,8 +85,13 @@ fn a_word_only_in_a_body_is_found_and_stays_found_offline() {
     wait_for(|| found(&home, "word1x") == ["Subject 1"]);
     t.send(Key::Char('/')).unwrap();
     t.send_str("word2x").unwrap();
-    let screen = t.snapshot_after(|s| list(s).contains("Subject 2")).unwrap();
-    assert!(!list(&screen).contains("Subject 1"), "{screen}");
+    // The List shows every Subject until the Search narrows it.
+    t.wait_until(|s| {
+        hint_line(s).contains("/word2x")
+            && list(s).contains("Subject 2")
+            && !list(s).contains("Subject 1")
+    })
+    .unwrap();
     quit(t);
 
     // The CLI reads the Cache alone, as an offline Postal does.
@@ -443,14 +448,11 @@ fn a_match_in_a_body_alone_comes_after_one_on_the_card() {
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("zeppelinword").unwrap();
-    let screen = t
-        .snapshot_after(|s| list(s).contains("Lunch") && list(s).contains("plans"))
-        .unwrap();
-    let list = list(&screen);
-    assert!(
-        list.find("Zeppelinword plans") < list.find("Lunch"),
-        "{screen}"
-    );
+    // Before the Search the newer Lunch is on top.
+    t.wait_until(|s| {
+        hint_line(s).contains("/zeppelinword") && above(s, "Zeppelinword plans", "Lunch")
+    })
+    .unwrap();
     quit(t);
 }
 
