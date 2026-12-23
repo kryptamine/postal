@@ -3,13 +3,9 @@ use crate::{
     domain::message_flags::MessageFlags, domain::new_message::NewMessage, domain::uid::Uid,
 };
 
-/// What one resync learnt, written to the Cache in one transaction; a
-/// first fetch writes its pages after the first as a Backfill does.
+/// What one resync learnt over the cached rows, written in one transaction.
 pub struct Changes {
     pub reported: Reported,
-    /// In place of every cached row: a first fetch, or one after a
-    /// UIDVALIDITY change.
-    pub replace: bool,
     pub new: Vec<NewMessage>,
     pub expunged: Vec<Uid>,
     /// A UID not in the Cache is ignored.
@@ -17,16 +13,6 @@ pub struct Changes {
 }
 
 impl Changes {
-    pub const fn replacing(reported: Reported, new: Vec<NewMessage>) -> Self {
-        Self {
-            reported,
-            replace: true,
-            new,
-            expunged: Vec::new(),
-            flags: Vec::new(),
-        }
-    }
-
     pub const fn update(
         reported: Reported,
         new: Vec<NewMessage>,
@@ -35,7 +21,6 @@ impl Changes {
     ) -> Self {
         Self {
             reported,
-            replace: false,
             new,
             expunged,
             flags,

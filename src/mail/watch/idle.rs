@@ -6,6 +6,7 @@ use crate::{
     cache::{Cache, Changes, Reported, Written},
     domain::folder_name::FolderName,
     domain::folder_name::INBOX,
+    domain::new_message::NewMessage,
     mail::changes::queued::{send_changes, send_outbox},
     mail::fetch::thread_fetch,
     mail::imap::{ImapSession, OpenFolder, Pushed},
@@ -101,41 +102,40 @@ pub async fn listen(
             continue;
         }
 
-        let folder = &steering.folder;
-        if let Some(why) = resync_for(cache, folder, &sequence, &pushed)? {
+        if let Some(why) = resync_for(cache, &steering.folder, &sequence, &pushed)? {
             tracing::info!("{why}: resyncing");
             sequence = shown(&mut server, cache, steering, tell).await?;
             pushed = server.pushed();
             continue;
         }
 
-        asked.switched |= !take_in(&mut server, cache, &mut sequence, pushed, tell).await?;
+        let written = take_in(&mut server, cache, &mut sequence, pushed, tell).await?;
+        asked.switched |= written == Written::Renumbered;
         pushed = server.pushed();
     }
 }
 
 /// Writes what `pushed` changed in the Folder of `sequence` to the Cache,
-/// with the Snippets of new rows. False when the Folder was refetched
-/// meanwhile, to be selected again.
+/// with the Snippets of new rows.
 async fn take_in(
     server: &mut ImapSession,
     cache: &Cache,
     sequence: &mut SequenceNumbers,
     pushed: Vec<Pushed>,
     tell: Tell<'_, impl Fn(Update)>,
-) -> Result<bool, Error> {
+) -> Result<Written, Error> {
     let send = tell.send;
     let Some(mut open) = server.resume(sequence.opening()) else {
-        return Ok(true);
+        return Ok(Written::Done);
     };
 
     let Some(changes) = changes(&mut open, cache, sequence, pushed).await? else {
-        return Ok(true);
+        return Ok(Written::Done);
     };
 
     let folder = sequence.folder();
     if cache.apply(folder, &changes)? == Written::Renumbered {
-        return Ok(false);
+        return Ok(Written::Renumbered);
     }
 
     tracing::debug!(
@@ -147,13 +147,13 @@ async fn take_in(
     // The screen hears of new rows once their Snippets are in, so each shows whole.
     let cut =
         !changes.new.is_empty() && snippets::batch(&mut open, cache, folder, None, || {}).await?;
-    arrived(tell, folder, &changes);
+    arrived(tell, folder, &changes.new);
     send(Update::Inbox);
     if cut {
         snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     }
 
-    Ok(true)
+    Ok(Written::Done)
 }
 
 /// Resyncs the Folder `steering` follows; back to the Inbox when it is gone.
@@ -240,8 +240,8 @@ async fn poll_inbox(
     Ok(())
 }
 
-fn arrived(tell: Tell<'_, impl Fn(Update)>, folder: &FolderName, changes: &Changes) {
-    let arrived = tell.arrivals.of(folder, changes);
+fn arrived(tell: Tell<'_, impl Fn(Update)>, folder: &FolderName, new: &[NewMessage]) {
+    let arrived = tell.arrivals.of(folder, new);
     if !arrived.is_empty() {
         (tell.send)(Update::Arrived(arrived));
     }
@@ -300,14 +300,16 @@ async fn resynced(
     );
     let Some(sync::Resynced {
         mut open,
-        changes,
+        new,
+        replaced,
         oldest,
     }) = resynced.await?
     else {
         return Ok(None);
     };
 
-    arrived(tell, folder, &changes);
+    // Cached anew, old mail comes back as new rows.
+    arrived(tell, folder, if replaced { &[] } else { &new });
     send(Update::Inbox);
     snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     let uids = cache.uids(folder)?;

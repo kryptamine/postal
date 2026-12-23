@@ -2,7 +2,7 @@
 //! sequence number: a first fetch's (ADR 0040) and a Backfill's alike.
 
 use crate::{
-    cache::{Cache, Changes, Edge, Reported},
+    cache::{Cache, Edge, Reported},
     domain::folder_name::FolderName,
     domain::new_message::NewMessage,
     domain::uid::Uid,
@@ -100,13 +100,13 @@ pub struct First<'a> {
 
 impl First<'_> {
     /// Writes the newest page in place of every cached row, with the state
-    /// the open saw, then each older page below it.
+    /// the open saw, then each older page below it; returns them all.
     pub async fn fetch(
         self,
         open: &mut OpenFolder<'_>,
         cache: &Cache,
         reported: Reported,
-    ) -> Result<Changes, Error> {
+    ) -> Result<Vec<NewMessage>, Error> {
         let Self {
             folder,
             mode,
@@ -118,7 +118,7 @@ impl First<'_> {
         let total = exists.min(mode.window);
         let syncing = |done| (progress.report)(Status::Syncing { done, total });
         let mut done = total.min(mode.page);
-        let newest = if exists == 0 {
+        let mut new = if exists == 0 {
             tracing::info!("{folder} is empty");
             Vec::new()
         } else {
@@ -126,8 +126,7 @@ impl First<'_> {
             open.newest(exists, done, syncing).await?
         };
 
-        let mut changes = Changes::replacing(reported, newest);
-        cache.replace(folder, &changes)?;
+        cache.replace(folder, &reported, &new)?;
         (progress.written)();
         // Plain `FETCH`es alone between the pages, so no `EXPUNGE` renumbers them.
         let mut before = exists + 1 - done;
@@ -150,11 +149,11 @@ impl First<'_> {
             };
 
             (progress.written)();
-            changes.new.append(&mut older);
+            new.append(&mut older);
             (before, done) = (before - count, done + count);
         }
 
-        Ok(changes)
+        Ok(new)
     }
 }
 

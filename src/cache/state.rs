@@ -1,7 +1,9 @@
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Changes, Error, Written, correspondence, folder_key::FolderKey, moves};
+use super::{
+    Cache, Changes, Error, Reported, Written, correspondence, folder_key::FolderKey, moves,
+};
 use crate::{
     domain::flag::Flag, domain::folder_name::FolderName, domain::new_message::NewMessage,
     domain::sync_state::SyncState, domain::uid::Uid,
@@ -98,14 +100,22 @@ impl Cache {
         })
     }
 
-    /// Writes `changes` in place of every cached row of `folder`, whatever
-    /// UIDVALIDITY it had.
-    pub fn replace(&self, folder: &FolderName, changes: &Changes) -> Result<(), Error> {
+    /// Writes `newest` and what the server `reported` in place of every
+    /// cached row of `folder`, whatever UIDVALIDITY it had.
+    pub fn replace(
+        &self,
+        folder: &FolderName,
+        reported: &Reported,
+        newest: &[NewMessage],
+    ) -> Result<(), Error> {
         let key = self.key(folder);
+        let uid_validity = reported.state.uid_validity;
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            clear(&transaction, key, changes.reported.state.uid_validity)?;
-            apply(&transaction, key, changes)?;
+            clear(&transaction, key, uid_validity)?;
+            insert(&transaction, key, newest)?;
+            moves::settle(&transaction, key)?;
+            write_state(&transaction, key, reported)?;
             transaction.commit()
         })
     }
@@ -172,16 +182,15 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
         ])?;
     }
 
-    write_state(connection, key, changes)
+    write_state(connection, key, &changes.reported)
 }
 
 fn write_state(
     connection: &Connection,
     key: FolderKey<'_>,
-    changes: &Changes,
+    reported: &Reported,
 ) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
-    let reported = &changes.reported;
     let state = &reported.state;
     connection.execute(
         "INSERT INTO mailbox

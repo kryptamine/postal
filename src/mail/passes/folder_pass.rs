@@ -78,8 +78,9 @@ impl FolderPass {
         !resting && (walking || !self.unopened.is_empty())
     }
 
-    /// Lists the Folders once, then fetches the newest page of each, then one page of the first
-    /// not whole; none the sync connection's first fetch is on, or will be.
+    /// Lists the Folders on the first step, then fetches the newest page of
+    /// each, then one page of the first not yet whole; none the sync
+    /// connection's first fetch is on, or will be: a Preview would wait.
     pub async fn step(
         &mut self,
         server: &mut ImapSession,
@@ -121,8 +122,7 @@ impl FolderPass {
             return Ok(());
         };
 
-        let more = page(server, cache, &left[at], send).await?;
-        if !more {
+        if !page(server, cache, &left[at], send).await? {
             left.remove(at);
         }
 
