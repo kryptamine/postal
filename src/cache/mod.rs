@@ -34,6 +34,7 @@ mod store;
 mod thread_rows;
 mod threads;
 mod window;
+mod written;
 
 pub use body_index::Indexed;
 pub use changes::Changes;
@@ -53,3 +54,4 @@ pub use scope::Scope;
 pub use search::{Candidate, Candidates, candidates, threads};
 pub use store::Cache;
 pub use window::Arrivals;
+pub use written::Written;

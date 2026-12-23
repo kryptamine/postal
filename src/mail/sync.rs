@@ -1,5 +1,5 @@
 use crate::{
-    cache::{self, Cache, Changes, Reported},
+    cache::{self, Cache, Changes, Reported, Written},
     domain::folder_name::FolderName,
     domain::sync_state::SyncState,
     domain::uid::Uid,
@@ -103,57 +103,76 @@ pub async fn resync<'a>(
     progress: Progress<'_>,
 ) -> Result<Option<Resynced<'a>>, Error> {
     (progress.report)(Status::Updating);
-    let Some(mut open) = server.reopen(folder, mode.open).await? else {
-        return Ok(None);
-    };
+    let (changes, oldest) = loop {
+        let Some(open) = server.reopen(folder, mode.open).await? else {
+            return Ok(None);
+        };
 
-    let unread = open.unread_count().await?;
-    let reported = Reported::new(open.state, open.exists, unread);
-    let known = cache.state(folder)?;
-    let cached = cache.uids(folder)?;
-    let (changes, oldest) = match known {
-        Some(known) if open.uids_hold(known.uid_validity) && !cached.is_empty() => {
-            let (changes, sequence) = update(&mut open, known, &cached, reported).await?;
-            cache.apply(folder, &changes)?;
-            let oldest = match sequence {
-                Some(sequence) => Some((cached[0], sequence)),
-                // Gone: no command says where the rest stand as the open saw them.
-                None => oldest(&open, cache, folder)?,
-            };
-
-            (changes, oldest)
-        }
-        _ => {
-            if let Some(known) = known
-                && !open.uids_hold(known.uid_validity)
-            {
-                tracing::info!(
-                    "UIDVALIDITY of {folder} changed from {} to {}: refetching it",
-                    known.uid_validity,
-                    open.state.uid_validity
-                );
-            }
-
-            let first = edge_pager::First {
-                folder,
-                mode,
-                progress,
-            };
-
-            let changes = first.fetch(&mut open, cache, reported).await?;
-            // It takes the newest of the open's count, by sequence number.
-            let sequence = open.exists.saturating_sub(mode.window) + 1;
-            let oldest = changes.new.iter().map(|new| new.row.uid).min();
-            (changes, oldest.map(|uid| (uid, sequence)))
+        // None written: the other connection refetched the Folder meanwhile,
+        // under a UIDVALIDITY this open may not have.
+        if let Some(brought) = bring(open, cache, folder, mode, progress).await? {
+            break brought;
         }
     };
 
     (progress.report)(Status::Live);
-    Ok(Some(Resynced {
+    let open = server.open(folder, mode.open).await?;
+    Ok(open.map(|open| Resynced {
         open,
         changes,
         oldest,
     }))
+}
+
+/// Writes what the server's `folder` has over the Cache, with its oldest
+/// cached Message as `Resynced` has it; `None` when the write was refused.
+async fn bring(
+    mut open: OpenFolder<'_>,
+    cache: &Cache,
+    folder: &FolderName,
+    mode: ResyncMode,
+    progress: Progress<'_>,
+) -> Result<Option<(Changes, Option<(Uid, u32)>)>, Error> {
+    let unread = open.unread_count().await?;
+    let reported = Reported::new(open.state, open.exists, unread);
+    let known = cache.state(folder)?;
+    let cached = cache.uids(folder)?;
+    if let Some(known) = known.filter(|known| open.uids_hold(known.uid_validity))
+        && !cached.is_empty()
+    {
+        let (changes, sequence) = update(&mut open, known, &cached, reported).await?;
+        if cache.apply(folder, &changes)? == Written::Renumbered {
+            return Ok(None);
+        }
+
+        let oldest = match sequence {
+            Some(sequence) => Some((cached[0], sequence)),
+            // Gone: no command says where the rest stand as the open saw them.
+            None => oldest(&open, cache, folder)?,
+        };
+
+        return Ok(Some((changes, oldest)));
+    }
+
+    if let Some(known) = known.filter(|known| !open.uids_hold(known.uid_validity)) {
+        tracing::info!(
+            "UIDVALIDITY of {folder} changed from {} to {}: refetching it",
+            known.uid_validity,
+            open.state.uid_validity
+        );
+    }
+
+    let first = edge_pager::First {
+        folder,
+        mode,
+        progress,
+    };
+
+    let changes = first.fetch(&mut open, cache, reported).await?;
+    // It takes the newest of the open's count, by sequence number.
+    let sequence = open.exists.saturating_sub(mode.window) + 1;
+    let oldest = changes.new.iter().map(|new| new.row.uid).min();
+    Ok(Some((changes, oldest.map(|uid| (uid, sequence)))))
 }
 
 /// The oldest cached Message with the sequence number the open gave it,

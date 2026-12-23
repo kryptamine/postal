@@ -7,8 +7,8 @@ use crate::{
 /// first fetch writes its pages after the first as a Backfill does.
 pub struct Changes {
     pub reported: Reported,
-    /// Drops every cached row first: a first fetch, or one after a
-    /// UIDVALIDITY change, which drops the queued moves too.
+    /// In place of every cached row: a first fetch, or one after a
+    /// UIDVALIDITY change.
     pub replace: bool,
     pub new: Vec<NewMessage>,
     pub expunged: Vec<Uid>,

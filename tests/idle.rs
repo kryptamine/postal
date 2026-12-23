@@ -462,11 +462,13 @@ fn new_mail_fetched_before_a_refetch_is_not_written_after_it() {
     let home = Home::for_server(&server);
     let mut t = idling(&server, &home);
     wait_for(|| server.commands().iter().any(|c| c.contains("<0.32768>")));
-    let before = idles(&server);
     show(&mut t, "projects");
-    t.wait_until(|s| s.row_text(0).contains("Projects"))
-        .unwrap();
-    wait_for(|| idles(&server) > before);
+    // The IDLE on Projects itself: the Inbox's may start again before it.
+    wait_for(|| {
+        let commands = server.commands();
+        let selected = commands.iter().rposition(|c| c == "SELECT \"Projects\"");
+        selected.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
 
     let strangers = (1..=300).map(|n| {
         let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
@@ -486,7 +488,48 @@ fn new_mail_fetched_before_a_refetch_is_not_written_after_it() {
     wait_for(|| log().contains("fetched the newest 100 Messages"));
     server.clear_commands();
     server.release();
-    wait_for(|| log().contains("Projects was renumbered under a resync: none written"));
+    wait_for(|| log().contains("Projects was renumbered under a fetch: none written"));
     wait_for(|| server.commands().iter().any(|c| c == "SELECT \"Projects\""));
     quit(t);
+}
+
+// As above for a resync: it starts over, as what it read belongs to the old
+// numbering, and announces none of it.
+#[test]
+fn a_resync_overtaken_by_a_refetch_starts_over() {
+    let server = FakeImap::start(four_messages());
+    server.without_gmail();
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    quit(t);
+
+    server.deliver(message("Eve", "While away", "2024-06-01T09:00:00Z"));
+    server.clear_commands();
+    server.stall(Stall::Since);
+    server.also_stall(Stall::Index);
+    server.also_stall(Stall::Sequence);
+    let t = postal(&home);
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("UID FETCH 105:*"))
+    });
+    let strangers = (1..=300).map(|n| {
+        let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
+        message("Yan", &format!("Stranger {n}"), &date.to_rfc3339())
+    });
+    server.renumber_folder("INBOX", strangers.collect());
+    server.stall(Stall::Since);
+    let log = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| log().contains("fetched the newest 100 Messages"));
+    server.clear_commands();
+    server.release();
+    wait_for(|| log().contains("INBOX was renumbered under a fetch: none written"));
+    wait_for(|| server.commands().iter().any(|c| c == "SELECT \"INBOX\""));
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    quit(t);
+    // Otherwise only the next announcement would tell.
+    assert!(!log().contains("the Folder was refetched under a new UIDVALIDITY"));
 }
