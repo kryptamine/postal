@@ -37,12 +37,6 @@ enum Batch {
     OverQuota,
 }
 
-/// The Folders a batch adds to when their UIDs reach no Message.
-struct Skipped<'a> {
-    unreached: &'a mut Vec<FolderName>,
-    renumbered: &'a mut Vec<FolderName>,
-}
-
 impl BodyPass {
     pub const fn new() -> Self {
         Self {
@@ -82,19 +76,13 @@ impl BodyPass {
         &mut self,
         server: &mut ImapSession,
         cache: &Cache,
-        renumbered: &mut Vec<FolderName>,
         send: &impl Fn(Update),
     ) -> Result<(), Error> {
         if self.resting() {
             return Ok(());
         }
 
-        let skipped = Skipped {
-            unreached: &mut self.unreached,
-            renumbered,
-        };
-
-        match batch(server, cache, BATCH, skipped, send).await? {
+        match batch(server, cache, BATCH, &mut self.unreached, send).await? {
             Batch::Indexed(_) | Batch::Unreached => {}
             Batch::NoneLeft => self.more = false,
             Batch::OverQuota => self.resting_until = Some(Instant::now() + OVER_QUOTA),
@@ -112,15 +100,9 @@ pub async fn index_newest(
     count: usize,
 ) -> Result<(), Error> {
     let mut left = count;
-    // Each Folder was brought up to the server just before: none is refetched.
-    let (mut unreached, mut renumbered) = (Vec::new(), Vec::new());
+    let mut unreached = Vec::new();
     while left > 0 {
-        let skipped = Skipped {
-            unreached: &mut unreached,
-            renumbered: &mut renumbered,
-        };
-
-        match batch(server, cache, left.min(BATCH), skipped, &|_| {}).await? {
+        match batch(server, cache, left.min(BATCH), &mut unreached, &|_| {}).await? {
             Batch::Indexed(indexed) => left = left.saturating_sub(indexed),
             Batch::Unreached => {}
             Batch::NoneLeft | Batch::OverQuota => return Ok(()),
@@ -131,22 +113,23 @@ pub async fn index_newest(
 }
 
 /// Indexes the bodies of up to `limit` of the newest Messages whose body
-/// the index lacks, a Folder at a time, cutting their Snippets too when missing.
+/// the index lacks, a Folder at a time, cutting their Snippets too when
+/// missing; `unreached` takes a Folder whose UIDs reach no Message.
 async fn batch(
     server: &mut ImapSession,
     cache: &Cache,
     limit: usize,
-    skipped: Skipped<'_>,
+    unreached: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<Batch, Error> {
-    let Some((folder, pending)) = cache.unindexed_bodies(limit, skipped.unreached)? else {
+    let Some((folder, pending)) = cache.unindexed_bodies(limit, unreached)? else {
         return Ok(Batch::NoneLeft);
     };
 
     let uids: Vec<_> = pending.iter().map(|p| p.uid).collect();
-    let opened = cached_uids::examine(server, cache, &folder, &uids, skipped.renumbered);
+    let opened = cached_uids::examine(server, cache, &folder, &uids);
     let Ok(mut open) = opened.await? else {
-        skipped.unreached.push(folder);
+        unreached.push(folder);
         return Ok(Batch::Unreached);
     };
 

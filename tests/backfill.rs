@@ -6,6 +6,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
+    picker::show,
     postal, quit,
     screen::hint_line,
     wait_for,
@@ -289,5 +290,33 @@ fn every_snippet_of_a_page_comes_before_the_body_pass() {
     place(&mut t, "500/700");
     wait_for(|| cached(&home, "SELECT count(*) FROM message WHERE snippet IS NULL") == 0);
     server.release();
+    quit(t);
+}
+
+// A page asked of a renumbered Folder finds nothing older. That holds for the
+// old rows alone, though the new ones may start at the same UID.
+#[test]
+fn a_renumbered_folder_is_backfilled_once_cached_anew() {
+    let server = FakeImap::start(messages(1));
+    // The Folder pass walks it alone, so Projects keeps its newest page only.
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
+    server.add_folder("Projects", &[], messages(300));
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    place(&mut t, "1/1");
+    let oldest = "SELECT coalesce(min(uid), 0) FROM message WHERE mailbox = 'Projects'";
+    wait_for(|| cached(&home, oldest) == 301);
+    show(&mut t, "projects");
+    place(&mut t, "1/100");
+
+    server.renumber_folder("Projects", messages(400));
+    t.send(Key::Char('G')).unwrap();
+    let log = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| log().contains("UIDVALIDITY of Projects changed"));
+    wait_for(|| {
+        t.send(Key::Char('g')).unwrap();
+        t.send(Key::Char('G')).unwrap();
+        cached(&home, oldest) == 1
+    });
     quit(t);
 }

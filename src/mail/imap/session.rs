@@ -150,6 +150,12 @@ impl ImapSession {
         open.opening.covers(folder, mode).then_some(open.state)
     }
 
+    /// The open Folder and its UIDVALIDITY.
+    pub fn current(&self) -> Option<(&FolderName, u32)> {
+        let open = self.open.as_ref()?;
+        Some((open.opening.folder(), open.state.uid_validity))
+    }
+
     /// Opens `folder` as `mode` on the wire, for this moment's counts, and
     /// drops what the server announced of the Folder open before. `None`
     /// when the server refused it: it no longer has the Folder.

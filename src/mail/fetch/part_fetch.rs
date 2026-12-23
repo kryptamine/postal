@@ -1,7 +1,6 @@
 use crate::{
     cache::Cache,
     domain::body_key::BodyKey,
-    domain::folder_name::FolderName,
     domain::message_ref::MessageRef,
     mail::cached_uids::{self, Unreached},
     mail::fetch::unfetched::Unfetched,
@@ -17,11 +16,10 @@ pub async fn of_message<T>(
     server: &mut ImapSession,
     cache: &Cache,
     (message, body_key): (&MessageRef, BodyKey),
-    renumbered: &mut Vec<FolderName>,
     fetch: impl AsyncFnOnce(&mut OpenFolder<'_>) -> Result<T, imap::Error>,
 ) -> Result<Result<T, Unfetched>, Error> {
     let uids = [message.uid];
-    let opened = cached_uids::examine(server, cache, &message.folder, &uids, renumbered).await?;
+    let opened = cached_uids::examine(server, cache, &message.folder, &uids).await?;
     let mut open = match opened {
         Ok(open) => open,
         Err(why) => return Ok(Err(Unfetched::Failed(why.reason().to_owned()))),

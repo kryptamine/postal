@@ -667,6 +667,42 @@ fn a_folder_that_does_not_open_leaves_the_others_indexed() {
     quit(t);
 }
 
+// Its open Folder still renumbered after a refusal, the fetch connection must
+// not ask for it again at once: it goes on, and the next connection asks.
+#[test]
+fn a_refused_refetch_waits_for_the_next_connection() {
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![newer()]);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| found(&home, "newerword") == ["Newer"]);
+    quit(t);
+
+    let stranger = FakeMessage::new("Yan", "Stranger", "2024-05-01T09:00:00Z");
+    let stranger = stranger.body(FakeBody::plain(&past_the_snippet("strangerword")));
+    server.renumber_folder("Projects", vec![stranger]);
+    server.refuse(Refusal::FetchIn("Projects"));
+    let t = started(&server, &home);
+    let log = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| log().contains("refetching Projects was refused"));
+    let deliver = |subject: &str, word: &str| {
+        let later = FakeMessage::new("Ada", subject, "2024-06-01T09:00:00Z");
+        server.deliver(later.body(FakeBody::plain(&past_the_snippet(word))));
+    };
+    deliver("Later", "laterword");
+    wait_for(|| found(&home, "laterword") == ["Later"]);
+    assert_eq!(log().matches("refetching Projects was refused").count(), 1);
+
+    server.accept();
+    server.fail(Outage::Offline);
+    server.recover();
+    // The idle fetch connection finds itself cut only once it has work.
+    deliver("Last", "lastword");
+    wait_for(|| found(&home, "strangerword") == ["Stranger"]);
+    quit(t);
+}
+
 // Passed over for its UIDs, a renumbered Folder comes back into the walk and
 // the index once it is cached anew, whole, though the first try is cut short.
 #[test]

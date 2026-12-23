@@ -190,6 +190,10 @@ impl InboxView {
         self.nothing_below[account] = oldest.map(|uid| (folder, uid));
     }
 
+    pub fn refetched(&mut self, account: AccountId, folder: &FolderName) {
+        self.nothing_below[account].take_if(|(at, _)| at == folder);
+    }
+
     /// Suggests for the last word of the Search's Query, if one is under way.
     pub fn suggest(&mut self, caches: &PerAccount<Cache>) -> Result<(), cache::Error> {
         self.search

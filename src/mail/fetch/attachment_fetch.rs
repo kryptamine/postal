@@ -1,7 +1,7 @@
 use crate::{
-    cache::Cache, domain::body_key::BodyKey, domain::folder_name::FolderName,
-    domain::message_ref::MessageRef, mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched,
-    mail::imap::ImapSession, mail::sync::Error, mail::update::Update,
+    cache::Cache, domain::body_key::BodyKey, domain::message_ref::MessageRef,
+    mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched, mail::imap::ImapSession,
+    mail::sync::Error, mail::update::Update,
 };
 
 /// An attachment wanted, by its place among its Message's.
@@ -28,7 +28,6 @@ pub async fn fetch(
     server: &mut ImapSession,
     cache: &Cache,
     request: &AttachmentRequest,
-    renumbered: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let AttachmentRequest {
@@ -39,7 +38,7 @@ pub async fn fetch(
     let index = *index;
     let wanted = (message, *body_key);
     let uid = message.uid;
-    let fetched = part_fetch::of_message(server, cache, wanted, renumbered, async |open| {
+    let fetched = part_fetch::of_message(server, cache, wanted, async |open| {
         open.attachment(uid, index).await
     });
 

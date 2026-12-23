@@ -17,7 +17,7 @@ pub struct Page {
     pub below: Option<Uid>,
     /// The oldest cached UID when the server has nothing older, or nothing
     /// a page can reach now: the Folder or its oldest cached Message is
-    /// gone. `None` too when the rows moved meanwhile: ask again.
+    /// gone or renumbered. `None` too when the rows moved meanwhile: ask again.
     pub nothing_below: Option<Uid>,
 }
 
@@ -54,7 +54,7 @@ pub async fn page(
         return Ok(unreachable);
     };
 
-    // The sync connection refetches the Folder under a new UIDVALIDITY; an
+    // A renumbered Folder is refetched next, which forgets this answer; an
     // oldest row the server lost is the IDLE connection's to remove.
     if !open.uids_hold(edge.uid_validity) {
         return Ok(unreachable);
