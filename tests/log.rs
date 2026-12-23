@@ -118,8 +118,12 @@ fn scrolling_logs_nothing_at_the_default_level() {
 fn one_v_logs_debug_but_not_the_wire_trace() {
     let server = FakeImap::start(messages());
     let home = Home::for_server(&server);
-    let log = run(&server, &home, &["-v"], &[], &[]);
-    assert!(log.contains(" DEBUG "), "{log}");
+    let mut t = spawn(&home, &["-v"], &[]);
+    let log = || fs::read_to_string(home.log_path()).unwrap_or_default();
+    wait_for(|| log().contains(" DEBUG "));
+    t.send(Key::Char('q')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    let log = log();
     assert!(!log.contains("C: "), "{log}");
 }
 
