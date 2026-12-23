@@ -372,7 +372,8 @@ fn a_resize_ends_hint_mode() {
         .unwrap();
 
     t.resize(110, 30).unwrap();
-    t.wait_until(|s| s.cols() == 110 && s.contains("Read the notes and the agenda"))
+    // The Preview's line: the row's Snippet reads the same all along.
+    t.wait_until(|s| s.cols() == 110 && s.contains("│ Read the notes and the agenda"))
         .unwrap();
     quit(t);
 }
