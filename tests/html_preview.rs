@@ -10,7 +10,7 @@ use support::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     quit,
-    rendered::page,
+    rendered::{html, page},
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -340,4 +340,13 @@ fn a_wrapped_line_of_preformatted_code_stays_code() {
         "{}",
         screen.with_styles()
     );
+}
+
+// Nested by the thousand, a mail ran the render thread out of stack, which
+// ended Postal, and again each time it was opened. Its words are still shown.
+#[test]
+fn a_mail_nested_by_the_thousand_shows_its_words() {
+    let nested = format!("<p>Before</p>{}Deep words", "<div>".repeat(5_000));
+    let screen = preview(html(&nested), (120, 40), "Deep words");
+    assert!(in_preview(&screen, "Before"), "{}", screen.text());
 }
