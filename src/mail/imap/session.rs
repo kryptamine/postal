@@ -185,6 +185,13 @@ impl ImapSession {
             mailbox => mailbox?,
         };
 
+        // async-imap answers an open the connection dropped in with an empty
+        // Folder; taken for a new UIDVALIDITY, it would drop queued changes.
+        // Its own `noop` misses the drop too.
+        if mailbox.uid_validity.is_none() {
+            self.session.run_command_and_check_ok("NOOP").await?;
+        }
+
         let opening = Opening::new(folder.clone(), mode, self.opens);
         let examined = opened(&mailbox, opening);
         self.open = Some(examined.clone());
