@@ -1,8 +1,14 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::{
-    cache::Cache, domain::folder_name::FolderName, domain::text_part::TextPart, domain::uid::Uid,
-    mail::fetch::one_by_one, mail::imap::OpenFolder, mail::passes::snippet, mail::sync::Error,
+    cache::{Cache, Written},
+    domain::folder_name::FolderName,
+    domain::text_part::TextPart,
+    domain::uid::Uid,
+    mail::fetch::one_by_one,
+    mail::imap::OpenFolder,
+    mail::passes::snippet,
+    mail::sync::Error,
 };
 
 /// Messages per batch: each batch is one Cache write and one redraw.
@@ -37,7 +43,7 @@ pub async fn batch(
     }
 
     let snippets = cut(open, &pending).await?;
-    if !cache.write_snippets(folder, open.state.uid_validity, &snippets)? {
+    if cache.write_snippets(folder, open.state.uid_validity, &snippets)? == Written::Renumbered {
         return Ok(false);
     }
 

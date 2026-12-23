@@ -3,7 +3,7 @@ use std::time::Duration;
 use chrono::{DateTime, Utc};
 
 use crate::{
-    cache::{Cache, Changes, Reported},
+    cache::{Cache, Changes, Reported, Written},
     domain::folder_name::FolderName,
     domain::folder_name::INBOX,
     mail::changes::queued::{send_changes, send_outbox},
@@ -134,7 +134,7 @@ async fn take_in(
     };
 
     let folder = sequence.folder();
-    if !cache.apply(folder, &changes)? {
+    if cache.apply(folder, &changes)? == Written::Renumbered {
         return Ok(false);
     }
 
@@ -264,8 +264,7 @@ fn resync_for(
         return Ok(Some("IDLE announcements were dropped"));
     }
 
-    let known = cache.state(folder)?;
-    if known.is_some_and(|known| known.uid_validity != sequence.uid_validity()) {
+    if cache.renumbered(folder, sequence.uid_validity())? {
         return Ok(Some("the Folder was refetched under a new UIDVALIDITY"));
     }
 

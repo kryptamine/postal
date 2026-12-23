@@ -1,8 +1,15 @@
 use crate::{
-    cache::Cache, domain::folder_name::FolderName, domain::message_ref::MessageRef,
-    domain::uid::Uid, mail::cached_uids::Unreached,
-    mail::fetch::attachment_fetch::AttachmentRequest, mail::fetch::inline_fetch::InlineRequest,
-    mail::fetch::part_fetch, mail::imap::OpenFolder, mail::sync::Error, mail::update::Update,
+    cache::{Cache, Written},
+    domain::folder_name::FolderName,
+    domain::message_ref::MessageRef,
+    domain::uid::Uid,
+    mail::cached_uids::Unreached,
+    mail::fetch::attachment_fetch::AttachmentRequest,
+    mail::fetch::inline_fetch::InlineRequest,
+    mail::fetch::part_fetch,
+    mail::imap::OpenFolder,
+    mail::sync::Error,
+    mail::update::Update,
 };
 
 /// Work for the fetch connection, as its channel carries it.
@@ -95,8 +102,7 @@ pub async fn fetch_each(
     }
 
     // Refused as another connection refetched it: the screen forgets why.
-    let known = cache.state(folder)?;
-    if known.is_some_and(|known| !open.uids_hold(known.uid_validity)) {
+    if cache.renumbered(folder, open.state.uid_validity)? {
         send(Update::Refetched(folder.clone()));
     }
 
@@ -122,7 +128,7 @@ async fn fetch(
         }
     };
 
-    if !cache.write_bodies(folder, open.state.uid_validity, &bodies)? {
+    if cache.write_bodies(folder, open.state.uid_validity, &bodies)? == Written::Renumbered {
         let reason = Unreached::Renumbered.reason().to_owned();
         return Ok(Fetched::Refused { uids, reason });
     }

@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Error, state};
+use super::{Cache, Error, Written};
 use crate::{
     domain::body_key::BodyKey, domain::folder_name::FolderName, domain::message_ref::MessageRef,
     domain::uid::Uid,
@@ -68,14 +68,8 @@ impl Cache {
         folder: &FolderName,
         uid_validity: u32,
         bodies: &[(Uid, Vec<u8>)],
-    ) -> Result<bool, Error> {
-        self.write(|connection| {
-            let transaction = connection.unchecked_transaction()?;
-            if !state::uids_hold(&transaction, self.key(folder), uid_validity)? {
-                tracing::info!("{folder} was renumbered under a fetch: none written");
-                return Ok(false);
-            }
-
+    ) -> Result<Written, Error> {
+        self.write_under(folder, uid_validity, |transaction| {
             let mut insert = transaction.prepare_cached(
                 "INSERT OR REPLACE INTO body (account, key, raw, size, used)
                  SELECT account, body_key, ?2, ?3, (SELECT coalesce(max(used), 0) + 1 FROM body)
@@ -85,10 +79,7 @@ impl Cache {
                 insert.execute(params![uid, raw, raw.len(), folder, self.email()])?;
             }
 
-            drop(insert);
-            evict(&transaction)?;
-            transaction.commit()?;
-            Ok(true)
+            evict(transaction)
         })
     }
 }

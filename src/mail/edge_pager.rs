@@ -127,7 +127,7 @@ impl First<'_> {
         };
 
         let mut changes = Changes::replacing(reported, newest);
-        cache.apply(folder, &changes)?;
+        cache.replace(folder, &changes)?;
         (progress.written)();
         // Plain `FETCH`es alone between the pages, so no `EXPUNGE` renumbers them.
         let mut before = exists + 1 - done;

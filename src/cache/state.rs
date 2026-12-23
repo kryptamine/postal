@@ -1,7 +1,7 @@
 use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Changes, Error, correspondence, folder_key::FolderKey, moves};
+use super::{Cache, Changes, Error, Written, correspondence, folder_key::FolderKey, moves};
 use crate::{
     domain::flag::Flag, domain::folder_name::FolderName, domain::new_message::NewMessage,
     domain::sync_state::SyncState, domain::uid::Uid,
@@ -83,44 +83,62 @@ impl Cache {
         Ok(oldest.and_then(|at| DateTime::from_timestamp(at, 0)))
     }
 
-    /// False, with nothing written, when `changes` add to rows that another
-    /// connection put under a new UIDVALIDITY meanwhile.
-    pub fn apply(&self, folder: &FolderName, changes: &Changes) -> Result<bool, Error> {
-        self.write(|connection| apply(connection, self.key(folder), changes))
+    /// Whether `folder` is cached under another UIDVALIDITY than this one,
+    /// which the server gave it when last opened; false before its first resync.
+    pub fn renumbered(&self, folder: &FolderName, uid_validity: u32) -> Result<bool, Error> {
+        let known = self.state(folder)?;
+        Ok(known.is_some_and(|known| known.uid_validity != uid_validity))
+    }
+
+    /// Writes `changes` over the cached rows of `folder`.
+    pub fn apply(&self, folder: &FolderName, changes: &Changes) -> Result<Written, Error> {
+        let uid_validity = changes.reported.state.uid_validity;
+        self.write_under(folder, uid_validity, |transaction| {
+            apply(transaction, self.key(folder), changes)
+        })
+    }
+
+    /// Writes `changes` in place of every cached row of `folder`, whatever
+    /// UIDVALIDITY it had.
+    pub fn replace(&self, folder: &FolderName, changes: &Changes) -> Result<(), Error> {
+        let key = self.key(folder);
+        self.write(|connection| {
+            let transaction = connection.unchecked_transaction()?;
+            clear(&transaction, key, changes.reported.state.uid_validity)?;
+            apply(&transaction, key, changes)?;
+            transaction.commit()
+        })
     }
 }
 
-fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<bool> {
+/// Drops the rows of a Folder now under `uid_validity`, and the changes
+/// queued for them.
+fn clear(connection: &Connection, key: FolderKey<'_>, uid_validity: u32) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
-    let uid_validity = changes.reported.state.uid_validity;
-    let transaction = connection.unchecked_transaction()?;
-    if changes.replace {
-        for table in ["message", "flag_change"] {
-            transaction.execute(
-                &format!("DELETE FROM {table} WHERE account = ?2 AND mailbox = ?1"),
-                params![folder, account],
-            )?;
-        }
-
-        // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
-        // name the same Messages, and an Undo still needs them.
-        if !uids_hold(&transaction, key, uid_validity)? {
-            transaction.execute(
-                "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1",
-                params![folder, account],
-            )?;
-        }
-
-        moves::unname(&transaction, key, uid_validity)?;
-    } else if !uids_hold(&transaction, key, uid_validity)? {
-        tracing::info!("{folder} was renumbered under a resync: none written");
-        return Ok(false);
+    for table in ["message", "flag_change"] {
+        connection.execute(
+            &format!("DELETE FROM {table} WHERE account = ?2 AND mailbox = ?1"),
+            params![folder, account],
+        )?;
     }
 
-    insert(&transaction, key, &changes.new)?;
-    moves::settle(&transaction, key)?;
+    // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
+    // name the same Messages, and an Undo still needs them.
+    connection.execute(
+        "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1
+           AND NOT EXISTS (SELECT 1 FROM mailbox WHERE account = ?2 AND name = ?1
+                             AND uid_validity = ?3)",
+        params![folder, account, uid_validity],
+    )?;
+    moves::unname(connection, key, uid_validity)
+}
+
+fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<()> {
+    let FolderKey { account, folder } = key;
+    insert(connection, key, &changes.new)?;
+    moves::settle(connection, key)?;
     // A row an Undo put back stays: the expunge is its move's.
-    let mut delete = transaction.prepare_cached(
+    let mut delete = connection.prepare_cached(
         "DELETE FROM message WHERE account = ?3 AND mailbox = ?1 AND uid = ?2
            AND NOT EXISTS (SELECT 1 FROM undone WHERE account = ?3 AND mailbox = ?1 AND uid = ?2)",
     )?;
@@ -130,7 +148,7 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
 
     // The server's flag is older than a change still queued for it.
     let flag = |column: &str| {
-        transaction.prepare_cached(&format!(
+        connection.prepare_cached(&format!(
             "UPDATE message SET {column} = ?3 WHERE account = ?5 AND mailbox = ?1 AND uid = ?2
                AND NOT EXISTS (SELECT 1 FROM flag_change WHERE account = ?5 AND mailbox = ?1
                                  AND uid = ?2 AND flag = ?4)"
@@ -154,27 +172,7 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
         ])?;
     }
 
-    write_state(&transaction, key, changes)?;
-    drop((delete, seen, answered));
-    transaction.commit()?;
-    Ok(true)
-}
-
-/// Whether UIDs read under `uid_validity` still name the rows of the Folder:
-/// a refetch may have replaced them while a fetch was on the wire.
-pub(super) fn uids_hold(
-    connection: &Connection,
-    key: FolderKey<'_>,
-    uid_validity: u32,
-) -> rusqlite::Result<bool> {
-    let held = connection
-        .prepare_cached("SELECT uid_validity FROM mailbox WHERE account = ?1 AND name = ?2")?
-        .query_row(params![key.account, key.folder], |row| {
-            row.get::<_, Option<u32>>(0)
-        })
-        .optional()?
-        .flatten();
-    Ok(held == Some(uid_validity))
+    write_state(connection, key, changes)
 }
 
 fn write_state(
