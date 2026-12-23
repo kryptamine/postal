@@ -496,6 +496,8 @@ fn a_query_matching_only_inside_a_word_finds_nothing() {
 #[test]
 fn a_message_deleted_while_a_search_is_open_leaves_the_results() {
     let server = FakeImap::start(messages());
+    // Without a Trash the Delete is taken back, and the row returns.
+    server.add_folder("[Gmail]/Trash", &["\\Trash"], Vec::new());
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
 
