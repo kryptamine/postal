@@ -6,6 +6,7 @@
 #include "hidden.h"
 
 #include <algorithm>
+#include <utility>
 
 using namespace litehtml;
 
@@ -150,7 +151,7 @@ void collapse_into_item(const element::ptr& el, css_properties& css)
         m.top.set_value(std::max(px_or(m.top, 0), px_or(fm.top, 0)), css_units_px);
         fm.top.set_value(0, css_units_px);
         first->css().set_margins(fm);
-        if(first == last) lm = fm;
+        if(first == last) lm = std::move(fm);
     }
     if(p.bottom.val() == 0 && px_or(lm.bottom, -1) > 0)
     {
