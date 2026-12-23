@@ -27,7 +27,7 @@ fn first_run(home: &Home, server: &FakeImap) {
     t.wait_until(|s| s.contains(" · 1/")).unwrap();
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     quit(t);
-    server.clear_commands();
+    server.forget_last_run();
 }
 
 /// UIDs 101 to 104, the third Unread.
@@ -170,7 +170,7 @@ fn an_expunge_older_than_the_cache_needs_no_search() {
         server.commands()
     );
 
-    server.clear_commands();
+    server.forget_last_run();
     server.expunge(FIRST_UID + 4);
     let t = postal(&home);
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));

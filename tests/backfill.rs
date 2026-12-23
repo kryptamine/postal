@@ -130,7 +130,7 @@ fn backfilled_rows_survive_a_restart() {
     quit(t);
 
     server.stall(Stall::Greeting);
-    server.clear_commands();
+    server.forget_last_run();
     let mut t = postal(&home);
     place(&mut t, "1/1200");
     t.send(Key::Char('G')).unwrap();
