@@ -18,9 +18,8 @@ bool fixed(const css_length& l) { return !l.is_predefined() && l.units() != css_
 void loosen(const element::ptr& root, const std::vector<element::ptr>& swatches)
 {
     css_properties& css = root->css();
-    // An image of no least width is as wide as its label: see `cut_labels`.
     bool image = tag_is(root, "img");
-    css.set_min_width(image ? css_length::predef_value(0) : css_length(0, css_units_px));
+    if(!image) css.set_min_width(css_length(0, css_units_px));
     // An image's width is what its label is cut to, a swatch's all it shows.
     bool kept = image || std::find(swatches.begin(), swatches.end(), root) != swatches.end();
     if(fixed(css.get_width()) && !kept) css.set_width(css_length::predef_value(sizing_auto));

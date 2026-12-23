@@ -79,6 +79,8 @@ bool LabelWidths::fit(const element::ptr& img, int want, bool icon, bool sole)
     bool widened = sole && cut && widen(img, px);
     if(!percent || widened) css.set_width(css_length(px, css_units_px));
     css.set_height(css_length(CH, css_units_px));
+    // Any least width, one of 0 too, lets a cell cut the label: `cut_labels`.
+    css.set_min_width(css_length::predef_value(0));
     css.set_max_width(css_length(100, css_units_percentage));
     return true;
 }

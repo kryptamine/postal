@@ -493,3 +493,15 @@ fn two_badges_side_by_side_are_set_apart() {
         screen.text()
     );
 }
+
+// A least width, even of 0, tells litehtml the image may shrink to it.
+#[test]
+fn a_least_width_of_an_image_does_not_cut_its_label() {
+    let body = page("a-least-width-of-an-image-does-not-cut-its-label");
+    let screen = preview(body, &DEFAULT, "to the end");
+    assert!(
+        screen.contains("Download on the App Store"),
+        "{}",
+        screen.text()
+    );
+}

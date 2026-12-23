@@ -2,6 +2,7 @@
 
 #include "dom.h"
 #include "hidden.h"
+#include "row_borders.h"
 
 #include <algorithm>
 #include <vector>
@@ -21,38 +22,47 @@ bool block(const element::ptr& el)
     return flow && el->css().get_float() == float_none;
 }
 
-// The boxes whose borders make an edge of `el`: its own, or for a row
-// whose own does not show, those of every cell it shows.
-std::vector<element::ptr> edge_owners(const element::ptr& el, bool bottom)
+// Every rule of the mail. A row's edge is that of its cells: `borders_to_cells`.
+class Rules
 {
-    const css_borders& b = el->css().get_borders();
-    if(!row(el) || shown(bottom ? b.bottom : b.top)) return {el};
-    std::vector<element::ptr> cells = cells_of(el);
-    cells.erase(std::remove_if(cells.begin(), cells.end(), unseen), cells.end());
-    return cells;
-}
+  public:
+    explicit Rules(const element::ptr& root) : ending(ending_cells(root)) {}
 
-bool edge(const element::ptr& el, bool bottom)
-{
-    std::vector<element::ptr> owners = edge_owners(el, bottom);
-    return !owners.empty() && std::all_of(owners.begin(), owners.end(), [bottom](const element::ptr& e) {
-        const css_borders& b = e->css().get_borders();
-        return shown(bottom ? b.bottom : b.top);
-    });
-}
-
-// A row and its cells alike: a cell's own edge would draw the rule again.
-void drop_edge(const element::ptr& el, bool bottom)
-{
-    std::vector<element::ptr> boxes = row(el) ? cells_of(el) : std::vector<element::ptr>{};
-    boxes.push_back(el);
-    for(auto& box : boxes)
+    [[nodiscard]] bool edge(const element::ptr& el, bool bottom) const
     {
-        css_borders b = box->css().get_borders();
-        hide(bottom ? b.bottom : b.top);
-        box->css().set_borders(b);
+        std::vector<element::ptr> boxes = owners(el, bottom);
+        boxes.erase(std::remove_if(boxes.begin(), boxes.end(), unseen), boxes.end());
+        return !boxes.empty() && std::all_of(boxes.begin(), boxes.end(), [bottom](const element::ptr& e) {
+            const css_borders& b = e->css().get_borders();
+            return shown(bottom ? b.bottom : b.top);
+        });
     }
-}
+
+    void drop_edge(const element::ptr& el, bool bottom) const
+    {
+        for(auto& box : owners(el, bottom))
+        {
+            css_borders b = box->css().get_borders();
+            hide(bottom ? b.bottom : b.top);
+            box->css().set_borders(b);
+        }
+    }
+
+    void share(const element::ptr& root) const;
+
+  private:
+    EndingCells ending;
+
+    [[nodiscard]] std::vector<element::ptr> owners(const element::ptr& el, bool bottom) const
+    {
+        if(!row(el)) return {el};
+        if(!bottom) return cells_of(el);
+        auto cells = ending.find(el.get());
+        return cells == ending.end() ? std::vector<element::ptr>{} : cells->second;
+    }
+
+    void share_with_child(const element::ptr& box, bool bottom) const;
+};
 
 bool zero(const css_length& l) { return !l.is_predefined() && l.val() == 0; }
 
@@ -68,7 +78,8 @@ bool touch(const element::ptr& above, const element::ptr& below)
 {
     if(row(above))
     {
-        element::ptr table = table_of(above);
+        element::ptr table = above->parent();
+        while(table && table->css().get_display() != display_table) table = table->parent();
         return table && zero(table->css().get_border_spacing_y());
     }
 
@@ -110,16 +121,15 @@ bool flush(const element::ptr& box, const element::ptr& child, bool bottom)
 
 // A box's own border and the rule its first or last child draws flush
 // against it are one line in a browser, and two rows of rules here.
-void share_with_child(const element::ptr& box, bool bottom)
+void Rules::share_with_child(const element::ptr& box, bool bottom) const
 {
     const css_borders& b = box->css().get_borders();
     if(!shown(bottom ? b.bottom : b.top)) return;
     element::ptr child = outermost(box, bottom);
     if(child && edge(child, bottom) && flush(box, child, bottom)) drop_edge(child, bottom);
 }
-} // namespace
 
-void share_rules(const element::ptr& root)
+void Rules::share(const element::ptr& root) const
 {
     share_with_child(root, false);
     share_with_child(root, true);
@@ -130,7 +140,10 @@ void share_rules(const element::ptr& root)
         if(before && alike(before, child) && edge(before, true) && edge(child, false) && touch(before, child))
             drop_edge(child, false);
         before = child;
-        share_rules(child);
+        share(child);
     }
 }
+} // namespace
+
+void share_rules(const element::ptr& root) { Rules(root).share(root); }
 } // namespace cg

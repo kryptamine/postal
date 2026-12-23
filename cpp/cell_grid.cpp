@@ -15,6 +15,7 @@
 #include "float_gaps.h"
 #include "floated_cells.h"
 #include "font_sizes.h"
+#include "form_controls.h"
 #include "geometry.h"
 #include "grid.h"
 #include "hidden.h"
@@ -23,6 +24,7 @@
 #include "loosen.h"
 #include "picture_boxes.h"
 #include "regrouped_cells.h"
+#include "row_borders.h"
 #include "row_heights.h"
 #include "shared_rules.h"
 #include "snap.h"
@@ -342,13 +344,20 @@ class grid_container : public document_container, public Grid
         return box;
     }
 
+    // On the row of the control's words, which the marker is centred on.
+    void put_marker(const char* glyph, const position& pos, const web_color& color, const clipping* clip)
+    {
+        float top = float(pos.y) + (float(pos.height) - CH) / 2;
+        put(first_cell(top, CH), first_cell(pos.x, CW), glyph, color, 0, clip_box(clip));
+    }
+
     void draw_combobox_marker(uint_ptr, const position& pos, const web_color& color, const clipping* clip) override
     {
-        put(first_cell(pos.y, CH), first_cell(pos.x, CW), "▾", color, 0, clip_box(clip));
+        put_marker("▾", pos, color, clip);
     }
     void draw_checkbox_marker(uint_ptr, const position& pos, const web_color& color, const clipping* clip) override
     {
-        put(first_cell(pos.y, CH), first_cell(pos.x, CW), "✓", color, 0, clip_box(clip));
+        put_marker("✓", pos, color, clip);
     }
 
     void get_viewport(position& vp) const override { vp = position(0, 0, float(cols) * CW, 1000 * CH); }
@@ -373,7 +382,12 @@ class grid_container : public document_container, public Grid
         else if(tt == text_transform_capitalize) transform_case(text, Case::capitalize);
     }
 
-    element::ptr create_element(const char*, const string_map&, const document::ptr&) override { return nullptr; }
+    // A box of text to write in is as high as its words: litehtml's control
+    // scrolls to the last of them, and `rows` leaves blank rows.
+    element::ptr create_element(const char* tag, const string_map&, const document::ptr& doc) override
+    {
+        return std::strcmp(tag, "textarea") == 0 ? std::make_shared<html_tag>(doc) : nullptr;
+    }
     void get_language(std::string& l, std::string& c) const override
     {
         l = "en";
@@ -391,7 +405,8 @@ class grid_container : public document_container, public Grid
 // A border is a whole cell, so the box's background stops inside it, and
 // HTML-hidden elements take no room.
 const char* const user_css = "* { background-clip: padding-box !important; }"
-                             "[hidden], template, noscript { display: none !important; }";
+                             "[hidden], template, noscript { display: none !important; }"
+                             "textarea { white-space: pre-wrap; }";
 } // namespace
 
 struct cg_grid
@@ -502,6 +517,8 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     const std::vector<element::ptr> swatches = square_swatches(doc->root());
     gap_floats(doc->root());
     raise_digits(doc->root());
+    limit_controls(doc->root());
+    borders_to_cells(doc->root());
     snap_tree(doc->root());
     share_rules(doc->root());
     // After the snap: a cell under half a row asks for no height.

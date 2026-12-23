@@ -27,7 +27,8 @@ share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `emptied_columns.cpp` the table column
 one left empty, `buttons.cpp` and `titles.cpp` collapse
 buttons and cover bands with `collapse.cpp`, `contents.cpp` gathers what
-each element shows for those passes in one walk, `loosen.cpp`,
+each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
+table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,
 `content_floors.cpp` widens a box of px that its neighbour drew over,
 `cell_gaps.cpp` sets the words of two cells apart, `float_gaps.cpp` those
@@ -357,16 +358,25 @@ words, `word-break` and `overflow-wrap` cut words anywhere, `text-overflow`
 hid the end of a line the pane had rows for, and `direction` moved the words
 of a line that the terminal orders itself. They keep their initial values. An
 image sized by a share of its cell gives the cell its label's width, where a
-browser would let it shrink to nothing.
+browser would let it shrink to nothing. An image with a least width may shrink
+to it, so the mail's own goes: `img { min-width: 0 }` cut the labels.
 
 In a table laid out with separate borders, as every one is here, a row draws
-no border: a collapsed table's rows give theirs to their cells. A column
+no border: `row_borders.cpp` gives a collapsed table's to the cells, the
+bottom one to those that end in the row, and a row keeps none of its own.
+Stacked, the cells of a row keep one rule between them. A column
 `cell_gaps.cpp` puts between two cells comes out of a width in px, which is
 that of the content alone. And an inline box aligned to the top or the bottom
 of its line stands on the baseline: its lines were drawn over each other.
 
-Moving litehtml from 69254c75 to 9e829c8e, with these rules, changed 545 of
-1253 cached mails at 74 columns, and every one fits as before.
+litehtml draws form controls since 9e829c8e: a field and a button in a frame,
+`▾` on a list to choose from, `✓` in a box that is ticked. `form_controls.cpp`
+keeps a list to 8 rows and a field to the width of its box, whatever their
+`size` says. A `<textarea>` is laid out as a plain box as high as its
+words: the control scrolls to its last lines, and `rows=40` left 40 rows.
+
+Moving litehtml from 69254c75 to 9e829c8e, with these rules, changed 544 of
+1254 cached mails at 74 columns, and every one fits as before.
 
 ### A mail too wide for the pane
 

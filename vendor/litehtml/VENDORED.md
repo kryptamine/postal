@@ -7,10 +7,6 @@ See `docs/adr/0006-rendered-view-engine.md`.
 
 Postal's changes, marked `Postal:` in the source unless said otherwise:
 
-- `size`, `cols` and `rows` of a form control are at most 1000
-  (`html_tag::max_control_size`, unmarked where `el_select.cpp`,
-  `el_textarea.cpp` and `el_input.cpp` use it): `<select size=1000000>`
-  took 15 GB.
 - `document::rebuild_render_tree` is public in
   `include/litehtml/document.h`, so `cpp/cell_grid.cpp` can rebuild the boxes
   after it snaps the computed styles to whole cells.

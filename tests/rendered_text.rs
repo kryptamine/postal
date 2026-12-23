@@ -655,3 +655,17 @@ fn a_wide_enough_border_box_cell_keeps_its_words() {
     let screen = preview(body, &DEFAULT, "Date paid");
     assert!(screen.contains("Amount due Date paid"), "{}", screen.text());
 }
+
+// A row's rule is drawn by its cells: one the row kept as well hid that of
+// the next row's cells, or doubled it.
+#[test]
+fn a_row_rule_shows_once_however_the_rows_are_made() {
+    let body = page("a-row-rule-shows-once-however-the-rows-are-made");
+    let screen = preview(body, &DEFAULT, "Green three");
+    for colour in ["Red", "Blue", "Green"] {
+        let (one, col) = at(&screen, &format!("{colour} one"));
+        let (three, _) = at(&screen, &format!("{colour} three"));
+        assert_eq!(three, one + 2, "{}", screen.text());
+        assert_eq!(screen.cell(one + 1, col).unwrap().contents(), "─");
+    }
+}
