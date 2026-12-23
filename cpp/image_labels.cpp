@@ -278,17 +278,13 @@ void ImageLabels::label_one(const element::ptr& el)
         return;
     }
 
-    // Each image gets a src of its own: one icon file carries many alts.
-    std::string key = "postal:image/" + std::to_string(labels.size());
-    // Before the src: the container keeps only one that has a label.
-    labels.emplace(key, label);
-    if(auto image = std::dynamic_pointer_cast<el_image>(el)) image->set_src(key);
+    labels.push_back(std::move(label));
+    if(auto image = std::dynamic_pointer_cast<el_image>(el)) image->set_image(labels.size());
     if(icon) labelled_icons.insert(el.get());
 }
 
-const std::string* ImageLabels::of(const std::string& src) const
+const std::string* ImageLabels::of(uint_ptr image) const
 {
-    auto it = labels.find(src);
-    return it == labels.end() ? nullptr : &it->second;
+    return image >= 1 && image <= labels.size() ? &labels[image - 1] : nullptr;
 }
 } // namespace cg

@@ -55,11 +55,6 @@ Stroke stroke_of(border_style s)
     return Stroke::solid;
 }
 
-bool inside_clips(int row, int col, const std::vector<position>& clips)
-{
-    return std::all_of(clips.begin(), clips.end(), [row, col](const position& p) { return centre_in(row, col, p); });
-}
-
 bool row_has_text(const Grid& grid, int row, int c0, int c1)
 {
     if(row < 0 || row >= grid.rows()) return false;
@@ -82,12 +77,12 @@ void step_off_text(const Grid& grid, bool& on, int& row, int out, int c0, int c1
 }
 
 void mark(Grid& grid, std::vector<Edge>& edges, int row, int col, uint8_t dirs, bool round, const border& b,
-          uint32_t flags, const std::vector<position>& clips)
+          uint32_t flags, const Box& clip)
 {
     cg_cell* c = grid.at(row, col);
     // `at` grows the grid down to a border stepped below the last row.
     if(edges.size() < grid.drawn.size()) edges.resize(grid.drawn.size());
-    if(!c || (c->flags & CG_TEXT) || !inside_clips(row, col, clips)) return;
+    if(!c || (c->flags & CG_TEXT) || !clip.holds(row, col)) return;
     Edge& edge = edges[size_t(row) * size_t(grid.cols) + size_t(col)];
     edge.dirs |= dirs;
     edge.round = edge.round || round;
@@ -97,14 +92,14 @@ void mark(Grid& grid, std::vector<Edge>& edges, int row, int col, uint8_t dirs, 
     c->flags = (c->flags & CG_BORDER) ? (c->flags & flags) : flags;
 }
 
-void draw_side(Grid& grid, std::vector<Edge>& edges, const Side& s, uint32_t flags, const std::vector<position>& clips)
+void draw_side(Grid& grid, std::vector<Edge>& edges, const Side& s, uint32_t flags, const Box& clip)
 {
     uint8_t back = s.across ? DIR_LEFT : DIR_UP, ahead = s.across ? DIR_RIGHT : DIR_DOWN;
     for(int i = s.from; i <= s.to; i++)
     {
         auto dirs = uint8_t((i > s.from || !s.met_from ? back : 0) | (i < s.to || !s.met_to ? ahead : 0));
         bool round = (i == s.from && s.met_from && s.round_from) || (i == s.to && s.met_to && s.round_to);
-        mark(grid, edges, s.across ? s.at : i, s.across ? i : s.at, dirs, round, s.b, flags, clips);
+        mark(grid, edges, s.across ? s.at : i, s.across ? i : s.at, dirs, round, s.b, flags, clip);
     }
 }
 
@@ -205,7 +200,7 @@ bool apply_borders(Grid& grid, const std::vector<Frame>& frames, const Box& mail
             {right, {f.b.right, false, c1, tr, br, top, bottom, tright, bright}},
         }};
         for(const auto& [on, side] : sides)
-            if(on) draw_side(grid, edges, side, flags, f.clips);
+            if(on) draw_side(grid, edges, side, flags, f.clip);
     }
 
     join_touching(grid, edges);
