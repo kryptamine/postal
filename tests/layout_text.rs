@@ -3,15 +3,22 @@
 
 use std::{
     io::Write,
-    process::{Command, Stdio},
+    process::{Command, Output, Stdio},
 };
 
 fn laid_out(html: &str, args: &[&str]) -> Vec<u8> {
+    let output = run(html, args);
+    assert!(output.status.success());
+    output.stdout
+}
+
+fn run(html: &str, args: &[&str]) -> Output {
     let mut child = Command::new(env!("CARGO_BIN_EXE_postal"))
         .arg("__lay-out")
         .args(args)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
         .spawn()
         .unwrap();
     child
@@ -20,9 +27,7 @@ fn laid_out(html: &str, args: &[&str]) -> Vec<u8> {
         .unwrap()
         .write_all(html.as_bytes())
         .unwrap();
-    let output = child.wait_with_output().unwrap();
-    assert!(output.status.success());
-    output.stdout
+    child.wait_with_output().unwrap()
 }
 
 #[test]
@@ -44,4 +49,19 @@ fn rows_and_hrefs_print_as_text() {
 fn cols_alone_print_the_encoded_grid() {
     let grid = laid_out("<p>Hello</p>", &["30"]);
     assert_eq!(grid.first_chunk(), Some(&30u32.to_le_bytes()));
+}
+
+/// Whether the layout process gave up on `html`, rather than crashed on it.
+fn refused(html: &str) -> bool {
+    run(html, &["80"]).status.code() == Some(1)
+}
+
+// Its five seconds are enough for a small mail to take gigabytes: 600 KB of
+// words in litehtml, and in gumbo bold that each paragraph opens again.
+#[test]
+fn a_layout_past_its_memory_is_given_up() {
+    assert!(!refused(&format!("<p>{}", "a ".repeat(30_000))));
+    assert!(refused(&format!("<p>{}", "a ".repeat(300_000))));
+    let bold: Vec<_> = (0..3_000).map(|i| format!("<p><b class=c{i}>")).collect();
+    assert!(refused(&bold.concat()));
 }
