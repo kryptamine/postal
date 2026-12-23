@@ -1,5 +1,24 @@
 # Changelog
 
+## [0.25.2](https://github.com/kryptamine/postal/compare/v0.25.1...v0.25.2) (2026-12-23)
+
+
+### Bug Fixes
+
+* **cache:** keep the bodies of two Folders under one UIDVALIDITY apart ([54b5d3f](https://github.com/kryptamine/postal/commit/54b5d3fd4a20e64eab4054bb82f58b697373fbe9))
+* **cache:** keep the UIDVALIDITY of a moved Message beside its UID ([d246f3d](https://github.com/kryptamine/postal/commit/d246f3ddd9bc4509088e69cb7027d0fbbf505a2e))
+* **cache:** undo a move out of a Folder renumbered since ([8e62c87](https://github.com/kryptamine/postal/commit/8e62c878c60b800c0d2deb81613c2afac1e3d5db))
+* **cpp:** move the margins snap.cpp no longer reads ([f458911](https://github.com/kryptamine/postal/commit/f45891147d4d6c0227214718f062a037b3dd8d4a))
+* **imap:** cache a renumbered Folder anew ([3aaf27a](https://github.com/kryptamine/postal/commit/3aaf27a05fc292f3f88cd6b56cc2ac6135047e21))
+* **imap:** check that cached UIDs still name their Messages ([e104a78](https://github.com/kryptamine/postal/commit/e104a7813e3942f5da3369f68c18ab87fe8eb870))
+* **imap:** hold work queued by old UIDs back from new Messages ([2031741](https://github.com/kryptamine/postal/commit/2031741c5310df00e7ecc03016f0b90be2c7e9fd))
+* **imap:** index past a Folder that does not open ([7bdcbd6](https://github.com/kryptamine/postal/commit/7bdcbd6eed4348d15d4b7785b6c4266c2aecb0b2))
+* **imap:** never report a Folder gone after its resync ([41e8ed2](https://github.com/kryptamine/postal/commit/41e8ed28bf7af2c920f159971a45f44771a5a964))
+* **imap:** refetch a renumbered Folder whichever work opened it ([96e9e10](https://github.com/kryptamine/postal/commit/96e9e10486b9049b87bec720e0e7bea757ac799c))
+* **imap:** start a resync over when its Folder was refetched under it ([d103505](https://github.com/kryptamine/postal/commit/d10350547964aba30a9d90a0831346effb9ebbc2))
+* **imap:** tell a dropped connection from a Folder without a UIDVALIDITY ([fcdb13f](https://github.com/kryptamine/postal/commit/fcdb13f2d0503731da196a96b2d697324ad753e9))
+* **imap:** walk a Folder again when the sync connection cached it anew ([5723f72](https://github.com/kryptamine/postal/commit/5723f7224140dd4fc3523abfa96debc699b0ef7c))
+
 ## [0.25.1](https://github.com/kryptamine/postal/compare/v0.25.0...v0.25.1) (2026-12-20)
 
 
