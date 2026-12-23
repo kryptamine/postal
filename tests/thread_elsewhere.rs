@@ -95,6 +95,12 @@ fn searched_thread(server: &FakeImap) -> bool {
         .any(|c| c.starts_with("UID SEARCH X-GM-THRID"))
 }
 
+fn idles_after_the_thread(server: &FakeImap) -> bool {
+    let commands = server.commands();
+    let last = |wanted: &str| commands.iter().rposition(|c| c.starts_with(wanted));
+    last("IDLE") > last("UID SEARCH X-GM-THRID")
+}
+
 // The reply sent from the Account lives in Sent alone, yet belongs to the
 // conversation: it joins above Bob without moving him, and the row counts it.
 #[test]
@@ -301,9 +307,13 @@ fn on_the_sent_message(server: &FakeImap, home: &Home) -> Terminal {
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap();
     t.wait_until(|s| s.contains("Count me in")).unwrap();
-    wait_for(|| idles(server) > 0);
+    wait_for(|| idles(server) > 0 && home.cached_bodies() > 0);
+    // Holds the background passes: each refills the Thread from the Cache.
+    server.stall(Stall::Examined);
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.row_text(0).contains(" 2/2 ")).unwrap();
+    // The resync after the Thread's fetch refills it too.
+    wait_for(|| idles_after_the_thread(server));
     t.send(Key::Char('p')).unwrap();
     t.wait_until(|s| s.contains("▎me  Trip plans") || s.contains("▎me  The coast?"))
         .unwrap();
