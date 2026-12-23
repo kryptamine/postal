@@ -3,6 +3,7 @@
 
 #include "element.h"
 #include "document.h"
+#include <optional>
 
 namespace litehtml
 {
@@ -10,13 +11,19 @@ namespace litehtml
     {
       protected:
         std::string m_text;
-        std::string m_transformed_text;
-        size        m_size;
-        bool        m_use_transformed;
-        bool        m_draw_spaces;
+        // Text to render instead of m_text (text-transform, collapsed white space, tabs)
+        std::optional<std::string> m_transformed_text;
+        size                       m_size;
+        bool                       m_draw_spaces;
+        bool                       m_allows_soft_wrap_before = false;
+
+        const std::string& display_text() const
+        {
+            return m_transformed_text ? *m_transformed_text : m_text;
+        }
 
       public:
-        el_text(const char* text, const document::ptr& doc);
+        el_text(const char* text, const document::ptr& doc, bool allows_soft_wrap_before = false);
 
         void get_text(std::string& text) const override;
         // Postal: replaces the text after parsing, and measures it again.
@@ -25,13 +32,26 @@ namespace litehtml
             m_text = text;
             compute_styles(false);
         }
+
+        // Postal: text too wide for its line may break where elements meet.
+        void allow_soft_wrap_before() { m_allows_soft_wrap_before = true; }
+
+        bool allows_soft_wrap_before() const override
+        {
+            return m_allows_soft_wrap_before;
+        }
+
+        const std::string* rendered_text() const override
+        {
+            return &display_text();
+        }
         void compute_styles(bool recursive) override;
         bool is_text() const override
         {
             return true;
         }
 
-        void        draw(uint_ptr hdc, pixel_t x, pixel_t y, const position* clip,
+        void        draw(uint_ptr hdc, pixel_t x, pixel_t y, const position* clip, const clipping* clip_chain,
                          const std::shared_ptr<render_item>& ri) override;
         std::string dump_get_name() override;
 

@@ -88,8 +88,9 @@ void append_glyph(cg_cell& c, const char* g, size_t n)
 class grid_container : public document_container, public Grid
 {
   public:
-    std::vector<position> clips;
     std::vector<Frame> frames;
+    // Each image's src, at its id less one: litehtml takes no id of 0.
+    std::vector<std::string> sources;
     ImageLabels images;
     // A glyph fell past the last column, where the grid has no cell.
     bool lost_text = false;
@@ -120,16 +121,28 @@ class grid_container : public document_container, public Grid
     {
         drawn.clear();
         frames.clear();
-        clips.clear();
         lost_text = false;
         lost_border = false;
     }
 
-    bool visible(int row, int col, const position* extra = nullptr) const
+    // The boxes to draw inside. One that clips a single axis reaches as far
+    // as the other goes.
+    static std::vector<position> clip_boxes(const clipping* chain)
     {
-        for(auto& c : clips)
-            if(!centre_in(row, col, c)) return false;
-        return !extra || centre_in(row, col, *extra);
+        static constexpr float FAR = 1e9;
+        std::vector<position> boxes;
+        clipping::apply(chain, [&boxes](const clipping& c) {
+            position p = c.pos();
+            if(!c.clips_x()) p.x = -FAR, p.width = 2 * FAR;
+            if(!c.clips_y()) p.y = -FAR, p.height = 2 * FAR;
+            boxes.push_back(p);
+        });
+        return boxes;
+    }
+
+    static bool visible(int row, int col, const std::vector<position>& clips)
+    {
+        return std::all_of(clips.begin(), clips.end(), [&](const position& p) { return centre_in(row, col, p); });
     }
 
     // A font under 4px takes no room, which keeps the `font-size:0` trick of
@@ -167,7 +180,7 @@ class grid_container : public document_container, public Grid
 
     // No `ink` leaves the glyph in the terminal's own colour.
     void put(int row, int col, const char* text, std::optional<web_color> ink, uint32_t flags,
-             const position* clip = nullptr, int last = INT32_MAX)
+             const std::vector<position>& clips, int last = INT32_MAX)
     {
         for(const char* s = text; *s && col <= last;)
         {
@@ -192,7 +205,7 @@ class grid_container : public document_container, public Grid
             bool blank = cp == ' ' || cp == 0xA0 || cp == 0x2007;
             // A space between two floats is laid over the first one's words.
             bool over_word = blank && c && (c->flags & CG_TEXT) && !is(*c, " ");
-            if(c && visible(row, col, clip) && !over_word)
+            if(c && visible(row, col, clips) && !over_word)
             {
                 clear_glyph_across(row, col);
                 clear_glyph_across(row, col + w);
@@ -211,52 +224,74 @@ class grid_container : public document_container, public Grid
         }
     }
 
-    void draw_text(uint_ptr, const char* text, uint_ptr font, web_color color, const position& pos) override
+    void draw_text(uint_ptr, const char* text, const draw_text_opt& opt) override
     {
-        auto f = reinterpret_cast<Font*>(font);
-        if(f->zero || color.alpha == 0) return;
+        auto f = reinterpret_cast<Font*>(opt.font);
+        if(f->zero || opt.color.alpha == 0) return;
         uint32_t flags = (f->bold ? CG_BOLD : 0) | (f->italic ? CG_ITALIC : 0) | (f->underline ? CG_UNDERLINE : 0) |
                          (f->strike ? CG_STRIKE : 0) | size_flags(f->size, body);
-        put(first_cell(pos.y, CH), first_cell(pos.x, CW), text, color, flags);
+        put(first_cell(opt.pos.y, CH), first_cell(opt.pos.x, CW), text, opt.color, flags, clip_boxes(opt.clip));
     }
 
     [[nodiscard]] pixel_t pt_to_px(float pt) const override { return pt * 96 / 72; }
     [[nodiscard]] pixel_t get_default_font_size() const override { return 16; }
     [[nodiscard]] const char* get_default_font_name() const override { return "monospace"; }
 
-    void draw_list_marker(uint_ptr, const list_marker& m) override
+    void draw_list_marker(uint_ptr, const list_marker& m, const clipping* clip) override
     {
         const char* glyph = m.marker_type == list_style_type_circle   ? "◦"
                             : m.marker_type == list_style_type_square ? "▪"
                                                                       : "•";
         int row = int(std::floor((float(m.pos.y) + float(m.pos.height) / 2) / CH));
-        put(row, first_cell(m.pos.x, CW), glyph, m.color, 0);
+        put(row, first_cell(m.pos.x, CW), glyph, m.color, 0, clip_boxes(clip));
     }
 
     // Images are never fetched: each one left shows its label, in the box
     // `ImageLabels` sized for it.
-    void load_image(const char*, const char*, bool) override {}
-
-    void get_image_size(const char* src, const char*, size& sz) override
+    uint_ptr load_image(const std::string& src, const std::string&, bool) override
     {
-        const std::string* label = images.of(src);
-        sz.width = label ? float(cells(label->c_str())) * CW : 0;
-        sz.height = label ? CH : 0;
+        // Only a label's src is looked up; a `data:` one can be megabytes.
+        sources.push_back(images.of(src) ? src : std::string());
+        return sources.size();
     }
 
-    void draw_image(uint_ptr, const background_layer& layer, const std::string& url, const std::string&) override
+    [[nodiscard]] const std::string* label_of(uint_ptr image) const
     {
-        const std::string* label = images.of(url);
+        return image >= 1 && image <= sources.size() ? images.of(sources[image - 1]) : nullptr;
+    }
+
+    // Only an image sized by a share of its cell takes this width: the cell
+    // gets the label's, and where there is room a column between two labels.
+    void get_image_size(uint_ptr image, size& sz) override
+    {
+        const std::string* label = label_of(image);
+        float own = label ? float(cells(label->c_str())) : 0;
+        if(own <= 0)
+        {
+            sz = {0, 0};
+            return;
+        }
+
+        float natural = own + (how.loose ? 0.0f : 1.0f);
+        sz.width = natural * CW;
+        // As wide as its label, an image of `height: auto` is one row high.
+        sz.height = CH * natural / own;
+    }
+
+    void draw_image(uint_ptr, const background_layer& layer, uint_ptr image, const clipping* clip) override
+    {
+        const std::string* label = label_of(image);
         if(!label) return;
         auto [r0, r1, c0, c1] = cells_of(layer.border_box);
         if(r1 < r0 || c1 < c0) return;
         std::string alt = fit(*label, c1 - c0 + 1);
         int len = cells(alt.c_str());
-        put((r0 + r1) / 2, std::max(c0, (c0 + c1 + 1 - len) / 2), alt.c_str(), std::nullopt, CG_ALT, &layer.clip_box,
-            c1);
+        std::vector<position> clips = clip_boxes(clip);
+        clips.push_back(layer.clip_box);
+        put((r0 + r1) / 2, std::max(c0, (c0 + c1 + 1 - len) / 2), alt.c_str(), std::nullopt, CG_ALT, clips, c1);
     }
 
-    void draw_solid_fill(uint_ptr, const background_layer& layer, const web_color& color) override
+    void draw_solid_fill(uint_ptr, const background_layer& layer, const web_color& color, const clipping* clip) override
     {
         if(color.alpha == 0) return;
         auto [r0, r1, c0, c1] = cells_of(layer.border_box);
@@ -271,9 +306,11 @@ class grid_container : public document_container, public Grid
         const border_radiuses& radius = layer.border_radius;
         if(rounded(radius.top_left_x, radius.top_left_y) && rounded(radius.bottom_right_x, radius.bottom_right_y))
             panel |= CG_BG_ROUND;
+        std::vector<position> clips = clip_boxes(clip);
+        clips.push_back(layer.clip_box);
         for(int r = r0; r <= r1; r++)
-            for(int c = c0; c <= c1; c++)
-                if(cg_cell* cell = at(r, c); cell && (layer.is_root || visible(r, c, &layer.clip_box)))
+            for(int c = std::max(c0, 0); c <= std::min(c1, cols - 1); c++)
+                if(cg_cell* cell = at(r, c); cell && (layer.is_root || visible(r, c, clips)))
                 {
                     uint32_t keep_round = (cell->bg & CG_BG_ROUND) && alike(rgb(color), cell->bg) ? CG_BG_ROUND : 0;
                     cell->bg = over(cell->bg, color) | panel | keep_round;
@@ -281,30 +318,30 @@ class grid_container : public document_container, public Grid
     }
 
     // A gradient is filled with its first colour.
-    void draw_linear_gradient(uint_ptr hdc, const background_layer& l,
-                              const background_layer::linear_gradient& g) override
+    void draw_linear_gradient(uint_ptr hdc, const background_layer& l, const background_layer::linear_gradient& g,
+                              const clipping* clip) override
     {
-        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color);
+        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color, clip);
     }
-    void draw_radial_gradient(uint_ptr hdc, const background_layer& l,
-                              const background_layer::radial_gradient& g) override
+    void draw_radial_gradient(uint_ptr hdc, const background_layer& l, const background_layer::radial_gradient& g,
+                              const clipping* clip) override
     {
-        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color);
+        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color, clip);
     }
-    void draw_conic_gradient(uint_ptr hdc, const background_layer& l,
-                             const background_layer::conic_gradient& g) override
+    void draw_conic_gradient(uint_ptr hdc, const background_layer& l, const background_layer::conic_gradient& g,
+                             const clipping* clip) override
     {
-        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color);
+        if(!g.color_points.empty()) draw_solid_fill(hdc, l, g.color_points.front().color, clip);
     }
 
     // Borders are drawn after the text, so they can step off a line of text
     // rather than cross it.
-    void draw_borders(uint_ptr, const borders& b, const position& pos, bool) override
+    void draw_borders(uint_ptr, const borders& b, const position& pos, bool, const clipping* clip) override
     {
         auto [r0, r1, c0, c1] = cells_of(pos);
         if(r1 < r0) r0 = r1 = int(std::floor(float(pos.y) / CH));
         if(c1 < c0) c0 = c1 = int(std::floor(float(pos.x) / CW));
-        frames.push_back({{r0, r1, c0, c1}, b, clips});
+        frames.push_back({{r0, r1, c0, c1}, b, clip_boxes(clip)});
     }
 
     // The cells every glyph of the mail's lies within, before any border is
@@ -321,10 +358,13 @@ class grid_container : public document_container, public Grid
         return box;
     }
 
-    void set_clip(const position& pos, const border_radiuses&) override { clips.push_back(pos); }
-    void del_clip() override
+    void draw_combobox_marker(uint_ptr, const position& pos, const web_color& color, const clipping* clip) override
     {
-        if(!clips.empty()) clips.pop_back();
+        put(first_cell(pos.y, CH), first_cell(pos.x, CW), "▾", color, 0, clip_boxes(clip));
+    }
+    void draw_checkbox_marker(uint_ptr, const position& pos, const web_color& color, const clipping* clip) override
+    {
+        put(first_cell(pos.y, CH), first_cell(pos.x, CW), "✓", color, 0, clip_boxes(clip));
     }
 
     void get_viewport(position& vp) const override { vp = position(0, 0, float(cols) * CW, 1000 * CH); }
@@ -486,6 +526,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     if(loose) loosen(doc->root(), swatches);
     draw(doc, container);
     if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) draw(doc, container);
+    if(loose && container.spilt() && cut_labels(doc->root())) draw(doc, container);
     shape_buttons(buttons, container);
     grid->mark_links(doc->root());
     grid->mark_code(doc->root());
