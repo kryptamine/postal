@@ -9,7 +9,9 @@ use rusqlite::{
     backup::{Backup, StepResult},
 };
 
-use super::{Error, failure::Failure, first_fetch::FirstFetches, moves, schema};
+use super::{
+    Error, failure::Failure, first_fetch::FirstFetches, moves, refetched::Refetched, schema,
+};
 use crate::domain::address::Address;
 use crate::domain::per_account::{AccountId, PerAccount};
 
@@ -30,6 +32,7 @@ struct Shared {
     in_memory: Cell<bool>,
     unreported_failure: Cell<bool>,
     first_fetches: FirstFetches,
+    refetched: Refetched,
 }
 
 impl Cache {
@@ -43,6 +46,7 @@ impl Cache {
             in_memory: Cell::new(false),
             unreported_failure: Cell::new(false),
             first_fetches: FirstFetches::default(),
+            refetched: Refetched::default(),
         });
 
         Ok(accounts
@@ -72,6 +76,10 @@ impl Cache {
 
     pub(super) fn first_fetches(&self) -> &FirstFetches {
         &self.shared.first_fetches
+    }
+
+    pub(super) fn refetched(&self) -> &Refetched {
+        &self.shared.refetched
     }
 
     pub(super) const fn account(&self) -> AccountId {

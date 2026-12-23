@@ -101,7 +101,7 @@ impl Cache {
     }
 
     /// Writes `newest` and what the server `reported` in place of every
-    /// cached row of `folder`, whatever UIDVALIDITY it had.
+    /// cached row of `folder`, noting a new UIDVALIDITY for `take_refetched`.
     pub fn replace(
         &self,
         folder: &FolderName,
@@ -110,6 +110,7 @@ impl Cache {
     ) -> Result<(), Error> {
         let key = self.key(folder);
         let uid_validity = reported.state.uid_validity;
+        let renumbered = self.renumbered(folder, uid_validity)?;
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             clear(&transaction, key, uid_validity)?;
@@ -117,7 +118,12 @@ impl Cache {
             moves::settle(&transaction, key)?;
             write_state(&transaction, key, reported)?;
             transaction.commit()
-        })
+        })?;
+        if renumbered {
+            self.note_refetched(folder);
+        }
+
+        Ok(())
     }
 }
 

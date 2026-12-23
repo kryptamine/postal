@@ -10,7 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
-    picker::{picked, picker, wait_picked},
+    picker::{picked, picker, show, show_until, wait_picked},
     postal,
     screen::{hint_line, list},
     search::{quit, wait_selected},
@@ -736,5 +736,38 @@ fn a_renumbered_folder_is_cached_and_indexed_anew() {
     wait_for(|| found(&home, "stranger0x") == ["Stranger 0"]);
     wait_for(|| found(&home, "stranger149x") == ["Stranger 149"]);
     assert_eq!(found(&home, "newerword"), Vec::<String>::new());
+    quit(t);
+}
+
+// Opened, a renumbered Folder is cached anew by the sync connection, its
+// newest 500 alone, while the fetch connection has another Folder open.
+#[test]
+fn a_folder_the_sync_connection_cached_anew_is_walked_again() {
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![newer()]);
+    let home = Home::for_server(&server);
+    let mut t = started(&server, &home);
+    wait_for(|| found(&home, "newerword") == ["Newer"]);
+    // Its Preview cached too, the fetch connection has no reason to open it.
+    show_until(&mut t, "projects", "Projects", "newerword");
+    quit(t);
+
+    // The Folder pass finds Projects whole, and leaves it for the Inbox.
+    server.clear_commands();
+    let mut t = started(&server, &home);
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c == "EXAMINE \"Projects\"")
+    });
+    let later = FakeMessage::new("Ada", "Later", "2024-06-01T09:00:00Z");
+    server.deliver(later.body(FakeBody::plain(&past_the_snippet("laterword"))));
+    wait_for(|| found(&home, "laterword") == ["Later"]);
+
+    server.renumber_folder("Projects", messages(700));
+    show(&mut t, "projects");
+    wait_for(|| found(&home, "word1x") == ["Subject 1"]);
     quit(t);
 }
