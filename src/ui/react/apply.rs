@@ -45,7 +45,7 @@ pub fn apply(
 
             relist(ui, caches)?;
         }
-        Update::Refetched(folder) => previews.refetched(account, &folder),
+        Update::Refetched(folder) => refetched(&mut ui.view, previews, account, &folder),
         Update::Bodies(folder, fetched) => previews.fetched(account, &folder, fetched),
         // Taken before the screen: an Attachment and inline images by the
         // parts asked for, arrivals by the Notifier.
@@ -118,6 +118,17 @@ fn reshow_inbox(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     }
 
     relist(ui, caches)
+}
+
+/// `folder` has other UIDs now: what was known by the old ones goes.
+fn refetched(
+    view: &mut InboxView,
+    previews: &mut Previews,
+    account: AccountId,
+    folder: &FolderName,
+) {
+    view.refetched(account, folder);
+    previews.refetched(account, folder);
 }
 
 /// A page of older Messages of `folder` of `account` is in; the server had

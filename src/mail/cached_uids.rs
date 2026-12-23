@@ -29,14 +29,12 @@ impl Unreached {
 
 /// Examines `folder` to read `uids`, which another connection may have told
 /// of: the server answers nothing for a Message newer than this one's open,
-/// so such a UID opens `folder` anew. `renumbered` takes `folder` when it
-/// is, for the Folder pass to refetch.
+/// so such a UID opens `folder` anew.
 pub async fn examine<'a>(
     server: &'a mut ImapSession,
     cache: &Cache,
     folder: &FolderName,
     uids: &[Uid],
-    renumbered: &mut Vec<FolderName>,
 ) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
     let known = cache.state(folder)?.map(|state| state.uid_validity);
     let next = server
@@ -49,13 +47,7 @@ pub async fn examine<'a>(
     };
 
     // The other connection may have refetched it since `known` was read.
-    let known = cache.state(folder)?;
-    if known.is_some_and(|known| !open.uids_hold(known.uid_validity)) {
-        tracing::warn!("{folder} has a new UIDVALIDITY");
-        if !renumbered.contains(folder) {
-            renumbered.push(folder.clone());
-        }
-
+    if cache.renumbered(folder, open.state.uid_validity)? {
         return Ok(Err(Unreached::Renumbered));
     }
 

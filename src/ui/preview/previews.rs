@@ -339,7 +339,6 @@ impl Previews {
         }
     }
 
-    /// `folder` has other UIDs now: what was known by the old ones goes.
     pub fn refetched(&mut self, account: AccountId, folder: &FolderName) {
         if self.account == Some(account) && self.folder == *folder {
             self.switch(account, folder);

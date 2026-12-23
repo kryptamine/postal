@@ -163,10 +163,14 @@ a Folder nobody opened stayed cached under dead UIDs: its bodies could not
 be fetched, and the Folder pass took it for whole.
 
 Every fetch by a cached UID now compares the two (`mail::cached_uids`) and
-refuses on a mismatch. The Folder pass then puts the newest page in place of
-the old rows, ahead of the other passes, and walks the Folder again. It does
-so for the shown Folder as well, as the fetch connection does not know which
+refuses on a mismatch. After each step the fetch connection compares its open
+Folder with the Cache, whichever work opened it, and `mail::passes::refetch`
+then puts the newest page in place of the old rows, ahead of the other
+passes, before the Folder is walked again. It does so for the shown Folder as
+well, as the fetch connection does not know which
 one that is; the Message List holds that one page until the walk or a
 Backfill brings the rest, and the sync connection selects the Folder again
 at its next announcement. A Folder the server will not open is left to the
-next `LIST`: a refusal may pass, and its rows would be lost.
+next `LIST`: a refusal may pass, and its rows would be lost. One whose
+newest page is refused waits for the next connection: still open, it would
+be found renumbered again at once.

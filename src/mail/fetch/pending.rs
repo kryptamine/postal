@@ -80,12 +80,13 @@ impl Pending {
         send: &impl Fn(Update),
     ) -> Result<(), Error> {
         loop {
+            spare.look(server, cache)?;
             self.receive();
             if self.step(server, cache, spare, send).await? {
                 continue;
             }
 
-            match tokio::time::timeout(spare.patience(), self.requests.next()).await {
+            match tokio::time::timeout(spare.patience(cache), self.requests.next()).await {
                 Ok(Some(request)) => self.take(request),
                 Ok(None) => return Ok(()),
                 Err(_) => spare.step(server, cache, send).await?,
@@ -103,22 +104,21 @@ impl Pending {
         send: &impl Fn(Update),
     ) -> Result<bool, Error> {
         if let Some(part) = self.awaited.front() {
-            fetch_awaited(server, cache, part, spare, send).await?;
+            fetch_awaited(server, cache, part, send).await?;
             self.awaited.pop_front();
         } else if let Some(oneshot) = self.oneshots.front() {
             match oneshot {
                 OneShot::Attachment(request) => {
-                    attachment_fetch::fetch(server, cache, request, spare.renumbered(), send)
-                        .await?;
+                    attachment_fetch::fetch(server, cache, request, send).await?;
                 }
                 OneShot::Inline(request) => {
-                    inline_fetch::fetch(server, cache, request, spare.renumbered(), send).await?;
+                    inline_fetch::fetch(server, cache, request, send).await?;
                 }
             }
 
             self.oneshots.pop_front();
         } else if let Some((folder, uids)) = self.bodies.front() {
-            fetch_bodies(server, cache, (folder, uids), spare, send).await?;
+            fetch_bodies(server, cache, (folder, uids), send).await?;
             self.bodies.pop_front();
         } else if let Some(folder) = &self.older {
             fetch_backfill(server, cache, folder, spare, send).await?;
@@ -184,15 +184,14 @@ async fn fetch_awaited(
     server: &mut ImapSession,
     cache: &Cache,
     part: &AwaitedPart,
-    spare: &mut SpareWork,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     match part {
         AwaitedPart::Attachment(request) => {
-            attachment_fetch::fetch(server, cache, request, spare.renumbered(), send).await
+            attachment_fetch::fetch(server, cache, request, send).await
         }
         AwaitedPart::Bodies(folder, uids) => {
-            fetch_bodies(server, cache, (folder, uids), spare, send).await
+            fetch_bodies(server, cache, (folder, uids), send).await
         }
     }
 }
@@ -202,10 +201,9 @@ async fn fetch_bodies(
     server: &mut ImapSession,
     cache: &Cache,
     (folder, uids): (&FolderName, &[Uid]),
-    spare: &mut SpareWork,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let why = match cached_uids::examine(server, cache, folder, uids, spare.renumbered()).await? {
+    let why = match cached_uids::examine(server, cache, folder, uids).await? {
         Ok(mut open) => {
             return body_fetch::fetch_each(&mut open, cache, folder, uids, send).await;
         }

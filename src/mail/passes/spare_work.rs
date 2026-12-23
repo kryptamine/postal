@@ -4,7 +4,8 @@ use crate::{
     cache::Cache, domain::folder_name::FolderName, domain::uid::Uid, mail::cached_uids,
     mail::imap::ImapSession, mail::passes::body_index::BodyPass, mail::passes::envelope_pass,
     mail::passes::folder_pass::FolderPass, mail::passes::index_progress::IndexProgress,
-    mail::passes::sent_pass, mail::passes::snippets, mail::sync::Error, mail::update::Update,
+    mail::passes::refetch::Refetch, mail::passes::sent_pass, mail::passes::snippets,
+    mail::sync::Error, mail::update::Update,
 };
 
 /// How long the fetch connection goes without a request before the pass
@@ -22,6 +23,7 @@ pub struct SpareWork {
     snippets_below: Option<(FolderName, Uid)>,
     /// The pass over Sent, once per connection.
     sent_due: bool,
+    refetch: Refetch,
     /// The three long passes, after Sent's, take turns a step each: every
     /// Folder whole into the Cache, the bodies the index lacks, and every
     /// envelope for the Correspondents.
@@ -53,6 +55,7 @@ impl Turn {
 enum Work {
     Snippets,
     Sent,
+    Refetch,
     Long(Turn),
     /// No pass is due: a look for bodies new mail brought.
     Recheck,
@@ -63,6 +66,7 @@ impl SpareWork {
         Self {
             snippets_below: None,
             sent_due: true,
+            refetch: Refetch::new(),
             folders: FolderPass::new(),
             bodies: BodyPass::new(),
             envelopes_due: true,
@@ -71,19 +75,22 @@ impl SpareWork {
         }
     }
 
-    /// Where a fetch names a Folder it found renumbered, to be refetched.
-    pub const fn renumbered(&mut self) -> &mut Vec<FolderName> {
-        self.folders.renumbered()
+    /// Notes whether the last work found its Folder renumbered.
+    pub fn look(&mut self, server: &ImapSession, cache: &Cache) -> Result<(), Error> {
+        self.refetch.look(server, cache)
     }
 
     pub fn reconnected(&mut self) {
+        self.refetch.reconnected();
         self.bodies.reconnected();
     }
 
     /// How long to wait for a request before the next step.
-    pub fn patience(&self) -> Duration {
-        match self.next() {
-            Work::Snippets | Work::Long(Turn::Folders | Turn::Bodies) => Duration::ZERO,
+    pub fn patience(&self, cache: &Cache) -> Duration {
+        match self.next(cache) {
+            Work::Snippets | Work::Refetch | Work::Long(Turn::Folders | Turn::Bodies) => {
+                Duration::ZERO
+            }
             Work::Sent | Work::Long(Turn::Envelopes) => QUIET,
             Work::Recheck => RECHECK,
         }
@@ -101,15 +108,19 @@ impl SpareWork {
         };
     }
 
-    /// Snippets a Backfill left, else the pass over Sent, else every Folder's
-    /// newest page, else the first due long pass from `turn` on.
-    fn next(&self) -> Work {
+    /// Snippets a Backfill left, else the pass over Sent, else a renumbered
+    /// Folder, else every Folder's newest page, else the first due long pass from `turn` on.
+    fn next(&self, cache: &Cache) -> Work {
         if self.snippets_below.is_some() {
             return Work::Snippets;
         }
 
         if self.sent_due {
             return Work::Sent;
+        }
+
+        if self.refetch.due(cache) {
+            return Work::Refetch;
         }
 
         if self.folders.opening() {
@@ -135,16 +146,14 @@ impl SpareWork {
         cache: &Cache,
         send: &impl Fn(Update),
     ) -> Result<(), Error> {
-        match self.next() {
+        match self.next(cache) {
             Work::Snippets => {
                 let Some((folder, below)) = &self.snippets_below else {
                     return Ok(());
                 };
 
                 let written = || send(Update::Inbox);
-                let (uids, renumbered) = ([*below], self.folders.renumbered());
-                let opened = cached_uids::examine(server, cache, folder, &uids, renumbered);
-                let more = match opened.await? {
+                let more = match cached_uids::examine(server, cache, folder, &[*below]).await? {
                     Ok(mut open) => {
                         snippets::batch(&mut open, cache, folder, Some(*below), written).await?
                     }
@@ -161,19 +170,21 @@ impl SpareWork {
                 self.sent_due = false;
                 return sent_pass::read(server, cache, send).await;
             }
+            Work::Refetch => {
+                if let Some(folder) = self.refetch.step(server, cache, send).await? {
+                    self.folders.refetched(&folder);
+                    self.bodies.refetched(&folder);
+                }
+            }
             Work::Long(turn) => {
                 self.turn = turn.after();
                 match turn {
                     Turn::Folders => {
-                        if let Some(folder) = self.folders.step(server, cache, send).await? {
-                            self.bodies.refetched(&folder);
-                        }
-
+                        self.folders.step(server, cache, send).await?;
                         self.bodies.wake();
                     }
                     Turn::Bodies => {
-                        let renumbered = self.folders.renumbered();
-                        self.bodies.step(server, cache, renumbered, send).await?;
+                        self.bodies.step(server, cache, send).await?;
                     }
                     Turn::Envelopes => {
                         self.envelopes_due = envelope_pass::step(server, cache, send).await?;
@@ -182,8 +193,7 @@ impl SpareWork {
             }
             Work::Recheck => {
                 self.bodies.wake();
-                let renumbered = self.folders.renumbered();
-                self.bodies.step(server, cache, renumbered, send).await?;
+                self.bodies.step(server, cache, send).await?;
             }
         }
 
