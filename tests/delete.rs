@@ -829,6 +829,47 @@ fn an_undo_after_trash_was_renumbered_moves_no_other_message() {
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"]);
 }
 
+/// The Inbox made anew without "Newest", under UIDs that give its old one to
+/// a stranger.
+fn renumbered_inbox(server: &FakeImap) {
+    let strangers = (1..=FIRST_UID + 2)
+        .map(|n| message("Zed", &format!("Stranger {n}"), "2024-02-01T09:00:00Z"));
+    server.renumber_folder(INBOX, strangers.collect());
+}
+
+// The UID Trash gave still names the Message, whatever became of the Inbox;
+// the one it had there is a stranger's, whose row must stay.
+#[test]
+fn an_undo_reaches_back_into_an_inbox_renumbered_since() {
+    let server = server();
+    server.without_gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| server.subjects(TRASH) == ["Newest"]);
+    wait_for(|| rows_in_trash(&home) == 1);
+
+    server.fail(Outage::Offline);
+    renumbered_inbox(&server);
+    server.recover();
+    wait_for(|| rows_in_inbox(&home) == server.listing(INBOX));
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("restored")).unwrap();
+    wait_for(|| server.subjects(INBOX).iter().any(|s| s == "Newest"));
+    wait_for(|| rows_in_inbox(&home) == server.listing(INBOX));
+    assert_eq!(server.subjects(TRASH), Vec::<String>::new());
+    quit(t);
+}
+
+fn rows_in_inbox(home: &Home) -> Vec<(u32, String)> {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let mut rows = cache
+        .prepare("SELECT uid, subject FROM message WHERE mailbox = 'INBOX' ORDER BY uid")
+        .unwrap();
+    let rows = rows.query_map([], |row| Ok((row.get(0)?, row.get(1)?)));
+    rows.unwrap().map(Result::unwrap).collect()
+}
+
 fn rows_in_trash(home: &Home) -> i64 {
     let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
     let rows = "SELECT count(*) FROM message WHERE mailbox = '[Gmail]/Trash'";

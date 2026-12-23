@@ -252,6 +252,26 @@ pub(super) fn settle(connection: &Connection, key: FolderKey<'_>) -> rusqlite::R
     Ok(())
 }
 
+/// `moved.uid` of a Message whose Folder was renumbered after it left: no
+/// server gives a Message UID 0, so it matches no row (RFC 3501).
+const NO_ROW: Uid = Uid::new(0);
+
+/// Once `key` has a new UIDVALIDITY, drops the moves of what is still in it.
+/// What the server moved out stays in an Undo's reach, but has no row to
+/// put back there: the resync after the move brings it.
+pub(super) fn uproot(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
+    let FolderKey { account, folder } = key;
+    connection.execute(
+        "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1 AND NOT at_away",
+        params![folder, account],
+    )?;
+    connection.execute(
+        "UPDATE moved SET uid = ?3 WHERE account = ?2 AND mailbox = ?1",
+        params![folder, account, NO_ROW],
+    )?;
+    Ok(())
+}
+
 /// Once `key` is under `uid_validity`, no UID names what was moved into it
 /// under another: an Undo cannot reach it.
 pub(super) fn unname(
@@ -505,14 +525,19 @@ fn lose(connection: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-/// Writes the row `moved` kept for `id` back into its Folder.
+/// Writes the row `moved` kept for `id` back into its Folder, unless that
+/// was renumbered since.
 fn restore(connection: &Connection, id: i64) -> rusqlite::Result<()> {
-    connection
+    let written = connection
         .prepare_cached(&format!(
             "INSERT OR REPLACE INTO message (mailbox, uid, {MOVED_ROW})
-             SELECT mailbox, uid, {MOVED_ROW} FROM moved WHERE id = ?1"
+             SELECT mailbox, uid, {MOVED_ROW} FROM moved WHERE id = ?1 AND uid != ?2"
         ))?
-        .execute([id])?;
+        .execute(params![id, NO_ROW])?;
+    if written == 0 {
+        return Ok(());
+    }
+
     connection
         .prepare_cached(
             "UPDATE mailbox SET messages = messages + 1,
