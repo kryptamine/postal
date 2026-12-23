@@ -41,8 +41,8 @@ pub async fn examine<'a>(
         .opened(folder, Mode::Examine)
         .and_then(|state| state.uid_next);
     let told = uids.iter().all(|&uid| next.is_some_and(|next| uid < next));
-    let known = known.filter(|_| told);
-    let Some(open) = open(server, folder, Mode::Examine, known).await? else {
+    let covered = told && known.is_some_and(|known| holds(server, folder, Mode::Examine, known));
+    let Some(open) = open(server, folder, Mode::Examine, covered).await? else {
         return Ok(Err(Unreached::Gone));
     };
 
@@ -62,30 +62,38 @@ pub async fn select<'a>(
     folder: &FolderName,
     uid_validity: Option<u32>,
 ) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
-    let Some(open) = open(server, folder, Mode::Select, uid_validity).await? else {
+    let Some(queued) = uid_validity else {
+        return Ok(Err(Unreached::Renumbered));
+    };
+
+    let covered = holds(server, folder, Mode::Select, queued);
+    let Some(open) = open(server, folder, Mode::Select, covered).await? else {
         return Ok(Err(Unreached::Gone));
     };
 
-    if uid_validity.is_some_and(|queued| open.uids_hold(queued)) {
+    if open.uids_hold(queued) {
         Ok(Ok(open))
     } else {
         Ok(Err(Unreached::Renumbered))
     }
 }
 
-/// Opens `folder`, on the wire unless it is open under `uid_validity`: what
-/// another connection cached may be newer than this one's open.
+/// Whether `folder` is open already under `uid_validity`: what another
+/// connection cached may be newer than this one's open.
+fn holds(server: &ImapSession, folder: &FolderName, mode: Mode, uid_validity: u32) -> bool {
+    let open = server.opened(folder, mode);
+    open.is_some_and(|state| state.uid_validity == uid_validity)
+}
+
 async fn open<'a>(
     server: &'a mut ImapSession,
     folder: &FolderName,
     mode: Mode,
-    uid_validity: Option<u32>,
+    covered: bool,
 ) -> Result<Option<OpenFolder<'a>>, Error> {
-    let opened = server.opened(folder, mode).map(|state| state.uid_validity);
-    let open = if opened.is_some() && opened == uid_validity {
+    Ok(if covered {
         server.open(folder, mode).await?
     } else {
         server.reopen(folder, mode).await?
-    };
-    Ok(open)
+    })
 }

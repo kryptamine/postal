@@ -31,15 +31,12 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
         sync::EXAMINED,
         sync::Progress::SILENT,
     );
-    let Some(sync::Resynced {
-        mut open, changes, ..
-    }) = resynced.await?
-    else {
+    let Some(sync::Resynced { mut open, new, .. }) = resynced.await? else {
         return Err(Error::Gone(folder.clone()));
     };
 
     snippets::fetch(&mut open, cache, folder, None, || {}).await?;
-    let mut newest: Vec<_> = changes.new.iter().map(|m| m.row.uid).collect();
+    let mut newest: Vec<_> = new.iter().map(|m| m.row.uid).collect();
     newest.sort_unstable_by(|a, b| b.cmp(a));
     newest.truncate(BODIES);
     let bodied = newest.len();
@@ -49,5 +46,5 @@ pub async fn sync(cache: &Cache, sender: Sender<'_>, folder: &FolderName) -> Res
 
     // The rows written last are the newest the index lacks, so it takes them first.
     body_index::index_newest(&mut server, cache, bodied).await?;
-    Ok(changes.new.len())
+    Ok(new.len())
 }

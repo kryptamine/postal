@@ -1,6 +1,7 @@
 use crate::{
     cache::{self, Cache, Changes, Reported, Written},
     domain::folder_name::FolderName,
+    domain::new_message::NewMessage,
     domain::sync_state::SyncState,
     domain::uid::Uid,
     mail::connection::outage::Outage,
@@ -86,7 +87,10 @@ impl Progress<'_> {
 
 pub struct Resynced<'a> {
     pub open: OpenFolder<'a>,
-    pub changes: Changes,
+    pub new: Vec<NewMessage>,
+    /// Whether `new` took the place of every cached row: a first fetch, or
+    /// one after a UIDVALIDITY change.
+    pub replaced: bool,
     /// The oldest cached Message with its sequence number, as the open
     /// numbered it; `None` with none cached.
     pub oldest: Option<(Uid, u32)>,
@@ -103,7 +107,7 @@ pub async fn resync<'a>(
     progress: Progress<'_>,
 ) -> Result<Option<Resynced<'a>>, Error> {
     (progress.report)(Status::Updating);
-    let (changes, oldest) = loop {
+    let brought = loop {
         let Some(open) = server.reopen(folder, mode.open).await? else {
             return Ok(None);
         };
@@ -116,23 +120,32 @@ pub async fn resync<'a>(
     };
 
     (progress.report)(Status::Live);
+    // Still open: this only borrows it again, past the loop.
     let open = server.open(folder, mode.open).await?;
     Ok(open.map(|open| Resynced {
         open,
-        changes,
-        oldest,
+        new: brought.new,
+        replaced: brought.replaced,
+        oldest: brought.oldest,
     }))
 }
 
-/// Writes what the server's `folder` has over the Cache, with its oldest
-/// cached Message as `Resynced` has it; `None` when the write was refused.
+/// A `Resynced` without its open.
+struct Brought {
+    new: Vec<NewMessage>,
+    replaced: bool,
+    oldest: Option<(Uid, u32)>,
+}
+
+/// Writes what the server's `folder` has over the Cache; `None` when the
+/// write was refused.
 async fn bring(
     mut open: OpenFolder<'_>,
     cache: &Cache,
     folder: &FolderName,
     mode: ResyncMode,
     progress: Progress<'_>,
-) -> Result<Option<(Changes, Option<(Uid, u32)>)>, Error> {
+) -> Result<Option<Brought>, Error> {
     let unread = open.unread_count().await?;
     let reported = Reported::new(open.state, open.exists, unread);
     let known = cache.state(folder)?;
@@ -151,7 +164,11 @@ async fn bring(
             None => oldest(&open, cache, folder)?,
         };
 
-        return Ok(Some((changes, oldest)));
+        return Ok(Some(Brought {
+            new: changes.new,
+            replaced: false,
+            oldest,
+        }));
     }
 
     if let Some(known) = known.filter(|known| !open.uids_hold(known.uid_validity)) {
@@ -168,11 +185,15 @@ async fn bring(
         progress,
     };
 
-    let changes = first.fetch(&mut open, cache, reported).await?;
+    let new = first.fetch(&mut open, cache, reported).await?;
     // It takes the newest of the open's count, by sequence number.
     let sequence = open.exists.saturating_sub(mode.window) + 1;
-    let oldest = changes.new.iter().map(|new| new.row.uid).min();
-    Ok(Some((changes, oldest.map(|uid| (uid, sequence)))))
+    let oldest = new.iter().map(|new| new.row.uid).min();
+    Ok(Some(Brought {
+        new,
+        replaced: true,
+        oldest: oldest.map(|uid| (uid, sequence)),
+    }))
 }
 
 /// The oldest cached Message with the sequence number the open gave it,
