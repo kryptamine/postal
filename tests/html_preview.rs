@@ -48,7 +48,14 @@ fn preview_in(body: FakeBody, size: (u16, u16), shown: &str, no_color: bool) -> 
     }
 
     t.send(Key::Char('v')).unwrap();
-    let screen = t.snapshot_after(|s| s.contains(shown)).unwrap();
+    // Side by side, the list's Snippet holds the mail's words before the Preview.
+    let screen = t
+        .snapshot_after(|s| {
+            let beside = s.row_text(0).contains("┐┌");
+            let text = if beside { pane(s).join("\n") } else { s.text() };
+            text.contains(shown)
+        })
+        .unwrap();
     quit(t);
     screen
 }
