@@ -18,7 +18,7 @@ pub async fn send(server: &mut ImapSession, cache: &Cache) -> Result<(), Error> 
             changes,
         } = queued;
 
-        let Ok(mut open) = cached_uids::select(server, cache, &folder, uid_validity).await? else {
+        let Ok(mut open) = cached_uids::select(server, &folder, uid_validity).await? else {
             tracing::warn!("{} flag changes in {folder} dropped", changes.len());
             cache.flags_sent(&folder, &changes)?;
             continue;

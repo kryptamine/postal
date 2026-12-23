@@ -38,63 +38,62 @@ pub async fn examine<'a>(
     uids: &[Uid],
     renumbered: &mut Vec<FolderName>,
 ) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
+    let known = cache.state(folder)?.map(|state| state.uid_validity);
     let next = server
         .opened(folder, Mode::Examine)
         .and_then(|state| state.uid_next);
     let told = uids.iter().all(|&uid| next.is_some_and(|next| uid < next));
-    let opened = open(server, cache, folder, Mode::Examine, told).await?;
-    if matches!(opened, Err(Unreached::Renumbered)) && !renumbered.contains(folder) {
-        renumbered.push(folder.clone());
-    }
-
-    Ok(opened)
-}
-
-/// Selects `folder` to change Messages queued under `uid_validity`: the
-/// other connection may have refetched it since. IDLE told this one of those
-/// past the open's UIDNEXT, so they open nothing anew.
-pub async fn select<'a>(
-    server: &'a mut ImapSession,
-    cache: &Cache,
-    folder: &FolderName,
-    uid_validity: Option<u32>,
-) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
-    let opened = open(server, cache, folder, Mode::Select, true).await?;
-    Ok(opened.and_then(|open| {
-        if uid_validity.is_none_or(|queued| open.uids_hold(queued)) {
-            Ok(open)
-        } else {
-            Err(Unreached::Renumbered)
-        }
-    }))
-}
-
-async fn open<'a>(
-    server: &'a mut ImapSession,
-    cache: &Cache,
-    folder: &FolderName,
-    mode: Mode,
-    told: bool,
-) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
-    let known = |cache: &Cache| -> Result<Option<u32>, Error> {
-        Ok(cache.state(folder)?.map(|state| state.uid_validity))
-    };
-
-    // The Cache may be the newer one: the other connection refetches too.
-    let opened = server.opened(folder, mode).map(|state| state.uid_validity);
-    let open = if told && opened == known(cache)? {
-        server.open(folder, mode).await?
-    } else {
-        server.reopen(folder, mode).await?
-    };
-    let Some(open) = open else {
+    let known = known.filter(|_| told);
+    let Some(open) = open(server, folder, Mode::Examine, known).await? else {
         return Ok(Err(Unreached::Gone));
     };
 
-    if known(cache)?.is_some_and(|known| !open.uids_hold(known)) {
+    // The other connection may have refetched it since `known` was read.
+    let known = cache.state(folder)?;
+    if known.is_some_and(|known| !open.uids_hold(known.uid_validity)) {
         tracing::warn!("{folder} has a new UIDVALIDITY");
+        if !renumbered.contains(folder) {
+            renumbered.push(folder.clone());
+        }
+
         return Ok(Err(Unreached::Renumbered));
     }
 
     Ok(Ok(open))
+}
+
+/// Selects `folder` to change Messages queued under `uid_validity`; with
+/// none, nothing says their UIDs still name them. IDLE told this connection
+/// of those past the open's UIDNEXT, so they open nothing anew.
+pub async fn select<'a>(
+    server: &'a mut ImapSession,
+    folder: &FolderName,
+    uid_validity: Option<u32>,
+) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
+    let Some(open) = open(server, folder, Mode::Select, uid_validity).await? else {
+        return Ok(Err(Unreached::Gone));
+    };
+
+    if uid_validity.is_some_and(|queued| open.uids_hold(queued)) {
+        Ok(Ok(open))
+    } else {
+        Ok(Err(Unreached::Renumbered))
+    }
+}
+
+/// Opens `folder`, on the wire unless it is open under `uid_validity`: what
+/// another connection cached may be newer than this one's open.
+async fn open<'a>(
+    server: &'a mut ImapSession,
+    folder: &FolderName,
+    mode: Mode,
+    uid_validity: Option<u32>,
+) -> Result<Option<OpenFolder<'a>>, Error> {
+    let opened = server.opened(folder, mode).map(|state| state.uid_validity);
+    let open = if opened.is_some() && opened == uid_validity {
+        server.open(folder, mode).await?
+    } else {
+        server.reopen(folder, mode).await?
+    };
+    Ok(open)
 }

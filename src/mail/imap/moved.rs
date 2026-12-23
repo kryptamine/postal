@@ -4,4 +4,6 @@ use crate::domain::uid::Uid;
 pub struct Moved {
     pub from: Uid,
     pub to: Uid,
+    /// What `to` holds under.
+    pub uid_validity: u32,
 }

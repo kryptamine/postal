@@ -33,10 +33,12 @@ a resync asks only for UIDs past the highest cached one. The Messages
 likewise reach Trash's rows only by its own resync.
 
 Every UID here holds only under its Folder's UIDVALIDITY. A Folder may be
-cached anew at any moment (ADR 0032), so each queued move carries the
-UIDVALIDITY it was read under and is taken back once the Folder has another.
-A Message moved into a Folder since renumbered has no UID left to address,
-and its Undo says so.
+cached anew at any moment (ADR 0032), so `moved` keeps the UIDVALIDITY beside
+the UID: the Cache's for a Message yet to leave, the `COPYUID`'s once the
+server moved it, as the Cache may never have synced where it went. A move is
+taken back once its Folder has another, or when an older Postal kept none. A
+Message moved into a Folder since renumbered has no UID left to address, and
+its Undo says so.
 
 Two views name what the rest of the Cache must know. `deleted` lists what
 the server still holds in a Folder that the Message List leaves out: a

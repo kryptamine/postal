@@ -109,8 +109,9 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
                 "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1",
                 params![folder, account],
             )?;
-            moves::unname(&transaction, key)?;
         }
+
+        moves::unname(&transaction, key, uid_validity)?;
     } else if !uids_hold(&transaction, key, uid_validity)? {
         tracing::info!("{folder} was renumbered under a resync: none written");
         return Ok(false);
