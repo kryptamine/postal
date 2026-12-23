@@ -100,7 +100,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: aarch64-apple-darwin, os: macos-26-intel }
           - { target: x86_64-apple-darwin, os: macos-26-intel }
           # The floor the README promises: glibc 2.35, no libstdc++ needed.
           - { target: x86_64-unknown-linux-gnu, os: ubuntu-latest, container: "ubuntu:22.04" }
@@ -115,7 +115,11 @@ jobs:
           name: ${{ env.NAME }}
       - run: sha256sum -c "$NAME.tar.gz.sha256" || shasum -a 256 -c "$NAME.tar.gz.sha256"
       - run: tar -xzf "$NAME.tar.gz"
-      - run: ./"$NAME"/postal --version
+      # An Intel Mac cannot run the arm64 binary, and the arm64 pool runs out.
+      - if: matrix.target != 'aarch64-apple-darwin'
+        run: ./"$NAME"/postal --version
+      - if: matrix.target == 'aarch64-apple-darwin'
+        run: test "$(lipo -archs "$NAME/postal")" = arm64
       - if: runner.os == 'Linux'
         run: "! ldd \"$NAME/postal\" | grep libstdc++"
       - if: runner.os == 'macOS'
