@@ -4,6 +4,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
+    picker::show_until,
     quit,
     screen::hint_line,
     wait_for,
@@ -271,8 +272,25 @@ fn reading_fetches_the_body_at_the_cursor_first() {
     );
 }
 
+// Outside Gmail UIDs start over in each Folder, and servers give several one
+// UIDVALIDITY: a body cached for one is not the other's.
 #[test]
-fn a_server_without_gmail_extensions_keys_bodies_by_uid() {
+fn folders_sharing_a_uidvalidity_preview_their_own_bodies() {
+    let server = FakeImap::start(numbered(1));
+    server.without_gmail();
+    // Past the Snippet, so the Preview alone shows it.
+    let past = format!("{}blueprint", "Filler words. ".repeat(20));
+    let plans = message("Bob", "Plans", 1, FakeBody::plain(&past));
+    server.add_folder("Projects", &[], vec![plans]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    show_until(&mut t, "projects", "Projects", "blueprint");
+    quit(t);
+}
+
+#[test]
+fn a_server_without_gmail_extensions_keys_bodies_by_folder_and_uid() {
     let server = FakeImap::start(six());
     server.without_gmail();
     let home = Home::for_server(&server);
@@ -291,8 +309,8 @@ fn a_server_without_gmail_extensions_keys_bodies_by_uid() {
             row.get(0)
         })
         .unwrap();
-    // UIDVALIDITY 1 in the high 32 bits, the UID in the low ones.
-    assert_eq!(key, (1 << 32) + 106);
+    // Another key would leave every body cached before it out of reach.
+    assert_eq!(key, -6_465_582_895_662_076_256);
 }
 
 #[test]

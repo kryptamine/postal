@@ -110,11 +110,8 @@ impl Cache {
     pub fn index_bodies(&self, folder: &FolderName, bodies: &[Indexed]) -> Result<(), Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            // Elsewhere a body key repeats across Folders that share a
-            // UIDVALIDITY, so only Gmail's, `X-GM-MSGID`, names copies.
             let mut copies = transaction.prepare_cached(
                 "SELECT rowid FROM message WHERE account = ?1 AND body_key = ?4
-                   AND (thread IS NOT NULL OR (mailbox = ?2 AND uid = ?3))
                    AND EXISTS (SELECT 1 FROM message WHERE account = ?1 AND mailbox = ?2
                                AND uid = ?3 AND body_key = ?4)",
             )?;

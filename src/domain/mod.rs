@@ -26,6 +26,7 @@ pub mod query;
 pub mod query_token;
 pub mod root_id;
 pub mod shown;
+pub mod stable_hash;
 pub mod sync_state;
 pub mod text_part;
 pub mod thread;
