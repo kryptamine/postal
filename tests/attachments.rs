@@ -629,7 +629,7 @@ fn an_attachment_of_a_renumbered_folder_is_not_fetched() {
 
     let stranger = |_| message("Yan", "Stranger", 20, contract());
     server.renumber_folder("Projects", (1..=FIRST_UID).map(stranger).collect());
-    server.clear_commands();
+    server.forget_last_run();
     let mut t = postal(&home, 120);
     t.wait_until(|s| s.contains("Hello")).unwrap();
     t.send(Key::Char('/')).unwrap();
@@ -669,7 +669,7 @@ fn an_attachment_asked_for_during_a_refetch_is_not_another_messages() {
 
     let stranger = |_| message("Yan", "Stranger", 20, contract());
     server.renumber_folder("Projects", (1..=FIRST_UID).map(stranger).collect());
-    server.clear_commands();
+    server.forget_last_run();
     server.stall(Stall::Examined);
     let mut t = postal(&home, 120);
     t.wait_until(|s| s.contains("Hello")).unwrap();

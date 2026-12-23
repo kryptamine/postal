@@ -220,7 +220,7 @@ fn a_folder_counted_after_its_walk_leaves_the_index_whole() {
     wait_picked(&mut t, "Projects 2");
     quit(t);
 
-    server.clear_commands();
+    server.forget_last_run();
     let mut t = postal(&home);
     t.wait_until(|s| s.contains("Subject")).unwrap();
     t.send(Key::Char('/')).unwrap();
@@ -754,7 +754,7 @@ fn a_folder_the_sync_connection_cached_anew_is_walked_again() {
     quit(t);
 
     // The Folder pass finds Projects whole, and leaves it for the Inbox.
-    server.clear_commands();
+    server.forget_last_run();
     let mut t = started(&server, &home);
     wait_for(|| {
         server

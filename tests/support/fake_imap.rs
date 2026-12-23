@@ -304,6 +304,16 @@ impl FakeImap {
         self.commands.lock().unwrap().clear();
     }
 
+    /// As `clear_commands` once Postal has quit: what it sent last may still
+    /// be on its way, and would count as the next run's.
+    pub fn forget_last_run(&self) {
+        while !self.inbox.lock().unwrap().open.is_empty() {
+            thread::sleep(Duration::from_millis(5));
+        }
+
+        self.clear_commands();
+    }
+
     /// Appends a Message to the Inbox with the next UID and returns that UID.
     pub fn deliver(&self, message: FakeMessage) -> u32 {
         self.deliver_to(INBOX, message)

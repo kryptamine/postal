@@ -268,7 +268,7 @@ fn an_expunge_after_mail_at_a_late_uidnext_takes_out_its_own_row() {
     let server = FakeImap::start(messages);
     let home = Home::for_server(&server);
     quit(idling(&server, &home));
-    server.clear_commands();
+    server.forget_last_run();
     server.deliver_ahead_of_uid_next(FakeMessage::new(
         "Sender",
         "Just in",
@@ -505,7 +505,7 @@ fn a_resync_overtaken_by_a_refetch_starts_over() {
     quit(t);
 
     server.deliver(message("Eve", "While away", "2024-06-01T09:00:00Z"));
-    server.clear_commands();
+    server.forget_last_run();
     server.stall(Stall::Since);
     server.also_stall(Stall::Index);
     server.also_stall(Stall::Sequence);

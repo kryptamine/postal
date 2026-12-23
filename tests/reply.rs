@@ -335,7 +335,7 @@ fn evicted() -> (FakeImap, FakeSmtp, Home) {
 fn a_compose_drops_a_reply_still_waiting_for_its_body() {
     let (imap, _smtp, home) = evicted();
     let ada = imap.msgid(FIRST_UID).cast_signed();
-    imap.clear_commands();
+    imap.forget_last_run();
     let mut t = postal(&home, "true");
     t.wait_until(|s| listed(s) && s.contains("My answer"))
         .unwrap();
@@ -472,7 +472,7 @@ fn a_reply_waits_for_bodies_from_each_folder_of_its_thread() {
 #[test]
 fn a_reply_whose_fetch_connection_drops_asks_again_after_reconnect() {
     let (imap, _smtp, home) = evicted();
-    imap.clear_commands();
+    imap.forget_last_run();
     let mut t = postal(&home, "true");
     t.wait_until(|s| listed(s) && s.contains("My answer"))
         .unwrap();

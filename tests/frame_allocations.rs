@@ -156,7 +156,7 @@ fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
     t.send(Key::Char('q')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 
-    server.clear_commands();
+    server.forget_last_run();
     let mut t = postal(&home);
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     let loading = settled_frames(&home);
