@@ -133,7 +133,16 @@ jobs:
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest
-      - run: cargo nextest run --profile ci
+      # `shell: bash` sets pipefail, so `tee` hides no failure.
+      - run: cargo nextest run --profile ci --color never 2>&1 | tee "$RUNNER_TEMP/nextest.log"
+        shell: bash
+      - name: List the flaky tests
+        if: always()
+        run: |
+          flaky=$(grep -E '^ +FLAKY ' "$RUNNER_TEMP/nextest.log" | sort -u || true)
+          [ -n "$flaky" ] || exit 0
+          printf '### Passed only on a retry\n\n```\n%s\n```\n' "$flaky" >> "$GITHUB_STEP_SUMMARY"
+          echo "::warning title=Flaky tests::$(wc -l <<< "$flaky" | tr -d ' ') passed only on a retry, see the job summary"
 
   # Its own job: the feature builds the crate a second time.
   alloc:
