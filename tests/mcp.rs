@@ -158,6 +158,8 @@ fn a_tool_answers_as_its_command_beside_an_open_tui() {
     let home = Home::for_server(&server);
     let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
     t.wait_until(|s| s.contains("The notes")).unwrap();
+    // The row's Snippet reads the same before the body is cached.
+    wait_for(|| home.cached_bodies() == 2);
 
     let mut client = Client::start(&home);
     let listed = client.call("message_list", &json!({}));
