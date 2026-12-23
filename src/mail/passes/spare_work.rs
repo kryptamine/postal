@@ -75,8 +75,23 @@ impl SpareWork {
         }
     }
 
-    /// Notes whether the last work found its Folder renumbered.
-    pub fn look(&mut self, server: &ImapSession, cache: &Cache) -> Result<(), Error> {
+    /// Notes whether the last work found its Folder renumbered, and tells of
+    /// each Folder cached anew since, by either connection.
+    pub fn look(
+        &mut self,
+        server: &ImapSession,
+        cache: &Cache,
+        send: &impl Fn(Update),
+    ) -> Result<(), Error> {
+        for folder in cache.take_refetched() {
+            self.refetch.refetched(&folder);
+            self.folders.refetched(&folder);
+            self.bodies.refetched(&folder);
+            // The rows first: the bodies asked for next are theirs.
+            send(Update::Inbox);
+            send(Update::Refetched(folder));
+        }
+
         self.refetch.look(server, cache)
     }
 
@@ -109,7 +124,8 @@ impl SpareWork {
     }
 
     /// Snippets a Backfill left, else the pass over Sent, else a renumbered
-    /// Folder, else every Folder's newest page, else the first due long pass from `turn` on.
+    /// Folder, else every Folder's newest page, else the first due long pass
+    /// from `turn` on.
     fn next(&self, cache: &Cache) -> Work {
         if self.snippets_below.is_some() {
             return Work::Snippets;
@@ -171,10 +187,7 @@ impl SpareWork {
                 return sent_pass::read(server, cache, send).await;
             }
             Work::Refetch => {
-                if let Some(folder) = self.refetch.step(server, cache, send).await? {
-                    self.folders.refetched(&folder);
-                    self.bodies.refetched(&folder);
-                }
+                self.refetch.step(server, cache).await?;
             }
             Work::Long(turn) => {
                 self.turn = turn.after();
@@ -183,9 +196,7 @@ impl SpareWork {
                         self.folders.step(server, cache, send).await?;
                         self.bodies.wake();
                     }
-                    Turn::Bodies => {
-                        self.bodies.step(server, cache, send).await?;
-                    }
+                    Turn::Bodies => self.bodies.step(server, cache, send).await?,
                     Turn::Envelopes => {
                         self.envelopes_due = envelope_pass::step(server, cache, send).await?;
                     }

@@ -80,7 +80,7 @@ impl Pending {
         send: &impl Fn(Update),
     ) -> Result<(), Error> {
         loop {
-            spare.look(server, cache)?;
+            spare.look(server, cache, send)?;
             self.receive();
             if self.step(server, cache, spare, send).await? {
                 continue;

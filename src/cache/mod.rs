@@ -23,6 +23,7 @@ mod moves;
 mod query_sql;
 mod reader;
 mod received;
+mod refetched;
 mod reported;
 mod schema;
 mod scope;
