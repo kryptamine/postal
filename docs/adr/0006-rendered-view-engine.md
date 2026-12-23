@@ -432,6 +432,12 @@ reasons:
   An exited process hands all of it back.
 - **Hostile input.** Mail is untrusted, and litehtml is C++. A crash ends the
   layout process only; the Preview falls back to the text View.
+- **A limit on depth in the text View.** It runs in Postal itself, and its
+  pass over the DOM calls itself once a level: a 25 KB mail of 5,000 nested
+  `<div>` ran the render thread out of stack, which ended Postal. The DOM is
+  kept 512 levels deep, as in Blink, with only the words of what is deeper
+  (`html_preview/nesting.rs`). The deepest of 1,099 cached mails nests under
+  130 levels. The parse before it has no limit of its own.
 
 **One is kept waiting** (`src/render/spare_process.rs`). On 934 cached mails
 at 74 columns a layout took 22 ms at the median in a process started for it

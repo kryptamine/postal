@@ -6,6 +6,7 @@ mod decorator;
 mod dom;
 mod hidden;
 mod lines;
+mod nesting;
 mod repeats;
 mod tables;
 
@@ -32,6 +33,7 @@ pub fn render(html: &str, width: usize, links: Links) -> Result<Vec<StyledLine>,
         .link_footnotes(matches!(links, Links::Footnotes))
         .empty_img_mode(ImageRenderMode::IgnoreEmpty);
     let dom = config.parse_html(html.as_bytes())?;
+    nesting::flatten(&dom);
     clean::clean(&dom, width);
     repeats::drop_repeated_images(&dom);
     let tree = config.dom_to_render_tree(&dom)?;
