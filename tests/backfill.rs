@@ -67,7 +67,7 @@ fn scroll_to_the_oldest(t: &mut Terminal, count: usize) {
 // oldest page last, each Message once, with its Snippet.
 #[test]
 fn scrolling_to_the_end_loads_the_older_pages_in_order() {
-    let server = FakeImap::start(messages(1200));
+    let server = inbox_left_alone(1200);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -122,7 +122,7 @@ fn a_page_under_way_shows_its_progress() {
 // server answers, and its resync keeps them.
 #[test]
 fn backfilled_rows_survive_a_restart() {
-    let server = FakeImap::start(messages(1200));
+    let server = inbox_left_alone(1200);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -153,7 +153,7 @@ fn backfilled_rows_survive_a_restart() {
 // IDLE connection numbered the Messages before it came.
 #[test]
 fn idle_removes_an_expunged_backfilled_row() {
-    let server = FakeImap::start(messages(700));
+    let server = inbox_left_alone(700);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -205,15 +205,19 @@ fn snippet_fetches(server: &FakeImap) -> usize {
 // Preview never waits on the whole page.
 #[test]
 fn a_preview_does_not_wait_for_a_pages_snippets() {
-    let server = FakeImap::start(messages(700));
+    let server = inbox_left_alone(700);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
 
+    // Held while the page is on the wire, so no body is being indexed.
+    server.stall(Stall::Older);
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("syncing 0/200"))
+        .unwrap();
     let before = snippet_fetches(&server);
     server.stall(Stall::Part);
-    t.send(Key::Char('G')).unwrap();
     place(&mut t, "500/700");
     wait_for(|| snippet_fetches(&server) > before);
     t.send(Key::Char('G')).unwrap();
@@ -283,7 +287,7 @@ fn a_backfill_interrupted_by_an_outage_resumes_after_reconnect() {
 // batch alone: the body pass, which would cut the rest, may be slow to come.
 #[test]
 fn every_snippet_of_a_page_comes_before_the_body_pass() {
-    let server = FakeImap::start(messages(700));
+    let server = inbox_left_alone(700);
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");

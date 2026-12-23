@@ -151,6 +151,8 @@ fn an_expunge_older_than_the_cache_needs_no_search() {
         })
         .collect();
     let server = FakeImap::start(messages);
+    // The Folder pass walks it alone, so the Inbox keeps its first window.
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
     let home = Home::for_server(&server);
     first_run(&home, &server);
 
