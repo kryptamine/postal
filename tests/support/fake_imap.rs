@@ -712,11 +712,18 @@ impl Drop for Open {
     }
 }
 
-async fn serve(mut stream: Stream, inbox: Arc<Mutex<Inbox>>) {
+async fn serve(stream: Stream, inbox: Arc<Mutex<Inbox>>) {
     wait_unless_stalled(&inbox, Stall::Greeting, None).await;
     let (open, outage) = Open::register(&inbox);
-    let cut = open.cut;
-    let bye = outage == Some(Outage::Bye);
+    // One accepted just before `fail` would outlive its cut.
+    if outage != Some(Outage::Offline) {
+        converse(stream, &inbox, open.cut, outage == Some(Outage::Bye)).await;
+    }
+}
+
+/// Answers the client until it leaves or `fail` drops it, or turns it away
+/// at once with a `bye`.
+async fn converse(mut stream: Stream, inbox: &Arc<Mutex<Inbox>>, cut: u64, bye: bool) {
     let mut server = Server::new(Options::default(), greeting(bye));
     let mut view = View::default();
     // Only a Folder `SELECT`ed takes a `STORE`.
@@ -731,7 +738,7 @@ async fn serve(mut stream: Stream, inbox: Arc<Mutex<Inbox>>) {
         let next = tokio::select! {
             next = stream.next(&mut server) => next,
             () = tokio::time::sleep(Duration::from_millis(10)) => {
-                if !tick(&mut server, &mut view, &inbox, cut, idling.is_some().then_some(&*opened.folder)) {
+                if !tick(&mut server, &mut view, inbox, cut, idling.is_some().then_some(&*opened.folder)) {
                     return;
                 }
 
@@ -762,18 +769,18 @@ async fn serve(mut stream: Stream, inbox: Arc<Mutex<Inbox>>) {
                 server.enqueue_status(done);
             }
             Event::CommandReceived { command } => {
-                if let Some(examined) = examined(&command.body, &inbox) {
+                if let Some(examined) = examined(&command.body, inbox) {
                     (opened, view) = examined;
                 }
 
                 let appending = matches!(command.body, CommandBody::Append { .. });
-                if !wait_unless_command_stalled(&inbox, &command.body, opened.writable, cut).await
+                if !wait_unless_command_stalled(inbox, &command.body, opened.writable, cut).await
                     || (appending && inbox.lock().unwrap().cut_appends)
                 {
                     return;
                 }
 
-                answer(&mut server, command, &inbox, &opened, &mut view);
+                answer(&mut server, command, inbox, &opened, &mut view);
             }
             _ => {}
         }
