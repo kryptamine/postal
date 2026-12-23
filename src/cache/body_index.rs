@@ -26,19 +26,23 @@ pub struct Indexed {
 
 impl Cache {
     /// The Folder of the newest Message whose body the index lacks, and up
-    /// to `limit` of its such Messages, newest first.
+    /// to `limit` of its such Messages, newest first; none of `skipped`.
     pub fn unindexed_bodies(
         &self,
         limit: usize,
+        skipped: &[FolderName],
     ) -> Result<Option<(FolderName, Vec<Unindexed>)>, Error> {
         let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let skipped: serde_json::Value = skipped.iter().map(FolderName::as_str).collect();
         let connection = self.connection();
         let folder: Option<FolderName> = connection
             .prepare_cached(
                 "SELECT mailbox FROM message INDEXED BY message_unbodied
-                 WHERE account = ?1 AND bodied = 0 ORDER BY rowid DESC LIMIT 1",
+                 WHERE account = ?1 AND bodied = 0
+                   AND mailbox NOT IN (SELECT value FROM json_each(?2))
+                 ORDER BY rowid DESC LIMIT 1",
             )?
-            .query_map(params![self.email()], |row| row.get(0))?
+            .query_map(params![self.email(), skipped.to_string()], |row| row.get(0))?
             .next()
             .transpose()?;
         let Some(folder) = folder else {

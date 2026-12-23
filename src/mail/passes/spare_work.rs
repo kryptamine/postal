@@ -79,6 +79,10 @@ impl SpareWork {
         }
     }
 
+    pub fn reconnected(&mut self) {
+        self.bodies.reconnected();
+    }
+
     /// How long to wait for a request before the next step.
     pub fn patience(&self) -> Duration {
         match self.next() {
