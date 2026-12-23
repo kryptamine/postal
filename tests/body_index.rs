@@ -631,3 +631,38 @@ fn a_body_pass_cut_by_an_outage_indexes_after_the_reconnect() {
     wait_for(|| found(&home, "word0x") == ["Subject 0"]);
     quit(t);
 }
+
+fn newer() -> FakeMessage {
+    FakeMessage::new("Ada", "Newer", "2024-04-01T09:00:00Z")
+        .body(FakeBody::plain(&past_the_snippet("newerword")))
+}
+
+// The newest body is asked for first: in a Folder that no longer opens it
+// must not hold back every other Folder's. The Folder may open again, so the
+// next connection asks for it.
+#[test]
+fn a_folder_that_does_not_open_leaves_the_others_indexed() {
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![newer()]);
+    server.stall(Stall::Index);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| cached(&home, "Projects") == 1);
+    wait_for(|| server.commands().iter().any(|c| indexing(c)));
+
+    server.fail(Outage::Offline);
+    server.remove_folder("Projects");
+    server.release();
+    server.recover();
+    wait_for(|| found(&home, "word0x") == ["Subject 0"]);
+
+    server.add_folder("Projects", &[], vec![newer()]);
+    server.fail(Outage::Offline);
+    server.recover();
+    // The idle fetch connection finds itself cut only once it has work.
+    wait_for(|| server.commands().iter().filter(|c| *c == "IDLE").count() == 3);
+    server.deliver(FakeMessage::new("Bob", "Work", "2024-05-01T09:00:00Z"));
+    wait_for(|| found(&home, "newerword") == ["Newer"]);
+    quit(t);
+}

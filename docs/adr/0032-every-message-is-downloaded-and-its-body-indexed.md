@@ -51,6 +51,9 @@ envelopes the Correspondents are learnt from (ADR 0031).
 - A request (a Preview, a Reply, a Backfill) waits on one batch at most:
   the queue is read after every batch, and requests go first.
 - A Message still without a Snippet gets it cut from the same fetch.
+- A Folder that does not open is passed over until the next connection:
+  its Message, the newest, was asked for again each time, and no other
+  Folder was indexed.
 - Once no body is left, the pass looks again every 5 seconds, for mail
   IDLE brought, a Backfill or a resync wrote.
 - Gmail's `[OVERQUOTA]` rests the pass for a day. A batch refused for

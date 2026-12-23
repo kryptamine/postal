@@ -68,6 +68,7 @@ async fn bodies(
 
         // Sent while the screen saw the last connection live, which then dropped.
         pending.fail_oneshots(send);
+        spare.reconnected();
         report(Status::Live);
         pending.serve(&mut session, cache, &mut spare, send).await
     };
