@@ -47,6 +47,7 @@ impl WantedParts {
     pub fn ask(&mut self, wanted: Wanted, fetch: &FetchRequests) -> Toast {
         let request = AttachmentRequest {
             message: wanted.message.clone(),
+            body_key: wanted.body_key,
             index: wanted.index,
         };
 
@@ -79,6 +80,7 @@ impl WantedParts {
 
         let request = InlineRequest {
             message: on_server.clone(),
+            body_key: message.body_key,
             ids,
         };
 

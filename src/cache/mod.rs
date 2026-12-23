@@ -42,6 +42,7 @@ pub use correspondents::{Correspondent, Correspondents};
 pub use edge::Edge;
 pub use envelope_pass::EnvelopePass;
 pub use error::Error;
+pub use flags::FolderFlags;
 pub use forget::forget;
 pub use listed::Listed;
 pub use moves::{Destination, Goal, PendingMove};

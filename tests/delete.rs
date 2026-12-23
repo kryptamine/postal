@@ -788,3 +788,49 @@ fn a_refused_delete_undone_meanwhile_stays_and_says_nothing() {
     assert!(!hint_line(&screen).contains("nothing to undo"), "{screen}");
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle", "Newest"]);
 }
+
+/// Trash holding "Newest", deleted by hand, then made anew under UIDs that
+/// give its own to another Message.
+fn renumbered_trash(server: &FakeImap) {
+    let strangers =
+        (1..=FIRST_UID).map(|n| message("Zed", &format!("Stranger {n}"), "2024-04-01T09:00:00Z"));
+    server.renumber_folder(TRASH, strangers.collect());
+}
+
+fn log_says(home: &Home, text: &str) -> bool {
+    std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
+}
+
+// The fetch connection caches a renumbered Trash anew by itself. The UID the
+// Delete got there is a stranger's from then on: the Undo must not move it.
+#[test]
+fn an_undo_after_trash_was_renumbered_moves_no_other_message() {
+    let server = server();
+    server.without_gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.stall(Stall::Index);
+    wait_for(|| server.commands().iter().any(|c| c.contains("<0.32768>")));
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| server.subjects(TRASH) == ["Newest"]);
+    wait_for(|| rows_in_trash(&home) == 1);
+
+    // The body pass, due in Trash next, finds it.
+    renumbered_trash(&server);
+    server.release();
+    wait_for(|| log_says(&home, "UIDVALIDITY of [Gmail]/Trash changed"));
+    wait_for(|| rows_in_trash(&home) > 1);
+    server.clear_commands();
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("nothing to undo"))
+        .unwrap();
+    quit(t);
+    assert_eq!(moves(&server), Vec::<String>::new());
+    assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"]);
+}
+
+fn rows_in_trash(home: &Home) -> i64 {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let rows = "SELECT count(*) FROM message WHERE mailbox = '[Gmail]/Trash'";
+    cache.query_row(rows, [], |row| row.get(0)).unwrap()
+}

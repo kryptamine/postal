@@ -1,4 +1,5 @@
 use crate::{
+    domain::body_key::BodyKey,
     domain::message_ref::MessageRef,
     domain::per_account::AccountId,
     mail::fetch::attachment_fetch::AttachmentRequest,
@@ -48,9 +49,13 @@ impl AwaitedParts {
         self.bodies.push(AwaitedBody { message, required });
     }
 
-    pub fn add_attachment(&mut self, message: MessageRef, index: usize) {
+    pub fn add_attachment(&mut self, message: MessageRef, body_key: BodyKey, index: usize) {
         self.attachments.push(AwaitedAttachment {
-            request: AttachmentRequest { message, index },
+            request: AttachmentRequest {
+                message,
+                body_key,
+                index,
+            },
             bytes: None,
         });
     }

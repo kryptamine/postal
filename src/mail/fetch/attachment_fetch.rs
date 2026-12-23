@@ -1,13 +1,15 @@
 use crate::{
-    cache::Cache, domain::folder_name::FolderName, domain::message_ref::MessageRef,
-    mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched, mail::imap::ImapSession,
-    mail::sync::Error, mail::update::Update,
+    cache::Cache, domain::body_key::BodyKey, domain::folder_name::FolderName,
+    domain::message_ref::MessageRef, mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched,
+    mail::imap::ImapSession, mail::sync::Error, mail::update::Update,
 };
 
 /// An attachment wanted, by its place among its Message's.
 #[derive(Clone)]
 pub struct AttachmentRequest {
     pub message: MessageRef,
+    /// Tells `message` from another its UID may come to name.
+    pub body_key: BodyKey,
     pub index: usize,
 }
 
@@ -29,10 +31,15 @@ pub async fn fetch(
     renumbered: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let AttachmentRequest { message, index } = request;
+    let AttachmentRequest {
+        message,
+        body_key,
+        index,
+    } = request;
     let index = *index;
+    let wanted = (message, *body_key);
     let uid = message.uid;
-    let fetched = part_fetch::of_message(server, cache, message, renumbered, async |open| {
+    let fetched = part_fetch::of_message(server, cache, wanted, renumbered, async |open| {
         open.attachment(uid, index).await
     });
 

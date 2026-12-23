@@ -44,7 +44,7 @@ pub fn forward(
     }
 
     for index in 0..attachments {
-        parts.add_attachment(on_server.clone(), index);
+        parts.add_attachment(on_server.clone(), message.body_key, index);
     }
 
     if parts.complete() {

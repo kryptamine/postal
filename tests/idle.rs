@@ -7,7 +7,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
-    picker::{show_until, wait_picked},
+    picker::{show, show_until, wait_picked},
     postal, quit,
     screen::hint_line,
     wait_for,
@@ -447,4 +447,46 @@ fn a_shown_folder_refetched_under_idle_is_selected_again() {
         at("SELECT \"Projects\"").is_some_and(|select| Some(select) < at("UID FETCH 301:*")),
         "{commands:#?}"
     );
+}
+
+// The same, while new mail is on the wire: written by the old UIDs, it would
+// mix with the rows just cached.
+#[test]
+fn new_mail_fetched_before_a_refetch_is_not_written_after_it() {
+    let server = FakeImap::start(four_messages());
+    server.without_gmail();
+    server.stall(Stall::Index);
+    server.also_stall(Stall::Since);
+    let plans = message("Bob", "Plans", "2024-02-01T09:00:00Z");
+    server.add_folder("Projects", &[], vec![plans]);
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    wait_for(|| server.commands().iter().any(|c| c.contains("<0.32768>")));
+    let before = idles(&server);
+    show(&mut t, "projects");
+    t.wait_until(|s| s.row_text(0).contains("Projects"))
+        .unwrap();
+    wait_for(|| idles(&server) > before);
+
+    let strangers = (1..=300).map(|n| {
+        let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
+        message("Yan", &format!("Stranger {n}"), &date.to_rfc3339())
+    });
+    server.renumber_folder("Projects", strangers.collect());
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("UID FETCH 102:*"))
+    });
+    // Still held while the index, due in Projects next, finds it renumbered.
+    server.stall(Stall::Since);
+    let log = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| log().contains("UIDVALIDITY of Projects changed"));
+    wait_for(|| log().contains("fetched the newest 100 Messages"));
+    server.clear_commands();
+    server.release();
+    wait_for(|| log().contains("Projects was renumbered under a resync: none written"));
+    wait_for(|| server.commands().iter().any(|c| c == "SELECT \"Projects\""));
+    quit(t);
 }

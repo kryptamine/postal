@@ -7,7 +7,12 @@ use crate::{
 };
 
 /// A Folder's flag changes for the server.
-pub type FolderFlags = (FolderName, Vec<FlagChange>);
+pub struct FolderFlags {
+    pub folder: FolderName,
+    /// What the UIDs hold under; `None` for a Folder never synced.
+    pub uid_validity: Option<u32>,
+    pub changes: Vec<FlagChange>,
+}
 
 impl Cache {
     /// Sets Unread on each `(folder, uid)` and on Gmail's copies of it in
@@ -61,8 +66,10 @@ impl Cache {
     pub fn pending_flags(&self) -> Result<Vec<FolderFlags>, Error> {
         let connection = self.connection();
         let mut statement = connection.prepare_cached(
-            "SELECT mailbox, uid, flag, added FROM flag_change WHERE account = ?1
-             ORDER BY mailbox, uid, flag",
+            "SELECT mailbox, uid, flag, added,
+                    (SELECT uid_validity FROM mailbox b
+                     WHERE b.account = f.account AND b.name = f.mailbox)
+             FROM flag_change f WHERE account = ?1 ORDER BY mailbox, uid, flag",
         )?;
         let mut pending: Vec<FolderFlags> = Vec::new();
         for row in statement.query_map([self.email()], |row| {
@@ -71,17 +78,22 @@ impl Cache {
                 row.get(1)?,
                 row.get::<_, String>(2)?,
                 row.get(3)?,
+                row.get(4)?,
             ))
         })? {
-            let (folder, uid, flag, added) = row?;
+            let (folder, uid, flag, added, uid_validity) = row?;
             let Some(flag) = Flag::from_name(&flag) else {
                 continue;
             };
 
             let change = FlagChange { uid, flag, added };
             match pending.last_mut() {
-                Some((last, changes)) if *last == folder => changes.push(change),
-                _ => pending.push((folder, vec![change])),
+                Some(last) if last.folder == folder => last.changes.push(change),
+                _ => pending.push(FolderFlags {
+                    folder,
+                    uid_validity,
+                    changes: vec![change],
+                }),
             }
         }
 

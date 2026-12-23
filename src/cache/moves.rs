@@ -11,6 +11,8 @@ pub struct PendingMove {
     pub id: i64,
     pub from: FolderName,
     pub uid: Uid,
+    /// What `uid` holds under; `None` for a Folder never synced.
+    pub uid_validity: Option<u32>,
     pub to: Destination,
 }
 
@@ -115,7 +117,10 @@ impl Cache {
     pub fn pending_moves(&self) -> Result<Vec<PendingMove>, Error> {
         let connection = self.connection();
         let mut statement = connection.prepare_cached(
-            "SELECT id, want_away, mailbox, away, at_uid, to_role, to_folder FROM moved
+            "SELECT id, want_away, mailbox, away, at_uid, to_role, to_folder,
+                    (SELECT uid_validity FROM mailbox b WHERE b.account = moved.account
+                       AND b.name = CASE WHEN want_away THEN mailbox ELSE away END)
+             FROM moved
              WHERE account = ?1 AND want_away != at_away AND at_uid IS NOT NULL
              ORDER BY want_away,
                  CASE WHEN want_away THEN mailbox ELSE away END,
@@ -127,7 +132,7 @@ impl Cache {
             .query_map([self.email()], |row| {
                 let (id, want_away, mailbox): (i64, bool, String) =
                     (row.get(0)?, row.get(1)?, row.get(2)?);
-                let uid = row.get(4)?;
+                let (uid, uid_validity) = (row.get(4)?, row.get(7)?);
                 Ok(if want_away {
                     let role: Option<String> = row.get(5)?;
                     let folder: Option<String> = row.get(6)?;
@@ -141,6 +146,7 @@ impl Cache {
                         id,
                         from: mailbox.into(),
                         uid,
+                        uid_validity,
                         to: Destination::Goal(goal),
                     }
                 } else {
@@ -148,6 +154,7 @@ impl Cache {
                         id,
                         from: row.get::<_, String>(3)?.into(),
                         uid,
+                        uid_validity,
                         to: Destination::Back(mailbox.into()),
                     }
                 })
@@ -240,6 +247,28 @@ pub(super) fn settle(connection: &Connection, key: FolderKey<'_>) -> rusqlite::R
         params![folder, account],
     )?;
     Ok(())
+}
+
+/// Once `key` is renumbered, no UID names what was moved into it: an Undo
+/// cannot reach it.
+pub(super) fn unname(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
+    let FolderKey { account, folder } = key;
+    let undone: Vec<i64> = connection
+        .prepare_cached(
+            "SELECT id FROM moved WHERE account = ?2 AND away = ?1 AND at_away AND NOT want_away",
+        )?
+        .query_map(params![folder, account], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    for id in undone {
+        lose(connection, id)?;
+    }
+
+    connection
+        .execute(
+            "UPDATE moved SET at_uid = NULL WHERE account = ?2 AND away = ?1 AND at_away",
+            params![folder, account],
+        )
+        .map(drop)
 }
 
 /// Drops what an Undo of an earlier run might have needed: the moves the

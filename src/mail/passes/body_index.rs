@@ -32,7 +32,6 @@ pub struct BodyPass {
 enum Batch {
     /// This many bodies.
     Indexed(usize),
-    /// None: the UIDs of their Folder reach no Message, so it is skipped.
     Unreached,
     NoneLeft,
     OverQuota,

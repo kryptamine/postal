@@ -1,7 +1,10 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{Cache, Error, state};
-use crate::{domain::body_key::BodyKey, domain::folder_name::FolderName, domain::uid::Uid};
+use crate::{
+    domain::body_key::BodyKey, domain::folder_name::FolderName, domain::message_ref::MessageRef,
+    domain::uid::Uid,
+};
 
 /// The raw bodies kept, in bytes; past it the least recently used go first.
 const BODY_BYTES: i64 = 200 * 1024 * 1024;
@@ -12,6 +15,23 @@ impl Cache {
             .connection()
             .prepare_cached("SELECT 1 FROM body WHERE account = ?2 AND key = ?1")?
             .query_row(params![key, self.email()], |_| Ok(()))
+            .optional()?;
+        Ok(found.is_some())
+    }
+
+    /// Whether `message` is the one of `key` as the Cache has it, a queued
+    /// move's too.
+    pub fn names(&self, message: &MessageRef, key: BodyKey) -> Result<bool, Error> {
+        let MessageRef { folder, uid } = message;
+        let found = self
+            .connection()
+            .prepare_cached(
+                "SELECT 1 FROM message
+                 WHERE account = ?1 AND mailbox = ?2 AND uid = ?3 AND body_key = ?4
+                 UNION ALL SELECT 1 FROM moved
+                 WHERE account = ?1 AND mailbox = ?2 AND uid = ?3 AND body_key = ?4",
+            )?
+            .query_row(params![self.email(), folder, uid, key], |_| Ok(()))
             .optional()?;
         Ok(found.is_some())
     }
@@ -52,6 +72,7 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             if !state::uids_hold(&transaction, self.key(folder), uid_validity)? {
+                tracing::info!("{folder} was renumbered under a fetch: none written");
                 return Ok(false);
             }
 

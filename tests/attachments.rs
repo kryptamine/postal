@@ -36,6 +36,12 @@ fn message(sender: &'static str, subject: &str, day: u32, body: FakeBody) -> Fak
     FakeMessage::new(sender, subject, &format!("2024-11-{day:02}T09:00:00Z")).body(body)
 }
 
+fn rows(home: &Home, filter: &str) -> i64 {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let count = format!("SELECT count(*) FROM message WHERE {filter}");
+    cache.query_row(&count, [], |row| row.get(0)).unwrap()
+}
+
 fn mixed(parts: Vec<FakeBody>) -> FakeBody {
     let mut all = vec![FakeBody::plain("See the files.")];
     all.extend(parts);
@@ -618,6 +624,8 @@ fn an_attachment_of_a_renumbered_folder_is_not_fetched() {
     let mut t = postal(&home, 120);
     t.wait_until(|s| s.contains("Hello")).unwrap();
     show_until(&mut t, "projects", "Projects", "report.pdf");
+    // Nor does the index open it again, once it has the body.
+    wait_for(|| rows(&home, "NOT bodied") == 0);
     quit(t);
 
     let stranger = |_| message("Yan", "Stranger", 20, contract());
@@ -642,6 +650,46 @@ fn an_attachment_of_a_renumbered_folder_is_not_fetched() {
         "{:#?}",
         server.commands()
     );
+}
+
+// An attachment asked for while its Folder is being cached anew is fetched
+// once that is done, when its UID names another Message.
+#[test]
+fn an_attachment_asked_for_during_a_refetch_is_not_another_messages() {
+    let newest = message("Ada", "Hello", 19, FakeBody::plain("Hi"));
+    let server = FakeImap::start(vec![newest]);
+    server.without_gmail();
+    let theirs = message("Ada", "Contract", 18, contract());
+    server.add_folder("Projects", &[], vec![theirs]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    show_until(&mut t, "projects", "Projects", "report.pdf");
+    wait_for(|| home.cached_bodies() == 2);
+    quit(t);
+
+    let stranger = |_| message("Yan", "Stranger", 20, contract());
+    server.renumber_folder("Projects", (1..=FIRST_UID).map(stranger).collect());
+    server.clear_commands();
+    server.stall(Stall::Examined);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| s.contains("Hello")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c.starts_with("FETCH 2:*")));
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("contract").unwrap();
+    wait_selected(&mut t, "Contract");
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| shown(s, "report.pdf")).unwrap();
+    t.send(Key::Char('s')).unwrap();
+    t.wait_until(|s| s.contains("a report.pdf")).unwrap();
+    t.send(Key::Char('a')).unwrap();
+    t.wait_until(|s| s.contains("downloading report.pdf"))
+        .unwrap();
+
+    server.release();
+    t.wait_until(|s| s.contains("the server renumbered its Folder"))
+        .unwrap();
+    quit(t);
 }
 
 // Mail names the file: one naming a path outside the download directory

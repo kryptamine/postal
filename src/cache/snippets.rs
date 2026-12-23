@@ -46,6 +46,7 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             if !state::uids_hold(&transaction, self.key(folder), uid_validity)? {
+                tracing::info!("{folder} was renumbered under a fetch: none written");
                 return Ok(false);
             }
 

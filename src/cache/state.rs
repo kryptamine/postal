@@ -83,13 +83,16 @@ impl Cache {
         Ok(oldest.and_then(|at| DateTime::from_timestamp(at, 0)))
     }
 
-    pub fn apply(&self, folder: &FolderName, changes: &Changes) -> Result<(), Error> {
+    /// False, with nothing written, when `changes` add to rows that another
+    /// connection put under a new UIDVALIDITY meanwhile.
+    pub fn apply(&self, folder: &FolderName, changes: &Changes) -> Result<bool, Error> {
         self.write(|connection| apply(connection, self.key(folder), changes))
     }
 }
 
-fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<()> {
+fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<bool> {
     let FolderKey { account, folder } = key;
+    let uid_validity = changes.reported.state.uid_validity;
     let transaction = connection.unchecked_transaction()?;
     if changes.replace {
         for table in ["message", "flag_change"] {
@@ -101,11 +104,16 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
 
         // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
         // name the same Messages, and an Undo still needs them.
-        transaction.execute(
-            "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1 AND NOT EXISTS
-               (SELECT 1 FROM mailbox WHERE account = ?2 AND name = ?1 AND uid_validity = ?3)",
-            params![folder, account, changes.reported.state.uid_validity],
-        )?;
+        if !uids_hold(&transaction, key, uid_validity)? {
+            transaction.execute(
+                "DELETE FROM moved WHERE account = ?2 AND mailbox = ?1",
+                params![folder, account],
+            )?;
+            moves::unname(&transaction, key)?;
+        }
+    } else if !uids_hold(&transaction, key, uid_validity)? {
+        tracing::info!("{folder} was renumbered under a resync: none written");
+        return Ok(false);
     }
 
     insert(&transaction, key, &changes.new)?;
@@ -147,7 +155,8 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
 
     write_state(&transaction, key, changes)?;
     drop((delete, seen, answered));
-    transaction.commit()
+    transaction.commit()?;
+    Ok(true)
 }
 
 /// Whether UIDs read under `uid_validity` still name the rows of the Folder:
@@ -164,12 +173,7 @@ pub(super) fn uids_hold(
         })
         .optional()?
         .flatten();
-    if held != Some(uid_validity) {
-        tracing::info!("{} was renumbered under a fetch: none written", key.folder);
-        return Ok(false);
-    }
-
-    Ok(true)
+    Ok(held == Some(uid_validity))
 }
 
 fn write_state(

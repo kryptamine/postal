@@ -444,3 +444,48 @@ fn a_mark_made_offline_is_dropped_once_the_folder_has_new_uids() {
     );
     assert!(server.seen(INBOX, FIRST_UID + 1));
 }
+
+// The queue is read once, then sent a Folder at a time: the fetch connection
+// may cache a later one anew meanwhile, and its mark names a stranger.
+#[test]
+fn a_mark_waiting_its_turn_is_dropped_once_its_folder_is_refetched() {
+    let server = FakeImap::start(vec![message("Alice", "Hello", "2024-03-02T09:00:00Z")]);
+    server.without_gmail();
+    let plans = |subject| message("Bob", subject, "2024-03-01T09:00:00Z");
+    server.add_folder("Projects", &[], vec![plans("First"), plans("Second")]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Hello");
+    show_until(&mut t, "projects", "Projects", "Body of");
+    quit(t);
+
+    // Queued as by an earlier run that never reached the server.
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let (first, second) = (FIRST_UID, FIRST_UID + 1);
+    cache
+        .execute_batch(&format!(
+            "INSERT INTO flag_change (account, mailbox, uid, flag, added)
+             SELECT account, mailbox, uid, '\\Seen', 0 FROM message
+             WHERE (mailbox, uid) IN (VALUES ('INBOX', {first}), ('Projects', {second}))"
+        ))
+        .unwrap();
+    drop(cache);
+
+    let strangers = (0..=second).map(|n| plans(if n % 2 == 0 { "Zed" } else { "Yan" }));
+    server.renumber_folder("Projects", strangers.collect());
+    server.clear_commands();
+    server.stall(Stall::Store);
+    let t = postal(&home);
+    wait_for(|| stores(&server) == [format!("UID STORE {first} {UNREAD}")]);
+    let log = || std::fs::read_to_string(home.log_path()).unwrap();
+    wait_for(|| log().contains("UIDVALIDITY of Projects changed"));
+    wait_for(|| log().contains("fetched the newest 100 Messages"));
+    server.release();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    quit(t);
+    let marked = format!("UID STORE {second} ");
+    assert!(
+        !stores(&server).iter().any(|c| c.starts_with(&marked)),
+        "{:#?}",
+        stores(&server)
+    );
+}
