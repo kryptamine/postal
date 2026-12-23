@@ -7,6 +7,7 @@ use std::fmt::Write;
 
 use support::{
     browser::Browser,
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
@@ -71,8 +72,7 @@ fn enter_reads_the_message_full_screen_and_q_goes_back() {
     t.wait_until(listed).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(reading).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(listed).unwrap();
+    escape(&mut t, listed);
     t.send(Key::Char('q')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }
@@ -110,9 +110,7 @@ fn the_help_popup_lists_the_reading_keys() {
     t.send(Key::Char('?')).unwrap();
     let screen = t.snapshot_after(|s| s.contains(" Help ")).unwrap();
     insta::assert_snapshot!(screen);
-    t.send(Key::Esc).unwrap();
-    // A key read with `Esc` in one go is taken for Alt and the Esc is lost.
-    t.wait_until(|s| !s.contains(" Help ")).unwrap();
+    escape(&mut t, |s| !s.contains(" Help "));
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 }
@@ -677,8 +675,7 @@ fn links_under_a_pinned_header_are_labelled_from_its_rule() {
     t.send(Key::Char('o')).unwrap();
     t.wait_until(|s| s.row_text(4).contains("aank 11") && s.row_text(13).contains("sank 20"))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.row_text(4).contains("link 11")).unwrap();
+    escape(&mut t, |s| s.row_text(4).contains("link 11"));
     quit(t);
 }
 

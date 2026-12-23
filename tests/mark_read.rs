@@ -6,6 +6,7 @@ use crate::support;
 use std::time::Duration;
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
@@ -278,8 +279,7 @@ fn an_expunge_in_another_folder_leaves_the_shown_one_alone() {
     t.send(Key::Char('/')).unwrap();
     t.send_str("budget").unwrap();
     t.wait_until(|s| card(s, "Dana") == Some(false)).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Body of Unread")).unwrap();
+    escape(&mut t, |s| s.contains("Body of Unread"));
 
     server.clear_commands();
     server.stall(Stall::Store);

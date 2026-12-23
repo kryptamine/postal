@@ -13,6 +13,7 @@ use std::{
 use support::{
     ahead,
     browser::{Browser, OPENER},
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
@@ -275,8 +276,7 @@ fn a_line_too_narrow_for_every_attachment_counts_the_rest() {
     t.send(Key::Char('a')).unwrap();
     t.wait_until(|s| s.contains("+4 more (d, f, g, h)"))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("more (")).unwrap();
+    escape(&mut t, |s| !s.contains("more ("));
     quit(t);
 }
 
@@ -298,8 +298,7 @@ fn attachments_that_just_fit_the_line_all_show() {
     t.send(Key::Char('s')).unwrap();
     t.wait_until(|s| s.contains("a aaaaaaaaaaaaa.pdf 6 B · s bbbbbbbbbbbbb.pdf 6 B · +1 more (d)"))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| shown(s, all)).unwrap();
+    escape(&mut t, |s| shown(s, all));
     quit(t);
 
     let mut t = postal(&home, 79);
@@ -758,8 +757,7 @@ fn reading_lists_each_message_s_files_and_labels_the_cursor_s() {
         .snapshot_after(|s| s.contains("a report.pdf 56 KB · s photo.jpg 6 B"))
         .unwrap();
     assert_eq!(screen.text().matches("a report.pdf").count(), 1, "{screen}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("a report.pdf")).unwrap();
+    escape(&mut t, |s| !s.contains("a report.pdf"));
     quit(t);
 }
 

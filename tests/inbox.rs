@@ -4,6 +4,7 @@ use chrono::{Datelike, Utc};
 use support::fake_body::FakeBody;
 use support::{
     card::selected_subject,
+    escape,
     fake_imap::{FakeImap, FakeMessage, Outage, Stall},
     home::Home,
     picker::wait_picked,
@@ -129,9 +130,7 @@ fn heads_each_date_group_and_keeps_the_top_one_in_view() {
     let screen = t.snapshot_after(|s| !s.contains("Dave")).unwrap();
     assert!(!screen.contains("─ 2023 ─"), "{screen}");
     assert!(!screen.contains("─ 2024 ─"), "{screen}");
-    t.send(Key::Esc).unwrap();
-    // A key read with `Esc` in one go is taken for Alt and the Esc is lost.
-    t.wait_until(|s| s.contains("Dave")).unwrap();
+    escape(&mut t, |s| s.contains("Dave"));
     quit(t);
 }
 
@@ -419,8 +418,7 @@ fn a_key_release_and_a_ctrl_arrow_move_nothing() {
     t.send_str("\x1b[1;5B").unwrap();
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains(" Help ")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains(" Help ")).unwrap();
+    escape(&mut t, |s| !s.contains(" Help "));
     assert_eq!(selected_subject(&t.screen()).as_deref(), Some("Newest"));
     t.send(Key::Char('j')).unwrap();
     wait_selected(&mut t, "Second newest");

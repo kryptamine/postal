@@ -3,6 +3,7 @@
 
 use crate::support;
 
+use support::escape;
 use support::rendered::{
     DEFAULT, Run, at, bg, fg, frames, html, page, pane, preview, quit, started,
 };
@@ -176,9 +177,7 @@ fn a_nerd_font_chosen_in_settings_rounds_a_shown_button() {
     t.send(Key::Down).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.contains("nerd ✓")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("Secrets") && s.contains("\u{e0b6}"))
-        .unwrap();
+    escape(&mut t, |s| !s.contains("Secrets") && s.contains("\u{e0b6}"));
     quit(t);
 }
 

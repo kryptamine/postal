@@ -9,6 +9,7 @@ use std::fs;
 use support::{
     card::selected_subject,
     editor::{saved, sending},
+    escape,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     fake_smtp::FakeSmtp,
@@ -515,9 +516,7 @@ fn a_search_matches_the_messages_of_every_account() {
     // The second Account's rows are in the Cache once its Inbox is.
     t.send(Key::Char('f')).unwrap();
     t.wait_until(both_listed).unwrap();
-    t.send(Key::Esc).unwrap();
-    // A key read with `Esc` in one go is taken for Alt and the Esc is lost.
-    t.wait_until(|s| picker(s).is_empty()).unwrap();
+    escape(&mut t, |s| picker(s).is_empty());
     t.send(Key::Char('/')).unwrap();
     t.send_str("bravo").unwrap();
     t.wait_until(|s| s.contains("Bravo notes") && !s.contains("Alpha news"))
@@ -533,8 +532,7 @@ fn delete_two_matches(two: &Two, query: &str, matches: [&str; 2], other: &str) -
         .unwrap();
     t.send(Key::Char('f')).unwrap();
     t.wait_until(both_listed).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| picker(s).is_empty()).unwrap();
+    escape(&mut t, |s| picker(s).is_empty());
     t.send(Key::Char('/')).unwrap();
     t.send_str(query).unwrap();
     t.wait_until(|s| !s.contains(other)).unwrap();
@@ -706,8 +704,7 @@ fn esc_on_a_lost_secret_runs_without_that_account() {
     let mut t = postal(&two);
     t.wait_until(|s| s.contains(&format!("Sign in to iCloud as {OTHER}")))
         .unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Alpha news")).unwrap();
+    escape(&mut t, |s| s.contains("Alpha news"));
     t.send(Key::Char('f')).unwrap();
     let screen = t
         .snapshot_after(|s| picked(s).iter().any(|r| r == "Local Drafts"))
@@ -726,15 +723,13 @@ fn l_in_settings_offers_the_sign_in_of_an_account_left_out() {
     let mut t = postal(&two);
     let sign_in = format!("Sign in to iCloud as {OTHER}");
     t.wait_until(|s| s.contains(&sign_in)).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Alpha news")).unwrap();
+    escape(&mut t, |s| s.contains("Alpha news"));
     t.send(Key::Char(',')).unwrap();
     t.wait_until(|s| s.contains("L sign in")).unwrap();
     t.send(Key::Char('j')).unwrap();
     t.send(Key::Char('j')).unwrap();
     t.send(Key::Char('L')).unwrap();
     t.wait_until(|s| s.contains(&sign_in)).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("Alpha news")).unwrap();
+    escape(&mut t, |s| s.contains("Alpha news"));
     quit(t);
 }

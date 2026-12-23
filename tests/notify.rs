@@ -7,7 +7,7 @@ use crate::support;
 use std::fs;
 
 use support::{
-    ahead,
+    ahead, escape,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FakeImap, FakeMessage},
     home::Home,
@@ -312,8 +312,7 @@ fn notify_set_in_settings_takes_effect_at_once() {
     t.wait_until(|s| s.contains("always ✓")).unwrap();
     let config = fs::read_to_string(home.config_path()).unwrap();
     assert!(config.contains("notify = \"always\""), "{config}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("Notify")).unwrap();
+    escape(&mut t, |s| !s.contains("Notify"));
 
     server.deliver(message("Erin", "Brand new", "2024-06-01T00:00:00Z").unread());
     assert_eq!(notifier.wait_for(1), ["Erin | Brand new"]);

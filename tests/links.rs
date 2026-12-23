@@ -7,6 +7,7 @@ use std::fmt::Write;
 
 use support::{
     browser::Browser,
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
@@ -292,8 +293,7 @@ fn a_label_never_covers_the_words_before_its_link() {
     t.wait_until(|s| s.contains("│  See:the notes")).unwrap();
     t.send(Key::Char('o')).unwrap();
     t.wait_until(|s| s.contains("│  See:ahe notes")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| s.contains("│  See:the notes")).unwrap();
+    escape(&mut t, |s| s.contains("│  See:the notes"));
     quit(t);
 }
 

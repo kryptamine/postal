@@ -10,6 +10,7 @@ use std::fs;
 use mail_parser::{Address, MessageParser};
 use support::{
     editor::{preview_newest, saved, sending},
+    escape,
     fake_body::FakeBody,
     fake_imap::{EMAIL, FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     fake_smtp::{FakeSmtp, Received},
@@ -356,9 +357,7 @@ fn a_compose_drops_a_reply_still_waiting_for_its_body() {
     for _ in 0..2 {
         t.send(Key::Char('f')).unwrap();
         t.wait_until(|s| s.contains("Local Drafts")).unwrap();
-        t.send(Key::Esc).unwrap();
-        t.wait_until(|s| listed(s) && !s.contains("Local Drafts"))
-            .unwrap();
+        escape(&mut t, |s| listed(s) && !s.contains("Local Drafts"));
     }
 
     t.send(Key::Ctrl('c')).unwrap();

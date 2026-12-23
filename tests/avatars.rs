@@ -6,7 +6,7 @@ use crate::support;
 use std::fs;
 
 use support::{
-    card,
+    card, escape,
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     quit,
@@ -139,9 +139,7 @@ fn settings_hides_the_avatars_at_once_and_in_the_next_run() {
     t.wait_until(|s| s.contains("↵ show")).unwrap();
     let config = fs::read_to_string(home.config_path()).unwrap();
     assert!(config.contains("avatars = \"hide\""), "{config}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("Settings") && !card::avatars(s))
-        .unwrap();
+    escape(&mut t, |s| !s.contains("Settings") && !card::avatars(s));
     quit(t);
 
     let mut t = postal(&home, WIDE);

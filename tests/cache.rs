@@ -3,6 +3,7 @@ use crate::support;
 use std::{fs, os::unix::fs::PermissionsExt, path::Path, time::Duration};
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
@@ -571,8 +572,7 @@ fn a_failed_cache_read_is_toasted_and_the_session_goes_on() {
         .snapshot_after(|s| hint_line(s).ends_with("cache error"))
         .unwrap();
     assert!(toast_is_red(&screen, "cache error"), "{screen}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !hint_line(s).contains("/old")).unwrap();
+    escape(&mut t, |s| !hint_line(s).contains("/old"));
     t.send(Key::Char('j')).unwrap();
     t.wait_until(|s| s.contains(" Inbox · 2/4 ")).unwrap();
     quit(t);

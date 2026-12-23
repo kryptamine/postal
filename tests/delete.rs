@@ -6,6 +6,7 @@ use crate::support;
 use std::time::Duration;
 
 use support::{
+    escape,
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
@@ -88,8 +89,7 @@ fn backspace_in_an_empty_folder_says_nothing() {
     t.send(Key::Char('?')).unwrap();
     let screen = t.snapshot_after(|s| s.contains("┌ Help ")).unwrap();
     assert!(!hint_line(&screen).contains("another Folder"), "{screen}");
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !s.contains("┌ Help ")).unwrap();
+    escape(&mut t, |s| !s.contains("┌ Help "));
     quit(t);
 }
 

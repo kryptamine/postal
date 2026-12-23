@@ -5,6 +5,7 @@
 use crate::support;
 
 use support::{
+    escape,
     fake_imap::{EMAIL, FakeImap, Stall},
     home::Home,
     postal,
@@ -618,8 +619,7 @@ fn the_last_row_counts_the_matches_in_trash_and_spam_and_enter_lists_them() {
     t.send(Key::Char('J')).unwrap();
     t.send(Key::Char('K')).unwrap();
     t.wait_until(|s| hint_line(s).contains("1 picked")).unwrap();
-    t.send(Key::Esc).unwrap();
-    t.wait_until(|s| !hint_line(s).contains("picked")).unwrap();
+    escape(&mut t, |s| !hint_line(s).contains("picked"));
     t.send(Key::Char('G')).unwrap();
     // No Message is selected, so none is awaited: the Preview says what
     // the row is for.
