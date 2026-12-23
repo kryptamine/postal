@@ -50,14 +50,23 @@ pub async fn examine<'a>(
     Ok(opened)
 }
 
-/// Selects `folder` to change Messages in it. IDLE told this connection of
-/// those past the open's UIDNEXT, so they open nothing anew.
+/// Selects `folder` to change Messages queued under `uid_validity`: the
+/// other connection may have refetched it since. IDLE told this one of those
+/// past the open's UIDNEXT, so they open nothing anew.
 pub async fn select<'a>(
     server: &'a mut ImapSession,
     cache: &Cache,
     folder: &FolderName,
+    uid_validity: Option<u32>,
 ) -> Result<Result<OpenFolder<'a>, Unreached>, Error> {
-    open(server, cache, folder, Mode::Select, true).await
+    let opened = open(server, cache, folder, Mode::Select, true).await?;
+    Ok(opened.and_then(|open| {
+        if uid_validity.is_none_or(|queued| open.uids_hold(queued)) {
+            Ok(open)
+        } else {
+            Err(Unreached::Renumbered)
+        }
+    }))
 }
 
 async fn open<'a>(

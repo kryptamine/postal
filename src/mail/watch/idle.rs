@@ -109,31 +109,35 @@ pub async fn listen(
             continue;
         }
 
-        take_in(&mut server, cache, &mut sequence, pushed, tell).await?;
+        asked.switched |= !take_in(&mut server, cache, &mut sequence, pushed, tell).await?;
         pushed = server.pushed();
     }
 }
 
 /// Writes what `pushed` changed in the Folder of `sequence` to the Cache,
-/// with the Snippets of new rows.
+/// with the Snippets of new rows. False when the Folder was refetched
+/// meanwhile, to be selected again.
 async fn take_in(
     server: &mut ImapSession,
     cache: &Cache,
     sequence: &mut SequenceNumbers,
     pushed: Vec<Pushed>,
     tell: Tell<'_, impl Fn(Update)>,
-) -> Result<(), Error> {
+) -> Result<bool, Error> {
     let send = tell.send;
     let Some(mut open) = server.resume(sequence.opening()) else {
-        return Ok(());
+        return Ok(true);
     };
 
     let Some(changes) = changes(&mut open, cache, sequence, pushed).await? else {
-        return Ok(());
+        return Ok(true);
     };
 
     let folder = sequence.folder();
-    cache.apply(folder, &changes)?;
+    if !cache.apply(folder, &changes)? {
+        return Ok(false);
+    }
+
     tracing::debug!(
         "IDLE: {} new, {} expunged, {} flag changes",
         changes.new.len(),
@@ -149,7 +153,7 @@ async fn take_in(
         snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
     }
 
-    Ok(())
+    Ok(true)
 }
 
 /// Resyncs the Folder `steering` follows; back to the Inbox when it is gone.

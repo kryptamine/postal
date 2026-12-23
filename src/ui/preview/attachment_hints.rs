@@ -74,6 +74,7 @@ impl AttachmentHints {
                 Picked::Wanted(Wanted {
                     account: self.account,
                     message: self.message.clone(),
+                    body_key: self.body_key,
                     index,
                     name: name.clone(),
                     size: *size,

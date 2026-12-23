@@ -75,7 +75,8 @@ async fn move_group(
         return Ok(None);
     }
 
-    let Ok(mut open) = cached_uids::select(server, cache, &first.from).await? else {
+    let opened = cached_uids::select(server, cache, &first.from, first.uid_validity);
+    let Ok(mut open) = opened.await? else {
         tracing::warn!("{} moves out of {} taken back", group.len(), first.from);
         refused(cache, group, send)?;
         return Ok(None);
@@ -113,7 +114,8 @@ async fn erase(
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     let from = &group[0].from;
-    let Ok(mut open) = cached_uids::select(server, cache, from).await? else {
+    let opened = cached_uids::select(server, cache, from, group[0].uid_validity);
+    let Ok(mut open) = opened.await? else {
         tracing::warn!("{} erases in {from} taken back", group.len());
         return refused(cache, group, send);
     };

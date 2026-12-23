@@ -40,6 +40,9 @@ pub enum Stall {
     /// As `Sequence`, but only on a connection whose Folder was `EXAMINE`d,
     /// as the fetch connection opens one.
     Examined,
+    /// As `Fetch`, but only for a `UID FETCH` up to `*`, as new mail is asked
+    /// for.
+    Since,
     /// After a `UID MOVE` is recorded, before it is made.
     Move,
     /// After a `UID STORE` is recorded, before it is made.
@@ -76,6 +79,10 @@ pub(super) async fn wait_unless_command_stalled(
                 if from_first(sequence_set) {
                     wait_unless_stalled(inbox, Stall::Oldest, Some(cut)).await;
                 }
+            }
+
+            if *uid && open_ended(sequence_set) {
+                wait_unless_stalled(inbox, Stall::Since, Some(cut)).await;
             }
 
             if !uid && !writable {

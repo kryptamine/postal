@@ -32,6 +32,12 @@ Writing the new UID in directly could leave UIDs below it never fetched, as
 a resync asks only for UIDs past the highest cached one. The Messages
 likewise reach Trash's rows only by its own resync.
 
+Every UID here holds only under its Folder's UIDVALIDITY. A Folder may be
+cached anew at any moment (ADR 0032), so each queued move carries the
+UIDVALIDITY it was read under and is taken back once the Folder has another.
+A Message moved into a Folder since renumbered has no UID left to address,
+and its Undo says so.
+
 Two views name what the rest of the Cache must know. `deleted` lists what
 the server still holds in a Folder that the Message List leaves out: a
 resync counts those UIDs when it numbers the Folder, so the `EXPUNGE`s a move

@@ -8,7 +8,6 @@ use crate::mail::imap::Opening;
 pub struct SequenceNumbers {
     /// The `SELECT` that numbered them.
     opening: Opening,
-    /// What the `uids` hold under.
     uid_validity: u32,
     /// Messages on the server older than every cached one.
     older: u32,

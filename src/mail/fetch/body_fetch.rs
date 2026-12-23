@@ -94,6 +94,12 @@ pub async fn fetch_each(
         send(Update::Bodies(folder.clone(), gone));
     }
 
+    // Refused as another connection refetched it: the screen forgets why.
+    let known = cache.state(folder)?;
+    if known.is_some_and(|known| !open.uids_hold(known.uid_validity)) {
+        send(Update::Refetched(folder.clone()));
+    }
+
     Ok(())
 }
 

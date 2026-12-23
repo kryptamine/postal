@@ -1,5 +1,9 @@
 use crate::{
-    cache::Cache, domain::flag::Flag, domain::uid::Uid, mail::cached_uids, mail::imap::ImapSession,
+    cache::{Cache, FolderFlags},
+    domain::flag::Flag,
+    domain::uid::Uid,
+    mail::cached_uids,
+    mail::imap::ImapSession,
     mail::sync::Error,
 };
 
@@ -7,8 +11,14 @@ use crate::{
 /// Folder it is in. A refused change is dropped and only logged, as are
 /// those of a Folder gone or with new UIDs.
 pub async fn send(server: &mut ImapSession, cache: &Cache) -> Result<(), Error> {
-    for (folder, changes) in cache.pending_flags()? {
-        let Ok(mut open) = cached_uids::select(server, cache, &folder).await? else {
+    for queued in cache.pending_flags()? {
+        let FolderFlags {
+            folder,
+            uid_validity,
+            changes,
+        } = queued;
+
+        let Ok(mut open) = cached_uids::select(server, cache, &folder, uid_validity).await? else {
             tracing::warn!("{} flag changes in {folder} dropped", changes.len());
             cache.flags_sent(&folder, &changes)?;
             continue;

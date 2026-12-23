@@ -1,12 +1,15 @@
 use crate::{
-    cache::Cache, domain::folder_name::FolderName, domain::inline_image::InlineImage,
-    domain::message_ref::MessageRef, mail::fetch::part_fetch, mail::fetch::unfetched::Unfetched,
-    mail::imap::ImapSession, mail::sync::Error, mail::update::Update,
+    cache::Cache, domain::body_key::BodyKey, domain::folder_name::FolderName,
+    domain::inline_image::InlineImage, domain::message_ref::MessageRef, mail::fetch::part_fetch,
+    mail::fetch::unfetched::Unfetched, mail::imap::ImapSession, mail::sync::Error,
+    mail::update::Update,
 };
 
 /// The parts a Message's HTML shows by `cid:`, by their `Content-ID`.
 pub struct InlineRequest {
     pub message: MessageRef,
+    /// Tells `message` from another its UID may come to name.
+    pub body_key: BodyKey,
     pub ids: Vec<String>,
 }
 
@@ -26,8 +29,13 @@ pub async fn fetch(
     renumbered: &mut Vec<FolderName>,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let InlineRequest { message, ids } = request;
-    let fetched = part_fetch::of_message(server, cache, message, renumbered, async |open| {
+    let InlineRequest {
+        message,
+        body_key,
+        ids,
+    } = request;
+    let wanted = (message, *body_key);
+    let fetched = part_fetch::of_message(server, cache, wanted, renumbered, async |open| {
         open.inline_images(message.uid, ids).await
     });
 
