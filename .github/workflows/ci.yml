@@ -107,26 +107,29 @@ jobs:
       - run: pipx install "clang-tidy==$LLVM_VERSION"
       - run: make lint-cpp
 
-  # macOS runners are scarce: a job waits minutes or is dropped with none. So
-  # macOS runs only on release-please's pull request, before a release; until
-  # then `make check` on a Mac covers it.
+  # macOS runs only on release-please's pull request, and on Intel: the arm64
+  # pool runs out, and GitHub drops the job after 15 minutes. `make check` on
+  # an Apple silicon Mac covers arm64.
   test:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
-        os: ${{ fromJSON(startsWith(github.head_ref, 'release-please--') && '["ubuntu-latest", "macos-latest"]' || '["ubuntu-latest"]') }}
+        os: ${{ fromJSON(startsWith(github.head_ref, 'release-please--') && '["ubuntu-latest", "macos-26-intel"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust
-      # tests/nvim.rs runs the plugin's smoke check with the real binary
+      # tests/nvim.rs runs the plugin's smoke check with the real binary. For
+      # `stable` the action runs Homebrew, which hangs on an Intel runner; for a
+      # version it downloads Neovim's own archive.
       - uses: rhysd/action-setup-vim@febef33995d6649302e9d88dda81e071b68f16a7 # v1.6.1
         with:
           neovim: true
-          version: stable
+          # renovate: datasource=github-releases depName=neovim/neovim
+          version: v0.13.0
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with:
           tool: cargo-nextest
