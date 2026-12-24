@@ -153,12 +153,11 @@ impl FolderPicker {
     }
 
     pub fn down(&mut self) {
-        let last = self.hits.len().saturating_sub(1);
-        self.selection.go_to((self.selection.row() + 1).min(last));
+        self.selection.down(self.hits.len());
     }
 
     pub const fn up(&mut self) {
-        self.selection.go_to(self.selection.row().saturating_sub(1));
+        self.selection.up();
     }
 
     /// Selects `folder`; false when it is not listed.

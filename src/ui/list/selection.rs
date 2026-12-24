@@ -20,6 +20,15 @@ impl Selection {
         self.scroll.follow_selection();
     }
 
+    /// Selects the next of `rows`.
+    pub fn down(&mut self, rows: usize) {
+        self.go_to((self.row + 1).min(rows.saturating_sub(1)));
+    }
+
+    pub const fn up(&mut self) {
+        self.go_to(self.row.saturating_sub(1));
+    }
+
     /// The selected row is at `row` now, as the rows were read anew: the
     /// window stays where the wheel holds it.
     pub const fn moved(&mut self, row: usize) {

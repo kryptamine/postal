@@ -38,12 +38,11 @@ impl LocalDrafts {
     }
 
     pub fn down(&mut self) {
-        let last = self.rows.len().saturating_sub(1);
-        self.selection.go_to((self.selection.row() + 1).min(last));
+        self.selection.down(self.rows.len());
     }
 
     pub const fn up(&mut self) {
-        self.selection.go_to(self.selection.row().saturating_sub(1));
+        self.selection.up();
     }
 
     /// Selects the Draft or the Outbox Message at `path`, while it is listed.
