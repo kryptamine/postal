@@ -164,7 +164,7 @@ impl InboxView {
 
     /// Moves the list a card under the wheel, the selection left in place.
     pub const fn wheel(&mut self, direction: Direction) {
-        self.scroll.wheel(direction);
+        self.scroll.wheel(Travel { direction, rows: 1 });
     }
 
     /// The list back to the selection, from where the wheel left it.
@@ -341,6 +341,15 @@ impl InboxView {
         let before = (self.selected_key(), self.selected_body());
         self.go_to(self.position(key).unwrap_or(self.selected));
         self.scroll_back(before);
+    }
+
+    /// Selects the row counting Trash and Spam, while the Search has one.
+    pub fn select_left_out(&mut self) {
+        let last = self.rows().saturating_sub(1);
+        if self.left_out(last).is_some() {
+            self.go_to(last);
+            self.preview_scroll = 0;
+        }
     }
 
     /// Shows `folder` in place of the one shown, without its rows until
@@ -584,7 +593,8 @@ impl InboxView {
         position(self.search.as_ref(), self.list.as_ref(), key)
     }
 
-    fn key(&self, row: usize) -> Option<Key> {
+    /// The Thread at `row`; `None` on the row counting Trash and Spam.
+    pub fn key(&self, row: usize) -> Option<Key> {
         match &self.search {
             Some(search) => search.key(row),
             None => self.list.as_ref()?.key(row),

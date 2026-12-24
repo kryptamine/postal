@@ -1,8 +1,9 @@
-use std::{io, time::Instant};
+use std::{io, path::Path, time::Instant};
 
 use crate::{
     compose::local_draft::{self, LocalDraft},
     compose::outbox::Outbox,
+    ui::input::travel::Travel,
     ui::list::list_scroll::ListScroll,
 };
 
@@ -45,6 +46,18 @@ impl LocalDrafts {
     pub const fn up(&mut self) {
         self.selected = self.selected.saturating_sub(1);
         self.scroll.follow_selection();
+    }
+
+    /// Selects the Draft or the Outbox Message at `path`, while it is listed.
+    pub fn select(&mut self, path: &Path) {
+        if let Some(row) = self.rows.iter().position(|row| row.path == path) {
+            self.selected = row;
+            self.scroll.follow_selection();
+        }
+    }
+
+    pub const fn wheel(&mut self, travel: Travel) {
+        self.scroll.wheel(travel);
     }
 
     pub fn chosen(&self) -> Option<&LocalDraft> {

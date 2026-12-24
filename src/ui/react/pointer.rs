@@ -1,9 +1,11 @@
-use crate::ui::react::{clicks::Clicks, mouse::Pressed};
+use crate::ui::react::{click::Took, clicks::Clicks, mouse::Pressed};
 
 #[derive(Default)]
 pub struct Pointer {
     pub pressed: Option<Pressed>,
     pub clicks: Clicks,
+    /// By the first of the presses `clicks` counts.
+    pub took: Option<Took>,
 }
 
 impl Pointer {

@@ -49,11 +49,8 @@ impl Layer {
     pub const fn scroll(&mut self, travel: Travel) {
         match self {
             Self::Draft(preview) => preview.scroll = travel.from(preview.scroll),
-            Self::Settings(_)
-            | Self::LocalDrafts(_)
-            | Self::Picker(_)
-            | Self::Hints(_)
-            | Self::AttachmentHints(_) => {}
+            Self::LocalDrafts(local) => local.wheel(travel),
+            Self::Settings(_) | Self::Picker(_) | Self::Hints(_) | Self::AttachmentHints(_) => {}
         }
     }
 

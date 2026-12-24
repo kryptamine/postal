@@ -3,7 +3,7 @@ use std::fmt::Write;
 use chrono::{DateTime, FixedOffset};
 use ratatui::{
     buffer::Buffer,
-    layout::{Margin, Rect},
+    layout::{Margin, Position, Rect},
     style::{Modifier, Style},
     widgets::{Block, StatefulWidget, Widget},
 };
@@ -112,25 +112,17 @@ fn draw_rows(
     let inner = area.inner(Margin::new(1, 1));
     let (mut y, top) = (inner.y, view.list_top());
     for row in top..view.rows() {
-        let starts = (row > top)
-            .then(|| starts_group(view, dated, row))
-            .flatten();
-        let gap = if starts.is_some() { GROUP_GAP } else { 0 };
-        // The last card may be cut short; the selected one is only while the
-        // wheel holds the list.
-        if y + gap >= inner.bottom() {
+        let Some((card, starts)) = place_card(view, dated, inner, (row, y)) else {
             break;
-        }
+        };
 
         if let Some(group) = starts {
-            y += gap;
-            border::rule(buf, area, y - 1, cards.theme.border);
-            name_group(cards.theme, buf, area, y - 1, group);
+            border::rule(buf, area, card.y - 1, cards.theme.border);
+            name_group(cards.theme, buf, area, card.y - 1, group);
         }
 
         let selected = row == view.selected();
         let picked = view.picked(row);
-        let card = Rect::new(inner.x, y, inner.width, CARD_HEIGHT).intersection(inner);
         let Some(found) = view.card(row) else {
             if let Some(left_out) = view.left_out(row) {
                 cards.left_out(left_out, selected, card, buf);
@@ -139,7 +131,7 @@ fn draw_rows(
             continue;
         };
 
-        y += CARD_HEIGHT;
+        y = card.y + CARD_HEIGHT;
         let shown = Shown {
             messages: found.messages,
             thread: found.thread,
@@ -153,6 +145,46 @@ fn draw_rows(
             cards.highlight(&shown, matched, card, buf);
         }
     }
+}
+
+/// Where the card at `row` goes in `inner`, the one above ending at `y`, and
+/// the Date Group it starts; `None` past the bottom.
+fn place_card(
+    view: &InboxView,
+    dated: Option<&DateTime<FixedOffset>>,
+    inner: Rect,
+    (row, y): (usize, u16),
+) -> Option<(Rect, Option<DateGroup>)> {
+    let starts = (row > view.list_top())
+        .then(|| starts_group(view, dated, row))
+        .flatten();
+    let y = y + if starts.is_some() { GROUP_GAP } else { 0 };
+    // The last card may be cut short; the selected one is only while the
+    // wheel holds the list.
+    let card = Rect::new(inner.x, y, inner.width, CARD_HEIGHT).intersection(inner);
+    (y < inner.bottom()).then_some((card, starts))
+}
+
+/// The row whose card is at `at` in the list drawn in `area`.
+pub fn row_at(view: &InboxView, area: Rect, at: Position) -> Option<usize> {
+    let inner = area.inner(Margin::new(1, 1));
+    if area.width < MIN_LIST_WIDTH || !inner.contains(at) {
+        return None;
+    }
+
+    let now = view.now();
+    let dated = (!view.searching()).then_some(&now);
+    let mut y = inner.y;
+    for row in view.list_top()..view.rows() {
+        let (card, _) = place_card(view, dated, inner, (row, y))?;
+        if card.contains(at) {
+            return Some(row);
+        }
+
+        y = card.y + CARD_HEIGHT;
+    }
+
+    None
 }
 
 /// `─ Today ─` on border row `y` of `pane`, over a rule or the top border.

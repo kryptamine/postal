@@ -1,4 +1,5 @@
 pub mod apply;
+mod click;
 mod clicks;
 mod copying;
 mod dragging;

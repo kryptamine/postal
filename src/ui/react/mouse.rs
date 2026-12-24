@@ -1,21 +1,22 @@
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 use tokio::time::Instant;
 
 use crate::{
+    ui::drafts::local_drafts_layer,
     ui::error::Error,
     ui::exit::Exit,
     ui::frame::draw,
     ui::highlight::{Highlight, paragraph, start::Start, word},
     ui::input::keymap::Direction,
-    ui::input::step::Step,
     ui::input::travel::Travel,
+    ui::list::message_list,
+    ui::popup::layer::Layer,
+    ui::react::click::{Click, Row, Took},
     ui::react::copying::copy,
     ui::react::dragging::Dragging,
-    ui::react::take::take,
     ui::run::Model,
     ui::scene::within::Within,
-    ui::state::toast::Toast,
     ui::state::ui::Ui,
 };
 
@@ -36,6 +37,17 @@ pub struct Press {
     text: Option<(Within, Start)>,
 }
 
+impl Press {
+    const fn on(click: Click, (at, when): (Position, Instant)) -> Self {
+        Self {
+            at,
+            when,
+            does: Some(click),
+            text: None,
+        }
+    }
+}
+
 impl Pressed {
     /// When a drag next scrolls the mail.
     pub const fn due(&self) -> Option<Instant> {
@@ -46,19 +58,12 @@ impl Pressed {
     }
 }
 
-/// What a click does, as of the press: mail that comes in before the
-/// release may move something else under it.
-enum Click {
-    EndHints,
-    Open(Step),
-    Refuse(Toast),
-}
-
 /// What is at a place on the screen, whatever covers it left out.
 enum Under {
     /// The layer taking the keys.
     Layer,
-    List,
+    /// The Message List, in this pane.
+    List(Rect),
     Mail,
 }
 
@@ -108,15 +113,7 @@ fn click(model: &mut Model, press: Press) -> Result<Option<Exit>, Error> {
         return Ok(None);
     }
 
-    let screen = &mut model.ui.screen;
-    match press.does {
-        Some(Click::EndHints) => screen.over.cancel_hints(),
-        Some(Click::Refuse(toast)) => screen.toast = Some(toast),
-        Some(Click::Open(step)) => return take(model, step, None),
-        None => {}
-    }
-
-    Ok(None)
+    press.does.map_or(Ok(None), |click| click.act(model))
 }
 
 /// The button pressed at `at`; `None` where that did all there is to do, as
@@ -124,16 +121,31 @@ fn click(model: &mut Model, press: Press) -> Result<Option<Exit>, Error> {
 fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>, Error> {
     if model.ui.screen.over.hinting() {
         model.pointer.clicks.forget();
-        return Ok(Some(Press {
-            at,
-            when: now,
-            does: Some(Click::EndHints),
-            text: None,
-        }));
+        return Ok(Some(Press::on(Click::EndHints, (at, now))));
     }
 
     let count = model.pointer.clicks.press(at, now);
-    if !matches!(under(model, at)?, Some(Under::Mail | Under::Layer)) {
+    if count == 1 {
+        model.pointer.took = None;
+    }
+
+    let again = match &model.pointer.took {
+        Some(Took::Done) => return Ok(None),
+        Some(Took::Selected(row)) => Some(Click::Enter(row.clone())),
+        None => None,
+    };
+
+    let under = under(model, at)?;
+    let click = match again {
+        Some(again) => Some(again),
+        None => row_click(model, under.as_ref(), at)?,
+    };
+
+    if let Some(click) = click {
+        return Ok(Some(Press::on(click, (at, now))));
+    }
+
+    if !matches!(under, Some(Under::Mail | Under::Layer)) {
         return Ok(None);
     }
 
@@ -156,6 +168,23 @@ fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>,
         does: opens.map(|opens| opens.map_or_else(Click::Refuse, Click::Open)),
         text,
     }))
+}
+
+/// What a click at `at` does to a row there, of a list or of Local Drafts.
+fn row_click(model: &Model, under: Option<&Under>, at: Position) -> Result<Option<Click>, Error> {
+    let Ui { view, screen } = &model.ui;
+    let row = match (under, screen.over.top()) {
+        (Some(Under::List(list)), _) => {
+            message_list::row_at(view, *list, at).and_then(|row| Row::listed(view, row))
+        }
+        (Some(Under::Layer), Some(Layer::LocalDrafts(local))) => {
+            let row = local_drafts_layer::under(local, model.panes()?.body, at);
+            row.map(|row| Row::Draft(row.path.clone()))
+        }
+        _ => None,
+    };
+
+    Ok(row.map(Click::Select))
 }
 
 /// Highlights and copies the word at `at` on the second click there, the
@@ -217,7 +246,7 @@ fn wheel(
 
     match under(model, at)? {
         None => {}
-        Some(Under::List) => model.ui.view.wheel(direction),
+        Some(Under::List(_)) => model.ui.view.wheel(direction),
         Some(Under::Layer | Under::Mail) => model.ui.scroll_mail(travel),
     }
 
@@ -248,8 +277,8 @@ fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
         return Ok(None);
     }
 
-    if panes.list.is_some_and(|list| list.contains(at)) {
-        return Ok(Some(Under::List));
+    if let Some(list) = panes.list.filter(|list| list.contains(at)) {
+        return Ok(Some(Under::List(list)));
     }
 
     let mail = panes.preview.filter(|pane| pane.contains(at));
