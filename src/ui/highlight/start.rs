@@ -5,7 +5,6 @@ use crate::ui::{
     scene::{place::Place, shown::Shown},
 };
 
-/// Where a drag began.
 #[derive(Clone, Copy)]
 pub struct Start {
     pub place: Place,

@@ -68,7 +68,6 @@ impl Dragging {
         Ok(Some(self))
     }
 
-    /// Scrolls a row when that is due `now`.
     pub fn tick(mut self, model: &mut Model, now: Instant) -> Result<Option<Self>, Error> {
         if self.scrolls.is_none_or(|due| now < due) {
             return Ok(Some(self));

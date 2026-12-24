@@ -164,7 +164,6 @@ pub fn menu<'a>(
     })
 }
 
-/// The `?` popup in `body`, over any layer.
 fn help(frame: &mut Frame, theme: &Theme, body: Rect, screen: &mut Screen) {
     let (mode, signed_out) = (screen.keys(), screen.to_sign_in().is_some());
     if let Some(help) = &mut screen.help {
