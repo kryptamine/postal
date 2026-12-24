@@ -1,10 +1,12 @@
+use std::borrow::Cow;
+
 use icalendar::parser::{self, Component, Property};
 use jiff::{
     ZonedDateTime,
     civil::{Date, DateTime},
     tz::TimeZone,
 };
-use mail_parser::{Message, MimeHeaders, PartType};
+use mail_parser::Message;
 
 use crate::domain::address::Address;
 use crate::render::{event_zone, meeting_link, recurrence::Rule, urls::urls};
@@ -137,22 +139,15 @@ fn join(event: &Component<'_>, location: Option<&str>) -> Option<String> {
 /// `application/ics` one, attached or not.
 fn calendar_text(message: &Message<'_>) -> Option<String> {
     let of = |media: &str, subtype: &str| {
-        message.parts.iter().find(|part| {
-            part.content_type().is_some_and(|t| {
-                t.ctype().eq_ignore_ascii_case(media)
-                    && t.subtype().is_some_and(|s| s.eq_ignore_ascii_case(subtype))
-            })
-        })
+        message
+            .root()
+            .parts()
+            .find(|part| part.is_content_type(media, subtype))
     };
 
     let part = of("text", "calendar").or_else(|| of("application", "ics"))?;
-    match &part.body {
-        PartType::Text(text) => Some(text.to_string()),
-        PartType::Binary(bytes) | PartType::InlineBinary(bytes) => {
-            Some(String::from_utf8_lossy(bytes).into_owned())
-        }
-        _ => None,
-    }
+    let text = part.text().map(Cow::into_owned);
+    text.or_else(|| Some(String::from_utf8_lossy(&part.decoded()).into_owned()))
 }
 
 fn param<'a>(property: &'a Property<'_>, key: &str) -> Option<&'a str> {

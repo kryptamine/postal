@@ -6,7 +6,7 @@ use crate::support;
 
 use std::{fs, path::PathBuf};
 
-use mail_parser::{MessageParser, MimeHeaders};
+use mail_parser::MessageParser;
 use support::{
     editor::{preview_newest, saved},
     fake_body::FakeBody,
@@ -104,12 +104,12 @@ fn sent(received: &Received) -> (Vec<String>, String) {
         .parse(received.data.as_bytes())
         .unwrap();
     // A forward starts a Thread of its own.
-    assert_eq!(message.in_reply_to().as_text(), None, "{}", received.data);
-    assert_eq!(message.references().as_text(), None, "{}", received.data);
+    assert_eq!(message.in_reply_to(), None, "{}", received.data);
+    assert_eq!(message.references(), None, "{}", received.data);
     let to: Vec<String> = message
         .to()
         .unwrap()
-        .iter()
+        .mailboxes()
         .map(|a| a.address().unwrap().to_owned())
         .collect();
     assert_eq!(message.cc(), None);
@@ -141,7 +141,7 @@ fn a_forward_sends_the_text_message_below_its_header_to_whom_the_editor_names() 
         .parse(received.data.as_bytes())
         .unwrap();
     assert_eq!(parsed.subject(), Some("Fwd: Weekly notes"));
-    assert_eq!(parsed.attachment_count(), 0);
+    assert_eq!(parsed.attachments().len(), 0);
     assert_eq!(
         sent(&received),
         (
@@ -149,6 +149,16 @@ fn a_forward_sends_the_text_message_below_its_header_to_whom_the_editor_names() 
             text.strip_prefix('\n').unwrap().to_owned()
         )
     );
+}
+
+#[test]
+fn a_forward_of_a_blank_subject_names_it_as_the_list_does() {
+    let imap = FakeImap::start(vec![from_ada("", FakeBody::plain("Line one\r\n"))]);
+    let smtp = FakeSmtp::start();
+    let home = home(&imap, &smtp);
+    let ((file, _), _) = forwarded(&home, &smtp, "Line one");
+    assert!(file.contains("Subject: Fwd: (no subject)\n"), "{file}");
+    assert!(file.contains(&forwarded_header("(no subject)")), "{file}");
 }
 
 #[test]
@@ -192,7 +202,7 @@ fn attachments(message: &str) -> Vec<(String, String, Vec<u8>)> {
             let kind = part.content_type().unwrap();
             let kind = format!("{}/{}", kind.ctype(), kind.subtype().unwrap_or_default());
             let name = part.attachment_name().unwrap().to_owned();
-            (name, kind, part.contents().to_vec())
+            (name, kind, part.decoded().into_owned())
         })
         .collect()
 }

@@ -7,7 +7,7 @@ use crate::support;
 
 use std::{fs, path::PathBuf};
 
-use mail_parser::{Address, MessageParser};
+use mail_parser::{AddressList, MessageParser};
 use support::{
     editor::{preview_newest, saved, sending},
     fake_imap::{ACCESS_TOKEN, EMAIL, FakeImap, FakeMessage, xoauth2},
@@ -155,10 +155,10 @@ fn drafts(home: &Home) -> Vec<(PathBuf, String)> {
         .collect()
 }
 
-fn mailbox(address: Option<&Address<'_>>) -> Vec<(Option<String>, String)> {
+fn mailbox(address: Option<AddressList<'_>>) -> Vec<(Option<String>, String)> {
     address
         .unwrap()
-        .iter()
+        .mailboxes()
         .map(|a| {
             let name = a.name().map(str::to_owned);
             (name, a.address().unwrap().to_owned())

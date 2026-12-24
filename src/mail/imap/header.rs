@@ -1,4 +1,4 @@
-use mail_parser::parsers::MessageStream;
+use mail_parser::HeaderForm;
 
 /// Decodes RFC 2047 encoded words; undecodable bytes are kept lossily.
 /// Folds are unfolded and any other control character becomes a space,
@@ -15,8 +15,9 @@ pub fn decode(raw: &[u8]) -> String {
     }
 
     line.extend_from_slice(b"\r\n");
-    let field = MessageStream::new(&line).parse_unstructured();
+    let field = HeaderForm::Text.parse(&line);
     field
+        .value()
         .as_text()
         .unwrap_or_default()
         .chars()

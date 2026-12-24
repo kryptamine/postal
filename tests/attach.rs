@@ -6,7 +6,7 @@ use crate::support;
 
 use std::{fs, path::Path};
 
-use mail_parser::{MessageParser, MimeHeaders};
+use mail_parser::MessageParser;
 use support::{
     editor::{saved, sending},
     fake_imap::{FakeImap, FakeMessage},
@@ -99,7 +99,7 @@ fn attachments(message: &str) -> Vec<(String, String, Vec<u8>)> {
             let kind = part.content_type().unwrap();
             let kind = format!("{}/{}", kind.ctype(), kind.subtype().unwrap_or_default());
             let name = part.attachment_name().unwrap().to_owned();
-            (name, kind, part.contents().to_vec())
+            (name, kind, part.decoded().into_owned())
         })
         .collect()
 }

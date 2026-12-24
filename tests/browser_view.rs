@@ -89,6 +89,15 @@ fn inline_images_are_embedded() {
     assert!(page.contains(&gif), "{page}");
 }
 
+// A sender may name the parts of its body; a name makes no attachment of them.
+#[test]
+fn a_named_html_part_opens_as_the_page() {
+    let html = FakeBody::text("html", "7bit", "<p>html words</p>").type_param("name", "b.html");
+    let body = FakeBody::multipart("alternative", vec![FakeBody::plain("plain words"), html]);
+    let page = opened(body, &[Key::Char('B')]);
+    assert!(page.ends_with("<p>html words</p>"), "{page}");
+}
+
 // Plain mail has no markup of its own: its text must not be read as HTML.
 #[test]
 fn a_text_message_opens_as_escaped_text() {
