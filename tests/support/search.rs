@@ -1,7 +1,5 @@
 //! The screen of a Search, and Postal started for one.
 
-use std::time::{Duration, Instant};
-
 use termlens::{Screen, Terminal};
 
 use super::{
@@ -10,6 +8,7 @@ use super::{
     home::Home,
     picker, postal,
     screen::list,
+    wait_for,
 };
 
 pub use super::quit;
@@ -54,12 +53,7 @@ pub fn messages() -> Vec<FakeMessage> {
 pub fn ready(server: &FakeImap, home: &Home) -> Terminal {
     let mut t = postal(home);
     t.wait_until(|s| s.contains("Pages and a yearly")).unwrap();
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !server.commands().iter().any(|c| c == "IDLE") {
-        assert!(Instant::now() < deadline, "timed out");
-        std::thread::sleep(Duration::from_millis(10));
-    }
-
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     t
 }
 
