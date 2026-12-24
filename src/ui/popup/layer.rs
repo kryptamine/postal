@@ -97,7 +97,6 @@ impl Layer {
         }
     }
 
-    /// Closes it, as a click beside a popup does.
     pub const fn close(&self) -> Act {
         match self {
             Self::Settings(settings) => settings.close(),

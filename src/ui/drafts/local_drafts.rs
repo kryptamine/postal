@@ -45,7 +45,6 @@ impl LocalDrafts {
         self.selection.up();
     }
 
-    /// Selects the Draft or the Outbox Message at `path`, while it is listed.
     pub fn select(&mut self, path: &Path) {
         if let Some(row) = self.rows.iter().position(|row| row.path == path) {
             self.selection.go_to(row);
@@ -64,14 +63,12 @@ impl LocalDrafts {
         self.selection.row()
     }
 
-    /// Brings the window, `fitting` rows tall, in range of the rows.
     pub fn settle(&mut self, fitting: usize) {
         let row = self.selection.row();
         self.selection
             .settle(row..row + 1, self.rows.len(), fitting);
     }
 
-    /// The first row shown.
     pub const fn top(&self) -> usize {
         self.selection.top()
     }

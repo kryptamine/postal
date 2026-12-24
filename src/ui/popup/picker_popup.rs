@@ -172,7 +172,6 @@ pub fn popup(area: Rect, picker: &FolderPicker) -> Rect {
     popup_area(area, WIDTH, rows.saturating_add(CHROME))
 }
 
-/// Where the rows go, under the Query and the rule.
 const fn list(popup: Rect) -> Rect {
     let inner = inner(popup);
     Rect {
@@ -182,7 +181,6 @@ const fn list(popup: Rect) -> Rect {
     }
 }
 
-/// How many rows the popup over `area` shows at most.
 pub fn fitting(area: Rect, picker: &FolderPicker) -> usize {
     usize::from(list(popup(area, picker)).height)
 }

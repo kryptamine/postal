@@ -198,7 +198,6 @@ impl FolderPicker {
         self.selection.settle(first..row + 1, all, fitting);
     }
 
-    /// The first of `rows` shown.
     pub const fn top(&self) -> usize {
         self.selection.top()
     }
