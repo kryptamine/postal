@@ -37,6 +37,8 @@ pub struct PartialConfig {
     pub autoconfig: Autoconfig,
     pub icons: IconChoice,
     pub avatars: AvatarChoice,
+    /// Whether the TUI takes the mouse from the terminal (ADR 0045).
+    pub mouse: bool,
     pub notify: NotifyChoice,
     pub terminal: Terminal,
     pub contacts: ContactsChoice,
@@ -70,6 +72,7 @@ struct RawConfig {
     icons: IconChoice,
     #[serde(default)]
     avatars: AvatarChoice,
+    mouse: Option<bool>,
     #[serde(default)]
     notify: NotifyChoice,
     #[serde(default)]
@@ -194,6 +197,7 @@ impl PartialConfig {
                 autoconfig: Autoconfig::default(),
                 icons: IconChoice::default(),
                 avatars: AvatarChoice::default(),
+                mouse: true,
                 notify: NotifyChoice::default(),
                 terminal: Terminal::default(),
                 contacts: ContactsChoice::default(),
@@ -263,6 +267,7 @@ impl PartialConfig {
             autoconfig: raw.autoconfig,
             icons: raw.icons,
             avatars: raw.avatars,
+            mouse: raw.mouse.unwrap_or(true),
             notify: raw.notify,
             terminal: raw.terminal,
             contacts: raw.contacts,

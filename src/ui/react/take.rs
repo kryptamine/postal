@@ -78,7 +78,7 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
             let exit = account.map_or(Exit::Reload, |account| ui.screen.sign_in(account));
             return Ok(Some(exit));
         }
-        Step::Live(live) => apply(model, live),
+        Step::Live(live) => apply(model, live)?,
         Step::Exit(exit) => return Ok(Some(exit)),
     }
 
@@ -86,13 +86,14 @@ pub fn take(model: &mut Model, step: Step, text: Option<Rect>) -> Result<Option<
 }
 
 /// A setting changed in Settings, on the running screen at once.
-fn apply(model: &mut Model, live: Live) {
+fn apply(model: &mut Model, live: Live) -> Result<(), Error> {
     match live {
         Live::Icons(choice) => {
             model.theme.icons = Icons::choose(choice);
             model.previews.set_look(model.theme.mail_look());
         }
         Live::Avatars(choice) => model.theme.avatars = choice,
+        Live::Mouse(mouse) => model.tty.capture_mouse(mouse)?,
         Live::Notify(choice) => model.notifier.notify = choice,
         Live::Update(choice) => model.releases.choose(choice),
         Live::Contacts(choice) => {
@@ -102,4 +103,6 @@ fn apply(model: &mut Model, live: Live) {
             }
         }
     }
+
+    Ok(())
 }

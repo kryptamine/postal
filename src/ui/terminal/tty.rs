@@ -30,6 +30,11 @@ impl<'a> Tty<'a> {
         ))
     }
 
+    pub fn capture_mouse(&mut self, mouse: bool) -> Result<(), Error> {
+        let backend = self.terminal.backend_mut();
+        backend.capture_mouse(mouse).map_err(Error::Terminal)
+    }
+
     /// Runs `program` in the foreground with the terminal handed back, then
     /// takes the terminal again. A failure of `program` alone is only logged,
     /// and answers `T`'s default.
@@ -49,5 +54,12 @@ impl<'a> Tty<'a> {
             tracing::error!("leaving the screen failed: {error}");
             T::default()
         }))
+    }
+}
+
+/// Onboarding, which may take the terminal next, leaves the mouse to it.
+impl Drop for Tty<'_> {
+    fn drop(&mut self) {
+        self.capture_mouse(false).ok();
     }
 }

@@ -88,6 +88,7 @@ pub enum Drafting {
 pub enum Live {
     Icons(IconChoice),
     Avatars(AvatarChoice),
+    Mouse(bool),
     Notify(NotifyChoice),
     Update(UpdateChoice),
     /// Where Search finds Correspondents besides mail, read at once when

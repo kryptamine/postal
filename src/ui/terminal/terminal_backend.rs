@@ -6,7 +6,7 @@ use ratatui::{
     buffer::Cell,
     crossterm::{
         cursor::MoveTo,
-        event::{DisableFocusChange, EnableFocusChange},
+        event::{DisableFocusChange, DisableMouseCapture, EnableFocusChange},
         execute, queue,
         style::{Color as CrosstermColor, Colors, Print, SetColors, SetUnderlineColor},
         terminal::{self, EnterAlternateScreen, LeaveAlternateScreen},
@@ -17,12 +17,19 @@ use ratatui::{
 
 use crate::{ui::terminal::ansi, ui::terminal::known_size::KnownSize};
 
+/// Presses, drags and the wheel, in SGR's form. Not crossterm's
+/// `EnableMouseCapture`, which adds plain movement (`?1003`): each cell the
+/// pointer crossed would draw a frame.
+const MOUSE: &str = "\x1b[?1000h\x1b[?1002h\x1b[?1006h";
+
 /// The crossterm backend with a `draw` that does not allocate: crossterm's
 /// `SetAttribute` builds a `String` per call. ADR 0001 forbids that per frame.
 pub struct TerminalBackend {
     inner: CrosstermBackend<Stdout>,
     out: Stdout,
     size: KnownSize,
+    /// Kept while a program has the terminal, for `resume` to take it again.
+    mouse: bool,
 }
 
 /// Raw mode on the alternate screen, as `ratatui::init` sets it up, with
@@ -35,6 +42,7 @@ pub fn init(size: KnownSize) -> io::Result<Terminal<TerminalBackend>> {
         inner: CrosstermBackend::new(io::stdout()),
         out: io::stdout(),
         size,
+        mouse: false,
     })
 }
 
@@ -42,14 +50,19 @@ pub fn init(size: KnownSize) -> io::Result<Terminal<TerminalBackend>> {
 /// foreground; `resume` takes it again.
 pub fn leave(terminal: &mut Terminal<TerminalBackend>) -> io::Result<()> {
     terminal.show_cursor()?;
-    execute!(io::stdout(), DisableFocusChange, LeaveAlternateScreen)?;
+    execute!(
+        io::stdout(),
+        DisableMouseCapture,
+        DisableFocusChange,
+        LeaveAlternateScreen
+    )?;
     terminal::disable_raw_mode()
 }
 
 /// The terminal as Postal found it, for good; the shell would read focus
-/// reports as typed text.
+/// and mouse reports as typed text.
 pub fn restore() {
-    execute!(io::stdout(), DisableFocusChange).ok();
+    execute!(io::stdout(), DisableMouseCapture, DisableFocusChange).ok();
     ratatui::restore();
 }
 
@@ -58,6 +71,8 @@ pub fn restore() {
 pub fn resume(terminal: &mut Terminal<TerminalBackend>) -> io::Result<()> {
     terminal::enable_raw_mode()?;
     execute!(io::stdout(), EnterAlternateScreen, EnableFocusChange)?;
+    let mouse = terminal.backend().mouse;
+    terminal.backend_mut().capture_mouse(mouse)?;
     terminal.hide_cursor()?;
     // Not `Terminal::clear`: it asks the terminal where the cursor is.
     // Swapping twice blanks both buffers, so the next draw has no diff base.
@@ -65,6 +80,18 @@ pub fn resume(terminal: &mut Terminal<TerminalBackend>) -> io::Result<()> {
     terminal.swap_buffers();
     terminal.swap_buffers();
     Ok(())
+}
+
+impl TerminalBackend {
+    /// Takes the mouse from the terminal, or gives it back.
+    pub fn capture_mouse(&mut self, mouse: bool) -> io::Result<()> {
+        self.mouse = mouse;
+        if mouse {
+            execute!(self.out, Print(MOUSE))
+        } else {
+            execute!(self.out, DisableMouseCapture)
+        }
+    }
 }
 
 impl Backend for TerminalBackend {

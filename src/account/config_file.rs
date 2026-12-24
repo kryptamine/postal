@@ -195,6 +195,15 @@ impl ConfigFile {
         self.set_choice("avatars", avatars, AvatarChoice::key);
     }
 
+    pub fn set_mouse(&mut self, mouse: bool) {
+        let root = self.document.as_table_mut();
+        if mouse {
+            root.remove("mouse");
+        } else {
+            set(root, "mouse", false.into());
+        }
+    }
+
     pub fn set_notify(&mut self, notify: NotifyChoice) {
         self.set_choice("notify", notify, NotifyChoice::key);
     }

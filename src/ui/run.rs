@@ -71,6 +71,7 @@ pub struct Background<'a, W, U> {
     pub link: Option<Mailto>,
     pub notify: NotifyChoice,
     pub contacts: ContactsChoice,
+    pub mouse: bool,
     /// Outlives the session, as a Release found or installed does.
     pub releases: &'a mut Releases,
     /// What the process this one replaced left, after a Release's install.
@@ -112,7 +113,7 @@ pub struct Model<'a> {
 /// redrawn after each. The first frame reads only the rows it shows from the
 /// Cache, before any network; the rest follows right after it.
 pub async fn run(
-    tty: Tty<'_>,
+    mut tty: Tty<'_>,
     theme: &mut Theme,
     caches: &PerAccount<Cache>,
     previews: &mut Previews,
@@ -133,6 +134,7 @@ pub async fn run(
     };
 
     let (statuses, failure) = (background.statuses, background.failure);
+    tty.capture_mouse(background.mouse)?;
     let ui = opening(world, &tty, statuses, failure)?;
     let mut model = Model {
         tty,

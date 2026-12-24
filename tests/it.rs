@@ -49,6 +49,7 @@ mod markdown;
 mod mcp;
 mod microsoft;
 mod migrations;
+mod mouse;
 mod r#move;
 mod notify;
 mod nvim;

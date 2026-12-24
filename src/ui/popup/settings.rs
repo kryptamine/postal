@@ -42,6 +42,7 @@ pub enum Row {
     /// Whether mailto: links open in Postal.
     Handler,
     Avatars,
+    Mouse,
     /// The program a mailto: link runs in place of a terminal.
     TerminalCommand,
 }
@@ -63,6 +64,7 @@ pub struct Settings {
     pub signatures: Vec<Option<String>>,
     pub icons: IconChoice,
     pub avatars: AvatarChoice,
+    pub mouse: bool,
     pub notify: NotifyChoice,
     pub name: Option<String>,
     pub send_delay: Duration,
@@ -97,6 +99,7 @@ impl Settings {
                 .collect(),
             icons: config.icons,
             avatars: config.avatars,
+            mouse: config.mouse,
             notify: config.notify,
             name: config.name,
             send_delay: config.send_delay,
@@ -141,6 +144,7 @@ impl Settings {
             Section::Icons => Some(Row::Avatars),
             Section::Name => Some(Row::Name),
             Section::Send => Some(Row::SendDelay),
+            Section::Mouse => Some(Row::Mouse),
             Section::Mailto if CHOOSES_TERMINAL => Some(Row::TerminalCommand),
             Section::Notify
             | Section::Secrets
@@ -279,6 +283,7 @@ impl Settings {
             }
             Row::Handler => return self.apply(Self::switch_handler),
             Row::Avatars => return self.apply(Self::switch_avatars),
+            Row::Mouse => return self.apply(Self::switch_mouse),
             Row::Choice(value) => return self.choose(value),
         }
 
@@ -397,6 +402,13 @@ impl Settings {
         self.write(|config| config.set_avatars(avatars))?;
         self.avatars = avatars;
         Ok(Effect::Live(Live::Avatars(avatars)))
+    }
+
+    fn switch_mouse(&mut self) -> Result<Effect, Box<dyn Error>> {
+        let mouse = !self.mouse;
+        self.write(|config| config.set_mouse(mouse))?;
+        self.mouse = mouse;
+        Ok(Effect::Live(Live::Mouse(mouse)))
     }
 
     fn switch_handler(&mut self) -> Result<Effect, Box<dyn Error>> {

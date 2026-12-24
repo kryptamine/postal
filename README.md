@@ -62,6 +62,13 @@ Postal. Verification needs a paid yearly security assessment; it will
 follow once enough people use Postal. Microsoft, iCloud and other IMAP
 accounts have no such limit.
 
+## Mouse
+
+To select text the terminal's own way, hold its bypass key while you drag:
+`Shift` in most terminals, `Option` in iTerm2, `Fn` in Terminal.app.
+`mouse = false` in `config.toml`, or the Mouse tab of Settings (`,`), leaves
+the mouse to the terminal.
+
 ## Neovim
 
 Postal opens a Draft in `$EDITOR`. In Neovim 0.10+, the

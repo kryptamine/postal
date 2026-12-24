@@ -57,7 +57,7 @@ impl Value {
                 Self::Update(UpdateChoice::Notify),
                 Self::Update(UpdateChoice::Install),
             ],
-            Section::Accounts | Section::Name | Section::Mailto => &[],
+            Section::Accounts | Section::Name | Section::Mailto | Section::Mouse => &[],
         }
     }
 
