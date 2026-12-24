@@ -323,6 +323,11 @@ element helpers.
   not counting the breaks the mail put in, is a paragraph and is set left,
   and the layout runs again (`alignment.cpp`): a title, a button and an
   address stay centred. This changed 117 of 539 cached mails.
+- Text set right is set left where nothing else shows in its row: it stood
+  right of a picture, now gone. A price beside its item stays, whether cells,
+  floats, inline-blocks or flex make the row, and so do the words right under
+  a column set right, a total, unless they had a picture, as a card has. So
+  does Hebrew or Arabic, which starts there.
 - A table does not inherit the alignment an `align` attribute or `<center>`
   set round it, as in Blink, which maps them to `-webkit-` values a table
   resets; one a style sets, it does. Under `<td align="center">`, a

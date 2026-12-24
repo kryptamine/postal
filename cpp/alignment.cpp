@@ -1,10 +1,11 @@
 #include "alignment.h"
 
 #include "dom.h"
+#include "hidden.h"
 #include "text.h"
 
+#include <algorithm>
 #include <cctype>
-
 #include <set>
 #include <string>
 #include <vector>
@@ -63,7 +64,84 @@ void spread(const element::ptr& el, bool listed)
         css.set_text_align(text_align_left);
     for(auto& child : el->children()) spread(child, listed);
 }
+bool set_right(const css_properties& css)
+{
+    // Of both `right` and the `-webkit-right` of an `align` attribute.
+    return css.get_text_align() == text_align_right;
+}
+
+// Hebrew and Arabic letters: text of a script that starts at the right.
+bool starts_right(const element::ptr& el)
+{
+    std::string text;
+    shown_text(el, text);
+    for(size_t i = 0; i + 1 < text.size(); i++)
+    {
+        auto lead = static_cast<unsigned char>(text[i]);
+        if(lead >= 0xD6 && lead <= 0xDF) return true;
+    }
+
+    return false;
+}
+
+bool shows(const element::ptr& el, const Contents& contents)
+{
+    return !unseen(el) && !contents.of(el.get()).shows_nothing();
+}
+
+// The last words `el` shows are set right, as a column of prices is.
+bool ends_right(const element::ptr& el, const Contents& contents)
+{
+    element::ptr last = el, block = el;
+    while(last)
+    {
+        if(!last->is_text() && !in_flow(last)) block = last;
+        const auto& in = last->children();
+        auto child = std::find_if(in.rbegin(), in.rend(), [&](auto& c) { return shows(c, contents); });
+        last = child == in.rend() ? nullptr : *child;
+    }
+
+    return set_right(block->css());
+}
+
+bool pictured(const element::ptr& el)
+{
+    const auto& in = el->children();
+    return tag_is(el, "img") || std::any_of(in.begin(), in.end(), pictured);
+}
+
+// Whether `el` shares its row with another of `shown`, the children of its
+// box that show something. `floated`: a float stands before it.
+bool beside(const element::ptr& el, const std::vector<element::ptr>& shown, bool floated)
+{
+    if(shown.size() < 2) return false;
+    style_display box = el->parent()->css().get_display();
+    if(box == display_flex || box == display_inline_flex) return true;
+    if(floated && el->css().get_clear() == clear_none) return true;
+    return el->css().get_display() == display_table_cell || el->is_inline_box() || el->is_float();
+}
+
+void lone(const element::ptr& el, const Contents& contents)
+{
+    if(set_right(el->css()) && !in_flow(el) && !starts_right(el)) el->css().set_text_align(text_align_left);
+    std::vector<element::ptr> shown;
+    for(auto& child : el->children())
+        if(shows(child, contents)) shown.push_back(child);
+
+    // `under`: the words right above are set right.
+    bool floated = false, under = false;
+    for(auto& child : shown)
+    {
+        // A total stands under its column of prices; a card has a picture.
+        bool total = under && !pictured(child);
+        if(!child->is_text() && !total && !beside(child, shown, floated)) lone(child, contents);
+        floated = floated || child->is_float();
+        under = ends_right(child, contents) && !starts_right(child);
+    }
+}
 } // namespace
+
+void left_align_lone(const element::ptr& root, const Contents& contents) { lone(root, contents); }
 
 void left_align_spread(const element::ptr& root) { spread(root, false); }
 
