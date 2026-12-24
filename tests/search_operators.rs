@@ -251,8 +251,11 @@ fn the_menu_suggests_what_the_last_word_can_become() {
     }
 
     t.send_str("fr").unwrap();
-    t.wait_until(|s| hint_line(s).contains("/fr") && !s.contains("subject:"))
-        .unwrap();
+    // The one suggestion left still has its menu.
+    t.wait_until(|s| {
+        hint_line(s).contains("/fr") && !s.contains("subject:") && s.contains("by name or address")
+    })
+    .unwrap();
     t.send(Key::Tab).unwrap();
     t.wait_until(|s| hint_line(s).contains("/from:")).unwrap();
 

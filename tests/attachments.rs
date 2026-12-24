@@ -307,6 +307,29 @@ fn attachments_that_just_fit_the_line_all_show() {
     quit(t);
 }
 
+// A lone name too long for the line is cut inside the border, moved right by
+// its hint label too.
+#[test]
+fn a_lone_name_too_long_is_cut_at_the_end_of_the_line() {
+    let name = format!("{}.pdf", "long".repeat(30));
+    let file = FakeBody::file("application", "pdf").disposition_param("filename", &name);
+    let server = FakeImap::start(vec![message("Ada", "Files", 18, mixed(vec![file]))]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 80);
+    let row = |s: &Screen| {
+        let mut rows = (0..s.rows()).map(|row| s.row_text(row));
+        rows.find(|row| row.contains("longlong"))
+    };
+    let plain = row(&t.snapshot_after(|s| shown(s, "longlong")).unwrap()).unwrap();
+    assert!(plain.ends_with(" │"), "{plain}");
+    t.send(Key::Char('a')).unwrap();
+    let hinted = |s: &Screen| s.contains(" a longlong");
+    let labelled = row(&t.snapshot_after(hinted).unwrap()).unwrap();
+    assert!(labelled.ends_with(" │"), "{labelled}");
+    escape(&mut t, |s| row(s).as_ref() == Some(&plain));
+    quit(t);
+}
+
 /// What `$PAGER` read after `|`, then what `$EDITOR` was handed after `E`,
 /// of the contract.
 fn handed_out() -> (String, String) {
