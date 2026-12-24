@@ -10,6 +10,7 @@ use crate::{
     ui::input::step::Steer,
     ui::input::step::Step,
     ui::popup::folder_picker::{FolderPicker, Purpose},
+    ui::popup::hit::Hit,
     ui::popup::layer_act::Act,
     ui::popup::picker_popup::{self, PickerPopup},
 };
@@ -88,8 +89,12 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
 
 /// Shows the Folder clicked. One to move Messages to is only selected: no
 /// click moves mail.
-pub fn click(picker: &mut FolderPicker, folder: &Shown) -> Act {
-    let listed = picker.select(folder);
+pub fn click(picker: &mut FolderPicker, hit: &Hit) -> Act {
+    let listed = match hit {
+        Hit::Folder(folder) => picker.select(folder),
+        Hit::Tab(_) | Hit::Setting(_) | Hit::Draft(_) => false,
+    };
+
     match picker.purpose() {
         Purpose::Show if listed => choose(picker),
         Purpose::Show | Purpose::MoveTo(_) => Act::Stay,

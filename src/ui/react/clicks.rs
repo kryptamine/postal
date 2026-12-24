@@ -3,6 +3,8 @@ use std::time::Duration;
 use ratatui::layout::Position;
 use tokio::time::Instant;
 
+use crate::ui::react::click::Took;
+
 /// The longest from one press of a double click to the next.
 const APART: Duration = Duration::from_millis(400);
 
@@ -10,6 +12,8 @@ const APART: Duration = Duration::from_millis(400);
 #[derive(Default)]
 pub struct Clicks {
     last: Option<(Position, Instant, u8)>,
+    /// What the first of them did.
+    pub took: Option<Took>,
 }
 
 impl Clicks {
@@ -20,10 +24,14 @@ impl Clicks {
         });
         let count = before.map_or(1, |(.., count)| count % 3 + 1);
         self.last = Some((at, now, count));
+        if count == 1 {
+            self.took = None;
+        }
+
         count
     }
 
-    pub const fn forget(&mut self) {
-        self.last = None;
+    pub fn forget(&mut self) {
+        *self = Self::default();
     }
 }
