@@ -2,6 +2,8 @@
 #ifndef CG_ALIGNMENT_H
 #define CG_ALIGNMENT_H
 
+#include "contents.h"
+
 #include <litehtml.h>
 
 namespace cg
@@ -10,6 +12,9 @@ namespace cg
 // glyphs is padded with whole cells, and so is centred text in a list
 // item, which stood apart from its marker.
 void left_align_spread(const litehtml::element::ptr& root);
+// Before layout: text set right with no other column in its row is set left.
+// It stood right of a picture, now gone.
+void left_align_lone(const litehtml::element::ptr& root, const Contents& contents);
 // Before layout: a block or table under `align=center` or `<center>`, on
 // its parent or further up, stands centred in its container, as in Blink.
 void align_blocks(const litehtml::element::ptr& root);

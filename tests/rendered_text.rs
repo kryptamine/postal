@@ -669,3 +669,49 @@ fn a_row_rule_shows_once_however_the_rows_are_made() {
         assert_eq!(screen.cell(one + 1, col).unwrap().contents(), "─");
     }
 }
+
+// Words set right stood beside a picture. With it gone nothing is left of
+// them, and they stood alone at the far side of the pane.
+#[test]
+fn text_set_right_of_a_gone_picture_is_set_left() {
+    let body = page("cards-set-right-of-gone-pictures-stand-left-and-apart");
+    let screen = preview(body, &DEFAULT, "North park");
+    let (_, left) = at(&screen, "Three-room flat");
+    assert!(left <= 60, "{}", screen.text());
+    for words in ["365 000", "City centre", "419 000", "North park"] {
+        assert_eq!(at(&screen, words).1, left, "{}", screen.text());
+    }
+}
+
+// A price beside its item, however the row is made, the total under them and
+// a column beside another stay at the right, and so do words of a script
+// that starts there.
+#[test]
+fn text_set_right_beside_a_cell_stays_right() {
+    let body = page("text-set-right-beside-a-cell-stays-right");
+    let screen = preview(body, &DEFAULT, "Lone line");
+    let lone = at(&screen, "Lone line").1;
+    for words in [
+        "12.00",
+        "Total 12.00",
+        "Right block",
+        "45.00",
+        "13.00",
+        "14.00",
+        "Paid 14.00",
+        "שלום",
+    ] {
+        assert!(at(&screen, words).1 > lone + 30, "{}", screen.text());
+    }
+}
+
+// The dated header has two columns; the cards under it still have one each.
+#[test]
+fn cards_under_a_header_of_two_columns_are_set_left() {
+    let body = page("cards-under-a-header-of-two-columns-are-set-left");
+    let screen = preview(body, &DEFAULT, "419 000");
+    let left = at(&screen, "Shop name").1;
+    assert!(at(&screen, "24 Dec").1 > left + 40, "{}", screen.text());
+    assert_eq!(at(&screen, "365 000").1, left, "{}", screen.text());
+    assert_eq!(at(&screen, "419 000").1, left, "{}", screen.text());
+}

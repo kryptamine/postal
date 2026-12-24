@@ -511,6 +511,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
         give_up_fluid_columns(doc->root(), container.images.pictures(), contents, pane);
         fit_picture_boxes(container.images.pictures(), contents);
         fit_backdrops(doc->root(), contents);
+        left_align_lone(doc->root(), contents);
         unfill_badges(doc->root(), contents);
         buttons = flatten_buttons(doc->root(), contents);
         unframe_titles(doc->root(), contents);
