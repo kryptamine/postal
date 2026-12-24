@@ -23,6 +23,8 @@ impl Marks {
     pub const STRIKE: Self = Self(1 << 9);
     /// A piece of a border the mail draws, in any colour: not its text.
     pub const FRAME: Self = Self(1 << 10);
+    /// The label of a Draft's field: not its text.
+    pub const LABEL: Self = Self(1 << 11);
 
     #[must_use]
     pub const fn with(self, other: Self) -> Self {

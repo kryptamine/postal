@@ -3,6 +3,7 @@ pub mod composing;
 pub mod draft_layer;
 pub mod draft_pane;
 pub mod draft_preview;
+pub mod draft_rows;
 pub mod drafting;
 pub mod forwarding;
 pub mod local_drafts_layer;

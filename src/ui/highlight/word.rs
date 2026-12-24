@@ -66,13 +66,14 @@ pub fn at(page: &Page<'_>, place: Place) -> Option<Passage> {
 
 /// Row `row` with those before and after it that a break inside a word parts.
 fn joined(page: &Page<'_>, row: usize) -> Run {
-    let inside = |row: usize| page.gap(row) == Some(0);
+    let inside = |row: usize| page.goes_on(row).is_some_and(|on| on.spaces == 0);
     let first = (0..=row).rev().find(|&row| !inside(row)).unwrap_or(row);
     let after = (row + 1..page.rows()).take_while(|&row| inside(row));
     let last = after.last().unwrap_or(row);
     let mut run = Run::default();
     for row in first..=last {
-        let indent = if row > first { page.indent(row) } else { 0 };
+        let goes_on = page.goes_on(row).filter(|_| row > first);
+        let indent = goes_on.map_or(0, |on| on.indent);
         page.read(row, |glyphs| {
             let end = glyphs.iter().rposition(|glyph| !glyph.blank());
             let shown = glyphs.iter().take(end.map_or(0, |end| end + 1));

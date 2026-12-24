@@ -10,7 +10,7 @@ use crate::{render::marks::Marks, render::styled_line::StyledLine, ui::scene::gl
 pub enum Row<'a> {
     /// The text is in these columns, beside a label or a date.
     Plain(Range<usize>),
-    /// The text is all but the borders the mail draws.
+    /// The text is all but the borders the mail draws and a label.
     Styled(&'a StyledLine),
 }
 
@@ -29,7 +29,7 @@ impl Row<'_> {
             Self::Plain(columns) => columns.contains(&column),
             Self::Styled(line) => line
                 .segment_at(column)
-                .is_none_or(|segment| !segment.marks.has(Marks::FRAME)),
+                .is_none_or(|segment| !segment.marks.has(Marks::FRAME.with(Marks::LABEL))),
         };
 
         Some(Glyph {

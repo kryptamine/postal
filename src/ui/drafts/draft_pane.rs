@@ -1,17 +1,11 @@
-use std::ops::Range;
+use std::borrow::Cow;
 
-use ratatui::{
-    buffer::Buffer,
-    layout::Rect,
-    style::Style,
-    text::{Line, Span, Text},
-    widgets::{Paragraph, Widget, Wrap},
-};
+use ratatui::{buffer::Buffer, layout::Rect};
 
 use crate::{
-    compose::draft::Draft, render::styled_line::StyledLine,
-    ui::drafts::draft_preview::DraftPreview, ui::frame::layout::text_area, ui::frame::theme::Theme,
-    ui::frame::titled_box::titled_box,
+    compose::draft::Draft, render::labelled, render::marks::Marks, render::styled_line::StyledLine,
+    render::wrap::wrap, ui::drafts::draft_preview::DraftPreview, ui::drafts::draft_rows::DraftRows,
+    ui::frame::layout::text_area, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
 };
 
 /// A Draft over the whole body: what went wrong first, then the headers
@@ -26,22 +20,6 @@ pub struct DraftPane<'a> {
     pub rendered: Option<&'a [StyledLine]>,
 }
 
-/// A Draft as the lines its pane wraps.
-pub struct Written<'a> {
-    pub lines: Vec<Line<'a>>,
-    /// Which of them are the header's fields.
-    pub fields: Range<usize>,
-    /// The first of the body.
-    pub body: usize,
-    /// What the body's show, when it is laid out from its HTML.
-    pub rendered: &'a [StyledLine],
-}
-
-/// `text` wrapped as the pane shows it.
-pub fn wrapped<'a>(text: impl Into<Text<'a>>) -> Paragraph<'a> {
-    Paragraph::new(text).wrap(Wrap { trim: false })
-}
-
 impl<'a> DraftPane<'a> {
     /// Draws it from its scroll position, or the last that fills the pane;
     /// returns the one drawn.
@@ -54,61 +32,51 @@ impl<'a> DraftPane<'a> {
 
         titled_box(buf, area, title, self.theme);
         let text = text_area(area);
-        let written = wrapped(self.written().lines);
-        let rows = written.line_count(text.width);
-        let last_top = rows.saturating_sub(usize::from(text.height));
+        let rows = self.rows(text.width);
+        let last_top = rows.count().saturating_sub(usize::from(text.height));
         let top = self.preview.scroll.min(last_top);
-        let row = u16::try_from(top).unwrap_or(u16::MAX);
-        written.scroll((row, 0)).render(text, buf);
+        for (line, row) in text.rows().zip(top..) {
+            rows.draw(buf, line, row);
+        }
+
         top
     }
 
-    pub fn written(&self) -> Written<'a> {
-        let preview = self.preview;
-        let mut lines = Vec::new();
+    /// Its rows in a pane whose text is `width` wide.
+    pub fn rows(&self, width: u16) -> DraftRows<'a> {
+        let (preview, width) = (self.preview, usize::from(width));
+        let mut head = Vec::new();
         let error = self.sender.as_ref().err().or(preview.failure.as_ref());
         if let Some(error) = error {
-            lines.push(Line::styled(error.clone(), self.theme.error));
+            head.extend(wrap(error, width));
+            head.push(StyledLine::new());
         }
 
-        if !lines.is_empty() {
-            lines.push(Line::default());
-        }
-
-        let start = lines.len();
+        let start = head.len();
         let (mut text, mut rendered) = (&preview.text, None);
         if let Ok(draft) = &preview.draft {
-            lines.extend(self.fields(draft));
+            for (label, value) in self.fields(draft) {
+                let room = width.saturating_sub(label.len());
+                head.extend(labelled::rows((label, Marks::LABEL), wrap(&value, room)));
+            }
+
             (text, rendered) = (&draft.body, self.rendered);
         }
 
-        let fields = start..lines.len();
+        let fields = start..head.len();
         if !fields.is_empty() {
-            lines.push(Line::default());
+            head.push(StyledLine::new());
         }
 
-        let body = lines.len();
-        match rendered {
-            Some(rows) => lines.extend(rows.iter().map(|row| self.painted(row))),
-            None => lines.extend(text.lines().map(Line::raw)),
-        }
-
-        Written {
-            lines,
+        DraftRows {
+            theme: self.theme,
+            head,
             fields,
-            body,
-            rendered: rendered.unwrap_or_default(),
+            body: rendered.map_or_else(|| wrap(text, width).into(), Cow::Borrowed),
         }
     }
 
-    fn fields(&self, draft: &Draft) -> Vec<Line<'a>> {
-        let field = |label, value: String| {
-            Line::from(vec![
-                Span::styled(label, self.theme.field),
-                Span::styled(value, Style::new()),
-            ])
-        };
-
+    fn fields(&self, draft: &Draft) -> Vec<(&'static str, String)> {
         let from = self.sender.clone().unwrap_or_else(|_| {
             draft
                 .from
@@ -116,28 +84,15 @@ impl<'a> DraftPane<'a> {
                 .map(ToString::to_string)
                 .unwrap_or_default()
         });
-        let mut lines = vec![
-            field("From    ", from),
-            field("To      ", draft.to.to_string()),
-        ];
+
+        let mut fields = vec![("From    ", from), ("To      ", draft.to.to_string())];
         if draft.cc.iter().next().is_some() {
-            lines.push(field("Cc      ", draft.cc.to_string()));
+            fields.push(("Cc      ", draft.cc.to_string()));
         }
 
-        lines.push(field("Subject ", draft.subject.clone()));
-        for attach in &draft.attached {
-            lines.push(field("Attach  ", attach.written.clone()));
-        }
-
-        lines
-    }
-
-    fn painted<'r>(&self, row: &'r StyledLine) -> Line<'r> {
-        let spans = row.segments().map(|segment| {
-            let style = self.theme.painted(segment.marks, segment.paint);
-            Span::styled(segment.text, style)
-        });
-
-        Line::from(spans.collect::<Vec<_>>())
+        fields.push(("Subject ", draft.subject.clone()));
+        let attached = draft.attached.iter();
+        fields.extend(attached.map(|attach| ("Attach  ", attach.written.clone())));
+        fields
     }
 }

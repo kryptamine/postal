@@ -14,7 +14,6 @@ use crate::{
     ui::preview::reading::Reading,
     ui::preview::stack::{self, Placed, Shape},
     ui::preview::window::Window,
-    ui::scene::draft_page::DraftPage,
     ui::scene::message_page::MessagePage,
     ui::scene::page::{Kind, Page},
     ui::scene::shown::Shown,
@@ -22,7 +21,6 @@ use crate::{
     ui::state::screen::Screen,
 };
 
-mod draft_page;
 pub mod glyph;
 mod message_page;
 pub mod page;
@@ -86,12 +84,12 @@ impl<'a> Scene<'a> {
     fn draft(&self, preview: &'a DraftPreview) -> Shown<'a> {
         let text = layout::text_area(self.panes.body);
         let pane = self.draft_pane(preview);
-        let draft = DraftPage::new(pane.written(), text.width);
+        let draft = pane.rows(text.width);
         Shown {
             on: draft_within(preview, &pane),
             window: Window {
                 header: 0,
-                rows: draft.rows(),
+                rows: draft.count(),
                 fixed: 0,
                 above: 0,
                 scrolled: preview.scroll,

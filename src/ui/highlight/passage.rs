@@ -29,11 +29,11 @@ pub fn between(page: &Page<'_>, (start, end): (Place, Place)) -> Passage {
             continue;
         };
 
-        match (page.gap(row), lines.last_mut()) {
+        match (page.goes_on(row), lines.last_mut()) {
             (Some(_), Some(_)) if read.is_empty() => {}
-            (Some(spaces), Some(line)) => {
+            (Some(on), Some(line)) => {
                 // A drag that starts past the end of a row takes no break.
-                let spaces = if line.is_empty() { 0 } else { spaces };
+                let spaces = if line.is_empty() { 0 } else { on.spaces };
                 line.extend(iter::repeat_n(' ', spaces));
                 line.push_str(&read);
             }

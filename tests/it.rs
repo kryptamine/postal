@@ -33,6 +33,7 @@ mod folders;
 mod forward;
 mod help;
 mod highlight;
+mod highlight_wraps;
 mod html_preview;
 mod icloud;
 mod icons;
