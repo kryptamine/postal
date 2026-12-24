@@ -30,7 +30,6 @@ pub struct Page {
     /// sets none: cards fill the middle, and may outnumber the page there.
     pub colour: Rgb,
     pub rows: usize,
-    /// Its first and its last column.
     pub left: usize,
     pub right: usize,
 }

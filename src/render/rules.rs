@@ -106,7 +106,6 @@ enum Met {
     Line(Run),
 }
 
-/// What `rows` show first in the columns of `run`.
 fn first_met(drawing: &Drawing, run: Run, mut rows: impl Iterator<Item = usize>) -> Option<Met> {
     let span = span(drawing, run);
     rows.find_map(|row| {
