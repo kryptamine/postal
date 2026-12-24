@@ -1,12 +1,17 @@
 use crate::render::goes_on::GoesOn;
 
-/// A line before it was wrapped, less what the rows taken off it showed.
+/// A line before html2text wrapped it, less what the rows taken off it
+/// showed.
+#[derive(Clone, Copy)]
 pub struct Unwrapped<'a>(&'a str);
 
 impl<'a> Unwrapped<'a> {
-    /// `line` past its first row; `None` when `row` is not that.
+    /// `line` past its first row; `None` when `row` is not that. A row of
+    /// nothing but a quote's prefix is a blank line, and starts no other.
     pub fn after(line: &'a str, row: &str) -> Option<Self> {
-        line.strip_prefix(row.trim_end()).map(Self)
+        let rest = line.strip_prefix(row.trim_end())?;
+        let blank = row.trim_start_matches(['>', ' ']).is_empty();
+        (!blank || rest.trim_start().is_empty()).then_some(Self(rest))
     }
 
     /// Takes the next row off the line; `None` when `row` does not go on

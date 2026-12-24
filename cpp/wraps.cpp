@@ -44,19 +44,18 @@ class Wraps
         if(el->is_text() || el->children().empty()) return place(el);
         if(aside(el))
         {
-            Wraps beside(*this);
-            beside.end_line();
-            for(auto& child : el->children()) beside.walk(child);
-            origins = std::move(beside.origins);
-            lines = beside.lines;
+            const Origin saved = next;
+            end_line();
+            for(auto& child : el->children()) walk(child);
+            next = saved;
             return;
         }
 
         bool within = in_line(el), box = el->css().get_display() != display_inline;
         if(!within) end_line();
-        parted |= box;
+        next.parted |= box;
         for(auto& child : el->children()) walk(child);
-        parted |= box;
+        next.parted |= box;
         if(!within) end_line();
     }
 
@@ -77,9 +76,10 @@ class Wraps
   private:
     Grid& grid;
     std::vector<Origin> origins;
-    // Ids: the last line begun, of any box, and the one the next word is in.
-    int lines = 1, line = 1;
-    bool spaced = false, parted = false;
+    // The id of the last line begun, of any box.
+    int lines = 1;
+    // Of the next word.
+    Origin next{1};
 
     // Out of the line it stands in, which goes on past it.
     static bool aside(const element::ptr& el)
@@ -100,11 +100,7 @@ class Wraps
         return box.r0 == box.r1;
     }
 
-    void end_line()
-    {
-        line = ++lines;
-        spaced = parted = false;
-    }
+    void end_line() { next = {++lines}; }
 
     [[nodiscard]] Origin& origin(int row, int col) { return origins[size_t(row) * size_t(grid.cols) + size_t(col)]; }
 
@@ -114,16 +110,16 @@ class Wraps
         if(el->is_text()) el->get_text(text);
         if(el->is_space() || (el->is_text() && squeezed(text).empty()))
         {
-            spaced = true;
+            next.spaced = true;
             return;
         }
 
         if(unseen(el) || !el->get_render_item()) return;
         Box box = cells_of(el->get_placement()).within({0, grid.rows() - 1, 0, grid.cols - 1});
-        parted |= !el->is_text();
+        next.parted |= !el->is_text();
         for(int r = box.r0; r <= box.r1; r++)
-            for(int c = box.c0; c <= box.c1; c++) origin(r, c) = {line, spaced, parted};
-        if(box.r0 <= box.r1 && box.c0 <= box.c1) spaced = false, parted = !el->is_text();
+            for(int c = box.c0; c <= box.c1; c++) origin(r, c) = next;
+        if(box.r0 <= box.r1 && box.c0 <= box.c1) next = {next.line, false, !el->is_text()};
     }
 
     Row read(int r)

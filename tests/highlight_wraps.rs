@@ -148,6 +148,47 @@ fn a_field_of_an_invitation_copies_as_one_line() {
     quit(t);
 }
 
+/// The columns of text in the pane of `open`.
+const PANE: usize = 74;
+
+// The blank a line ends in takes no row of its own, quoted or not.
+#[test]
+fn a_blank_past_the_edge_makes_no_line() {
+    let full = "a".repeat(PANE - 5) + " full";
+    let quoted = "b".repeat(PANE - 7) + " full";
+    let mail = format!("Start\n{full} \n> {quoted}  \nThe end");
+    let (mut t, _server, _home, _browser) =
+        open(FakeBody::plain(&mail.replace('\n', "\r\n")), "The end");
+    copy_from(&mut t, "Start");
+    copied(&mut t, &format!("Start\n{full}\n> {quoted}\nThe end"));
+    quit(t);
+}
+
+// Only the prefix a row repeats goes, not a `>` of the text after it.
+#[test]
+fn a_mark_like_a_quotes_in_the_text_is_copied() {
+    let mail = format!("{}aaaa > > > bbbb\nThe end", "> ".repeat(PANE / 2 - 2));
+    let (mut t, _server, _home, _browser) =
+        open(FakeBody::plain(&mail.replace('\n', "\r\n")), "The end");
+    copy_from(&mut t, "> >");
+    copied(&mut t, &mail);
+    quit(t);
+}
+
+// A cell that wrapped is no line of the mail's, though a later one starts so.
+#[test]
+fn a_wrapped_cell_leaves_the_text_after_it_joined() {
+    let (mut t, _server, _home, _browser) = open(page("highlight_cells"), "Last");
+    t.send(Key::Char('v')).unwrap();
+    t.wait_until(|s| find(s, "> > Between").is_some()).unwrap();
+    drag(&mut t, "Between", "in the mail");
+    copied(
+        &mut t,
+        "Between them stands a paragraph with words enough to wrap at the edge, one line in the mail",
+    );
+    quit(t);
+}
+
 // Copied within the time a wait allows, however long a line. A Draft wraps
 // as a plain Message does: a tab is four spaces, a quote repeats its prefix.
 #[test]
