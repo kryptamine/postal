@@ -71,9 +71,9 @@ impl StatefulWidget for ThreadPane<'_> {
                 continue;
             }
 
-            let pinned = placed.pinned(&window);
+            let pinned = placed.pinned(window.start);
             for (y, row) in (text.y..text.bottom()).zip(0..) {
-                let Some(offset) = placed.row_at(&window, row) else {
+                let Some(offset) = placed.row_at(window.start, row) else {
                     continue;
                 };
 

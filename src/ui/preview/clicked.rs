@@ -80,9 +80,8 @@ fn in_stack<'a>(
     text: Rect,
     row: usize,
 ) -> Option<Row<'a>> {
-    let window = reading.scroll..reading.scroll + usize::from(text.height);
     let (placed, row) = stack::placed(view, previews, reading, text.width)
-        .find_map(|placed| placed.row_at(&window, row).map(|row| (placed, row)))?;
+        .find_map(|placed| placed.row_at(reading.scroll, row).map(|row| (placed, row)))?;
     let Shape::Unfolded(body) = placed.shape else {
         return None;
     };
