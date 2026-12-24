@@ -22,7 +22,6 @@ struct Origin
     bool parted = false;
 };
 
-// The words of a row, first to last.
 struct Row
 {
     int first = -1;
@@ -78,7 +77,6 @@ class Wraps
     std::vector<Origin> origins;
     // The id of the last line begun, of any box.
     int lines = 1;
-    // Of the next word.
     Origin next{1};
 
     // Out of the line it stands in, which goes on past it.

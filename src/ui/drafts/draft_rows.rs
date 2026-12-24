@@ -4,7 +4,6 @@ use ratatui::{buffer::Buffer, layout::Rect};
 
 use crate::{render::styled_line::StyledLine, ui::frame::theme::Theme};
 
-/// A Draft as the rows its pane shows, those scrolled out of it too.
 pub struct DraftRows<'a> {
     pub theme: &'a Theme,
     /// What went wrong, then the header's fields, a blank row after each.
@@ -42,7 +41,6 @@ impl DraftRows<'_> {
         first.unwrap_or(row)..end.unwrap_or(self.fields.end)
     }
 
-    /// Draws `row` in `area`, a row of the screen.
     pub fn draw(&self, buf: &mut Buffer, area: Rect, row: usize) {
         let Some(line) = self.line(row) else {
             return;

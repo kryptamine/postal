@@ -77,7 +77,6 @@ impl Card<'_> {
         self.width.saturating_sub(LABEL).max(10)
     }
 
-    /// `value` wrapped beside `label`.
     fn field(&mut self, label: &str, value: &str, marks: Marks) {
         let mut value = wrap(value, self.value_width());
         for row in &mut value {

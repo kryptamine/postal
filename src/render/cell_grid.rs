@@ -141,7 +141,6 @@ impl CellGrid {
         &self.cells
     }
 
-    /// How `row`, one of `rows`, goes on from the one above.
     pub fn goes_on(row: &[Cell]) -> Option<GoesOn> {
         let indent = row.iter().position(|cell| cell.has(WRAPPED))?;
         Some(GoesOn {
