@@ -142,7 +142,6 @@ pub fn draw(
     frame.render_widget(pane, body);
 }
 
-/// The Draft or the Outbox Message of `local`, drawn over `body`, at `at`.
 pub fn hit(local: &LocalDrafts, body: Rect, at: Position) -> Option<Hit> {
     // A row is highlighted from border to border.
     let list = body.inner(Margin::new(1, 1));

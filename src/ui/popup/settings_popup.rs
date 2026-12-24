@@ -362,7 +362,6 @@ fn list(inner: Rect) -> Option<Rect> {
     })
 }
 
-/// How many rows the popup over `area` shows at most.
 pub fn fitting(area: Rect, settings: &Settings) -> usize {
     list(inner(popup(area, settings))).map_or(0, |list| usize::from(list.height))
 }

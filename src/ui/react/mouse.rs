@@ -60,7 +60,6 @@ impl Pressed {
 
 /// What is at a place on the screen, whatever covers it left out.
 enum Under {
-    /// The `?` popup.
     Help,
     /// The layer taking the keys.
     Layer,

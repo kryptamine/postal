@@ -190,7 +190,6 @@ impl Walk {
     }
 }
 
-/// The row whose card is at `at` in the list drawn in `area`.
 pub fn row_at(view: &InboxView, area: Rect, at: Position) -> Option<usize> {
     if area.width < MIN_LIST_WIDTH {
         return None;

@@ -174,13 +174,11 @@ impl Settings {
         }
     }
 
-    /// Brings the window, `fitting` rows tall, in range of the rows.
     pub fn settle(&mut self, fitting: usize) {
         let (row, all) = (self.selection.row(), self.rows().count());
         self.selection.settle(row..row + 1, all, fitting);
     }
 
-    /// The first row shown.
     pub const fn top(&self) -> usize {
         self.selection.top()
     }

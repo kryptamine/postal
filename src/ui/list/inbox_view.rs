@@ -343,7 +343,6 @@ impl InboxView {
         self.scroll_back(before);
     }
 
-    /// Selects the row counting Trash and Spam, while the Search has one.
     pub fn select_left_out(&mut self) {
         let last = self.rows().saturating_sub(1);
         if self.left_out(last).is_some() {

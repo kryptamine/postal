@@ -94,7 +94,6 @@ impl Click {
 }
 
 impl Target {
-    /// The one at `row` of the Message List.
     pub fn listed(view: &InboxView, row: usize) -> Option<Self> {
         let left_out = || view.left_out(row).map(|_| Self::LeftOut);
         view.key(row).map(Self::Thread).or_else(left_out)
