@@ -1,10 +1,12 @@
-use std::path::PathBuf;
-
 use crossterm::event::KeyEvent;
-use ratatui::{Frame, layout::Rect};
+use ratatui::{
+    Frame,
+    layout::{Margin, Position, Rect},
+};
 
 use crate::{
     compose::accounts::Accounts,
+    compose::local_draft::LocalDraft,
     ui::drafts::draft_preview::DraftPreview,
     ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_pane::LocalDraftsPane,
@@ -107,9 +109,7 @@ pub fn key(local: &mut LocalDrafts, key: KeyEvent) -> Act {
         Some(LocalKey::Down) => local.down(),
         Some(LocalKey::Up) => local.up(),
         Some(LocalKey::Open) => {
-            return local
-                .chosen()
-                .map_or(Act::Stay, |row| open(row.path.clone(), row.queued));
+            return local.chosen().map_or(Act::Stay, open);
         }
         Some(LocalKey::Discard) => {
             if let Some(row) = local.chosen().filter(|row| !row.queued) {
@@ -141,9 +141,19 @@ pub fn draw(
     frame.render_widget(pane, body);
 }
 
-/// The preview of the Draft, or the Outbox Message when `queued`, at `path`.
-fn open(path: PathBuf, queued: bool) -> Act {
-    let read = if queued {
+/// The Draft or the Outbox Message at `at` of `local`, drawn over `body`.
+pub fn under(local: &LocalDrafts, body: Rect, at: Position) -> Option<&LocalDraft> {
+    let list = text_area(body);
+    // A row is highlighted from border to border.
+    let inside = body.inner(Margin::new(1, 1)).contains(at);
+    let row = local.top() + usize::from(at.y.checked_sub(list.y)?);
+    local.rows().get(row).filter(|_| inside)
+}
+
+/// The preview of a Draft, or of an Outbox Message.
+pub fn open(row: &LocalDraft) -> Act {
+    let path = row.path.clone();
+    let read = if row.queued {
         DraftPreview::queued(path)
     } else {
         DraftPreview::read(path, None)

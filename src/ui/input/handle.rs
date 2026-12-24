@@ -47,7 +47,13 @@ fn on_top(key: KeyEvent, screen: &mut Screen) -> Step {
         return Step::Stay;
     };
 
-    match layer.key(key) {
+    let act = layer.key(key);
+    self::act(act, screen)
+}
+
+/// Does what the top layer left to the screen; the `Step` it leaves on.
+pub fn act(act: Act, screen: &mut Screen) -> Step {
+    match act {
         Act::Stay => Step::Stay,
         Act::Help => {
             screen.help = Some(Help::default());

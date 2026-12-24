@@ -1,4 +1,4 @@
-use crate::{ui::input::keymap::Direction, ui::list::card_windows::Near};
+use crate::{ui::input::travel::Travel, ui::list::card_windows::Near};
 
 /// Where the Message List's window is, and what holds it there.
 #[derive(Clone, Copy, Default)]
@@ -26,12 +26,9 @@ impl ListScroll {
         (self.held == Held::ByWheel).then_some(self.top)
     }
 
-    /// Moves the window a card, the selection left in place.
-    pub const fn wheel(&mut self, direction: Direction) {
-        let top = match direction {
-            Direction::Down => self.top + 1,
-            Direction::Up => self.top.saturating_sub(1),
-        };
+    /// Moves the window, the selection left in place.
+    pub const fn wheel(&mut self, travel: Travel) {
+        let top = travel.from(self.top);
 
         if top != self.top {
             self.top = top;

@@ -364,7 +364,6 @@ impl Model<'_> {
         match &event {
             Some(Ok(Event::FocusGained)) => self.away.focus(true, now),
             Some(Ok(Event::FocusLost)) => self.away.focus(false, now),
-            Some(Ok(Event::Mouse(event))) => return mouse::act(self, *event, now),
             // The rows wrap to another width.
             Some(Ok(Event::Resize(..))) => self.drop_highlight(),
             Some(Ok(Event::Key(key))) => {
@@ -381,8 +380,13 @@ impl Model<'_> {
             _ => {}
         }
 
-        let step = handle::handle(event, &mut self.ui, half_page(text))?;
-        let exit = take(self, step, text)?;
+        let exit = if let Some(Ok(Event::Mouse(event))) = event {
+            mouse::act(self, event, now)?
+        } else {
+            let step = handle::handle(event, &mut self.ui, half_page(text))?;
+            take(self, step, text)?
+        };
+
         if exit.is_none() && before != drafts(&self.ui.screen) {
             relist_local(&mut self.ui.screen, self.world.outbox);
         }
