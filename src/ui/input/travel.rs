@@ -1,6 +1,5 @@
 use crate::ui::input::keymap::Direction;
 
-/// How far something scrolls, in rows.
 #[derive(Clone, Copy)]
 pub struct Travel {
     pub direction: Direction,

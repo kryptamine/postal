@@ -11,7 +11,6 @@ use crate::{
 /// mostly reads no Cache.
 const MARGIN: usize = 3;
 
-/// The cards a list holds.
 #[derive(Default)]
 pub struct CardWindows {
     /// Those around the selection.
