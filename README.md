@@ -64,7 +64,8 @@ accounts have no such limit.
 
 ## Mouse
 
-The wheel scrolls the list, the mail or the Draft under the pointer. To select text the terminal's own way,
+The wheel scrolls the list, the mail or the Draft under the pointer, and a
+click opens a link or an attachment. To select text the terminal's own way,
 hold its bypass key while you drag: `Shift` in most terminals, `Option` in
 iTerm2, `Fn` in Terminal.app. `mouse = false` in `config.toml`, or the Mouse
 tab of Settings (`,`), leaves the mouse to the terminal.

@@ -7,8 +7,15 @@ pub struct Gesture {
     pub description: &'static str,
 }
 
-pub const GESTURES: &[Gesture] = &[Gesture {
-    modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
-    name: "wheel",
-    description: "scroll what is under the pointer",
-}];
+pub const GESTURES: &[Gesture] = &[
+    Gesture {
+        modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
+        name: "wheel",
+        description: "scroll what is under the pointer",
+    },
+    Gesture {
+        modes: &[Mode::List, Mode::Reading],
+        name: "click",
+        description: "open a link or an attachment",
+    },
+];

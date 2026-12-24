@@ -1,9 +1,9 @@
-//! The mouse: when Postal has it and gives it back, and what the
-//! wheel scrolls.
+//! The mouse: when Postal has it and gives it back, what the wheel scrolls,
+//! and what a click opens.
 
 use crate::support;
 
-use std::fs;
+use std::{fs, thread, time::Duration};
 
 use support::{
     browser::Browser,
@@ -14,9 +14,11 @@ use support::{
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
-    quit, wait_for,
+    quit,
+    rendered::page,
+    wait_for,
 };
-use termlens::{Key, MouseMode, Screen, Scroll, Terminal};
+use termlens::{Key, MouseButton, MouseMode, Screen, Scroll, Terminal};
 
 /// Rows one notch of the wheel scrolls a mail.
 const NOTCH: usize = 3;
@@ -210,6 +212,90 @@ fn the_wheel_scrolls_reading() {
     quit(t);
 }
 
+const NOTES: &str = "https://example.com/notes";
+const AGENDA: &str = "https://example.com/agenda";
+
+fn linked_mail() -> FakeMessage {
+    FakeMessage::new("Ada", "Links", "2024-11-18T09:00:00Z").body(page("mouse_links"))
+}
+
+// The agenda opened last says that nothing before it opened anything.
+#[test]
+fn a_click_on_a_link_opens_it() {
+    let (_server, home, browser) = start(vec![linked_mail()]);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| s.contains("a file")).unwrap();
+    let (col, row) = at(&t.screen(), "the notes");
+    t.click(col + 8, row).unwrap();
+    browser.wait_for(&[NOTES]);
+
+    // Beside a link, and on one that must not leave Postal.
+    t.click(col - 2, row).unwrap();
+    t.click(col + 9, row).unwrap();
+    let (file_col, file_row) = at(&t.screen(), "a file");
+    t.click(file_col, file_row).unwrap();
+    // A drag, one that comes back where it began too, and other buttons.
+    t.drag(MouseButton::Left, col, row, col + 4, row).unwrap();
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    t.mouse_move(col + 1, row).unwrap();
+    t.mouse_move(col, row).unwrap();
+    t.mouse_up(MouseButton::Left, col, row).unwrap();
+    t.click_with(MouseButton::Right, col, row).unwrap();
+    t.click_with(MouseButton::Left.ctrl(), col, row).unwrap();
+
+    let (col, row) = at(&t.screen(), "the agenda");
+    t.click(col, row).unwrap();
+    browser.wait_for(&[NOTES, AGENDA]);
+    quit(t);
+}
+
+#[test]
+fn a_click_in_hint_mode_only_ends_it() {
+    let (_server, home, browser) = start(vec![linked_mail()]);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| s.contains("a file")).unwrap();
+    let (col, row) = at(&t.screen(), "the agenda");
+    let plain = t.screen().row_text(row);
+    t.send(Key::Char('o')).unwrap();
+    t.wait_until(|s| s.row_text(row) != plain).unwrap();
+    t.click(col + 4, row).unwrap();
+    t.wait_until(|s| s.row_text(row) == plain).unwrap();
+    assert_eq!(browser.opened(), Vec::<String>::new());
+    t.click(col + 4, row).unwrap();
+    browser.wait_for(&[AGENDA]);
+    quit(t);
+}
+
+// A terminal may report the click that focuses it before the focus or
+// after, and herdr passes that click on.
+#[test]
+fn the_click_that_focuses_postal_opens_nothing() {
+    let (_server, home, browser) = start(vec![linked_mail()]);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| s.contains("a file")).unwrap();
+    let (notes_col, row) = at(&t.screen(), "the notes");
+    let (agenda_col, agenda_row) = at(&t.screen(), "the agenda");
+    // Before the terminal has reported any focus.
+    t.mouse_down(MouseButton::Left, notes_col, row).unwrap();
+    t.focus_in().unwrap();
+    t.mouse_up(MouseButton::Left, notes_col, row).unwrap();
+    t.focus_out().unwrap();
+    t.click(notes_col, row).unwrap();
+    t.focus_in().unwrap();
+    t.click(notes_col, row).unwrap();
+    // Longer than a focusing click takes to follow the focus.
+    thread::sleep(Duration::from_millis(400));
+    // The focus gone before the release.
+    t.mouse_down(MouseButton::Left, notes_col, row).unwrap();
+    t.focus_out().unwrap();
+    t.mouse_up(MouseButton::Left, notes_col, row).unwrap();
+    t.focus_in().unwrap();
+    thread::sleep(Duration::from_millis(400));
+    t.click(agenda_col, agenda_row).unwrap();
+    browser.wait_for(&[AGENDA]);
+    quit(t);
+}
+
 #[test]
 fn the_wheel_works_without_the_focus() {
     let (_server, home, browser) = start(long_mail());
@@ -219,6 +305,77 @@ fn the_wheel_works_without_the_focus() {
     let (col, row) = at(&t.screen(), "Line 03");
     t.scroll(col + 4, row, Scroll::Down).unwrap();
     t.wait_until(|s| from_line(s, 1 + NOTCH)).unwrap();
+    quit(t);
+}
+
+// In Reading a header stays pinned over the body scrolled under it: a click
+// lands on what shows, not on the line below.
+#[test]
+fn a_click_in_reading_opens_what_shows_there() {
+    let mail = FakeMessage::new("Ada", "Many links", "2024-11-18T09:00:00Z")
+        .body(page("mouse_many_links"));
+    let (_server, home, browser) = start(vec![mail]);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| s.contains("link 01")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| !s.contains(" Inbox ") && s.contains("link 01"))
+        .unwrap();
+    for _ in 0..5 {
+        t.scroll(5, 10, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| s.contains("From    Ada") && !s.contains("link 13"))
+        .unwrap();
+    // The rows of the pinned header cover links.
+    t.click(4, 1).unwrap();
+    t.click(4, 3).unwrap();
+    let (col, row) = at(&t.screen(), "link 20");
+    t.click(col, row).unwrap();
+    browser.wait_for(&["https://example.com/20"]);
+    quit(t);
+}
+
+#[test]
+fn a_click_on_an_attachment_opens_it() {
+    let files = FakeBody::multipart(
+        "mixed",
+        vec![
+            FakeBody::plain("See the files."),
+            FakeBody::file("application", "pdf")
+                .lines(10)
+                .disposition_param("filename", "report.pdf"),
+            FakeBody::file("text", "csv")
+                .lines(10)
+                .disposition_param("filename", "rates.csv"),
+        ],
+    );
+    let mail = FakeMessage::new("Ada", "Files", "2024-11-18T09:00:00Z").body(files);
+    let (_server, home, browser) = start(vec![mail]);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| s.contains("See the files.") && s.contains("rates.csv"))
+        .unwrap();
+    // The separator before it is no attachment.
+    let (col, row) = at(&t.screen(), "rates.csv");
+    t.click(col - 2, row).unwrap();
+    t.click(col, row).unwrap();
+    wait_for(|| browser.opened().len() == 1);
+    assert!(
+        browser.opened()[0].ends_with("rates.csv"),
+        "{:?}",
+        browser.opened()
+    );
+
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| !s.contains(" Inbox ") && s.contains("report.pdf"))
+        .unwrap();
+    let (col, row) = at(&t.screen(), "report.pdf");
+    t.click(col, row).unwrap();
+    wait_for(|| browser.opened().len() == 2);
+    assert!(
+        browser.opened()[1].ends_with("report.pdf"),
+        "{:?}",
+        browser.opened()
+    );
     quit(t);
 }
 
