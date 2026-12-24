@@ -4,7 +4,7 @@ use serde::Deserialize;
 
 use super::Client;
 
-const REDIRECT_TIMEOUT: Duration = Duration::from_secs(5 * 60);
+const REDIRECT_TIMEOUT: Duration = Duration::from_mins(5);
 
 /// Where the OAuth flow talks to a Provider, through Postal's client there.
 #[derive(Clone)]

@@ -15,7 +15,7 @@ use crate::{
 
 /// How often work under way is looked at.
 const POLL: Duration = Duration::from_millis(200);
-const EVERY: Duration = Duration::from_secs(24 * 3600);
+const EVERY: Duration = Duration::from_hours(24);
 
 enum Work {
     /// A newer Release than the running one, not refused, if any.

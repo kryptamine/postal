@@ -12,7 +12,6 @@ pub const MISSING: &str = "[body not in the Cache]";
 pub fn plain(raw: &[u8]) -> String {
     let text = MessageParser::default()
         .parse(raw)
-        .map(|message| body_text::plain(&message, WIDTH, Links::Inline))
-        .unwrap_or_default();
+        .map_or_default(|message| body_text::plain(&message, WIDTH, Links::Inline));
     text.trim_end().to_owned()
 }

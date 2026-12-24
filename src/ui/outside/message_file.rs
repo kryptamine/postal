@@ -27,8 +27,7 @@ impl MessageFile {
     pub fn write(account: &str, message: &Message, raw: &[u8]) -> io::Result<Self> {
         let body = MessageParser::default()
             .parse(raw)
-            .map(|parsed| body_text::plain(&parsed, WIDTH, Links::Footnotes))
-            .unwrap_or_default();
+            .map_or_default(|parsed| body_text::plain(&parsed, WIDTH, Links::Footnotes));
         let mut attachments = String::new();
         if !message.attachments.is_empty() {
             attachments.push_str("Attachments: ");

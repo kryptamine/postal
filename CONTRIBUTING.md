@@ -15,7 +15,7 @@ Security problems go to [SECURITY.md](SECURITY.md), never to a public issue.
 
 ## Building
 
-You need Rust 1.89+ and a C++17 compiler; Neovim for the plugin's checks.
+You need Rust 1.98+ and a C++17 compiler; Neovim for the plugin's checks.
 
 ```sh
 make          # list the targets

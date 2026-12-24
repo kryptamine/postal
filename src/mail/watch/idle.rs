@@ -24,7 +24,7 @@ use crate::{
 /// How long one `IDLE` lasts before it is ended and sent again: a server
 /// may drop a client idle for 30 minutes (RFC 2177), and a quiet
 /// connection hides a dead one.
-const PERIOD: Duration = Duration::from_secs(10 * 60);
+const PERIOD: Duration = Duration::from_mins(10);
 
 /// Resyncs the Folder `steering` follows, then keeps its Cache live and sends
 /// the Outbox until the screen stops asking; IDLE gives way to each ask (ADR

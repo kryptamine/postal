@@ -334,9 +334,7 @@ impl FakeBody {
                 id,
                 ..
             } => {
-                let charset = charset
-                    .map(|c| format!("; charset={c}"))
-                    .unwrap_or_default();
+                let charset = charset.map_or_default(|c| format!("; charset={c}"));
                 let mut headers = format!(
                     "Content-Type: {media_type}/{subtype}{charset}{}\r\nContent-Transfer-Encoding: {encoding}\r\n",
                     parameters(params)

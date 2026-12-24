@@ -65,8 +65,7 @@ impl FakeMessage {
         message.from_address = from_address;
         message.to = parsed
             .to()
-            .map(|to| to.iter().map(addr).collect())
-            .unwrap_or_default();
+            .map_or_default(|to| to.iter().map(addr).collect());
         message
     }
 

@@ -3,7 +3,7 @@
   <p>A mail client for the terminal. Works with Gmail, iCloud and any IMAP server, shows HTML mail with its layout, and keeps everything on your computer.</p>
   <p>
     <a href="https://github.com/kryptamine/postal/releases"><img src="https://img.shields.io/github/v/release/kryptamine/postal?logo=github&logoColor=white&color=0797ff&style=for-the-badge&labelColor=000000" alt="Latest release"></a>
-    <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/rust-1.89%2B-0797ff?logo=rust&logoColor=white&style=for-the-badge&labelColor=000000" alt="Rust 1.89+"></a>
+    <a href="https://www.rust-lang.org"><img src="https://img.shields.io/badge/rust-1.98%2B-0797ff?logo=rust&logoColor=white&style=for-the-badge&labelColor=000000" alt="Rust 1.98+"></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-0797ff?style=for-the-badge&labelColor=000000" alt="MIT licence"></a>
   </p>
   <p>
@@ -33,7 +33,7 @@ the latest release from a shell. Each archive carries a build provenance
 attestation; `gh attestation verify postal-<target>.tar.gz -R kryptamine/postal`
 checks that the release workflow built it from this repository.
 
-To build from source instead, with Rust 1.89+ and a C++ compiler:
+To build from source instead, with Rust 1.98+ and a C++ compiler:
 
 ```sh
 git clone https://github.com/kryptamine/postal && cd postal
