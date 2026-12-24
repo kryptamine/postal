@@ -266,10 +266,10 @@ fn wheel(
             let body = model.panes()?.body;
             let hit = model.ui.screen.over.top().and_then(|top| top.hit(body, at));
             if body.contains(at) && !matches!(hit, Some(Hit::Outside)) {
-                model.ui.scroll_mail(travel);
+                model.ui.scroll(travel);
             }
         }
-        Some(Under::Mail) => model.ui.scroll_mail(travel),
+        Some(Under::Mail) => model.ui.scroll(travel),
     }
 
     // A drag goes on over the rows scrolled under it; a click does not.
@@ -280,8 +280,8 @@ fn wheel(
     Ok(())
 }
 
-/// What is at `at`; `None` under the Search's suggestions, which have no use
-/// for the mouse, and outside the panes.
+/// What is at `at`: whatever is open over the panes, wherever on the screen,
+/// else a pane; `None` on the Search's suggestions and the hint line.
 fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
     let Ui { view, screen } = &model.ui;
     let panes = model.panes()?;

@@ -10,8 +10,8 @@ pub struct Ui {
 }
 
 impl Ui {
-    /// Scrolls the Draft open over the panes, else Reading, else the Preview.
-    pub fn scroll_mail(&mut self, travel: Travel) {
+    /// Scrolls the layer open over the panes, else Reading, else the Preview.
+    pub fn scroll(&mut self, travel: Travel) {
         let Self { view, screen } = self;
         if let Some(layer) = screen.over.top_mut() {
             layer.scroll(travel);

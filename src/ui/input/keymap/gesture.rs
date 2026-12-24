@@ -48,7 +48,7 @@ pub const GESTURES: &[Gesture] = &[
     Gesture {
         modes: &[Mode::List],
         name: "2 clicks",
-        description: "read the Thread",
+        description: "read the Thread, as Enter does",
     },
     Gesture {
         modes: &[Mode::LocalDrafts],

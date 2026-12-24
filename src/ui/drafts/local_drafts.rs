@@ -4,13 +4,12 @@ use crate::{
     compose::local_draft::{self, LocalDraft},
     compose::outbox::Outbox,
     ui::input::travel::Travel,
-    ui::list::list_scroll::ListScroll,
+    ui::list::selection::Selection,
 };
 
 pub struct LocalDrafts {
     rows: Vec<LocalDraft>,
-    selected: usize,
-    scroll: ListScroll,
+    selection: Selection,
     listed: Instant,
 }
 
@@ -19,8 +18,7 @@ impl LocalDrafts {
     pub fn open(outbox: &Outbox) -> io::Result<Self> {
         Ok(Self {
             rows: local_draft::list(outbox)?,
-            selected: 0,
-            scroll: ListScroll::default(),
+            selection: Selection::default(),
             listed: Instant::now(),
         })
     }
@@ -31,52 +29,52 @@ impl LocalDrafts {
         self.listed = Instant::now();
         let rows = local_draft::list(outbox)?;
         let chosen = self.chosen().map(|row| row.path.clone());
-        self.selected = chosen
+        let row = chosen
             .and_then(|path| rows.iter().position(|row| row.path == path))
-            .unwrap_or_else(|| self.selected.min(rows.len().saturating_sub(1)));
+            .unwrap_or_else(|| self.selection.row().min(rows.len().saturating_sub(1)));
+        self.selection.moved(row);
         self.rows = rows;
         Ok(())
     }
 
     pub fn down(&mut self) {
-        self.selected = (self.selected + 1).min(self.rows.len().saturating_sub(1));
-        self.scroll.follow_selection();
+        let last = self.rows.len().saturating_sub(1);
+        self.selection.go_to((self.selection.row() + 1).min(last));
     }
 
     pub const fn up(&mut self) {
-        self.selected = self.selected.saturating_sub(1);
-        self.scroll.follow_selection();
+        self.selection.go_to(self.selection.row().saturating_sub(1));
     }
 
     /// Selects the Draft or the Outbox Message at `path`, while it is listed.
     pub fn select(&mut self, path: &Path) {
         if let Some(row) = self.rows.iter().position(|row| row.path == path) {
-            self.selected = row;
-            self.scroll.follow_selection();
+            self.selection.go_to(row);
         }
     }
 
     pub const fn wheel(&mut self, travel: Travel) {
-        self.scroll.wheel(travel);
+        self.selection.wheel(travel);
     }
 
     pub fn chosen(&self) -> Option<&LocalDraft> {
-        self.rows.get(self.selected)
+        self.rows.get(self.selection.row())
     }
 
     pub const fn selected(&self) -> usize {
-        self.selected
+        self.selection.row()
     }
 
     /// Brings the window, `fitting` rows tall, in range of the rows.
     pub fn settle(&mut self, fitting: usize) {
-        let list = (self.selected, self.rows.len(), fitting);
-        self.scroll.settle_lines(list);
+        let row = self.selection.row();
+        self.selection
+            .settle(row..row + 1, self.rows.len(), fitting);
     }
 
     /// The first row shown.
     pub const fn top(&self) -> usize {
-        self.scroll.top()
+        self.selection.top()
     }
 
     pub const fn listed(&self) -> Instant {
