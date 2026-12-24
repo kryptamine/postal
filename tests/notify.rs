@@ -229,7 +229,7 @@ fn the_first_sync_and_a_backfill_notify_of_nothing() {
         let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
         message("Sender", &format!("Message {n}"), &date.to_rfc3339()).unread()
     });
-    let server = FakeImap::start(older.collect());
+    let server = FakeImap::start_left_alone(older.collect());
     let home = home(&server, Some("always"));
     let notifier = Notifier::new();
     let run = || {

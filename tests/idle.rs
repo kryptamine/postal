@@ -231,7 +231,7 @@ fn an_expunge_past_older_messages_takes_out_its_own_row() {
             FakeMessage::new("Sender", &format!("Message {}", i + 1), &date.to_rfc3339())
         })
         .collect();
-    let server = FakeImap::start(messages);
+    let server = FakeImap::start_left_alone(messages);
     let home = Home::for_server(&server);
     let mut t = idling(&server, &home);
     t.wait_until(|s| s.contains("Message 503 ")).unwrap();
@@ -296,7 +296,7 @@ fn an_expunge_older_than_the_cache_renumbers_the_cached_rows() {
             FakeMessage::new("Sender", &format!("Message {}", i + 1), &date.to_rfc3339())
         })
         .collect();
-    let server = FakeImap::start(messages);
+    let server = FakeImap::start_left_alone(messages);
     let home = Home::for_server(&server);
     let mut t = idling(&server, &home);
 

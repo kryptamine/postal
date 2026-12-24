@@ -22,14 +22,6 @@ fn messages(count: i64) -> Vec<FakeMessage> {
         .collect()
 }
 
-/// As `FakeImap::start`, with an empty All Mail: the Folder pass walks it
-/// alone, and brings no older page of another Folder by itself.
-fn left_alone(messages: Vec<FakeMessage>) -> FakeImap {
-    let server = FakeImap::start(messages);
-    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
-    server
-}
-
 fn idles(server: &FakeImap) -> usize {
     server.commands().iter().filter(|c| *c == "IDLE").count()
 }
@@ -132,7 +124,7 @@ fn a_page_fetched_under_an_old_uidvalidity_writes_nothing() {
 // rows, and the Message List asks for no other page.
 #[test]
 fn a_folder_gone_before_its_page_keeps_its_rows() {
-    let server = left_alone(messages(3));
+    let server = FakeImap::start_left_alone(messages(3));
     server.add_folder("Archive", &[], messages(600));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
@@ -164,7 +156,7 @@ fn a_folder_gone_before_its_page_keeps_its_rows() {
 // the end of the Message List asks the server for no other page.
 #[test]
 fn the_last_page_says_nothing_is_below() {
-    let server = left_alone(messages(700));
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -188,7 +180,7 @@ fn the_last_page_says_nothing_is_below() {
 // the Message List, not while it is still far from it.
 #[test]
 fn an_older_page_waits_until_the_selection_nears_the_end() {
-    let server = left_alone(messages(700));
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -212,7 +204,7 @@ fn an_older_page_waits_until_the_selection_nears_the_end() {
 // UIDVALIDITY: its newest rows stop short of the end, and the end pages again.
 #[test]
 fn a_folder_made_anew_after_its_end_was_reached_pages_again() {
-    let server = left_alone(messages(700));
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
