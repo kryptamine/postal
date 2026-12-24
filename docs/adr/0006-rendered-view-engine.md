@@ -26,7 +26,8 @@ link, `shared_prefix.cpp` finds the words a row of icons
 share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `emptied_columns.cpp` the table column
 one left empty and `emptied_fluid_columns.cpp` that of a fluid layout,
-`fluid_columns.cpp` tells such columns, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
+`fluid_columns.cpp` tells such columns and `fluid_rows.cpp` fits a row of
+them in cells, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
 with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
 table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
@@ -305,6 +306,13 @@ element helpers.
   full width: its words stood in half the pane, right or centre of it. A
   column that shows nothing and never held a picture, an image or a
   background, is the mail's own gutter and stays.
+- The space between two such columns takes no cell, since a cell is twice as
+  wide as a browser's space: three blocks of 183 px in 560 px wrapped
+  (`fluid_rows.cpp`). Where no padding parts them, the first keeps a column
+  of its own width clear. Whole cells of padding and border can make a row
+  sized in px wider than its box, and that comes out of its last column.
+  Columns in per cent that wrap in a browser over the spaces wrap here, and
+  so does a row with a word longer than its column.
 
 - Text alignment gives way where one-cell glyphs make it hard to read.
   Justified text is set left: its lines were padded with whole cells. So is

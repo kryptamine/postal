@@ -15,6 +15,7 @@
 #include "emptied_fluid_columns.h"
 #include "float_gaps.h"
 #include "floated_cells.h"
+#include "fluid_rows.h"
 #include "font_sizes.h"
 #include "form_controls.h"
 #include "geometry.h"
@@ -526,8 +527,12 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     gap_floats(doc->root());
     raise_digits(doc->root());
     limit_controls(doc->root());
+    std::optional<FluidRows> columns;
+    // Not in a mail that spilt: a column holds no word longer than itself.
+    if(!loose) columns.emplace(doc->root(), pane);
     borders_to_cells(doc->root());
     snap_tree(doc->root());
+    if(columns) columns->fit_in_cells(doc->root(), pane);
     share_rules(doc->root());
     // After the snap: a cell under half a row asks for no height.
     rows_as_high_as_cells(doc->root());
