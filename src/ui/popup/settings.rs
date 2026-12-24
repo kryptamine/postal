@@ -21,7 +21,7 @@ use crate::{
     ui::input::field::{self, Change, Stroke},
     ui::input::step::{Live, Step},
     ui::input::travel::Travel,
-    ui::list::list_scroll::ListScroll,
+    ui::list::selection::Selection,
     ui::popup::layer_act::Act,
     ui::popup::settings_keys::{KEYS, SettingsKey},
     ui::popup::settings_mode::{Field, Mode},
@@ -81,8 +81,7 @@ pub struct Settings {
     pub handler: bool,
     section: Section,
     /// Index into the tab's rows.
-    selected: usize,
-    scroll: ListScroll,
+    selection: Selection,
     mode: Mode,
     /// Why the last change was not made.
     pub failure: Option<String>,
@@ -114,8 +113,7 @@ impl Settings {
             release,
             handler: mailto_handler::is_set_up(),
             section: Section::Accounts,
-            selected: 0,
-            scroll: ListScroll::default(),
+            selection: Selection::default(),
             mode: Mode::Browsing,
             failure: None,
             reload: false,
@@ -160,7 +158,7 @@ impl Settings {
     }
 
     pub fn selected(&self) -> Row {
-        self.rows().nth(self.selected).unwrap_or(Row::Add)
+        self.rows().nth(self.selection.row()).unwrap_or(Row::Add)
     }
 
     pub fn in_effect(&self, value: Value) -> bool {
@@ -175,20 +173,15 @@ impl Settings {
         }
     }
 
-    const fn go_to(&mut self, row: usize) {
-        self.selected = row;
-        self.scroll.follow_selection();
-    }
-
     /// Brings the window, `fitting` rows tall, in range of the rows.
     pub fn settle(&mut self, fitting: usize) {
-        let list = (self.selected, self.rows().count(), fitting);
-        self.scroll.settle_lines(list);
+        let (row, all) = (self.selection.row(), self.rows().count());
+        self.selection.settle(row..row + 1, all, fitting);
     }
 
     /// The first row shown.
     pub const fn top(&self) -> usize {
-        self.scroll.top()
+        self.selection.top()
     }
 
     /// Shows the tab `section`, its value in effect selected.
@@ -196,8 +189,7 @@ impl Settings {
         self.section = section;
         let in_effect = |row| matches!(row, Row::Choice(value) if self.in_effect(value));
         let at = self.rows().position(in_effect);
-        self.selected = at.unwrap_or(0);
-        self.scroll = ListScroll::default();
+        self.selection.go_to(at.unwrap_or(0));
         self.failure = None;
     }
 
@@ -220,8 +212,8 @@ impl Settings {
         match KEYS.action(key, mode::Mode::Settings) {
             Some(SettingsKey::NextTab) => self.switch(self.section.next(true)),
             Some(SettingsKey::PreviousTab) => self.switch(self.section.next(false)),
-            Some(SettingsKey::Down) => self.go_to((self.selected + 1).min(last)),
-            Some(SettingsKey::Up) => self.go_to(self.selected.saturating_sub(1)),
+            Some(SettingsKey::Down) => self.selection.go_to((self.selection.row() + 1).min(last)),
+            Some(SettingsKey::Up) => self.selection.go_to(self.selection.row().saturating_sub(1)),
             Some(SettingsKey::Unlink) => {
                 if let Row::Account(account) = self.selected() {
                     self.failure = None;
@@ -250,7 +242,7 @@ impl Settings {
     }
 
     pub const fn wheel(&mut self, travel: Travel) {
-        self.scroll.wheel(travel);
+        self.selection.wheel(travel);
     }
 
     /// Whether a click is spent on the question before an unlink, which it
@@ -285,7 +277,7 @@ impl Settings {
         };
 
         self.mode = Mode::Browsing;
-        self.go_to(at);
+        self.selection.go_to(at);
         self.act()
     }
 

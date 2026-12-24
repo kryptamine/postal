@@ -12,7 +12,7 @@ use crate::{
     domain::shown::Shown,
     ui::input::field::Change,
     ui::input::travel::Travel,
-    ui::list::list_scroll::ListScroll,
+    ui::list::selection::Selection,
 };
 
 #[derive(Clone, Copy)]
@@ -40,8 +40,7 @@ pub struct FolderPicker {
     /// them, in order, for an empty Query.
     hits: Vec<usize>,
     /// Index into `hits`.
-    selected: usize,
-    scroll: ListScroll,
+    selection: Selection,
     matcher: Matcher,
 }
 
@@ -78,8 +77,7 @@ impl FolderPicker {
             haystacks: Vec::new(),
             query: String::new(),
             hits: Vec::new(),
-            selected: 0,
-            scroll: ListScroll::default(),
+            selection: Selection::default(),
             matcher: Matcher::new(Config::DEFAULT),
         }
     }
@@ -134,11 +132,12 @@ impl FolderPicker {
         self.haystacks = folders.iter().map(haystack).collect();
         self.folders = folders;
         self.rematch();
-        self.selected = self
+        let row = self
             .hits
             .iter()
             .position(|&i| self.folders[i].same(selected))
             .unwrap_or(0);
+        self.selection.moved(row);
     }
 
     pub fn query(&self) -> &str {
@@ -149,67 +148,60 @@ impl FolderPicker {
     pub fn edit(&mut self, change: Change) {
         if change.apply(&mut self.query) {
             self.rematch();
-            self.selected = 0;
-            self.scroll.follow_selection();
+            self.selection.go_to(0);
         }
     }
 
     pub fn down(&mut self) {
-        self.selected = (self.selected + 1).min(self.hits.len().saturating_sub(1));
-        self.scroll.follow_selection();
+        let last = self.hits.len().saturating_sub(1);
+        self.selection.go_to((self.selection.row() + 1).min(last));
     }
 
     pub const fn up(&mut self) {
-        self.selected = self.selected.saturating_sub(1);
-        self.scroll.follow_selection();
+        self.selection.go_to(self.selection.row().saturating_sub(1));
     }
 
     /// Selects `folder`; false when it is not listed.
     pub fn select(&mut self, folder: &Shown) -> bool {
         let row = self.hits.iter().position(|&i| self.folders[i].same(folder));
         if let Some(row) = row {
-            self.selected = row;
-            self.scroll.follow_selection();
+            self.selection.go_to(row);
         }
 
         row.is_some()
     }
 
     pub const fn wheel(&mut self, travel: Travel) {
-        self.scroll.wheel(travel);
+        self.selection.wheel(travel);
     }
 
     /// The selected Folder; `None` while the Query matches none.
     pub fn chosen(&self) -> Option<&Shown> {
-        self.folders.get(*self.hits.get(self.selected)?)
+        self.folders.get(*self.hits.get(self.selection.row())?)
     }
 
     /// The selected row, counting the headings above it.
     pub fn selected(&self) -> usize {
         let headings = self
             .heading_at()
-            .take(self.selected + 1)
+            .take(self.selection.row() + 1)
             .filter(|&heading| heading)
             .count();
-        self.selected + headings
+        self.selection.row() + headings
     }
 
     /// Brings the window, `fitting` rows tall, in range of the rows, with
     /// the heading right above the selected one.
     pub fn settle(&mut self, fitting: usize) {
-        let selected = self.selected();
-        self.scroll
-            .settle_lines((selected, self.rows().count(), fitting));
-        let headed = self.heading_at().nth(self.selected).unwrap_or(false);
-        let follows = self.scroll.wheeled().is_none();
-        if headed && follows && fitting > 1 && self.scroll.top() == selected {
-            self.scroll.keep(selected - 1);
-        }
+        let (row, all) = (self.selected(), self.rows().count());
+        let headed = self.heading_at().nth(self.selection.row()) == Some(true);
+        let first = row - usize::from(headed);
+        self.selection.settle(first..row + 1, all, fitting);
     }
 
     /// The first of `rows` shown.
     pub const fn top(&self) -> usize {
-        self.scroll.top()
+        self.selection.top()
     }
 
     pub const fn is_empty(&self) -> bool {

@@ -76,7 +76,7 @@ impl Dragging {
         let panes = model.panes()?;
         let shown = model.scene(&panes).shown(&self.on);
         if let Some(direction) = shown.and_then(|shown| self.from.overrun(&shown, self.pointer)) {
-            model.ui.scroll_mail(Travel { direction, rows: 1 });
+            model.ui.scroll(Travel { direction, rows: 1 });
         }
 
         self.scrolls = Some(now + SCROLL_EVERY);

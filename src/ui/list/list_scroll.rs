@@ -1,6 +1,6 @@
 use crate::{ui::input::travel::Travel, ui::list::card_windows::Near};
 
-/// Where the Message List's window is, and what holds it there.
+/// Where a list's window is, and what holds it there.
 #[derive(Clone, Copy, Default)]
 pub struct ListScroll {
     top: usize,
@@ -48,7 +48,7 @@ impl ListScroll {
         self.held = Held::BySelection;
     }
 
-    /// Puts the window the wheel holds at `top`, where its first row moved.
+    /// Puts the window at `top`, held by what held it before.
     pub const fn keep(&mut self, top: usize) {
         self.top = top;
     }
