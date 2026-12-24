@@ -1,4 +1,4 @@
-use std::fmt::Write;
+use std::{fmt::Write, iter};
 
 use chrono::{DateTime, FixedOffset};
 use ratatui::{
@@ -84,7 +84,8 @@ impl StatefulWidget for MessageList<'_> {
         }
 
         let now = view.now();
-        let dated = (!view.searching()).then_some(&now);
+        let dated = dated(view, now);
+        let dated = dated.as_ref();
         view.settle_list(|view, whole| first_fitting(view, dated, inner.height, whole));
         // The top group is named on the border itself, as a title.
         if let Some(group) = group(view, dated, view.list_top()) {
@@ -96,7 +97,7 @@ impl StatefulWidget for MessageList<'_> {
             now: (area.width >= MIN_WIDTH_WITH_DATE).then_some(now),
         };
 
-        draw_rows(view, &cards, dated, area, buf);
+        draw_rows(view, &cards, Walk::new(view, area, now), area, buf);
     }
 }
 
@@ -105,17 +106,11 @@ impl StatefulWidget for MessageList<'_> {
 fn draw_rows(
     view: &mut InboxView,
     cards: &Cards<'_>,
-    dated: Option<&DateTime<FixedOffset>>,
+    mut walk: Walk,
     area: Rect,
     buf: &mut Buffer,
 ) {
-    let inner = area.inner(Margin::new(1, 1));
-    let (mut y, top) = (inner.y, view.list_top());
-    for row in top..view.rows() {
-        let Some((card, starts)) = place_card(view, dated, inner, (row, y)) else {
-            break;
-        };
-
+    while let Some(Placed { row, card, starts }) = walk.next(view) {
         if let Some(group) = starts {
             border::rule(buf, area, card.y - 1, cards.theme.border);
             name_group(cards.theme, buf, area, card.y - 1, group);
@@ -131,7 +126,6 @@ fn draw_rows(
             continue;
         };
 
-        y = card.y + CARD_HEIGHT;
         let shown = Shown {
             messages: found.messages,
             thread: found.thread,
@@ -147,44 +141,70 @@ fn draw_rows(
     }
 }
 
-/// Where the card at `row` goes in `inner`, the one above ending at `y`, and
-/// the Date Group it starts; `None` past the bottom.
-fn place_card(
-    view: &InboxView,
-    dated: Option<&DateTime<FixedOffset>>,
+/// The way down the cards a bordered list shows, for its draw and for what is
+/// at a place of it. No iterator, as a draw needs the view to itself between.
+struct Walk {
+    dated: Option<DateTime<FixedOffset>>,
     inner: Rect,
-    (row, y): (usize, u16),
-) -> Option<(Rect, Option<DateGroup>)> {
-    let starts = (row > view.list_top())
-        .then(|| starts_group(view, dated, row))
-        .flatten();
-    let y = y + if starts.is_some() { GROUP_GAP } else { 0 };
-    // The last card may be cut short; the selected one is only while the
-    // wheel holds the list.
-    let card = Rect::new(inner.x, y, inner.width, CARD_HEIGHT).intersection(inner);
-    (y < inner.bottom()).then_some((card, starts))
+    row: usize,
+    y: u16,
+}
+
+struct Placed {
+    row: usize,
+    card: Rect,
+    /// The Date Group named over it.
+    starts: Option<DateGroup>,
+}
+
+impl Walk {
+    const fn new(view: &InboxView, area: Rect, now: DateTime<FixedOffset>) -> Self {
+        let inner = area.inner(Margin::new(1, 1));
+        Self {
+            dated: dated(view, now),
+            inner,
+            row: view.list_top(),
+            y: inner.y,
+        }
+    }
+
+    fn next(&mut self, view: &InboxView) -> Option<Placed> {
+        let row = self.row;
+        let starts = (row > view.list_top())
+            .then(|| starts_group(view, self.dated.as_ref(), row))
+            .flatten();
+        let y = self.y + if starts.is_some() { GROUP_GAP } else { 0 };
+        // The last card may be cut short; the selected one is only while the
+        // wheel holds the list.
+        if row >= view.rows() || y >= self.inner.bottom() {
+            return None;
+        }
+
+        (self.row, self.y) = (row + 1, y + CARD_HEIGHT);
+        let card = Rect::new(self.inner.x, y, self.inner.width, CARD_HEIGHT);
+        Some(Placed {
+            row,
+            card: card.intersection(self.inner),
+            starts,
+        })
+    }
 }
 
 /// The row whose card is at `at` in the list drawn in `area`.
 pub fn row_at(view: &InboxView, area: Rect, at: Position) -> Option<usize> {
-    let inner = area.inner(Margin::new(1, 1));
-    if area.width < MIN_LIST_WIDTH || !inner.contains(at) {
+    if area.width < MIN_LIST_WIDTH {
         return None;
     }
 
-    let now = view.now();
-    let dated = (!view.searching()).then_some(&now);
-    let mut y = inner.y;
-    for row in view.list_top()..view.rows() {
-        let (card, _) = place_card(view, dated, inner, (row, y))?;
-        if card.contains(at) {
-            return Some(row);
-        }
+    let mut walk = Walk::new(view, area, view.now());
+    iter::from_fn(|| walk.next(view))
+        .find(|placed| placed.card.contains(at))
+        .map(|placed| placed.row)
+}
 
-        y = card.y + CARD_HEIGHT;
-    }
-
-    None
+/// `now` for the Date Groups; `None` in a Search, which has none.
+const fn dated(view: &InboxView, now: DateTime<FixedOffset>) -> Option<DateTime<FixedOffset>> {
+    if view.searching() { None } else { Some(now) }
 }
 
 /// `─ Today ─` on border row `y` of `pane`, over a rule or the top border.
