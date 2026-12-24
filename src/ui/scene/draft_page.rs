@@ -1,17 +1,21 @@
-use std::ops::Range;
+use std::{cell::OnceCell, ops::Range};
 
-use ratatui::{buffer::Buffer, layout::Rect, widgets::Widget};
+use ratatui::{buffer::Buffer, layout::Rect, text::Line, widgets::Widget};
 
-use crate::ui::{
-    drafts::draft_pane::{Written, wrapped},
-    preview::message_header::LABEL_WIDTH,
-    scene::row::Row,
+use crate::{
+    render::unwrapped::Unwrapped,
+    ui::drafts::draft_pane::{Written, wrapped},
+    ui::preview::message_header::LABEL_WIDTH,
+    ui::scene::row::Row,
 };
 
 pub struct DraftPage<'a> {
     written: Written<'a>,
     /// The first row of each line written, then the count of rows.
     starts: Vec<usize>,
+    width: u16,
+    /// Of every row, once one is asked for: only a copy does.
+    gaps: OnceCell<Vec<Option<usize>>>,
 }
 
 impl<'a> DraftPage<'a> {
@@ -23,7 +27,12 @@ impl<'a> DraftPage<'a> {
             starts.push(end);
         }
 
-        Self { written, starts }
+        Self {
+            written,
+            starts,
+            width,
+            gaps: OnceCell::new(),
+        }
     }
 
     pub fn rows(&self) -> usize {
@@ -64,6 +73,23 @@ impl<'a> DraftPage<'a> {
         Row::Plain(label..usize::MAX)
     }
 
+    /// The spaces the pane's wrapping left out before `row`; `None` when a
+    /// line written starts there.
+    pub fn gap(&self, row: usize) -> Option<usize> {
+        let gaps = self.gaps.get_or_init(|| {
+            let lines = self.written.lines.iter().zip(&self.starts);
+            let ends = self.starts.iter().skip(1);
+            let lines = lines
+                .zip(ends)
+                .map(|((line, start), end)| (line, end - start));
+            lines
+                .flat_map(|(line, rows)| gaps(line, rows, self.width))
+                .collect()
+        });
+
+        gaps.get(row).copied().flatten()
+    }
+
     pub fn draw(&self, buf: &mut Buffer, area: Rect, row: usize) {
         let (line, under) = self.line(row);
         if let Some(line) = self.written.lines.get(line) {
@@ -71,4 +97,33 @@ impl<'a> DraftPage<'a> {
             wrapped(line.clone()).scroll((under, 0)).render(area, buf);
         }
     }
+}
+
+/// The gap before each of the `rows` rows `line` wraps to, read off all of
+/// them drawn at once: each drawing wraps the line anew.
+fn gaps(line: &Line<'_>, rows: usize, width: u16) -> Vec<Option<usize>> {
+    if rows < 2 {
+        return vec![None; rows];
+    }
+
+    let area = Rect::new(0, 0, width, u16::try_from(rows).unwrap_or(u16::MAX));
+    let mut buf = Buffer::empty(area);
+    wrapped(line.clone()).render(area, &mut buf);
+    // The pane draws no tab or other control character.
+    let written: String = line.to_string().replace(char::is_control, "");
+    let mut whole: Option<Unwrapped<'_>> = None;
+    let mut gaps: Vec<Option<usize>> = Vec::with_capacity(rows);
+    for cells in buf.content().chunks(usize::from(width.max(1))) {
+        let plain = Row::Plain(0..usize::MAX);
+        let shown: String = plain.glyphs(cells).map(|glyph| glyph.symbol).collect();
+        let on = whole.as_mut().and_then(|whole| whole.take(&shown));
+        // The spaces a row starts with it shows itself.
+        gaps.push(on.map(|on| on.spaces.saturating_sub(on.indent)));
+        if gaps.len() == 1 {
+            whole = Unwrapped::after(&written, &shown);
+        }
+    }
+
+    gaps.resize(rows, None);
+    gaps
 }

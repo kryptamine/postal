@@ -25,11 +25,11 @@ impl Row<'_> {
     /// The glyph that starts at `column` of `cells`.
     pub fn glyph<'a>(&'a self, cells: &'a [Cell], column: usize) -> Option<Glyph<'a>> {
         let symbol = cells.get(column)?.symbol();
-        let (text, link) = match self {
-            Self::Plain(columns) => (columns.contains(&column), None),
-            Self::Styled(line) => line.segment_at(column).map_or((true, None), |segment| {
-                (!segment.marks.has(Marks::FRAME), segment.link)
-            }),
+        let text = match self {
+            Self::Plain(columns) => columns.contains(&column),
+            Self::Styled(line) => line
+                .segment_at(column)
+                .is_none_or(|segment| !segment.marks.has(Marks::FRAME)),
         };
 
         Some(Glyph {
@@ -37,7 +37,6 @@ impl Row<'_> {
             text,
             // The cell after a wide glyph is part of it.
             columns: column..column + symbol.width().max(1),
-            link,
         })
     }
 }

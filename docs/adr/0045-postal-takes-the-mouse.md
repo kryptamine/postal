@@ -6,7 +6,7 @@ Postal now asks the terminal for the mouse: the wheel scrolls the pane under
 the pointer, a click opens a link or an attachment, and a drag highlights text
 of the mail and copies it. It is on by default; `mouse = false` in
 `config.toml`, or the Mouse tab of Settings, gives the mouse back at once.
-Issues #444, #445 and #446.
+Issues #444, #445, #446 and #447.
 
 ## What is asked for
 
@@ -34,7 +34,7 @@ scrolls with the mail, a drag held past the edge goes on over rows that were
 never drawn, and mail that comes in above it in Reading does not move it. The
 copy draws each of its rows again, off the screen, by the code that draws the
 pane: what is copied is what shows, and a header, a body and a wrapped Draft
-need no text of their own.
+need no text of their own. Only the breaks Postal added go.
 
 - **Borders the mail draws carry a mark**, `FRAME`, whatever their colour. The
   glyph alone does not tell: a mail may type `│`. A border between two cells
@@ -42,10 +42,17 @@ need no text of their own.
 - **A drag from the body** does not reach the header while rows are scrolled
   out under it: over the header it scrolls back first. One from the header
   stays there then. Else either would take every row hidden between.
-- **A URL wrapped over rows is one word.** Rows of one link belong together
-  when the link names what they show, or shows nothing else, and so do plain
-  rows when a word fills the pane's width. A URL exactly that
-  wide takes the next word with it, until rows know their wraps (#447).
+- **A row knows whether it goes on from the one above** (`GoesOn`): the
+  spaces the break took the place of, none inside a word, and the columns
+  before the line goes on, such as the `>` a quote repeats. The copy joins
+  such rows, and the prefix is neither copied nor highlighted. Our own `wrap`
+  and the pane of a Draft tell it by reading the rows off the line they came
+  from. html2text does not say where it broke one, so the Text View lays the
+  mail out a second time, too wide to wrap, and reads its rows off that; a row
+  not found there keeps its break. The layout process flags the rows itself
+  (`cpp/wraps.cpp`), and only where all the words of both are of one line of
+  the mail: columns side by side copy row by row.
+- **A word broken over rows is one word**, a URL above all.
 - **A resize ends it**: the rows wrap anew.
 - It needs no focus, as a drag cannot be the click that only focuses.
 - It goes out as OSC 52, so it works over SSH; a terminal that ignores it

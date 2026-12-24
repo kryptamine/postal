@@ -1,6 +1,6 @@
 use std::ops::Range;
 
-use crate::ui::scene::{place::Place, within::Within};
+use crate::ui::scene::{page::Page, place::Place, within::Within};
 
 pub mod paint;
 pub mod paragraph;
@@ -33,13 +33,19 @@ impl Highlight {
 }
 
 /// The columns of row `row` from `start` to `end`, which is one of them, past
-/// the last one of the row too.
-fn columns((start, end): (Place, Place), row: usize) -> Range<usize> {
+/// the last one of the row too. A row that goes on from one of them starts
+/// after its indent.
+fn columns(page: &Page<'_>, (start, end): (Place, Place), row: usize) -> Range<usize> {
     if !(start.row..=end.row).contains(&row) {
         return 0..0;
     }
 
-    let from = if row == start.row { start.column } else { 0 };
+    let from = if row == start.row {
+        start.column
+    } else {
+        page.indent(row)
+    };
+
     let to = if row == end.row {
         end.column.saturating_add(1)
     } else {

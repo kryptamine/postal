@@ -1,7 +1,7 @@
 //! HTML laid out on the terminal cell grid, and the bytes it crosses from
 //! the layout process in. See docs/adr/0006-rendered-view-engine.md.
 
-use crate::render::rgb::Rgb;
+use crate::render::{goes_on::GoesOn, rgb::Rgb};
 
 pub const BOLD: u32 = 1;
 pub const ITALIC: u32 = 2;
@@ -24,6 +24,10 @@ pub const TITLE: u32 = 2048;
 pub const STRIKE: u32 = 4096;
 /// Inline or block code (`<code>`, `<pre>`, `<kbd>`, `<samp>`).
 pub const CODE: u32 = 8192;
+/// The first glyph of a row that goes on from the one above.
+const WRAPPED: u32 = 16384;
+/// With `WRAPPED`: the break took the place of a space.
+const WRAPPED_SPACE: u32 = 32768;
 /// In `bg`: it comes from a section or the page, not from a control.
 const BG_PANEL: u32 = 0x0200_0000;
 /// In `bg`: the box filled has rounded corners.
@@ -135,6 +139,15 @@ impl CellGrid {
 
     pub fn cells(&self) -> &[Cell] {
         &self.cells
+    }
+
+    /// How `row`, one of `rows`, goes on from the one above.
+    pub fn goes_on(row: &[Cell]) -> Option<GoesOn> {
+        let indent = row.iter().position(|cell| cell.has(WRAPPED))?;
+        Some(GoesOn {
+            spaces: usize::from(row[indent].has(WRAPPED_SPACE)),
+            indent,
+        })
     }
 
     pub fn rows(&self) -> impl Iterator<Item = &[Cell]> {

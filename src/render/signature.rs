@@ -9,8 +9,7 @@ pub const SEPARATOR: &str = "-- ";
 /// last separator line of `own`, the words before a Quote, to their end.
 pub fn rows(shown: &str, own: &str, width: usize) -> Vec<StyledLine> {
     let Some(signature) = lines(own) else {
-        let rows = wrap(shown, width).into_iter();
-        return rows.map(StyledLine::plain).collect();
+        return wrap(shown, width);
     };
 
     let mut rows = Vec::new();
@@ -21,8 +20,7 @@ pub fn rows(shown: &str, own: &str, width: usize) -> Vec<StyledLine> {
             rows.push(StyledLine::plain(String::new()));
         }
 
-        for row in wrapped {
-            let mut row = StyledLine::plain(row);
+        for mut row in wrapped {
             if signature.contains(&at) {
                 row.restyle(Marks::MUTED);
             }

@@ -1,23 +1,35 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
+use crate::{render::styled_line::StyledLine, render::unwrapped::Unwrapped};
+
 /// `text` in lines at most `width` columns wide, broken at spaces, and
 /// inside a word too long for a line. A line quoted with `>` repeats its
 /// prefix on each line it wraps to. Trailing blank lines are dropped.
-pub fn wrap(text: &str, width: usize) -> Vec<String> {
+pub fn wrap(text: &str, width: usize) -> Vec<StyledLine> {
     let mut lines = Vec::new();
     let width = width.max(1);
     for line in text.lines() {
         let line = printable(line);
         let (prefix, rest) = quote_prefix(&line);
-        if prefix.width() < width {
-            wrap_line(prefix, rest, width, &mut lines);
+        let rows = if prefix.width() < width {
+            wrap_line(prefix, rest, width)
         } else {
-            wrap_line("", &line, width, &mut lines);
+            wrap_line("", &line, width)
+        };
+
+        let first = rows.first().map_or("", String::as_str);
+        let mut whole = Unwrapped::after(&line, first);
+        for (at, row) in rows.into_iter().enumerate() {
+            let next = whole.as_mut().filter(|_| at > 0);
+            let goes_on = next.and_then(|whole| whole.take(&row));
+            let mut line = StyledLine::plain(row);
+            line.goes_on = goes_on;
+            lines.push(line);
         }
     }
 
-    while lines.last().is_some_and(String::is_empty) {
+    while lines.last().is_some_and(|line| line.text.is_empty()) {
         lines.pop();
     }
 
@@ -48,7 +60,8 @@ fn quote_prefix(line: &str) -> (&str, &str) {
     line.split_at(line.len() - rest.len())
 }
 
-fn wrap_line(prefix: &str, text: &str, width: usize, lines: &mut Vec<String>) {
+fn wrap_line(prefix: &str, text: &str, width: usize) -> Vec<String> {
+    let mut lines = Vec::new();
     let room = width - prefix.width();
     let mut line = prefix.to_owned();
     let mut used = 0;
@@ -88,6 +101,7 @@ fn wrap_line(prefix: &str, text: &str, width: usize, lines: &mut Vec<String>) {
     }
 
     lines.push(line.trim_end().to_owned());
+    lines
 }
 
 /// The longest head of `word` that fits `columns`, and the rest; the head

@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use unicode_width::UnicodeWidthStr;
 
-use crate::{render::frame_glyphs, render::marks::Marks, render::paint::Paint};
+use crate::{
+    render::frame_glyphs, render::goes_on::GoesOn, render::marks::Marks, render::paint::Paint,
+};
 
 /// A fill this wide with nothing on it is a band set across the mail.
 const BAR_CELLS: usize = 8;
@@ -13,6 +15,8 @@ const BAR_CELLS: usize = 8;
 pub struct StyledLine {
     pub text: String,
     runs: Vec<Run>,
+    /// `None` when the mail itself starts a line here.
+    pub goes_on: Option<GoesOn>,
 }
 
 #[derive(PartialEq, Eq)]
@@ -37,6 +41,7 @@ impl StyledLine {
         Self {
             text: String::new(),
             runs: Vec::new(),
+            goes_on: None,
         }
     }
 
@@ -48,7 +53,11 @@ impl StyledLine {
             link: None,
         }];
 
-        Self { text, runs }
+        Self {
+            text,
+            runs,
+            goes_on: None,
+        }
     }
 
     pub fn push(&mut self, text: &str, marks: Marks, paint: Paint, link: Option<&Arc<str>>) {

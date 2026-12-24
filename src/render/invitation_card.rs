@@ -3,6 +3,7 @@ use std::sync::Arc;
 use jiff::{ZonedDateTime, tz::TimeZone};
 
 use crate::render::{
+    goes_on::GoesOn,
     invitation::{Answer, Invitation, Kind, When},
     marks::Marks,
     paint::Paint,
@@ -78,24 +79,31 @@ impl Card<'_> {
     /// `value` wrapped beside `label`, each further line under the first.
     fn field(&mut self, label: &str, value: &str, marks: Marks) {
         let lines = wrap(value, self.value_width());
-        self.lines(label, lines.iter().map(String::as_str), marks, None);
+        let values = lines.iter().map(|line| (line.text.as_str(), line.goes_on));
+        self.lines(label, values, marks, None);
     }
 
     /// `url` cut at the width, each piece a run of the one link.
     fn link(&mut self, label: &str, url: &str) {
         let link: Arc<str> = Arc::from(url);
-        let pieces = chunks(url, self.value_width());
-        self.lines(label, pieces.into_iter(), Marks::LINK, Some(&link));
+        let inside = GoesOn {
+            spaces: 0,
+            indent: 0,
+        };
+
+        let pieces = chunks(url, self.value_width()).into_iter().enumerate();
+        let pieces = pieces.map(|(at, piece)| (piece, (at > 0).then_some(inside)));
+        self.lines(label, pieces, Marks::LINK, Some(&link));
     }
 
     fn lines<'v>(
         &mut self,
         label: &str,
-        values: impl Iterator<Item = &'v str>,
+        values: impl Iterator<Item = (&'v str, Option<GoesOn>)>,
         marks: Marks,
         link: Option<&Arc<str>>,
     ) {
-        for (index, value) in values.enumerate() {
+        for (index, (value, goes_on)) in values.enumerate() {
             let mut row = StyledLine::new();
             let shown = if index == 0 { label } else { "" };
             row.push(
@@ -105,6 +113,11 @@ impl Card<'_> {
                 None,
             );
             row.push(value, marks, Paint::default(), link);
+            row.goes_on = goes_on.map(|on| GoesOn {
+                indent: LABEL + on.indent,
+                ..on
+            });
+
             self.rows.push(row);
         }
     }

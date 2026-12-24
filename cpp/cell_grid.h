@@ -32,6 +32,11 @@ enum
     CG_STRIKE = 4096,
     // Inline or block code (`<code>`, `<pre>`, `<kbd>`, `<samp>`).
     CG_CODE = 8192,
+    // The first glyph of a row that goes on from the one above, where the
+    // pane broke a line of the mail's.
+    CG_WRAPPED = 16384,
+    // With CG_WRAPPED: the break took the place of a space.
+    CG_WRAPPED_SPACE = 32768,
 };
 
 // A colour is 0x01RRGGBB when set and 0 when not. A `bg` also carries

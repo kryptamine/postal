@@ -25,6 +25,7 @@ pub fn render(html: &str, width: u16, look: MailLook) -> Option<Vec<StyledLine>>
     let mut outline = outlines.iter().copied();
     for row in grid.rows() {
         let mut line = StyledLine::new();
+        line.goes_on = CellGrid::goes_on(row);
         let mut last = (Marks::default(), Paint::default());
         for (&cell, outline) in row.iter().zip(outline.by_ref()) {
             let cell = &cell.unframed();
