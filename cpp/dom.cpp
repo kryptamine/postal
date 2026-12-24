@@ -13,6 +13,12 @@ namespace cg
 {
 bool tag_is(const element::ptr& el, const char* tag) { return std::strcmp(el->get_tagName(), tag) == 0; }
 
+bool in_px(const css_length& l) { return !l.is_predefined() && l.units() == css_units_px; }
+
+bool share(const css_length& l) { return !l.is_predefined() && l.units() == css_units_percentage; }
+
+bool cell_tag(const element::ptr& el) { return tag_is(el, "td") || tag_is(el, "th"); }
+
 float px_or(const css_length& l, float none)
 {
     return !l.is_predefined() && l.units() == css_units_px ? float(l.val()) : none;

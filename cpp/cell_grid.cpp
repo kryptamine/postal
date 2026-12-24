@@ -12,6 +12,7 @@
 #include "content_floors.h"
 #include "contents.h"
 #include "dom.h"
+#include "emptied_fluid_columns.h"
 #include "float_gaps.h"
 #include "floated_cells.h"
 #include "font_sizes.h"
@@ -501,9 +502,12 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     hide_invisible(doc->root());
     container.images.label(doc->root(), cols);
     drop_icon_bars(doc->root(), container.images.icons());
+    const auto pane = float(cols) * CW;
     std::vector<element::ptr> buttons;
     {
         Contents contents(doc->root());
+        // First: the boxes of a gone picture hide the column round it.
+        give_up_fluid_columns(doc->root(), container.images.pictures(), contents, pane);
         fit_picture_boxes(container.images.pictures(), contents);
         fit_backdrops(doc->root(), contents);
         unfill_badges(doc->root(), contents);
