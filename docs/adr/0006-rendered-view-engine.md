@@ -25,8 +25,8 @@ order, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
 link, `shared_prefix.cpp` finds the words a row of icons
 share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `emptied_columns.cpp` the table column
-one left empty, `buttons.cpp` and `titles.cpp` collapse
-buttons and cover bands with `collapse.cpp`, `contents.cpp` gathers what
+one left empty, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
+with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
 table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
 `stacking.cpp` and `word_breaks.cpp` make a mail too wide fit,
@@ -396,7 +396,9 @@ past the last column is laid out a second time, from the HTML again:
   past the pane becomes blocks, one cell under another, and the layout runs
   once more. Each cell of a row takes the first cell's alignment: three store
   badges set left, centre and right stood as a staircase. This changed 13 of
-  911 cached mails at 40 columns;
+  911 cached mails at 40 columns. The height of a row or a cell is its least
+  one, so it becomes the block's `min-height`: kept as its height, it laid
+  the next cell over words that did not fit in it;
 - and if it still is, a cell may be narrower than the label of its image,
   which is cut.
 
