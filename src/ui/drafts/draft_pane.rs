@@ -42,7 +42,6 @@ impl<'a> DraftPane<'a> {
         top
     }
 
-    /// Its rows in a pane whose text is `width` wide.
     pub fn rows(&self, width: u16) -> DraftRows<'a> {
         let (preview, width) = (self.preview, usize::from(width));
         let mut head = Vec::new();

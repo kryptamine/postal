@@ -152,7 +152,6 @@ impl StyledLine {
                 .all(|c| c == ' ' || frame_glyphs::piece(c))
     }
 
-    /// Whether a border the mail draws crosses it.
     pub fn framed(&self) -> bool {
         self.runs.iter().any(|run| run.marks.has(Marks::FRAME))
     }
