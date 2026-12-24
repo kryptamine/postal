@@ -139,6 +139,72 @@ void join_touching(const Grid& grid, std::vector<Edge>& edges)
         }
 }
 
+// An end of a box drawn with both uprights and no level edge there.
+struct Open
+{
+    const Frame& f;
+    // The missing edge is the bottom one.
+    bool below;
+    int end;
+    // It has the other level edge, or would have it at `other_end`.
+    bool other;
+    int other_end;
+};
+
+uint8_t dirs_at(const Grid& grid, const std::vector<Edge>& edges, int row, int col)
+{
+    if(row < 0 || row >= grid.rows() || col < 0 || col >= grid.cols) return 0;
+    return edges[size_t(row) * size_t(grid.cols) + size_t(col)].dirs;
+}
+
+// Draws the edge `o` lacks: on its last row, past it when words or a border
+// stand there, nowhere when they stand there too.
+void close(Grid& grid, std::vector<Edge>& edges, const Open& o)
+{
+    const int c0 = o.f.box.c0, c1 = o.f.box.c1, step = o.below ? 1 : -1, past = o.end + step;
+    uint8_t back = o.below ? DIR_UP : DIR_DOWN, ahead = o.below ? DIR_DOWN : DIR_UP;
+    auto meets = [&](int row, uint8_t dirs) {
+        return (dirs_at(grid, edges, row, c0) & dirs) && (dirs_at(grid, edges, row, c1) & dirs);
+    };
+    // The next box of the same card goes on from this one.
+    if(meets(past, back)) return;
+    // The edge of the box beside this one, in its columns, is its edge too.
+    auto shares = [&](int c) { return joins(*grid.at(o.end, c), *grid.at(past, c)); };
+    if(meets(past, DIR_LEFT | DIR_RIGHT) && shares(c0) && shares(c1)) return;
+    // Two bars with no level edge, nor a box they go on from, are not a box.
+    if(!o.other && !meets(o.other_end - step, DIR_LEFT | DIR_RIGHT | ahead)) return;
+    // A rule across the whole of its last row is the edge already.
+    bool words = row_has_text(grid, o.end, c0 + 1, c1 - 1), ruled = c1 - c0 > 1 && !words, lined = false;
+    for(int c = c0 + 1; c < c1; c++)
+    {
+        bool line = dirs_at(grid, edges, o.end, c) != 0;
+        ruled = ruled && line;
+        lined = lined || line;
+    }
+
+    int row = ruled || !(words || lined) ? o.end : past;
+    if(row < 0) return;
+    if(row == past)
+    {
+        if(row_has_text(grid, row, c0, c1)) return;
+        for(int c = c0; c <= c1; c++)
+            if(dirs_at(grid, edges, row, c)) return;
+    }
+
+    // The uprights turn here rather than go on.
+    for(int c : {c0, c1})
+        if(dirs_at(grid, edges, row, c)) edges[size_t(row) * size_t(grid.cols) + size_t(c)].dirs = 0;
+    const borders& b = o.f.b;
+    const border_radiuses& rad = b.radius;
+    bool left = o.below ? rounded(rad.bottom_left_x, rad.bottom_left_y) : rounded(rad.top_left_x, rad.top_left_y);
+    bool right = o.below ? rounded(rad.bottom_right_x, rad.bottom_right_y) : rounded(rad.top_right_x, rad.top_right_y);
+    mark(grid, edges, row, c0, uint8_t(back | DIR_RIGHT), left, b.left, CG_BORDER, o.f.clip);
+    mark(grid, edges, row, c1, uint8_t(back | DIR_LEFT), right, b.right, CG_BORDER, o.f.clip);
+    const border& level = !o.other ? b.left : o.below ? b.top : b.bottom;
+    for(int c = c0 + 1; c < c1 && !ruled; c++)
+        mark(grid, edges, row, c, DIR_LEFT | DIR_RIGHT, false, level, CG_BORDER, o.f.clip);
+}
+
 const char* glyph_for(const Edge& e)
 {
     switch(e.dirs)
@@ -179,6 +245,7 @@ bool apply_borders(Grid& grid, const std::vector<Frame>& frames, const Box& mail
 {
     bool lost = false;
     std::vector<Edge> edges(grid.drawn.size());
+    std::vector<Open> open;
     for(const auto& f : frames)
     {
         auto [r0, r1, c0, c1] = f.box;
@@ -201,7 +268,11 @@ bool apply_borders(Grid& grid, const std::vector<Frame>& frames, const Box& mail
         }};
         for(const auto& [on, side] : sides)
             if(on) draw_side(grid, edges, side, flags, f.clip);
+        if(left && right && !bottom) open.push_back({f, true, br, top, tr});
+        if(left && right && !top) open.push_back({f, false, tr, bottom, br});
     }
+
+    for(const Open& o : open) close(grid, edges, o);
 
     join_touching(grid, edges);
     for(size_t i = 0; i < edges.size(); i++)

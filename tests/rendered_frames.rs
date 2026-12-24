@@ -490,6 +490,17 @@ fn closed(rows: &[String]) -> bool {
         && inside.iter().all(|r| ends(r, &['│', '├'], &['│', '┤']))
 }
 
+// The band under this card closes it in a browser: eight pixels of fill were
+// no rule here, and the box ended in two loose sides.
+#[test]
+fn a_box_with_one_side_missing_is_closed() {
+    let rows = drawn("a-box-with-one-side-missing-is-closed", "submitted");
+    assert_eq!(rows.len(), 3, "{rows:#?}");
+    assert!(closed(&rows), "{rows:#?}");
+    // Its corners are round at the top only, and the band is another box.
+    assert!(rows[2].starts_with('╰'), "{rows:#?}");
+}
+
 // A cell in the colour of its section split the section in two frames, with
 // a grey bar for the cell between them.
 #[test]
@@ -602,4 +613,17 @@ fn a_card_with_no_room_for_an_edge_gets_no_frame() {
     let text = rows.join("\n");
     assert!(text.contains("Card one"), "{text}");
     assert!(!text.contains(['┌', '│', '└']), "{text}");
+}
+
+// An empty cell draws only the edges its neighbours do not: given its own
+// ones beside them, it stood in the table as a box apart.
+#[test]
+fn an_empty_cell_keeps_its_tables_rules() {
+    let rows = drawn("an-empty-cell-keeps-its-tables-rules", "Bye");
+    let table = &rows[..rows.len() - 1];
+    assert!(closed(table), "{rows:#?}");
+    let corners = |row: &String| row.contains(['┌', '┐', '└', '┘']);
+    let ruled = |row: &&String| row.matches('├').count() == 3;
+    assert_eq!(table.iter().filter(ruled).count(), 2, "{rows:#?}");
+    assert!(!table[1..table.len() - 1].iter().any(corners), "{rows:#?}");
 }
