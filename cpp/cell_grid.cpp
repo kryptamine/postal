@@ -27,6 +27,7 @@
 #include "picture_boxes.h"
 #include "regrouped_cells.h"
 #include "row_borders.h"
+#include "row_gaps.h"
 #include "row_heights.h"
 #include "shared_rules.h"
 #include "snap.h"
@@ -484,6 +485,7 @@ void draw(const document::ptr& doc, grid_container& container)
     if(labels.let_out_spilt()) lay_out(doc, width);
     bool spilt = labels.shrink_spilt();
     if(left_align_paragraphs(doc->root()) || spilt) lay_out(doc, width);
+    if(settle_row_gaps(doc->root())) lay_out(doc, width);
     container.wipe();
     // Wider than the pane: litehtml skips a box wholly outside the clip, and
     // text there must be drawn to count as lost.
