@@ -155,6 +155,7 @@ impl Theme {
             (Marks::UNDERLINE, self.underline),
             (Marks::BORDER, self.border),
             (Marks::MUTED, self.muted),
+            (Marks::LABEL, self.field),
             (Marks::HEADING, self.title),
             (Marks::STRIKE, self.strike),
         ]

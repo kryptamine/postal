@@ -11,7 +11,7 @@ const BAR_CELLS: usize = 8;
 
 /// One line of a Preview body: its text, and the runs that cover it end to
 /// end, each with its marks, its colours and the URL of the link it is in.
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub struct StyledLine {
     pub text: String,
     runs: Vec<Run>,
@@ -19,7 +19,7 @@ pub struct StyledLine {
     pub goes_on: Option<GoesOn>,
 }
 
-#[derive(PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 struct Run {
     /// In bytes of `text`.
     len: usize,
@@ -150,6 +150,11 @@ impl StyledLine {
                 .text
                 .chars()
                 .all(|c| c == ' ' || frame_glyphs::piece(c))
+    }
+
+    /// Whether a border the mail draws crosses it.
+    pub fn framed(&self) -> bool {
+        self.runs.iter().any(|run| run.marks.has(Marks::FRAME))
     }
 
     pub fn segments(&self) -> impl Iterator<Item = Segment<'_>> {

@@ -45,9 +45,9 @@ need no text of their own. Only the breaks Postal added go.
 - **A row knows whether it goes on from the one above** (`GoesOn`): the
   spaces the break took the place of, none inside a word, and the columns
   before the line goes on, such as the `>` a quote repeats. The copy joins
-  such rows, and the prefix is neither copied nor highlighted. Our own `wrap`
-  and the pane of a Draft tell it by reading the rows off the line they came
-  from. html2text does not say where it broke one, so the Text View lays the
+  such rows, and the prefix is neither copied nor highlighted. Our own `wrap`,
+  which the pane of a Draft uses too, knows it as it breaks a line. html2text
+  does not say where it broke one, so the Text View lays the
   mail out a second time, too wide to wrap, and reads its rows off that; a row
   not found there keeps its break. The layout process flags the rows itself
   (`cpp/wraps.cpp`), and only where all the words of both are of one line of
@@ -93,11 +93,11 @@ focus has every click taken. The wheel works at once, focused or not.
 
 ## Scrolling a Draft
 
-A Draft's preview is a wrapped `Paragraph`, and to stop at its last row takes
-the count of rows it wraps to. Only ratatui's own wrapping knows it, behind
-the feature `unstable-rendered-line-info`. A second wrapping of ours would
-have to agree with it on every line. Should the API change, an update of
-ratatui fails to compile at its one call, and `Cargo.lock` keeps it until then.
+A Draft wraps as a plain Message does, by our own `wrap`, so its rows are
+counted, scrolled and copied alike: a quoted line repeats its `>` on each row
+and a tab is four spaces. A `Paragraph` of ratatui's wrapped it before, which
+says how many rows it takes, behind an unstable feature, but not where it
+broke them.
 
 ## Considered options
 

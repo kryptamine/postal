@@ -5,6 +5,7 @@ use jiff::{ZonedDateTime, tz::TimeZone};
 use crate::render::{
     goes_on::GoesOn,
     invitation::{Answer, Invitation, Kind, When},
+    labelled,
     marks::Marks,
     paint::Paint,
     styled_line::StyledLine,
@@ -76,50 +77,38 @@ impl Card<'_> {
         self.width.saturating_sub(LABEL).max(10)
     }
 
-    /// `value` wrapped beside `label`, each further line under the first.
+    /// `value` wrapped beside `label`.
     fn field(&mut self, label: &str, value: &str, marks: Marks) {
-        let lines = wrap(value, self.value_width());
-        let values = lines.iter().map(|line| (line.text.as_str(), line.goes_on));
-        self.lines(label, values, marks, None);
+        let mut value = wrap(value, self.value_width());
+        for row in &mut value {
+            row.restyle(marks);
+        }
+
+        self.labelled(label, value);
     }
 
     /// `url` cut at the width, each piece a run of the one link.
     fn link(&mut self, label: &str, url: &str) {
         let link: Arc<str> = Arc::from(url);
-        let inside = GoesOn {
-            spaces: 0,
-            indent: 0,
-        };
-
         let pieces = chunks(url, self.value_width()).into_iter().enumerate();
-        let pieces = pieces.map(|(at, piece)| (piece, (at > 0).then_some(inside)));
-        self.lines(label, pieces, Marks::LINK, Some(&link));
-    }
-
-    fn lines<'v>(
-        &mut self,
-        label: &str,
-        values: impl Iterator<Item = (&'v str, Option<GoesOn>)>,
-        marks: Marks,
-        link: Option<&Arc<str>>,
-    ) {
-        for (index, (value, goes_on)) in values.enumerate() {
+        let pieces = pieces.map(|(at, piece)| {
             let mut row = StyledLine::new();
-            let shown = if index == 0 { label } else { "" };
-            row.push(
-                &format!("{shown:LABEL$}"),
-                Marks::MUTED,
-                Paint::default(),
-                None,
-            );
-            row.push(value, marks, Paint::default(), link);
-            row.goes_on = goes_on.map(|on| GoesOn {
-                indent: LABEL + on.indent,
-                ..on
+            row.push(piece, Marks::LINK, Paint::default(), Some(&link));
+            row.goes_on = (at > 0).then_some(GoesOn {
+                spaces: 0,
+                indent: 0,
             });
 
-            self.rows.push(row);
-        }
+            row
+        });
+
+        self.labelled(label, pieces.collect());
+    }
+
+    fn labelled(&mut self, label: &str, value: Vec<StyledLine>) {
+        let label = format!("{label:LABEL$}");
+        let rows = labelled::rows((&label, Marks::MUTED), value);
+        self.rows.extend(rows);
     }
 }
 

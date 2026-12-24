@@ -2,12 +2,12 @@ use std::ops::Range;
 
 use ratatui::{buffer::Buffer, layout::Rect};
 
-use crate::ui::{
-    input::step::Step,
-    scene::{
-        draft_page::DraftPage, glyph::Glyph, message_page::MessagePage, place::Place, row::Row,
-    },
-    state::toast::Toast,
+use crate::{
+    render::goes_on::GoesOn,
+    ui::drafts::draft_rows::DraftRows,
+    ui::input::step::Step,
+    ui::scene::{glyph::Glyph, message_page::MessagePage, place::Place, row::Row},
+    ui::state::toast::Toast,
 };
 
 /// A mail as rows of text, those scrolled out of the window too.
@@ -18,14 +18,14 @@ pub struct Page<'a> {
 
 pub enum Kind<'a> {
     Message(MessagePage<'a>),
-    Draft(DraftPage<'a>),
+    Draft(DraftRows<'a>),
 }
 
 impl Page<'_> {
     pub fn rows(&self) -> usize {
         match &self.kind {
             Kind::Message(page) => page.rows(),
-            Kind::Draft(page) => page.rows(),
+            Kind::Draft(rows) => rows.count(),
         }
     }
 
@@ -41,26 +41,16 @@ impl Page<'_> {
     pub fn row(&self, row: usize) -> Row<'_> {
         match &self.kind {
             Kind::Message(page) => page.row(row, self.width),
-            Kind::Draft(page) => page.row(row),
+            Kind::Draft(rows) => rows.line(row).map_or(Row::Plain(0..0), Row::Styled),
         }
     }
 
-    /// The columns of row `row` before it goes on from the one above; 0 when
-    /// it does not. This does not allocate.
-    pub fn indent(&self, row: usize) -> usize {
+    /// How row `row` goes on from the one above; `None` when the mail itself
+    /// starts a line there.
+    pub fn goes_on(&self, row: usize) -> Option<GoesOn> {
         match self.row(row) {
-            Row::Styled(line) => line.goes_on.map_or(0, |on| on.indent),
-            Row::Plain(_) => 0,
-        }
-    }
-
-    /// The spaces between row `row` and the one above, which Postal broke
-    /// apart; `None` when the mail did.
-    pub fn gap(&self, row: usize) -> Option<usize> {
-        match (self.row(row), &self.kind) {
-            (Row::Styled(line), _) => line.goes_on.map(|on| on.spaces),
-            (Row::Plain(_), Kind::Draft(page)) => page.gap(row),
-            (Row::Plain(_), Kind::Message(_)) => None,
+            Row::Styled(line) => line.goes_on,
+            Row::Plain(_) => None,
         }
     }
 
@@ -76,7 +66,7 @@ impl Page<'_> {
 
         let row = self.row(row);
         let mut glyphs: Vec<Glyph<'_>> = row.glyphs(buf.content()).collect();
-        let bordered = matches!(row, Row::Styled(_)) && glyphs.iter().any(|glyph| !glyph.text);
+        let bordered = matches!(row, Row::Styled(line) if line.framed());
         if bordered && glyphs.iter().all(Glyph::blank) {
             glyphs.clear();
         }

@@ -43,7 +43,7 @@ fn columns(page: &Page<'_>, (start, end): (Place, Place), row: usize) -> Range<u
     let from = if row == start.row {
         start.column
     } else {
-        page.indent(row)
+        page.goes_on(row).map_or(0, |on| on.indent)
     };
 
     let to = if row == end.row {

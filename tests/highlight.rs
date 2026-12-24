@@ -3,7 +3,7 @@
 
 use crate::support;
 
-use std::{fs, thread, time::Duration};
+use std::fs;
 
 use support::{
     browser::Browser,
@@ -11,114 +11,21 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     fake_smtp::FakeSmtp,
+    highlight::{
+        LONG, at, clicks, copied, drag, find, hello, highlighted, open, open_local, rest,
+        spawn_with, write,
+    },
     home::Home,
     picker::picked,
     quit,
     rendered::page,
     wait_for,
 };
-use termlens::{Key, MouseButton, Screen, Scroll, Terminal};
-
-fn spawn_with(home: &Home, browser: &Browser, env: &[(&str, &str)]) -> Terminal {
-    let builder = home.terminal().size(120, 30).env("PATH", browser.path());
-    env.iter()
-        .fold(builder, |builder, (name, value)| builder.env(name, value))
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap()
-}
-
-/// Postal on the one mail `body`, once `shown` is on screen.
-fn open(body: FakeBody, shown: &str) -> (Terminal, FakeImap, Home, Browser) {
-    let mail = FakeMessage::new("Ada", "Codes", "2024-11-18T09:00:00Z")
-        .to("Me", "me@example.com")
-        .body(body);
-    let server = FakeImap::start(vec![mail]);
-    let home = Home::for_server(&server);
-    let browser = Browser::new();
-    let mut t = spawn_with(&home, &browser, &[]);
-    t.wait_until(|s| find(s, shown).is_some()).unwrap();
-    (t, server, home, browser)
-}
+use termlens::{Key, MouseButton, Scroll};
 
 fn numbered(name: &str, count: usize) -> String {
     let lines: Vec<String> = (1..=count).map(|n| format!("{name} {n:02}")).collect();
     lines.join("\r\n")
-}
-
-/// The first column right of the Message List.
-fn left(screen: &Screen) -> u16 {
-    if screen.row_text(0).contains("Inbox") {
-        42
-    } else {
-        0
-    }
-}
-
-/// Where the first `needle` right of the Message List starts, as (column,
-/// row).
-fn find(screen: &Screen, needle: &str) -> Option<(u16, u16)> {
-    let needle: Vec<char> = needle.chars().collect();
-    (1..screen.rows()).find_map(|row| {
-        let text: Vec<char> = screen.row_text(row).chars().collect();
-        let col = (usize::from(left(screen))..text.len())
-            .find(|&col| text[col..].starts_with(&needle))?;
-        Some((u16::try_from(col).unwrap(), row))
-    })
-}
-
-fn at(screen: &Screen, needle: &str) -> (u16, u16) {
-    find(screen, needle).unwrap_or_else(|| panic!("no {needle:?} in\n{screen}"))
-}
-
-/// Presses on the first letter of `from` and releases on the last of `to`.
-fn drag(t: &mut Terminal, from: &str, to: &str) {
-    let (col, row) = at(&t.screen(), from);
-    let (to_col, to_row) = at(&t.screen(), to);
-    let last = to_col + u16::try_from(to.chars().count()).unwrap() - 1;
-    t.drag(MouseButton::Left, col, row, last, to_row).unwrap();
-}
-
-fn copied(t: &mut Terminal, text: &str) {
-    let done = t.wait_until(|s| s.clipboard().and_then(|c| c.text()) == Some(text));
-    let screen = t.screen();
-    let holds = screen.clipboard().and_then(|c| c.text());
-    assert!(done.is_ok(), "{holds:?}, not {text:?}, from\n{screen}");
-}
-
-fn clipboard(screen: &Screen) -> &str {
-    screen
-        .clipboard()
-        .and_then(|c| c.text())
-        .unwrap_or_default()
-}
-
-/// The text shown reversed right of the Message List, rows joined by `|`.
-fn highlighted(screen: &Screen) -> String {
-    let rows = (0..screen.rows() - 1).map(|row| {
-        (left(screen)..screen.cols())
-            .filter_map(|col| screen.cell(row, col))
-            .filter(|cell| cell.style().reverse)
-            .map(|cell| match cell.contents() {
-                "" if cell.is_wide_continuation() => "",
-                "" => " ",
-                text => text,
-            })
-            .collect::<String>()
-    });
-    rows.filter(|row| !row.is_empty())
-        .collect::<Vec<_>>()
-        .join("|")
-}
-
-fn clicks(t: &mut Terminal, times: usize, (col, row): (u16, u16)) {
-    for _ in 0..times {
-        t.click(col, row).unwrap();
-    }
-}
-
-/// Longer than two clicks of a double click are apart.
-fn rest() {
-    thread::sleep(Duration::from_millis(500));
 }
 
 #[test]
@@ -284,9 +191,6 @@ fn a_double_click_takes_a_word_and_a_triple_click_a_paragraph() {
     quit(t);
 }
 
-const LONG: &str =
-    "https://example.com/verify?token=0123456789abcdef0123456789abcdef0123456789abcdef0123456789";
-
 // Wrapped at the pane, its rows are one word still; brackets and a closing
 // full stop end a word but not a URL that holds them.
 #[test]
@@ -314,142 +218,6 @@ fn a_word_is_the_whole_url() {
     let (col, row) = at(&t.screen(), "> https");
     clicks(&mut t, 2, (col + 4, row + 1));
     copied(&mut t, LONG);
-    quit(t);
-}
-
-/// Everything of the mail from the first `from` to the last row of the pane.
-fn copy_from(t: &mut Terminal, from: &str) {
-    let (col, row) = at(&t.screen(), from);
-    t.drag(MouseButton::Left, col, row, 118, 29).unwrap();
-}
-
-const PARAGRAPH: &str = "One paragraph goes on well past the edge of the pane it is shown in, \
-                         and it is one line in the mail, however many rows it takes here.";
-
-// Of the breaks only the mail's own are left, with what each took: a space,
-// two of them, or nothing inside a word; a quote's prefix stands once.
-#[test]
-fn a_copy_of_plain_text_has_no_breaks_of_postals_own() {
-    let wide = "The words of this one stop just where the pane does, two spaces after it";
-    let mail = format!(
-        "{PARAGRAPH}\n> {PARAGRAPH}\n> > short\n{LONG}\n\n    let x = 1;\n{wide}  there\nThe end"
-    );
-    let (mut t, _server, _home, _browser) =
-        open(FakeBody::plain(&mail.replace('\n', "\r\n")), "The end");
-    copy_from(&mut t, "One paragraph");
-    copied(&mut t, &mail);
-    // The prefix a row repeats is not highlighted: it is not copied.
-    let shown = highlighted(&t.screen());
-    assert_eq!(shown.matches('>').count(), 3, "{shown}");
-    quit(t);
-}
-
-const HTML_COPY: &str = "\
-First paragraph with a link that opens and words enough to go on past the edge of the pane it is in.
-
-A line the mail breaks here,
-and one more of its lines, long enough that the pane has to break it again somewhere.
-
-• An item of a list that is long enough to wrap, and hang under its own first word.
-• Short
-
-let first = 1;
-    let second = 2;
-
-Last";
-
-// A row that wrapped goes on after its indent, and a block, a break of the
-// mail's and a line of code start anew.
-#[test]
-fn a_copy_of_html_has_no_breaks_of_postals_own() {
-    let (mut t, _server, _home, _browser) = open(page("highlight_wraps"), "Last");
-    copy_from(&mut t, "First paragraph");
-    copied(&mut t, HTML_COPY);
-    t.send(Key::Char('v')).unwrap();
-    t.wait_until(|s| highlighted(s).is_empty() && find(s, "Last").is_some())
-        .unwrap();
-    copy_from(&mut t, "First paragraph");
-    copied(&mut t, HTML_COPY);
-    quit(t);
-}
-
-// A quote's prefix is Postal's, and stands once.
-#[test]
-fn a_quote_in_the_text_view_copies_its_prefix_once() {
-    let (mut t, _server, _home, _browser) = open(page("highlight_quote"), "Last");
-    t.send(Key::Char('v')).unwrap();
-    t.wait_until(|s| find(s, "> One").is_some()).unwrap();
-    copy_from(&mut t, "> One");
-    copied(&mut t, &format!("> {PARAGRAPH}\n\nLast"));
-    quit(t);
-}
-
-// Columns copy row by row as shown, though each wraps, and so do a float and
-// the text beside it.
-#[test]
-fn a_copy_of_columns_goes_row_by_row() {
-    let (mut t, _server, _home, _browser) = open(page("highlight_columns"), "Last");
-    for (from, to) in [("Left", "wraps too"), ("Aside", "that wrap")] {
-        let screen = t.screen();
-        drag(&mut t, from, to);
-        t.wait_until(|s| clipboard(s).starts_with(from) && clipboard(s).contains(to))
-            .unwrap();
-        let shown = at(&screen, to).1 - at(&screen, from).1 + 1;
-        assert!(shown > 1, "{screen}");
-        let after = t.screen();
-        assert_eq!(clipboard(&after).lines().count(), usize::from(shown));
-    }
-
-    quit(t);
-}
-
-// A box in a line and a picture's name are words of it. Two boxes that touch
-// are two words: they are not glued.
-#[test]
-fn a_box_in_a_line_is_a_word_of_it() {
-    let (mut t, _server, _home, _browser) = open(page("highlight_boxes"), "Last");
-    let boxed = at(&t.screen(), "Press");
-    clicks(&mut t, 3, boxed);
-    copied(
-        &mut t,
-        "Press Accept to say that you will be there, or let the sender know with a word of your own.",
-    );
-    rest();
-    let named = at(&t.screen(), "shows where");
-    clicks(&mut t, 3, named);
-    t.wait_until(|s| {
-        let text = clipboard(s);
-        text.starts_with("Our ") && text.ends_with("the day you come.") && text.lines().count() == 1
-    })
-    .unwrap();
-    rest();
-    let second = at(&t.screen(), "Contact");
-    assert!(second.1 > at(&t.screen(), "Products").1, "{}", t.screen());
-    clicks(&mut t, 2, second);
-    copied(&mut t, "Contact");
-    quit(t);
-}
-
-const EVENT: &str = "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:wrap@example.com\r\n\
-     DTSTART:20261203T140000Z\r\nSUMMARY:Planning\r\n\
-     LOCATION:The large room on the second floor behind the kitchen\\, where the old printer stood\r\n\
-     END:VEVENT\r\nEND:VCALENDAR\r\n";
-
-#[test]
-fn a_field_of_an_invitation_copies_as_one_line() {
-    let body = FakeBody::multipart(
-        "alternative",
-        vec![
-            FakeBody::plain("Last"),
-            FakeBody::text("calendar", "7bit", EVENT),
-        ],
-    );
-    let (mut t, _server, _home, _browser) = open(body, "Last");
-    drag(&mut t, "The large", "stood");
-    copied(
-        &mut t,
-        "The large room on the second floor behind the kitchen, where the old printer stood",
-    );
     quit(t);
 }
 
@@ -747,43 +515,6 @@ fn a_wide_glyph_is_highlighted_whole() {
     quit(t);
 }
 
-/// A mail `editor` wrote, once `waiting` says where it is.
-fn write(home: &Home, editor: impl Fn(&str) -> String, waiting: &str) -> Terminal {
-    let written = home.xdg_config_home().join("written");
-    let long = "word ".repeat(30);
-    let rows: Vec<String> = (1..=40).map(|n| format!("Row {n:02}")).collect();
-    let text = format!(
-        "To: bob@example.com\nSubject: Long {long}end\n\nSome {long}end\nsame part\n\n{LONG}{LONG}\n\n{}\n",
-        rows.join("\n\n")
-    );
-    fs::write(&written, text).unwrap();
-    let mut t = home
-        .terminal()
-        .size(100, 30)
-        .env("EDITOR", editor(&format!("cp '{}'", written.display())))
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap();
-    t.wait_until(|s| s.contains("Hello")).unwrap();
-    t.send(Key::Char('c')).unwrap();
-    t.wait_until(|s| s.contains(waiting)).unwrap();
-    t
-}
-
-fn open_local(t: &mut Terminal) {
-    t.send(Key::Char('f')).unwrap();
-    t.send_str("local").unwrap();
-    t.wait_until(|s| picked(s).first().is_some_and(|f| f == "Local Drafts"))
-        .unwrap();
-    t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.contains(" Local Drafts ") && s.contains("Long"))
-        .unwrap();
-    t.send(Key::Enter).unwrap();
-}
-
-fn hello() -> Vec<FakeMessage> {
-    vec![FakeMessage::new("Ada", "Codes", "2024-11-18T09:00:00Z").body(FakeBody::plain("Hello"))]
-}
-
 #[test]
 fn a_draft_highlights_its_header_and_body() {
     let server = FakeImap::start(hello());
@@ -849,34 +580,6 @@ fn a_highlight_goes_when_another_draft_opens_over_its_own() {
     server.release();
     t.wait_until(|s| find(s, "Refused 20").is_some()).unwrap();
     assert_eq!(highlighted(&t.screen()), "");
-    quit(t);
-}
-
-// Copied within the time a wait allows, however long a line; the tab, which
-// the pane does not draw, is no break.
-#[test]
-fn a_long_line_of_a_draft_copies_as_one() {
-    let long = "word ".repeat(4000);
-    let server = FakeImap::start(hello());
-    let home = Home::for_server(&server);
-    let written = home.xdg_config_home().join("long");
-    let text = format!("To: bob@example.com\nSubject: Long\n\nStart\t{long}end\n");
-    fs::write(&written, text).unwrap();
-    let mut t = home
-        .terminal()
-        .size(100, 30)
-        .env("EDITOR", format!("cp '{}'", written.display()))
-        .spawn(env!("CARGO_BIN_EXE_postal"))
-        .unwrap();
-    t.wait_until(|s| s.contains("Hello")).unwrap();
-    t.send(Key::Char('c')).unwrap();
-    t.wait_until(|s| s.contains("Saved to Drafts")).unwrap();
-    open_local(&mut t);
-    t.wait_until(|s| s.contains(" Draft ") && s.contains("Start"))
-        .unwrap();
-    let start = at(&t.screen(), "Start");
-    clicks(&mut t, 3, start);
-    copied(&mut t, &format!("Start{long}end"));
     quit(t);
 }
 
