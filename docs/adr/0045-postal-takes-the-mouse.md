@@ -79,8 +79,9 @@ need no text of their own. Only the breaks Postal added go.
   the pointer by then. In a Search the Query is typed on after a click, as
   after an arrow key.
 - **In the Folder Picker and Settings** one click does what `Enter` does.
-  Before an unlink it answers as any key but `y`. A click outside closes the
-  popup, as `q` or `Esc` does, and what is being typed there is lost.
+  While Settings asks before an unlink, a click on a row or a tab only takes
+  the question back. A click outside closes the popup, as `q` or `Esc` does,
+  and what is being typed there is lost.
 - **After a click that changed what is under it**, one that unfolded a Message
   or took or closed a popup, the rest of a double click does nothing: it would
   copy a word, or select a card, nobody pointed at.

@@ -64,17 +64,18 @@ accounts have no such limit.
 
 ## Mouse
 
-The wheel scrolls the list, the mail or the popup under the pointer. A click
-selects a Thread and a double click opens it; in a mail a click opens a link
-or an attachment, and in Reading it unfolds a folded Message. In the Folder
-Picker and Settings a click takes the row or the tab, and one outside a popup
-closes it. No click deletes, moves or sends anything: of the Folders to move
-mail to, it only selects one, for `Enter` to move.
+The wheel scrolls the list, the mail, the Draft or the popup under the
+pointer. A click selects a Thread, or a row of Local Drafts, and a double
+click opens it, as `Enter` does. In a mail a click opens a link or an
+attachment, and in Reading it unfolds a folded Message. In the Folder Picker
+and Settings a click takes the row or the tab, and one outside a popup closes
+it. No click deletes, moves or sends anything: of the Folders to move mail to,
+it only selects one, for `Enter` to move.
 
-Drag over the text of a mail to copy it,
-without the borders and the list beside it; a double click copies a word or a
-whole URL, a triple click a paragraph. The copy goes through the terminal
-(OSC 52), so it reaches your clipboard over SSH too, if the terminal allows it.
+Drag over the text of a mail to copy it, without the borders and the list
+beside it; a double click copies a word or a whole URL, a triple click a
+paragraph. The copy goes through the terminal (OSC 52), so it reaches your
+clipboard over SSH too, if the terminal allows it.
 
 To select text the terminal's own way, hold its bypass key while you drag:
 `Shift` in most terminals, `Option` in iTerm2, `Fn` in Terminal.app.
