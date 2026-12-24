@@ -13,8 +13,6 @@ namespace cg
 {
 namespace
 {
-bool in_px(const css_length& l) { return !l.is_predefined() && l.units() == css_units_px; }
-
 // The least width of what `item` holds; an inline element such as a link
 // counts none itself, its words do.
 float held(render_item& item)

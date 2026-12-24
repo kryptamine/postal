@@ -505,3 +505,48 @@ fn a_least_width_of_an_image_does_not_cut_its_label() {
         screen.text()
     );
 }
+
+// Two inline-blocks of half a row each: the picture's one showed nothing,
+// and the words stood in the half left, in the middle of the pane.
+#[test]
+fn a_column_of_a_gone_picture_leaves_its_row() {
+    let body = page("a-column-of-a-gone-picture-leaves-its-row");
+    let screen = preview(body, &DEFAULT, "Learn more");
+    let line = "From new builds to major updates, see which projects won a share of the";
+    assert_eq!(at(&screen, line).0, at(&screen, "Learn more").0 - 2);
+    let left = at(&screen, "A title").1;
+    assert_eq!(at(&screen, "Learn more").1, left);
+    assert!(left <= 46, "{}", screen.text());
+}
+
+// The same for a column inside a column, which keeps to its own half.
+#[test]
+fn a_column_nested_in_a_column_leaves_its_row() {
+    let body = page("a-column-nested-in-a-column-leaves-its-row");
+    let screen = preview(body, &DEFAULT, "End of the list");
+    let (row, left) = at(&screen, "Written by somebody on the team");
+    assert_eq!(left, at(&screen, "End of the list").1, "{}", screen.text());
+    assert_eq!(at(&screen, "Second").0, row, "{}", screen.text());
+}
+
+// A box of 100% and its padding is wider than the one round it, which only
+// showed once a column filled it: the ends of the lines were clipped.
+#[test]
+fn a_column_that_fills_its_row_keeps_inside_its_padding() {
+    let body = page("a-column-that-fills-its-row-keeps-inside-its-padding");
+    let screen = preview(body, &DEFAULT, "besides.");
+    let text = pane(&screen).join(" ");
+    let words: Vec<&str> = text.split_whitespace().collect();
+    let line = "Select a trusted location like your home or work, and then one more place besides.";
+    assert!(words.join(" ").contains(line), "{}", screen.text());
+}
+
+// With one of three gone the other two take half the row each.
+#[test]
+fn columns_left_share_the_width_of_a_gone_one() {
+    let body = page("columns-left-share-the-width-of-a-gone-one");
+    let screen = preview(body, &DEFAULT, "End");
+    let (row, first) = at(&screen, "First column of words here");
+    assert_eq!(first, at(&screen, "End").1, "{}", screen.text());
+    assert_eq!(at(&screen, "Second"), (row, first + 35));
+}

@@ -12,8 +12,6 @@ namespace cg
 {
 namespace
 {
-bool cell(const element::ptr& el) { return tag_is(el, "td") || tag_is(el, "th"); }
-
 bool hidden(const element::ptr& el) { return el->css().get_display() == display_none; }
 
 void fit(const element::ptr& picture, const Contents& contents)
@@ -37,7 +35,7 @@ element::ptr drop_box(const element::ptr& picture, const Contents& contents)
     {
         if(hidden(box)) return nullptr;
         if(!contents.of(box.get()).shows_nothing()) break;
-        if(cell(box)) emptied_cell = box;
+        if(cell_tag(box)) emptied_cell = box;
         else if(!tag_is(box, "tr") || !spanned(table_of(box), "rowspan")) empty = box;
     }
     if(empty) empty->css().set_display(display_none);

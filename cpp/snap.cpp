@@ -19,8 +19,6 @@ void snap(css_length& l, float (*to)(float))
     if(!l.is_predefined() && l.units() == css_units_px) l.set_value(to(l.val()), css_units_px);
 }
 
-bool share(const css_length& l) { return !l.is_predefined() && l.units() == css_units_percentage; }
-
 bool under_a_row(const css_length& l) { return !l.is_predefined() && l.units() == css_units_px && l.val() < CH; }
 
 // An empty zero-height block with borders is a divider, like `<hr>`.

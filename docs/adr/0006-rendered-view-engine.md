@@ -25,7 +25,8 @@ order, `alt_names.cpp` names it, `link_names.cpp` names a bare picture
 link, `shared_prefix.cpp` finds the words a row of icons
 share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `emptied_columns.cpp` the table column
-one left empty, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
+one left empty and `emptied_fluid_columns.cpp` that of a fluid layout,
+`fluid_columns.cpp` tells such columns, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
 with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
 table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
@@ -296,6 +297,14 @@ element helpers.
 - An inline-block holding blocks is a column of a fluid layout and aligns
   to the top: on the baseline the columns' bottoms line up, which only
   images of one height kept level.
+- An inline-block or a float of set width, in per cent or px, is a column of
+  a fluid layout, unless it is a link or a span that holds no block: that is
+  a button in a line of words. A column a gone picture left showing nothing
+  leaves its row, and the columns left share its width in proportion to
+  their own (`emptied_fluid_columns.cpp`). One left alone is a block of the
+  full width: its words stood in half the pane, right or centre of it. A
+  column that shows nothing and never held a picture, an image or a
+  background, is the mail's own gutter and stays.
 
 - Text alignment gives way where one-cell glyphs make it hard to read.
   Justified text is set left: its lines were padded with whole cells. So is

@@ -10,6 +10,11 @@
 namespace cg
 {
 bool tag_is(const litehtml::element::ptr& el, const char* tag);
+bool in_px(const litehtml::css_length& l);
+// Set in per cent.
+bool share(const litehtml::css_length& l);
+// A `td` or a `th`, whatever the mail displays it as.
+bool cell_tag(const litehtml::element::ptr& el);
 // `l` in px, or `none` when it is set in another unit or not at all.
 float px_or(const litehtml::css_length& l, float none);
 // The text a reader sees: litehtml's `get_text` takes in comments too, and
