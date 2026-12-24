@@ -123,10 +123,16 @@ fn settings_gives_the_mouse_back_at_once() {
         t.send(Key::Tab).unwrap();
     }
 
-    t.wait_until(|s| s.contains("Postal takes the mouse"))
+    t.wait_until(|s| s.contains("Postal takes the mouse") && s.contains("give back"))
         .unwrap();
+    let switch = |s: &Screen| {
+        let mut rows = (0..s.rows()).map(|row| s.row_text(row));
+        rows.find(|row| row.contains("Postal takes the mouse"))
+            .is_some_and(|row| row.split_whitespace().any(|word| word == "on"))
+    };
+    assert!(switch(&t.screen()), "{}", t.screen());
     t.send(Key::Enter).unwrap();
-    t.wait_until(released).unwrap();
+    t.wait_until(|s| released(s) && !switch(s)).unwrap();
     wait_for(|| config(&home).contains("mouse = false"));
     escape(&mut t, |s| !s.contains(" Settings "));
     // The pager hands the terminal back as it was taken.
@@ -463,6 +469,27 @@ fn a_scrolled_list_stays_while_mail_comes_and_goes() {
     t.wait_until(|s| card(s, 1)).unwrap();
     server.expunge_range(FIRST_UID..=FIRST_UID + 99);
     t.wait_until(|s| preview(s, "2/100", 199) && card(s, 101) && card(s, 105))
+        .unwrap();
+    quit(t);
+}
+
+// Back at its top the list shows new mail as it comes, wheel or not.
+#[test]
+fn a_list_scrolled_back_to_its_top_shows_new_mail() {
+    let (server, home, browser) = start(many(200));
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| preview(s, "1/200", 200)).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    scroll_list(&mut t, 20, Scroll::Down);
+    t.wait_until(|s| !card(s, 200)).unwrap();
+    scroll_list(&mut t, 20, Scroll::Up);
+    t.wait_until(|s| card(s, 200)).unwrap();
+    server.deliver(FakeMessage::new(
+        "Eve",
+        "Message 0201",
+        "2024-11-18T09:00:00Z",
+    ));
+    t.wait_until(|s| preview(s, "2/201", 200) && card(s, 201))
         .unwrap();
     quit(t);
 }
