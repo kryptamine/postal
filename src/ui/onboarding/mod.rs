@@ -293,8 +293,7 @@ impl Screen<'_> {
         };
 
         let heading = format!("Looking up the servers for {email}…");
-        // Boxed: the lookups would make every Onboarding future too large.
-        let mut looking = Box::pin(discover::discover(email, &sources));
+        let mut looking = pin!(discover::discover(email, &sources));
         loop {
             match self
                 .wait(&Step::LookingUp { heading: &heading }, looking.as_mut())
@@ -556,7 +555,8 @@ async fn other(screen: &mut Screen<'_>, dir: &Path, typing: &mut Typing) -> io::
             Stage::Servers => {
                 let form = match form {
                     Some(form) if form.is_for(&email) => form,
-                    _ => match screen.look_up(&email, dir).await? {
+                    // Boxed: the lookups would make every Onboarding future too large.
+                    _ => match Box::pin(screen.look_up(&email, dir)).await? {
                         Some(found) => form.insert(ServerForm::found(&email, found)),
                         None => return Ok(Attempt::Cancelled),
                     },
