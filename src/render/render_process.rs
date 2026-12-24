@@ -1,4 +1,5 @@
 use std::{
+    ffi::OsStr,
     io::{self, Read, Write},
     process::ExitCode,
     sync::mpsc,
@@ -7,7 +8,8 @@ use std::{
 };
 
 use crate::{
-    render::cell_grid::CellGrid, render::litehtml, render::memory_limit, render::spare_process,
+    render::cell_grid::CellGrid, render::final_rows, render::litehtml, render::memory_limit,
+    render::spare_process,
 };
 
 /// The first argument that makes `postal` the layout process.
@@ -55,19 +57,24 @@ pub fn lay_out(html: &str, cols: u16) -> Option<CellGrid> {
     CellGrid::decode(&bytes?)
 }
 
-/// The layout process's whole run, when `postal` was started as one:
-/// HTML on stdin, the grid on stdout: encoded, or as text after `text`.
-/// A bare `<cols>` stays: an open Postal of an older Release whose binary
-/// was replaced starts this one so.
+/// The layout process's whole run, when `postal` was started as one; ADR 0006
+/// has its forms. A bare `<cols>` stays: an open Postal of an older Release
+/// whose binary was replaced starts this one so.
 pub fn serve() -> Option<ExitCode> {
     let mut args = std::env::args_os().skip(1);
     if args.next()? != ARG {
         return None;
     }
 
-    // `text` goes before the cols, so a build without it fails on it.
+    // The form goes before the cols, so a build without it fails on it.
     let first = args.next();
-    let text = first.as_deref().is_some_and(|arg| arg == "text");
+    let form: Option<fn(&CellGrid) -> String> = match first.as_deref().and_then(OsStr::to_str) {
+        Some("text") => Some(CellGrid::text),
+        Some("final") => Some(final_rows::text),
+        Some("roles") => Some(final_rows::roles),
+        _ => None,
+    };
+
     let cols = if first
         .as_deref()
         .is_some_and(|arg| arg == spare_process::ARG)
@@ -79,7 +86,7 @@ pub fn serve() -> Option<ExitCode> {
 
         Some(u16::from_le_bytes(cols))
     } else {
-        let cols = if text { args.next() } else { first };
+        let cols = if form.is_some() { args.next() } else { first };
         cols.and_then(|cols| cols.to_str()?.parse().ok())
     };
 
@@ -91,13 +98,8 @@ pub fn serve() -> Option<ExitCode> {
             memory_limit::keep();
             litehtml::lay_out(&html, cols)
         });
-    let bytes = grid.map(|grid| {
-        if text {
-            grid.text().into_bytes()
-        } else {
-            grid.encode()
-        }
-    });
+    let bytes =
+        grid.map(|grid| form.map_or_else(|| grid.encode(), |form| form(&grid).into_bytes()));
 
     let written = bytes.is_some_and(|bytes| io::stdout().write_all(&bytes).is_ok());
     Some(if written {

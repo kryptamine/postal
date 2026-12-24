@@ -1,5 +1,5 @@
-//! The layout process prints a grid as text when asked, which
-//! `scripts/rendered-diff.py` diffs between two builds.
+//! The layout process prints a grid, or the final rows made of it, as text
+//! when asked, which `scripts/rendered-diff.py` diffs between two builds.
 
 use std::{
     io::Write,
@@ -64,4 +64,55 @@ fn a_layout_past_its_memory_is_given_up() {
     assert!(refused(&format!("<p>{}", "a ".repeat(300_000))));
     let bold: Vec<_> = (0..3_000).map(|i| format!("<p><b class=c{i}>")).collect();
     assert!(refused(&bold.concat()));
+}
+
+const CARD: &str =
+    include_str!("fixtures/html/the-final-rows-print-as-the-preview-draws-them.html");
+
+fn rows(html: &str, form: &str, cols: &str) -> Vec<String> {
+    let text = String::from_utf8(laid_out(html, &[form, cols])).unwrap();
+    text.lines().map(|row| row.trim_end().to_owned()).collect()
+}
+
+// The grid has a fill where the Preview has a frame, and all the blank rows:
+// a diff of grids alone misses whatever is drawn after the layout.
+#[test]
+fn the_final_rows_print_as_the_preview_draws_them() {
+    let edge = "─".repeat(26);
+    assert_eq!(
+        rows(CARD, "final", "30"),
+        [
+            "fits",
+            &format!(" ┌{edge}┐"),
+            " │   Banner                 │",
+            &format!(" └{edge}┘"),
+            "",
+            " Plain bold under red",
+            "",
+            " Go",
+            "",
+            " Aside",
+        ]
+    );
+}
+
+// A change of role alone moves no letter, so the plain rows cannot show it.
+#[test]
+fn the_roles_mark_each_run_of_the_final_rows() {
+    let rows = rows(CARD, "roles", "30");
+    for run in [
+        " Plain [bold|bold ][underline|under] red",
+        "[bold fill|Go]",
+        " [muted|Aside]",
+        " [accent|┌─",
+    ] {
+        assert!(rows.iter().any(|row| row.contains(run)), "{run}: {rows:#?}");
+    }
+}
+
+// The Preview shows such a mail in the text View, so it has no final rows.
+#[test]
+fn a_mail_too_wide_has_no_final_rows() {
+    let html = include_str!("fixtures/html/a-mail-too-wide-for-the-pane-falls-back-to-text.html");
+    assert_eq!(rows(html, "final", "30"), ["overflows"]);
 }

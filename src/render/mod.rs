@@ -5,6 +5,7 @@ pub mod body_text;
 mod cell_grid;
 mod event_zone;
 pub mod file_size;
+mod final_rows;
 mod footer;
 mod frame_glyphs;
 mod frame_padding;
