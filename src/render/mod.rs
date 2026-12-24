@@ -38,6 +38,7 @@ pub mod signature;
 mod spare_process;
 pub mod stack_str;
 pub mod styled_line;
+pub mod urls;
 pub mod view;
 mod windows_zones;
 pub mod wrap;
