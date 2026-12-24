@@ -1,3 +1,5 @@
+use crate::render::urls::urls;
+
 /// Hosts of video calls, whose link in an event's description is the one to
 /// join by; a description holds other links too (Google's own, for one).
 const MEETING_HOSTS: &[&str] = &[
@@ -9,18 +11,6 @@ const MEETING_HOSTS: &[&str] = &[
     "whereby.com",
     "meet.jit.si",
 ];
-
-/// Each `http` or `https` URL in `text`, in order.
-pub fn urls(text: &str) -> impl Iterator<Item = &str> {
-    text.split(|c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"'))
-        .filter_map(|word| {
-            let at = word.find("https://").or_else(|| word.find("http://"))?;
-            let url = word
-                .get(at..)?
-                .trim_end_matches(['.', ',', ';', ')', ']', '\'']);
-            Some(url)
-        })
-}
 
 pub fn meeting(url: &str) -> bool {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);

@@ -330,6 +330,42 @@ fn the_link_to_join_an_invitation_by_opens_from_its_card() {
     quit(t);
 }
 
+// A bracket the URL opens is part of it; one around it is not.
+#[test]
+fn the_link_to_join_by_keeps_its_own_brackets() {
+    for (location, url) in [
+        (
+            "https://example.com/map_(north)",
+            "https://example.com/map_(north)",
+        ),
+        ("Wiki (https://example.com/map).", "https://example.com/map"),
+    ] {
+        let calendar = format!(
+            "BEGIN:VCALENDAR\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:sync@example.com\r\n\
+             DTSTART:20241120T140000Z\r\nDTEND:20241120T150000Z\r\nSUMMARY:Sync\r\n\
+             LOCATION:{location}\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        );
+        let body = FakeBody::multipart(
+            "alternative",
+            vec![
+                FakeBody::plain("Talk soon."),
+                FakeBody::text("calendar", "7bit", calendar),
+            ],
+        );
+        let date = "2024-11-18T09:00:00Z";
+        let invitation = FakeMessage::new("Ada Lovelace", "Invitation: Sync", date).body(body);
+        let (_server, home, browser) = start(vec![invitation]);
+        let mut t = postal(&home, &browser);
+        t.wait_until(|s| s.contains("Join       https://")).unwrap();
+        t.send(Key::Char('o')).unwrap();
+        t.wait_until(|s| s.contains("Join       ahttps://"))
+            .unwrap();
+        t.send(Key::Char('a')).unwrap();
+        browser.wait_for(&[url]);
+        quit(t);
+    }
+}
+
 // Some senders name the calendar part `application/ics`: the card reads it
 // all the same.
 #[test]

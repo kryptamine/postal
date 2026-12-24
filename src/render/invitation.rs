@@ -7,7 +7,7 @@ use jiff::{
 use mail_parser::{Message, MimeHeaders, PartType};
 
 use crate::domain::address::Address;
-use crate::render::{event_zone, meeting_link, recurrence::Rule};
+use crate::render::{event_zone, meeting_link, recurrence::Rule, urls::urls};
 
 /// The meeting a Message's `text/calendar` part carries, as its card shows it.
 pub struct Invitation {
@@ -125,12 +125,10 @@ fn attendees<'a>(event: &'a Component<'_>) -> impl Iterator<Item = &'a Property<
 
 /// Any link in `location`, else the description's link to a video call.
 fn join(event: &Component<'_>, location: Option<&str>) -> Option<String> {
-    let found = location
-        .and_then(|l| meeting_link::urls(l).next())
-        .or_else(|| {
-            let description = event.find_prop("DESCRIPTION")?.val.as_str();
-            meeting_link::urls(description).find(|url| meeting_link::meeting(url))
-        });
+    let found = location.and_then(|l| urls(l).next()).or_else(|| {
+        let description = event.find_prop("DESCRIPTION")?.val.as_str();
+        urls(description).find(|url| meeting_link::meeting(url))
+    });
 
     found.map(str::to_owned)
 }
