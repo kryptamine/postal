@@ -2,6 +2,7 @@ mod all_inboxes;
 mod avatar;
 mod card;
 mod card_layout;
+mod card_windows;
 mod completion;
 pub mod completion_menu;
 mod date_group;

@@ -82,12 +82,8 @@ impl Listing {
 
     /// The Messages of `thread`, those found in other Folders too, oldest
     /// first.
-    pub fn stack<'a>(
-        &'a self,
-        thread: Option<&'a Thread>,
-    ) -> impl Iterator<Item = &'a Message> + Clone {
-        let places = thread.map_or(&[][..], |t| t.stack.as_slice());
-        places.iter().filter_map(|&place| match place {
+    pub fn stack<'a>(&'a self, thread: &'a Thread) -> impl Iterator<Item = &'a Message> + Clone {
+        thread.stack.iter().filter_map(|&place| match place {
             Place::Here(i) => self.messages().get(i),
             Place::Elsewhere(i) => self.elsewhere.as_slice().get(i),
         })

@@ -163,7 +163,7 @@ fn taken(ui: &mut Ui, world: World) -> Result<Option<Taken>, Error> {
     let picked = ui.view.picked_listing(world.caches)?;
     let Ui { view, screen } = &mut *ui;
     if let Some(listing) = &picked {
-        let each = |thread| listing.stack(Some(thread));
+        let each = |thread| listing.stack(thread);
         return Ok(Some(Taken {
             taken: per_account(listing, each),
             threads: Some(listing.threads().len()),

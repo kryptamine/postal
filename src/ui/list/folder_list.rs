@@ -1,17 +1,14 @@
-use std::{collections::HashSet, ops::Range};
+use std::collections::HashSet;
 
 use crate::{
     cache::{self, Arrivals, Cache},
     domain::listing::Listing,
     domain::per_account::PerAccount,
     domain::shown::Shown,
-    domain::thread::{Key, Thread},
+    domain::thread::Key,
     domain::thread_row::ThreadRow,
+    ui::list::card_windows::{CardWindows, Found, Near},
 };
-
-/// Screens of cards read either side of the one shown, so that scrolling
-/// mostly reads no Cache.
-const MARGIN: usize = 3;
 
 /// The shown Folder's Message List: every Thread's row, and the cards of
 /// those in a window around the selection. See
@@ -21,10 +18,8 @@ pub struct FolderList {
     /// All Inboxes' edge in seconds: Messages arrived before it stay out
     /// of the cards as of the rows (ADR 0014).
     since: Option<i64>,
-    /// The rows whose Threads `listing` holds.
-    window: Range<usize>,
-    listing: Listing,
-    /// The window's keys, kept for its buffer.
+    cards: CardWindows,
+    /// The keys a window reads, kept for its buffer.
     wanted: HashSet<Key>,
 }
 
@@ -33,18 +28,17 @@ impl FolderList {
         Self {
             rows,
             since,
-            window: 0..0,
-            listing: Listing::empty(),
+            cards: CardWindows::default(),
             wanted: HashSet::new(),
         }
     }
 
     /// Takes the rows the Cache holds now; the next `fill` reads the
-    /// window again into the same buffers.
+    /// cards again into the same buffers.
     pub fn reset(&mut self, rows: Vec<ThreadRow>, since: Option<i64>) {
         self.rows = rows;
         self.since = since;
-        self.window = 0..0;
+        self.cards.forget();
     }
 
     /// Its rows' buffer, emptied, for the Cache to read the rows into anew.
@@ -67,52 +61,44 @@ impl FolderList {
         self.rows.get(row).map(|row| row.key)
     }
 
-    /// The Thread at `row`, when the window holds it.
-    pub fn thread(&self, row: usize) -> Option<&Thread> {
-        if !self.window.contains(&row) {
-            return None;
-        }
-
-        let at = self.listing.find(self.rows.get(row)?.key)?;
-        self.listing.threads().get(at)
+    /// The Thread at `row`, when a window holds it.
+    pub fn found(&self, row: usize) -> Option<Found<'_>> {
+        self.cards.find(row, self.key(row)?)
     }
 
-    pub const fn listing(&self) -> &Listing {
-        &self.listing
-    }
-
-    /// Reads the window anew around `selected` unless it holds the rows
-    /// within `screen` of it already; `shown` names each Account's Folder.
+    /// Reads the cards `near` needs unless the window holds them already;
+    /// `shown` names each Account's Folder.
     pub fn fill(
         &mut self,
         caches: &PerAccount<Cache>,
         shown: &Shown,
-        selected: usize,
-        screen: usize,
+        near: Near,
     ) -> Result<(), cache::Error> {
-        let Some(window) = around(&self.window, selected, screen, self.rows.len()) else {
-            return Ok(());
-        };
+        let (rows, wanted) = (&self.rows, &mut self.wanted);
+        let since = self.since.unwrap_or(i64::MIN);
+        self.cards.fill(near, rows.len(), |window, listing| {
+            let rows = &rows[window];
+            let (Some(newest), Some(oldest)) = (rows.first(), rows.last()) else {
+                return Ok(());
+            };
 
-        self.wanted.clear();
-        self.wanted
-            .extend(self.rows[window.clone()].iter().map(|row| row.key));
-        let arrivals = Arrivals {
-            within: self.rows[window.end - 1].newest.0..=self.rows[window.start].newest.0,
-            since: self.since.unwrap_or(i64::MIN),
-        };
+            wanted.clear();
+            wanted.extend(rows.iter().map(|row| row.key));
+            let arrivals = Arrivals {
+                within: oldest.newest.0..=newest.newest.0,
+                since,
+            };
 
-        let wanted = &self.wanted;
-        self.window = window;
-        self.listing.refill(|here, elsewhere| {
-            for (account, cache) in caches.iter() {
-                if let Some(folder) = shown.of(account) {
-                    let keep = |key| wanted.contains(&key);
-                    cache.window(folder, &arrivals, keep, (&mut *here, &mut *elsewhere))?;
+            listing.refill(|here, elsewhere| {
+                for (account, cache) in caches.iter() {
+                    if let Some(folder) = shown.of(account) {
+                        let keep = |key| wanted.contains(&key);
+                        cache.window(folder, &arrivals, keep, (&mut *here, &mut *elsewhere))?;
+                    }
                 }
-            }
 
-            Ok(())
+                Ok(())
+            })
         })
     }
 
@@ -153,22 +139,4 @@ impl FolderList {
 
         filled.map(|()| listing)
     }
-}
-
-/// The rows of `all` a window around `selected` reads, for a list `screen`
-/// cards tall; `None` while `held` has those within a screen of it.
-pub fn around(
-    held: &Range<usize>,
-    selected: usize,
-    screen: usize,
-    all: usize,
-) -> Option<Range<usize>> {
-    let near = selected.saturating_sub(screen)..(selected + screen + 1).min(all);
-    let holds = held.start <= near.start && near.end <= held.end;
-    if holds && !held.is_empty() || near.is_empty() {
-        return None;
-    }
-
-    let margin = MARGIN * screen;
-    Some(selected.saturating_sub(margin)..(selected + margin + 1).min(all))
 }

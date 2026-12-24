@@ -13,13 +13,14 @@ use crate::{
     domain::message::Message,
     domain::per_account::{AccountId, PerAccount},
     domain::shown::Shown,
-    domain::thread::{Key, Thread},
+    domain::thread::Key,
     domain::thread_row::ThreadRow,
     domain::uid::Uid,
     render::rendered_previews::PreviewKey,
     render::view::View,
     ui::input::keymap::{Move, Scroll},
     ui::list::card::Card,
+    ui::list::card_windows::{Found, Near},
     ui::list::folder_list::FolderList,
     ui::list::picks::Picks,
     ui::list::search::Search,
@@ -249,12 +250,17 @@ impl InboxView {
     /// the Search's while one is under way, for a list `screen` cards tall.
     pub fn fill(&mut self, caches: &PerAccount<Cache>, screen: usize) -> Result<(), cache::Error> {
         self.screen = screen;
+        let near = Near {
+            selected: self.selected,
+            screen,
+        };
+
         if let Some(search) = &mut self.search {
-            return search.fill(caches, self.selected, screen);
+            return search.fill(caches, near);
         }
 
         match &mut self.list {
-            Some(list) => list.fill(caches, &self.folder, self.selected, screen),
+            Some(list) => list.fill(caches, &self.folder, near),
             None => Ok(()),
         }
     }
@@ -476,7 +482,7 @@ impl InboxView {
 
     /// Whether any of the selected Thread's Messages in its Folder is Unread.
     pub fn selected_unread(&self) -> bool {
-        self.thread_at(self.selected).is_some_and(|t| t.unread)
+        self.found(self.selected).is_some_and(|f| f.thread.unread)
     }
 
     pub fn selected_key(&self) -> Option<Key> {
@@ -486,21 +492,12 @@ impl InboxView {
         }
     }
 
-    /// The cards shown: the Search's window, else the shown Folder's.
-    fn listing(&self) -> Option<&Listing> {
-        self.search.as_ref().map_or_else(
-            || self.list.as_ref().map(FolderList::listing),
-            |search| Some(search.listing()),
-        )
-    }
-
     /// The selected Thread's Messages, those found in other Folders too:
     /// the oldest, then the rest newest first.
     pub fn stack(&self) -> impl Iterator<Item = &Message> + Clone {
-        let thread = self.thread_at(self.selected);
-        self.listing()
+        self.found(self.selected)
             .into_iter()
-            .flat_map(move |listing| listing.stack(thread))
+            .flat_map(|Found { thread, listing }| listing.stack(thread))
     }
 
     /// How many rows are shown: all, or those a Search narrowed them to.
@@ -511,7 +508,7 @@ impl InboxView {
 
     /// The newest Message of the Thread shown at `row`.
     pub fn row(&self, row: usize) -> Option<&Message> {
-        self.listing()?.newest(self.thread_at(row)?)
+        self.found(row)?.newest()
     }
 
     /// The Messages and Thread of the card at `row`; while searching, with
@@ -528,19 +525,19 @@ impl InboxView {
             });
         }
 
-        let list = self.list.as_ref()?;
+        let Found { thread, listing } = self.list.as_ref()?.found(row)?;
         Some(Card {
-            messages: list.listing().messages(),
-            thread: list.thread(row)?,
+            messages: listing.messages(),
+            thread,
             matched: None,
             aside: None,
         })
     }
 
-    fn thread_at(&self, row: usize) -> Option<&Thread> {
+    fn found(&self, row: usize) -> Option<Found<'_>> {
         match &self.search {
-            Some(search) => search.thread_at(row),
-            None => self.list.as_ref()?.thread(row),
+            Some(search) => search.found(row),
+            None => self.list.as_ref()?.found(row),
         }
     }
 
