@@ -79,7 +79,6 @@ impl Cell {
         cell
     }
 
-    /// A border as `glyph`, in its own colour.
     pub fn redraw(&mut self, glyph: &str) {
         self.glyph = [0; GLYPH];
         for (to, from) in self.glyph.iter_mut().zip(glyph.bytes()) {

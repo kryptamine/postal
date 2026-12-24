@@ -90,7 +90,6 @@ impl Room {
     }
 }
 
-/// A word, or a control's fill.
 fn shows(cell: &Cell) -> bool {
     let control = !cell.panel() && region::dark(cell);
     control || (region::taken(cell) && !cell.has(cell_grid::BORDER))

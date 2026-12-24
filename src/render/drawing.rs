@@ -126,7 +126,6 @@ impl Drawing {
         }
     }
 
-    /// All that cell `from` shows, in cell `to`.
     pub fn move_cell(&mut self, from: usize, to: usize) {
         self.outlines[to] = self.outlines[from];
         let cell = self.grid.cells()[from];
@@ -139,7 +138,6 @@ impl Drawing {
         self.outlines.drain(cells);
     }
 
-    /// Every level run of `row`, its joints and corners among it.
     pub fn runs(&self, row: usize) -> Vec<Run> {
         let mut runs: Vec<Run> = Vec::new();
         for col in 0..self.cols() {
