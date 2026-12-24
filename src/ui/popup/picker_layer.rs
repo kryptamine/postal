@@ -11,7 +11,7 @@ use crate::{
     ui::input::step::Step,
     ui::popup::folder_picker::{FolderPicker, Purpose},
     ui::popup::layer_act::Act,
-    ui::popup::picker_popup::PickerPopup,
+    ui::popup::picker_popup::{self, PickerPopup},
 };
 
 #[derive(Clone, Copy)]
@@ -97,7 +97,8 @@ fn choose(picker: &FolderPicker) -> Act {
     }
 }
 
-pub fn draw(picker: &FolderPicker, frame: &mut Frame, theme: &Theme, body: Rect) {
+pub fn draw(picker: &mut FolderPicker, frame: &mut Frame, theme: &Theme, body: Rect) {
+    picker.settle(picker_popup::fitting(body, picker));
     let popup = PickerPopup { theme, picker };
     let mut cursor = None;
     frame.render_stateful_widget(popup, body, &mut cursor);

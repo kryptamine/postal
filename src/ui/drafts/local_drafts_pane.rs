@@ -4,9 +4,9 @@ use chrono::Utc;
 use ratatui::{buffer::Buffer, layout::Rect, style::Style, widgets::Widget};
 
 use crate::{
-    compose::accounts::Accounts, compose::local_draft::LocalDraft,
-    compose::local_drafts::LocalDrafts, mail::status::whole_seconds, render::stack_str::StackStr,
-    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
+    compose::accounts::Accounts, compose::local_draft::LocalDraft, mail::status::whole_seconds,
+    render::stack_str::StackStr, ui::drafts::local_drafts::LocalDrafts,
+    ui::frame::layout::text_area, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
     ui::widgets::centred::centred, ui::widgets::truncate,
 };
 
@@ -33,20 +33,15 @@ pub struct LocalDraftsPane<'a> {
 impl Widget for LocalDraftsPane<'_> {
     fn render(self, area: Rect, buf: &mut Buffer) {
         titled_box(buf, area, " Local Drafts ", self.theme);
-        let list = Rect {
-            x: area.x.saturating_add(1 + PADDING),
-            y: area.y.saturating_add(1),
-            width: area.width.saturating_sub(2 * (1 + PADDING)),
-            height: area.height.saturating_sub(2),
-        };
+        let list = text_area(area);
 
         if self.local.rows().is_empty() {
             return centred("no Drafts", list, buf);
         }
 
         let fitting = usize::from(list.height);
-        let offset = (self.local.selected() + 1).saturating_sub(fitting);
-        let rows = self.local.rows().iter().enumerate().skip(offset);
+        let rows = self.local.rows().iter().enumerate();
+        let rows = rows.skip(self.local.top());
         let rest = list.width.saturating_sub(KIND);
         let several = self.accounts.several();
         let from_width = if several { rest * FROM_SHARE / 100 } else { 0 };

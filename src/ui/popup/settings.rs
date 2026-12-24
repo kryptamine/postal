@@ -20,6 +20,7 @@ use crate::{
     ui::exit::Exit,
     ui::input::field::{self, Change, Stroke},
     ui::input::step::{Live, Step},
+    ui::list::list_scroll::ListScroll,
     ui::popup::layer_act::Act,
     ui::popup::settings_keys::{KEYS, SettingsKey},
     ui::popup::settings_mode::{Field, Mode},
@@ -80,6 +81,7 @@ pub struct Settings {
     section: Section,
     /// Index into the tab's rows.
     selected: usize,
+    scroll: ListScroll,
     mode: Mode,
     /// Why the last change was not made.
     pub failure: Option<String>,
@@ -112,6 +114,7 @@ impl Settings {
             handler: mailto_handler::is_set_up(),
             section: Section::Accounts,
             selected: 0,
+            scroll: ListScroll::default(),
             mode: Mode::Browsing,
             failure: None,
             reload: false,
@@ -171,12 +174,29 @@ impl Settings {
         }
     }
 
+    const fn go_to(&mut self, row: usize) {
+        self.selected = row;
+        self.scroll.follow_selection();
+    }
+
+    /// Brings the window, `fitting` rows tall, in range of the rows.
+    pub fn settle(&mut self, fitting: usize) {
+        let list = (self.selected, self.rows().count(), fitting);
+        self.scroll.settle_lines(list);
+    }
+
+    /// The first row shown.
+    pub const fn top(&self) -> usize {
+        self.scroll.top()
+    }
+
     /// Shows the next tab or the one before, its value in effect selected.
     fn switch(&mut self, forward: bool) {
         self.section = self.section.next(forward);
         let in_effect = |row| matches!(row, Row::Choice(value) if self.in_effect(value));
         let at = self.rows().position(in_effect);
         self.selected = at.unwrap_or(0);
+        self.scroll = ListScroll::default();
         self.failure = None;
     }
 
@@ -199,8 +219,8 @@ impl Settings {
         match KEYS.action(key, mode::Mode::Settings) {
             Some(SettingsKey::NextTab) => self.switch(true),
             Some(SettingsKey::PreviousTab) => self.switch(false),
-            Some(SettingsKey::Down) => self.selected = (self.selected + 1).min(last),
-            Some(SettingsKey::Up) => self.selected = self.selected.saturating_sub(1),
+            Some(SettingsKey::Down) => self.go_to((self.selected + 1).min(last)),
+            Some(SettingsKey::Up) => self.go_to(self.selected.saturating_sub(1)),
             Some(SettingsKey::Unlink) => {
                 if let Row::Account(account) = self.selected() {
                     self.failure = None;

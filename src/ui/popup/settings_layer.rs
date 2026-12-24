@@ -1,8 +1,11 @@
 use ratatui::{Frame, layout::Rect};
 
 use crate::{
-    ui::frame::theme::Theme, ui::input::keymap::Hint, ui::popup::settings::Settings,
-    ui::popup::settings_mode, ui::popup::settings_popup::SettingsPopup,
+    ui::frame::theme::Theme,
+    ui::input::keymap::Hint,
+    ui::popup::settings::Settings,
+    ui::popup::settings_mode,
+    ui::popup::settings_popup::{self, SettingsPopup},
 };
 
 const TYPING: &[Hint] = &[
@@ -25,7 +28,8 @@ pub const fn hints(settings: &Settings) -> Option<&'static [Hint]> {
     }
 }
 
-pub fn draw(settings: &Settings, frame: &mut Frame, theme: &Theme, body: Rect) {
+pub fn draw(settings: &mut Settings, frame: &mut Frame, theme: &Theme, body: Rect) {
+    settings.settle(settings_popup::fitting(body, settings));
     let popup = SettingsPopup { theme, settings };
     let mut cursor = None;
     frame.render_stateful_widget(popup, body, &mut cursor);

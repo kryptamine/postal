@@ -5,9 +5,10 @@ use ratatui::{Frame, layout::Rect};
 
 use crate::{
     compose::accounts::Accounts,
-    compose::local_drafts::LocalDrafts,
     ui::drafts::draft_preview::DraftPreview,
+    ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_pane::LocalDraftsPane,
+    ui::frame::layout::text_area,
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, Key, Keys, listed},
     ui::input::step::{Drafting, Steer, Step},
@@ -123,7 +124,14 @@ pub fn key(local: &mut LocalDrafts, key: KeyEvent) -> Act {
     Act::Stay
 }
 
-pub fn draw(local: &LocalDrafts, frame: &mut Frame, theme: &Theme, accounts: Accounts, body: Rect) {
+pub fn draw(
+    local: &mut LocalDrafts,
+    frame: &mut Frame,
+    theme: &Theme,
+    accounts: Accounts,
+    body: Rect,
+) {
+    local.settle(usize::from(text_area(body).height));
     let pane = LocalDraftsPane {
         theme,
         local,

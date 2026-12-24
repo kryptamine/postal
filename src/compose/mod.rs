@@ -9,7 +9,6 @@ pub mod forward_draft;
 pub mod forwarded;
 pub mod from_line;
 pub mod local_draft;
-pub mod local_drafts;
 pub mod mailto;
 pub mod markdown;
 pub mod notes;

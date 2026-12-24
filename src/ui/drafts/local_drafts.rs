@@ -3,11 +3,13 @@ use std::{io, time::Instant};
 use crate::{
     compose::local_draft::{self, LocalDraft},
     compose::outbox::Outbox,
+    ui::list::list_scroll::ListScroll,
 };
 
 pub struct LocalDrafts {
     rows: Vec<LocalDraft>,
     selected: usize,
+    scroll: ListScroll,
     listed: Instant,
 }
 
@@ -17,6 +19,7 @@ impl LocalDrafts {
         Ok(Self {
             rows: local_draft::list(outbox)?,
             selected: 0,
+            scroll: ListScroll::default(),
             listed: Instant::now(),
         })
     }
@@ -36,10 +39,12 @@ impl LocalDrafts {
 
     pub fn down(&mut self) {
         self.selected = (self.selected + 1).min(self.rows.len().saturating_sub(1));
+        self.scroll.follow_selection();
     }
 
     pub const fn up(&mut self) {
         self.selected = self.selected.saturating_sub(1);
+        self.scroll.follow_selection();
     }
 
     pub fn chosen(&self) -> Option<&LocalDraft> {
@@ -48,6 +53,17 @@ impl LocalDrafts {
 
     pub const fn selected(&self) -> usize {
         self.selected
+    }
+
+    /// Brings the window, `fitting` rows tall, in range of the rows.
+    pub fn settle(&mut self, fitting: usize) {
+        let list = (self.selected, self.rows.len(), fitting);
+        self.scroll.settle_lines(list);
+    }
+
+    /// The first row shown.
+    pub const fn top(&self) -> usize {
+        self.scroll.top()
     }
 
     pub const fn listed(&self) -> Instant {

@@ -1,5 +1,5 @@
 use crate::{
-    compose::local_drafts::LocalDrafts, compose::outbox::Outbox, ui::state::screen::Screen,
+    compose::outbox::Outbox, ui::drafts::local_drafts::LocalDrafts, ui::state::screen::Screen,
     ui::state::toast::Toast,
 };
 

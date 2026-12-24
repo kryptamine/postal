@@ -6,6 +6,7 @@ pub mod draft_preview;
 pub mod draft_rows;
 pub mod drafting;
 pub mod forwarding;
+pub mod local_drafts;
 pub mod local_drafts_layer;
 mod local_drafts_pane;
 pub mod local_list;

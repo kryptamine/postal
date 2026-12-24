@@ -39,6 +39,14 @@ impl ListScroll {
         }
     }
 
+    /// As `settle`, for `rows` of one line each, `fitting` of them shown.
+    pub fn settle_lines(&mut self, (selected, rows, fitting): (usize, usize, usize)) {
+        self.top = self.top.min(rows.saturating_sub(fitting));
+        self.settle((selected, rows, fitting), |whole| {
+            (whole + 1).saturating_sub(fitting)
+        });
+    }
+
     pub const fn follow_selection(&mut self) {
         self.held = Held::BySelection;
     }

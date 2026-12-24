@@ -4,9 +4,9 @@ use ratatui::layout::Rect;
 use tokio::time::Instant;
 
 use crate::{
-    compose::local_drafts::LocalDrafts, domain::body_key::BodyKey, domain::thread::Key,
-    ui::drafts::draft_preview::DraftPreview, ui::drafts::local_list::relist_local,
-    ui::error::Error, ui::list::marking::mark_read, ui::popup::folder_picker::FolderPicker,
+    domain::body_key::BodyKey, domain::thread::Key, ui::drafts::draft_preview::DraftPreview,
+    ui::drafts::local_drafts::LocalDrafts, ui::drafts::local_list::relist_local, ui::error::Error,
+    ui::list::marking::mark_read, ui::popup::folder_picker::FolderPicker,
     ui::preview::previews::Previews, ui::state::mode::Mode, ui::state::ui::Ui, ui::world::World,
 };
 

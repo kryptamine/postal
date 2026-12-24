@@ -12,7 +12,7 @@ pub mod folder_show;
 pub mod inbox_view;
 mod left_out_count;
 mod left_out_tally;
-mod list_scroll;
+pub mod list_scroll;
 pub mod marking;
 mod matched;
 pub mod message_list;
