@@ -41,26 +41,26 @@ impl Placed<'_> {
         self.top < rows.end && rows.start < self.bottom()
     }
 
-    /// The top rows of `window` its header covers, pinned there while the
-    /// rest of it is scrolled into view; the next Message pushes it up.
-    pub fn pinned(&self, window: &Range<usize>) -> usize {
-        let scrolled = self.top < window.start && window.start < self.bottom();
+    /// The rows from `first`, the first on screen, its header covers, pinned
+    /// there while the rest of it is in view; the next Message pushes it up.
+    pub fn pinned(&self, first: usize) -> usize {
+        let scrolled = self.top < first && first < self.bottom();
         if !matches!(self.shape, Shape::Unfolded(_)) || !scrolled {
             return 0;
         }
 
-        (self.bottom() - window.start).min(self.header())
+        (self.bottom() - first).min(self.header())
     }
 
-    /// Its row that shows at `row` of `window`, the pinned ones over those
-    /// scrolled under them; `None` where another Message shows, or none.
-    pub fn row_at(&self, window: &Range<usize>, row: usize) -> Option<usize> {
-        let pinned = self.pinned(window);
+    /// Its row that shows `row` rows under `first`, the first on screen, the
+    /// pinned ones over those scrolled under them; `None` where it shows none.
+    pub fn row_at(&self, first: usize, row: usize) -> Option<usize> {
+        let pinned = self.pinned(first);
         if row < pinned {
             return Some(self.header() - pinned + row);
         }
 
-        let at = window.start + row;
+        let at = first + row;
         (self.top..self.bottom())
             .contains(&at)
             .then(|| at - self.top)

@@ -112,7 +112,7 @@ impl Window {
     fn lacks(&self, (row, screen): (usize, usize), all: usize) -> Option<Range<usize>> {
         let near = row.saturating_sub(screen)..(row + screen + 1).min(all);
         let holds = self.rows.start <= near.start && near.end <= self.rows.end;
-        if holds && !self.rows.is_empty() || near.is_empty() {
+        if holds || near.is_empty() {
             return None;
         }
 
