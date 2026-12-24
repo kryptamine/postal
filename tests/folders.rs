@@ -471,14 +471,9 @@ fn a_folder_named_in_modified_utf7_shows_decoded_and_opens_by_its_server_name() 
         .snapshot_after(|s| title(s).contains("Архив") && s.contains("Old letter"))
         .unwrap();
     assert!(!screen.contains("&BBAE"), "{screen}");
-    assert!(
-        server
-            .commands()
-            .iter()
-            .any(|c| c == "EXAMINE \"&BBAEQARFBDgEMg-\""),
-        "{:?}",
-        server.commands()
-    );
+    // The rows may come from the sync connection, ahead of the fetch one.
+    let examined = "EXAMINE \"&BBAEQARFBDgEMg-\"";
+    wait_for(|| server.commands().iter().any(|c| c == examined));
     quit(t);
 }
 

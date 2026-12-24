@@ -12,7 +12,7 @@ use support::{
     home::Home,
     quit,
     screen::hint_line,
-    settled,
+    settled, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -40,13 +40,22 @@ fn popup_open(screen: &Screen) -> bool {
     screen.contains(" Help ") && screen.contains("esc close")
 }
 
+/// `postal` once its sync idles: a Cache from an earlier run shows before
+/// the connection does, with nothing on screen to say that one is coming.
+fn idling(server: &FakeImap, home: &Home, size: (u16, u16)) -> Terminal {
+    server.forget_last_run();
+    let t = postal(home, size);
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    t
+}
+
 #[test]
 fn the_hint_line_drops_entries_from_the_right_and_keeps_help() {
     let server = FakeImap::start(two_messages());
     let home = Home::for_server(&server);
     let mut lines = String::new();
     for cols in [100, 62, 61, 40, 20, 9] {
-        let mut t = postal(&home, (cols, 12));
+        let mut t = idling(&server, &home, (cols, 12));
         let screen = t
             .snapshot_after(|s| hint_line(s).contains("help") && settled(s))
             .unwrap();
@@ -99,7 +108,7 @@ fn the_help_popup_lists_the_keymap_by_group() {
         ("popup_tall", (80, 56), "Newer body"),
     ];
     for (name, size, shown) in sizes {
-        let mut t = postal(&home, size);
+        let mut t = idling(&server, &home, size);
         t.wait_until(|s| loaded(s) && s.contains(shown) && settled(s))
             .unwrap();
         t.send(Key::Char('?')).unwrap();

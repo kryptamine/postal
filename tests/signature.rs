@@ -431,7 +431,7 @@ fn a_signature_emptied_in_settings_leaves_the_config() {
     fs::write(editor.dir.path().join("typed"), "\n").unwrap();
     let mut t = postal(&home, &editor.command());
     settings(&mut t);
-    assert!(t.screen().contains("Old"));
+    t.wait_until(|s| s.contains("Old")).unwrap();
     t.send(Key::Enter).unwrap();
     // Settings again, not the screen the editor was handed.
     t.wait_until(|s| s.contains("Secrets") && !s.contains("Old"))

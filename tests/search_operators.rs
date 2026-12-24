@@ -51,6 +51,11 @@ fn people() -> Vec<FakeMessage> {
 
 const SUBJECTS: [&str; 3] = ["Engine notes", "Compiler draft", "Invoice 1042"];
 
+/// Whether the Query is empty; how far the index is may follow it.
+fn erased(screen: &Screen) -> bool {
+    hint_line(screen).split_whitespace().next() == Some("/")
+}
+
 /// Types `query` into the Search under way, waits until the list holds
 /// exactly the subjects `found` of `SUBJECTS`, then erases it.
 fn finds(t: &mut Terminal, query: &str, found: &[&str]) {
@@ -69,7 +74,7 @@ fn finds(t: &mut Terminal, query: &str, found: &[&str]) {
         t.send(Key::Backspace).unwrap();
     }
 
-    t.wait_until(|s| hint_line(s).trim() == "/").unwrap();
+    t.wait_until(erased).unwrap();
 }
 
 #[test]
@@ -152,7 +157,7 @@ fn weeks_count_seven_days_each() {
             t.send(Key::Backspace).unwrap();
         }
 
-        t.wait_until(|s| hint_line(s).trim() == "/").unwrap();
+        t.wait_until(erased).unwrap();
     }
 
     quit(t);
@@ -216,7 +221,7 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
             t.send(Key::Backspace).unwrap();
         }
 
-        t.wait_until(|s| hint_line(s).trim() == "/").unwrap();
+        t.wait_until(erased).unwrap();
     }
 
     quit(t);
