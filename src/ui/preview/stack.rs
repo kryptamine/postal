@@ -3,7 +3,7 @@ use std::ops::Range;
 use crate::{
     domain::message::Message, render::body::Body, ui::list::inbox_view::InboxView,
     ui::preview::message_header, ui::preview::previews::Previews, ui::preview::reading::Reading,
-    ui::preview::stack_line::StackLine,
+    ui::preview::stack_line::StackLine, ui::preview::window::Window,
 };
 
 /// Rows between two Messages of the stack.
@@ -52,18 +52,15 @@ impl Placed<'_> {
         (self.bottom() - first).min(self.header())
     }
 
-    /// Its row that shows `row` rows under `first`, the first on screen, the
-    /// pinned ones over those scrolled under them; `None` where it shows none.
-    pub fn row_at(&self, first: usize, row: usize) -> Option<usize> {
-        let pinned = self.pinned(first);
-        if row < pinned {
-            return Some(self.header() - pinned + row);
+    /// Its rows in a pane that shows the stack from its row `first`.
+    pub fn window(&self, first: usize) -> Window {
+        Window {
+            header: self.header(),
+            rows: self.height,
+            fixed: self.pinned(first),
+            above: self.top.saturating_sub(first),
+            scrolled: first.saturating_sub(self.top),
         }
-
-        let at = first + row;
-        (self.top..self.bottom())
-            .contains(&at)
-            .then(|| at - self.top)
     }
 
     /// The lines of its rendered body that `rows` of the stack show.

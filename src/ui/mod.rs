@@ -12,6 +12,7 @@ mod popup;
 mod preview;
 mod react;
 pub mod run;
+mod scene;
 mod state;
 mod takeover;
 mod terminal;

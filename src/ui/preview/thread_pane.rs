@@ -71,9 +71,9 @@ impl StatefulWidget for ThreadPane<'_> {
                 continue;
             }
 
-            let pinned = placed.pinned(window.start);
+            let rows = placed.window(window.start);
             for (y, row) in (text.y..text.bottom()).zip(0..) {
-                let Some(offset) = placed.row_at(window.start, row) else {
+                let Some(offset) = rows.row_at(row) else {
                     continue;
                 };
 
@@ -82,7 +82,7 @@ impl StatefulWidget for ThreadPane<'_> {
                 }
 
                 // A pinned header ends in a rule across it as in the Preview.
-                if row < pinned && offset + 1 == placed.header() {
+                if row < rows.fixed && offset + 1 == rows.header {
                     border::rule(buf, area, y, self.theme.border);
                 } else {
                     let line = Rect::new(text.x, y, text.width, 1);

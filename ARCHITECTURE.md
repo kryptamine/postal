@@ -56,7 +56,8 @@ Lowest first:
   draw, the layout, the Theme), `terminal/` (the backend, input, the tty),
   `list/` (the Message List, Search, marking, and moving Messages out
   of a Folder), `preview/` (the
-  Preview, the Thread, link hints), `drafts/` (composing, the Draft and
+  Preview, the Thread, link hints), `scene/` (the mail on screen, to find
+  what is under the pointer), `drafts/` (composing, the Draft and
   Local Drafts panes), `popup/` (the layers over the screen: help, the
   Folder Picker, Settings), `takeover/` (asking a TUI in another terminal
   to move here, and leaving for one), `widgets/` (small drawing pieces), `outside/`
