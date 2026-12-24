@@ -1,7 +1,7 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{render::styled_line::StyledLine, render::unwrapped::Unwrapped};
+use crate::{render::goes_on::GoesOn, render::styled_line::StyledLine};
 
 /// `text` in lines at most `width` columns wide, broken at spaces, and
 /// inside a word too long for a line. A line quoted with `>` repeats its
@@ -12,20 +12,10 @@ pub fn wrap(text: &str, width: usize) -> Vec<StyledLine> {
     for line in text.lines() {
         let line = printable(line);
         let (prefix, rest) = quote_prefix(&line);
-        let rows = if prefix.width() < width {
-            wrap_line(prefix, rest, width)
+        if prefix.width() < width {
+            wrap_line(prefix, rest, width, &mut lines);
         } else {
-            wrap_line("", &line, width)
-        };
-
-        let first = rows.first().map_or("", String::as_str);
-        let mut whole = Unwrapped::after(&line, first);
-        for (at, row) in rows.into_iter().enumerate() {
-            let next = whole.as_mut().filter(|_| at > 0);
-            let goes_on = next.and_then(|whole| whole.take(&row));
-            let mut line = StyledLine::plain(row);
-            line.goes_on = goes_on;
-            lines.push(line);
+            wrap_line("", &line, width, &mut lines);
         }
     }
 
@@ -60,14 +50,18 @@ fn quote_prefix(line: &str) -> (&str, &str) {
     line.split_at(line.len() - rest.len())
 }
 
-fn wrap_line(prefix: &str, text: &str, width: usize) -> Vec<String> {
-    let mut lines = Vec::new();
+fn wrap_line(prefix: &str, text: &str, width: usize, lines: &mut Vec<StyledLine>) {
     let room = width - prefix.width();
+    let after = |spaces| GoesOn {
+        spaces,
+        indent: prefix.width(),
+    };
+
     let mut line = prefix.to_owned();
     let mut used = 0;
     // `started`: the line holds a word, maybe an empty one from leading
-    // spaces. `broken`: it follows a break, where spaces are dropped.
-    let (mut started, mut broken) = (false, false);
+    // spaces. `goes_on`: it follows a break, where spaces are dropped.
+    let (mut started, mut goes_on) = (false, None);
     for word in text.split(' ') {
         let word_width = word.width();
         if started {
@@ -78,12 +72,15 @@ fn wrap_line(prefix: &str, text: &str, width: usize) -> Vec<String> {
                 continue;
             }
 
-            lines.push(line.trim_end().to_owned());
+            let shown = line.trim_end();
+            let dropped = line.chars().count() - shown.chars().count();
+            lines.push(row(shown, goes_on));
             prefix.clone_into(&mut line);
-            (started, broken) = (false, true);
+            (started, goes_on) = (false, Some(after(dropped + 1)));
         }
 
-        if broken && word.is_empty() {
+        if let Some(on) = goes_on.as_mut().filter(|_| word.is_empty()) {
+            on.spaces += 1;
             continue;
         }
 
@@ -91,7 +88,9 @@ fn wrap_line(prefix: &str, text: &str, width: usize) -> Vec<String> {
         while word.width() > room {
             let (head, tail) = split_at_width(word, room);
             line.push_str(head);
-            lines.push(std::mem::replace(&mut line, prefix.to_owned()));
+            lines.push(row(&line, goes_on));
+            prefix.clone_into(&mut line);
+            goes_on = Some(after(0));
             word = tail;
         }
 
@@ -100,8 +99,16 @@ fn wrap_line(prefix: &str, text: &str, width: usize) -> Vec<String> {
         started = true;
     }
 
-    lines.push(line.trim_end().to_owned());
-    lines
+    // Not started, it broke for nothing but the blanks the line ends in.
+    if started {
+        lines.push(row(line.trim_end(), goes_on));
+    }
+}
+
+fn row(text: &str, goes_on: Option<GoesOn>) -> StyledLine {
+    let mut row = StyledLine::plain(text.to_owned());
+    row.goes_on = goes_on;
+    row
 }
 
 /// The longest head of `word` that fits `columns`, and the rest; the head

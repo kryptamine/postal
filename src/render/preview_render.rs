@@ -118,7 +118,7 @@ fn html_rows(html: &str, job: &Job, links: Links) -> (Vec<StyledLine>, bool) {
     }
 
     let width = usize::from(job.key.width);
-    let converted = html_preview::wrapped(html, width, links)
+    let converted = html_preview::render_marked(html, width, links)
         .unwrap_or_else(|_| wrap("(this Message could not be shown)", width));
     (converted, false)
 }
