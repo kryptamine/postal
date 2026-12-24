@@ -201,6 +201,7 @@ fn sent(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal) -> Result<Option<
 
     let thread = view.selected_key();
     view.unpick();
+    view.follow_selection();
     show(view, caches, None)?;
     screen.follow(view, thread);
 

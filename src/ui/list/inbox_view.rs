@@ -18,10 +18,12 @@ use crate::{
     domain::uid::Uid,
     render::rendered_previews::PreviewKey,
     render::view::View,
-    ui::input::keymap::{Move, Scroll},
+    ui::input::keymap::{Direction, Move},
+    ui::input::travel::Travel,
     ui::list::card::Card,
-    ui::list::card_windows::{Found, Near},
+    ui::list::card_windows::Found,
     ui::list::folder_list::FolderList,
+    ui::list::list_scroll::ListScroll,
     ui::list::picks::Picks,
     ui::list::search::Search,
 };
@@ -41,11 +43,10 @@ pub struct InboxView {
     edge: Option<AccountId>,
     /// The shown Folder's rows; `None` until the Cache or the server has some.
     list: Option<FolderList>,
-    /// Shows its own rows, from every Folder; `selected` and `offset` index those.
+    /// Shows its own rows, from every Folder; `selected` and `scroll` index those.
     search: Option<Search>,
     selected: usize,
-    /// Index of the first visible card; kept by the widget so the selection stays on screen.
-    offset: usize,
+    scroll: ListScroll,
     /// The Preview's first row shown; back to 0 whenever the selection
     /// moves to another Message, and kept in range by the Preview widget.
     preview_scroll: usize,
@@ -59,8 +60,18 @@ pub struct InboxView {
     zone: FixedOffset,
     /// How many cards the list showed at most when last drawn.
     screen: usize,
-    /// The Thread and Message selected when `take_rows` emptied the rows.
-    kept: Option<(Option<Key>, Option<BodyKey>)>,
+    /// What showed when `take_rows` emptied the rows.
+    kept: Option<Kept>,
+}
+
+/// What a list keeps in place as its rows are read anew.
+#[derive(Default)]
+struct Kept {
+    /// The Thread and Message selected.
+    selected: (Option<Key>, Option<BodyKey>),
+    /// The Thread the wheel holds at the top; `None` at the list's own top,
+    /// where new mail shows as it comes.
+    top: Option<Key>,
 }
 
 impl InboxView {
@@ -77,7 +88,7 @@ impl InboxView {
             list: None,
             search: None,
             selected: 0,
-            offset: 0,
+            scroll: ListScroll::default(),
             preview_scroll: 0,
             html: View::default(),
             picks: Picks::default(),
@@ -142,18 +153,27 @@ impl InboxView {
         self.selected
     }
 
-    /// Scrolls the list so the selected card shows whole, `highest` telling
-    /// the highest first row that keeps it so.
-    pub fn scroll_list(&mut self, highest: impl FnOnce(&Self) -> usize) {
-        self.offset = if self.selected < self.offset {
-            self.selected
-        } else {
-            self.offset.max(highest(self))
-        };
+    /// Brings the list's window in range, `highest` telling the highest first
+    /// row that shows a card whole.
+    pub fn settle_list(&mut self, highest: impl FnOnce(&Self, usize) -> usize) {
+        let mut scroll = self.scroll;
+        let list = (self.selected, self.rows(), self.screen);
+        scroll.settle(list, |whole| highest(self, whole));
+        self.scroll = scroll;
+    }
+
+    /// Moves the list a card under the wheel, the selection left in place.
+    pub const fn wheel(&mut self, direction: Direction) {
+        self.scroll.wheel(direction);
+    }
+
+    /// The list back to the selection, from where the wheel left it.
+    pub const fn follow_selection(&mut self) {
+        self.scroll.follow_selection();
     }
 
     pub const fn list_top(&self) -> usize {
-        self.offset
+        self.scroll.top()
     }
 
     pub const fn preview_scroll(&self) -> usize {
@@ -172,11 +192,13 @@ impl InboxView {
         self.preview_scroll = 0;
     }
 
-    /// The Account and Folder to ask a page of older Messages of, once the
-    /// selection is within `near_end` rows of the end; `None` in a Search,
-    /// which matches only the Cache, or once the server has nothing older.
+    /// The Account and Folder to ask older Messages of, once the selection or
+    /// the wheel is within `near_end` rows of the end; `None` in a Search, of
+    /// the Cache alone, or once the server has nothing older.
     pub fn older_page(&self, near_end: usize) -> Option<(AccountId, &FolderName)> {
-        if self.list.is_none() || self.search.is_some() || self.selected + near_end < self.rows() {
+        let wheeled = self.scroll.wheeled().map(|top| top + self.screen);
+        let lowest = wheeled.map_or(self.selected, |bottom| bottom.max(self.selected));
+        if self.list.is_none() || self.search.is_some() || lowest + near_end < self.rows() {
             return None;
         }
 
@@ -220,17 +242,17 @@ impl InboxView {
         caches: &PerAccount<Cache>,
     ) -> Result<(), cache::Error> {
         self.edge = edge;
-        let (selected, body) = self.kept.take().unwrap_or((None, None));
+        let kept = self.kept.take().unwrap_or_default();
         match &mut self.list {
             Some(list) => list.reset(rows, since),
             None => self.list = Some(FolderList::new(rows, since)),
         }
 
         if self.search.is_none() {
-            self.keep_row(selected);
+            self.keep(&kept);
             self.rebase();
             self.fill(caches, self.screen)?;
-            self.scroll_back((selected, body));
+            self.scroll_back(kept.selected);
         }
 
         self.zone = Local::now().offset().fix();
@@ -240,21 +262,18 @@ impl InboxView {
     /// The rows' buffer, emptied, for the Cache to read the rows into anew;
     /// the selection is kept for `show`.
     pub fn take_rows(&mut self) -> Vec<ThreadRow> {
-        self.kept = Some((self.selected_key(), self.selected_body()));
+        self.kept = Some(self.kept());
         self.list
             .as_mut()
             .map_or_else(Vec::new, FolderList::take_rows)
     }
 
-    /// Reads the cards around the selection unless the window holds them,
-    /// the Search's while one is under way, for a list `screen` cards tall.
+    /// Reads the cards around the selection, and around where the wheel holds
+    /// the list, unless the windows hold them; the Search's while one is under
+    /// way, for a list `screen` cards tall.
     pub fn fill(&mut self, caches: &PerAccount<Cache>, screen: usize) -> Result<(), cache::Error> {
         self.screen = screen;
-        let near = Near {
-            selected: self.selected,
-            screen,
-        };
-
+        let near = self.scroll.near(self.selected, self.rows(), screen);
         if let Some(search) = &mut self.search {
             return search.fill(caches, near);
         }
@@ -267,16 +286,31 @@ impl InboxView {
 
     /// Runs the Search under way, if any, anew over what the Cache holds now.
     pub fn research(&mut self, caches: &PerAccount<Cache>) -> Result<(), cache::Error> {
-        let (selected, body) = (self.selected_key(), self.selected_body());
+        let kept = self.kept();
         if let Some(search) = &mut self.search {
             search.run(caches, &self.folder)?;
-            self.keep_row(selected);
+            self.keep(&kept);
             self.rebase();
             self.fill(caches, self.screen)?;
-            self.scroll_back((selected, body));
+            self.scroll_back(kept.selected);
         }
 
         Ok(())
+    }
+
+    fn kept(&self) -> Kept {
+        let top = self.scroll.wheeled().filter(|&top| top > 0);
+        Kept {
+            selected: (self.selected_key(), self.selected_body()),
+            top: top.and_then(|top| self.key(top)),
+        }
+    }
+
+    fn keep(&mut self, kept: &Kept) {
+        self.keep_row(kept.selected.0);
+        if let Some(top) = kept.top.and_then(|key| self.position(key)) {
+            self.scroll.keep(top);
+        }
     }
 
     fn keep_row(&mut self, key: Option<Key>) {
@@ -287,7 +321,7 @@ impl InboxView {
     }
 
     /// The Preview back to its top unless the selection still shows the
-    /// Thread and the Message `before` names; a Thread outside the window,
+    /// Thread and the Message `before` names; a Thread outside the windows,
     /// its cards not read yet, is taken to show the same one.
     fn scroll_back(&mut self, before: (Option<Key>, Option<BodyKey>)) {
         let body = self.selected_body();
@@ -296,12 +330,16 @@ impl InboxView {
         }
     }
 
+    /// Moves the selection to `row`, and the list back to it from where the
+    /// wheel left it. Rows read anew move it only through `keep`.
+    const fn go_to(&mut self, row: usize) {
+        self.selected = row;
+        self.scroll.follow_selection();
+    }
+
     pub fn select(&mut self, key: Key) {
         let before = (self.selected_key(), self.selected_body());
-        if let Some(row) = self.position(key) {
-            self.selected = row;
-        }
-
+        self.go_to(self.position(key).unwrap_or(self.selected));
         self.scroll_back(before);
     }
 
@@ -313,7 +351,7 @@ impl InboxView {
         self.list = None;
         self.search = None;
         self.selected = 0;
-        self.offset = 0;
+        self.scroll = ListScroll::default();
         self.preview_scroll = 0;
     }
 
@@ -333,7 +371,7 @@ impl InboxView {
         if self.search.is_none() {
             self.picks.clear();
             self.search = Some(Search::new(caches, &self.folder, &self.accounts, contacts)?);
-            self.offset = 0;
+            self.scroll = ListScroll::default();
             self.keep_row(before);
             self.fill(caches, self.screen)?;
             self.scroll_back((before, body));
@@ -363,7 +401,7 @@ impl InboxView {
         }
 
         search.run(caches, &self.folder)?;
-        self.selected = 0;
+        self.go_to(0);
         self.rebase();
         self.fill(caches, self.screen)?;
         if self.selected_body() != selected {
@@ -393,7 +431,7 @@ impl InboxView {
             .and_then(|key| self.position(key));
         let before = || search.before.and_then(|key| self.position(key));
         self.selected = found.or_else(before).unwrap_or(0);
-        self.offset = 0;
+        self.scroll = ListScroll::default();
         self.scroll_back((selected, body));
     }
 
@@ -451,14 +489,15 @@ impl InboxView {
         };
 
         if selected != self.selected {
-            self.selected = selected;
             self.preview_scroll = 0;
         }
+
+        self.go_to(selected);
     }
 
     /// Past the last page is fine: the Preview widget clamps it.
-    pub const fn scroll(&mut self, scroll: Scroll, half_page: usize) {
-        self.preview_scroll = scroll.moved(self.preview_scroll, half_page);
+    pub const fn scroll(&mut self, travel: Travel) {
+        self.preview_scroll = travel.from(self.preview_scroll);
     }
 
     /// The body key of the selected Thread's newest Message: a UID names
@@ -586,7 +625,7 @@ impl InboxView {
     }
 
     /// The picked Threads shown now, read whole from the Cache: those
-    /// outside the window too. `None` with no Picks.
+    /// outside the windows too. `None` with no Picks.
     pub fn picked_listing(
         &mut self,
         caches: &PerAccount<Cache>,

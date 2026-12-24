@@ -70,8 +70,8 @@ pub fn draw(
                 frame.set_cursor_position(cursor);
             }
 
-            if let Some(search) = view.search().filter(|_| keys.typing()) {
-                frame.render_widget(menu(theme, search, panes.hint), frame.area());
+            if let Some(menu) = menu(theme, view, keys, panes.hint) {
+                frame.render_widget(menu, frame.area());
             }
 
             popups(frame, theme, accounts, panes.body, screen);
@@ -128,18 +128,24 @@ fn hints(screen: &Screen, keys: Mode) -> Hints {
 }
 
 /// The Search's suggestions over the hint line `hint`, from the word they
-/// complete.
-fn menu<'a>(theme: &'a Theme, search: &'a Search, hint: Rect) -> CompletionMenu<'a> {
+/// complete, while `keys` type the Query.
+pub fn menu<'a>(
+    theme: &'a Theme,
+    view: &'a InboxView,
+    keys: Mode,
+    hint: Rect,
+) -> Option<CompletionMenu<'a>> {
+    let search = view.search().filter(|_| keys.typing())?;
     let completion = search.completion();
     let typed = search.query().get(..completion.at()).unwrap_or_default();
     let typed = u16::try_from(typed.width()).unwrap_or(u16::MAX);
-    CompletionMenu {
+    Some(CompletionMenu {
         theme,
         completion,
         // The hint line's margin and the `/` before the Query.
         x: hint.x.saturating_add(2).saturating_add(typed),
         above: hint.y,
-    }
+    })
 }
 
 /// What shows over the panes in `body`, the layer taking the keys on top,

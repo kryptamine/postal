@@ -15,7 +15,7 @@ static AWAY: LazyLock<Duration> = LazyLock::new(|| {
 pub struct Away {
     /// `None` until the terminal reports focus.
     focused: Option<bool>,
-    /// The last key, or the last change of focus.
+    /// The last key or use of the mouse, or the last change of focus.
     since: Instant,
 }
 

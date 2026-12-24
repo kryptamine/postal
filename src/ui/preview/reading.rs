@@ -1,10 +1,8 @@
 use std::{collections::HashSet, iter};
 
 use crate::{
-    domain::body_key::BodyKey,
-    domain::message::Message,
-    ui::input::keymap::{Direction, Scroll},
-    ui::preview::stack_line::StackLine,
+    domain::body_key::BodyKey, domain::message::Message, ui::input::keymap::Direction,
+    ui::input::travel::Travel, ui::preview::stack_line::StackLine,
 };
 
 /// Reading: the selected Thread as a stack of Messages, oldest first, each
@@ -154,8 +152,8 @@ impl Reading {
     }
 
     /// Past the last page is fine: laying the stack out clamps it.
-    pub const fn scroll(&mut self, scroll: Scroll, half_page: usize) {
-        self.scroll = scroll.moved(self.scroll, half_page);
+    pub const fn scroll(&mut self, travel: Travel) {
+        self.scroll = travel.from(self.scroll);
 
         self.reveal = false;
     }

@@ -43,7 +43,7 @@ pub const LIMIT: usize = 500;
 pub const SENDER_GAP: &str = ", ";
 
 /// A Search over every cached Folder: the Query, the Threads matching it,
-/// and the cards of those in a window around the selection. See
+/// and the cards of those around the selection and the screen. See
 /// docs/adr/0023-search-finds-candidates-in-fts5-and-ranks-them-with-nucleo.md.
 pub struct Search {
     query: String,
@@ -68,7 +68,7 @@ pub struct Search {
     cards: CardWindows,
     /// The Threads a window reads, kept for its buffer.
     wanted: Vec<(Key, i64)>,
-    /// The Folders searched, and the window's buffers.
+    /// The Folders searched, and the windows' buffers.
     scope: Scope,
     /// The Trash and Spam the Query leaves out.
     aside: Scope,
@@ -298,7 +298,7 @@ impl Search {
         self.cards.find(row, self.key(row)?)
     }
 
-    /// Reads the cards `near` needs unless the window holds them already.
+    /// Reads the cards `near` needs unless the windows hold them already.
     pub fn fill(&mut self, caches: &PerAccount<Cache>, near: Near) -> Result<(), cache::Error> {
         let all = self.rows();
         let (threads, hits) = (&self.threads, self.hits.as_ref());
@@ -311,8 +311,8 @@ impl Search {
         })
     }
 
-    /// The Threads among `keys` it shows, read whole whether the window
-    /// holds them or not.
+    /// The Threads among `keys` it shows, read whole whether the windows
+    /// hold them or not.
     pub fn listing_of(
         &mut self,
         caches: &PerAccount<Cache>,

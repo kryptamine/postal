@@ -11,7 +11,7 @@ use crate::{
 };
 
 /// The shown Folder's Message List: every Thread's row, and the cards of
-/// those in a window around the selection. See
+/// those in the windows around the selection and the screen. See
 /// docs/adr/0022-the-message-list-holds-thread-keys-and-reads-cards-for-the-window.md.
 pub struct FolderList {
     rows: Vec<ThreadRow>,
@@ -66,7 +66,7 @@ impl FolderList {
         self.cards.find(row, self.key(row)?)
     }
 
-    /// Reads the cards `near` needs unless the window holds them already;
+    /// Reads the cards `near` needs unless the windows hold them already;
     /// `shown` names each Account's Folder.
     pub fn fill(
         &mut self,
@@ -103,7 +103,7 @@ impl FolderList {
     }
 
     /// The Threads among `keys` its rows hold, read whole whether the
-    /// window holds them or not; `shown` names each Account's Folder.
+    /// windows hold them or not; `shown` names each Account's Folder.
     pub fn listing_of(
         &self,
         caches: &PerAccount<Cache>,

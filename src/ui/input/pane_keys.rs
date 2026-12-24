@@ -67,9 +67,10 @@ pub fn act(
             Step::Stay
         }
         Some(Action::Scroll(scroll)) => {
+            let travel = scroll.travel(half_page);
             match screen.showing.reading_mut() {
-                Some(reading) => reading.scroll(scroll, half_page),
-                None => view.scroll(scroll, half_page),
+                Some(reading) => reading.scroll(travel),
+                None => view.scroll(travel),
             }
 
             Step::Stay
