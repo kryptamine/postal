@@ -20,6 +20,7 @@ use crate::{
     ui::exit::Exit,
     ui::input::field::{self, Change, Stroke},
     ui::input::step::{Live, Step},
+    ui::input::travel::Travel,
     ui::list::list_scroll::ListScroll,
     ui::popup::layer_act::Act,
     ui::popup::settings_keys::{KEYS, SettingsKey},
@@ -190,9 +191,9 @@ impl Settings {
         self.scroll.top()
     }
 
-    /// Shows the next tab or the one before, its value in effect selected.
-    fn switch(&mut self, forward: bool) {
-        self.section = self.section.next(forward);
+    /// Shows the tab `section`, its value in effect selected.
+    fn switch(&mut self, section: Section) {
+        self.section = section;
         let in_effect = |row| matches!(row, Row::Choice(value) if self.in_effect(value));
         let at = self.rows().position(in_effect);
         self.selected = at.unwrap_or(0);
@@ -217,8 +218,8 @@ impl Settings {
 
         let last = self.rows().count().saturating_sub(1);
         match KEYS.action(key, mode::Mode::Settings) {
-            Some(SettingsKey::NextTab) => self.switch(true),
-            Some(SettingsKey::PreviousTab) => self.switch(false),
+            Some(SettingsKey::NextTab) => self.switch(self.section.next(true)),
+            Some(SettingsKey::PreviousTab) => self.switch(self.section.next(false)),
             Some(SettingsKey::Down) => self.go_to((self.selected + 1).min(last)),
             Some(SettingsKey::Up) => self.go_to(self.selected.saturating_sub(1)),
             Some(SettingsKey::Unlink) => {
@@ -233,17 +234,59 @@ impl Settings {
                 }
             }
             Some(SettingsKey::Change) => return self.act(),
-            Some(SettingsKey::Close) => {
-                return Act::Close(if self.reload {
-                    Step::Exit(Exit::Reload)
-                } else {
-                    Step::Stay
-                });
-            }
+            Some(SettingsKey::Close) => return self.close(),
             None => return Act::shared(key, mode::Mode::Settings),
         }
 
         Act::Stay
+    }
+
+    pub const fn close(&self) -> Act {
+        Act::Close(if self.reload {
+            Step::Exit(Exit::Reload)
+        } else {
+            Step::Stay
+        })
+    }
+
+    pub const fn wheel(&mut self, travel: Travel) {
+        self.scroll.wheel(travel);
+    }
+
+    /// Whether a click is spent on the question before an unlink, which it
+    /// answers as any key but `y` does.
+    fn keep_account(&mut self) -> bool {
+        let asked = matches!(self.mode, Mode::Unlinking(_));
+        if asked {
+            self.mode = Mode::Browsing;
+        }
+
+        asked
+    }
+
+    pub fn click_tab(&mut self, section: Section) -> Act {
+        if !self.keep_account() && section != self.section {
+            self.mode = Mode::Browsing;
+            self.switch(section);
+        }
+
+        Act::Stay
+    }
+
+    /// Does what `Enter` does on `row`, unless it is typed into already.
+    pub fn click_row(&mut self, row: Row) -> Act {
+        let typed = matches!(self.mode, Mode::Typing(..)) && row == self.selected();
+        if self.keep_account() || typed {
+            return Act::Stay;
+        }
+
+        let Some(at) = self.rows().position(|listed| listed == row) else {
+            return Act::Stay;
+        };
+
+        self.mode = Mode::Browsing;
+        self.go_to(at);
+        self.act()
     }
 
     /// A key while `typing` is edited: Enter saves it, Esc leaves it as it was.

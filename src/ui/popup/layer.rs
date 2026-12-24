@@ -1,5 +1,8 @@
 use crossterm::event::KeyEvent;
-use ratatui::{Frame, layout::Rect};
+use ratatui::{
+    Frame,
+    layout::{Position, Rect},
+};
 
 use crate::{
     compose::accounts::Accounts,
@@ -9,14 +12,18 @@ use crate::{
     ui::drafts::local_drafts_layer,
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, PANES},
+    ui::input::step::Step,
     ui::input::travel::Travel,
     ui::popup::folder_picker::FolderPicker,
     ui::popup::hints_layer,
+    ui::popup::hit::Hit,
     ui::popup::layer_act::Act,
     ui::popup::picker_layer,
+    ui::popup::picker_popup,
     ui::popup::settings::Settings,
     ui::popup::settings_keys,
     ui::popup::settings_layer,
+    ui::popup::settings_popup,
     ui::preview::attachment_hints::AttachmentHints,
     ui::preview::hinted_on::HintedOn,
     ui::preview::link_hints::LinkHints,
@@ -50,7 +57,32 @@ impl Layer {
         match self {
             Self::Draft(preview) => preview.scroll = travel.from(preview.scroll),
             Self::LocalDrafts(local) => local.wheel(travel),
-            Self::Settings(_) | Self::Picker(_) | Self::Hints(_) | Self::AttachmentHints(_) => {}
+            Self::Settings(settings) => settings.wheel(travel),
+            Self::Picker(picker) => picker.wheel(travel),
+            Self::Hints(_) | Self::AttachmentHints(_) => {}
+        }
+    }
+
+    /// What of a popup over `body` is at `at`; `None` on nothing to click,
+    /// and for a layer that is no popup.
+    pub fn hit(&self, body: Rect, at: Position) -> Option<Hit> {
+        match self {
+            Self::Settings(settings) => settings_popup::hit(body, settings, at),
+            Self::Picker(picker) => picker_popup::hit(body, picker, at),
+            Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
+                None
+            }
+        }
+    }
+
+    pub fn click(&mut self, hit: &Hit) -> Act {
+        match (self, hit) {
+            (Self::Settings(settings), Hit::Outside) => settings.close(),
+            (Self::Settings(settings), Hit::Tab(section)) => settings.click_tab(*section),
+            (Self::Settings(settings), Hit::Setting(row)) => settings.click_row(*row),
+            (Self::Picker(_), Hit::Outside) => Act::Close(Step::Stay),
+            (Self::Picker(picker), Hit::Folder(folder)) => picker_layer::click(picker, folder),
+            _ => Act::Stay,
         }
     }
 

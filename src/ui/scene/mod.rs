@@ -2,6 +2,7 @@ use ratatui::layout::{Position, Rect};
 
 use crate::{
     compose::accounts::Accounts,
+    domain::body_key::BodyKey,
     render::body::Body,
     ui::drafts::draft_layer,
     ui::drafts::draft_pane::DraftPane,
@@ -43,6 +44,18 @@ impl<'a> Scene<'a> {
     /// The mail with text at `at`.
     pub fn under(&self, at: Position) -> Option<Shown<'a>> {
         self.find(|shown| shown.place(at).is_some())
+    }
+
+    /// The folded Message at `at` in Reading, or the first of a run of them.
+    pub fn folded(&self, at: Position) -> Option<BodyKey> {
+        let reading = self.screen.showing.reading()?;
+        let text = layout::text_area(self.panes.preview?);
+        let row = usize::from(at.y.checked_sub(text.y)?);
+        let open = self.screen.over.top().is_some();
+        let mut stack = stack::placed(self.view, self.previews, reading, text.width);
+        let placed = stack.find(|placed| placed.window(reading.scroll).row_at(row).is_some())?;
+        let folded = matches!(placed.shape, Shape::Run(_) | Shape::Folded);
+        (folded && !open && text.contains(at)).then_some(placed.message.body_key)
     }
 
     /// The mail `on`, scrolled out of the window or not; `None` once it is

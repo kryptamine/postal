@@ -86,6 +86,16 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
     Act::Stay
 }
 
+/// Shows the Folder clicked. One to move Messages to is only selected: no
+/// click moves mail.
+pub fn click(picker: &mut FolderPicker, folder: &Shown) -> Act {
+    let listed = picker.select(folder);
+    match picker.purpose() {
+        Purpose::Show if listed => choose(picker),
+        Purpose::Show | Purpose::MoveTo(_) => Act::Stay,
+    }
+}
+
 fn choose(picker: &FolderPicker) -> Act {
     match (picker.purpose(), picker.chosen()) {
         (Purpose::MoveTo(_), Some(Shown::Folder(folder))) => {

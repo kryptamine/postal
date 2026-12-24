@@ -1,7 +1,10 @@
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::layout::Position;
+use ratatui::layout::{Position, Rect};
 
-use crate::ui::input::field::{self, Stroke};
+use crate::ui::input::{
+    field::{self, Stroke},
+    travel::Travel,
+};
 
 #[derive(Default)]
 pub struct Help {
@@ -14,6 +17,8 @@ pub struct Help {
     /// The furthest `scroll` goes, and the body's height, as last drawn.
     pub bottom: usize,
     pub height: usize,
+    /// The popup, as last drawn.
+    pub area: Rect,
     /// After the filter while it is typed, as last drawn.
     pub cursor: Option<Position>,
 }
@@ -71,6 +76,10 @@ impl Help {
 
         self.scroll = 0;
         true
+    }
+
+    pub fn scroll(&mut self, travel: Travel) {
+        self.scroll = travel.from(self.scroll).min(self.bottom);
     }
 
     fn half(&self) -> isize {

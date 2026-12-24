@@ -63,6 +63,7 @@ impl StatefulWidget for HelpPopup<'_> {
         // The whole keymap's height, so that filtering never resizes it.
         let all = u16::try_from(lines(rows.clone(), "").count()).unwrap_or(u16::MAX);
         let popup = popup_area(area, width, all.saturating_add(CHROME + FRAME));
+        help.area = popup;
         titled_box(buf, popup, TITLE, self.theme);
 
         let inner = Rect {

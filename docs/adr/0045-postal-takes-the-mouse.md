@@ -3,10 +3,10 @@
 A terminal selects over whole screen rows, so a copy takes the Message List
 and the borders along with the mail, and a link opens only through Hint mode.
 Postal now asks the terminal for the mouse: the wheel scrolls the pane under
-the pointer, a click opens a link or an attachment, and a drag highlights text
+the pointer, a click selects a row or opens a link, and a drag highlights text
 of the mail and copies it. It is on by default; `mouse = false` in
 `config.toml`, or the Mouse tab of Settings, gives the mouse back at once.
-Issues #444, #445, #446 and #447.
+Issues #444 to #448.
 
 ## What is asked for
 
@@ -65,10 +65,27 @@ need no text of their own. Only the breaks Postal added go.
   comes in between may move another link there. The first click of a double
   click opens it too: to wait for a second would slow every click.
 - A URL passes the check Hint mode makes, and an attachment is opened as `a`
-  does. Nothing is saved, moved, deleted or sent by the mouse.
+  does. Nothing is saved, moved, deleted or sent by the mouse: a click on a
+  Folder to move mail to only selects it, for `Enter` to move.
 - In Hint mode it ends that, as a key that is no label does; so does the
   wheel, which moves the links from under their labels.
 - The right button and `Ctrl`+click stay unbound.
+
+## A click on a row
+
+- **In the Message List, a Search and Local Drafts** a click selects and a
+  double click does what `Enter` does, on the row the first click selected:
+  selecting a card cut short scrolls it into sight, so another may be under
+  the pointer by then. In a Search the Query is typed on after a click, as
+  after an arrow key.
+- **In the Folder Picker and Settings** one click does what `Enter` does.
+  Before an unlink it answers as any key but `y`. A click outside closes the
+  popup, as `q` or `Esc` does, and what is being typed there is lost.
+- **After a click that changed what is under it**, one that unfolded a Message
+  or took or closed a popup, the rest of a double click does nothing: it would
+  copy a word, or select a card, nobody pointed at.
+- **The popups' rows scroll as the Message List's do**, the selection left in
+  place. A window worked out from the selection would move under a click.
 
 ## The wheel over the Message List
 

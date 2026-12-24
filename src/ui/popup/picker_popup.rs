@@ -15,6 +15,7 @@ use crate::{
     render::stack_str::StackStr,
     ui::frame::{theme::Theme, titled_box::titled_box},
     ui::popup::folder_picker::{FolderPicker, Purpose, Row},
+    ui::popup::hit::Hit,
     ui::widgets::centred::centred,
     ui::widgets::{input, popup_area::popup_area, scrollbar::scrollbar, truncate},
 };
@@ -184,6 +185,23 @@ const fn list(popup: Rect) -> Rect {
 /// How many rows the popup over `area` shows at most.
 pub fn fitting(area: Rect, picker: &FolderPicker) -> usize {
     usize::from(list(popup(area, picker)).height)
+}
+
+/// What of the popup over `area` is at `at`; `None` beside its Folders.
+pub fn hit(area: Rect, picker: &FolderPicker, at: Position) -> Option<Hit> {
+    let popup = popup(area, picker);
+    if !popup.contains(at) {
+        return Some(Hit::Outside);
+    }
+
+    // A row is highlighted from border to border.
+    let list = list(popup);
+    let inside = list.rows().any(|row| row.y == at.y) && at.x > popup.x && at.x + 1 < popup.right();
+    let row = picker.top() + usize::from(at.y.checked_sub(list.y)?);
+    match picker.rows().nth(row).filter(|_| inside)? {
+        Row::Folder(folder) => Some(Hit::Folder(folder.clone())),
+        Row::Heading(_) => None,
+    }
 }
 
 const fn inner(popup: Rect) -> Rect {

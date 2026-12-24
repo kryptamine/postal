@@ -9,6 +9,7 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     account::config::{AvatarChoice, Terminal, TerminalApp},
     ui::frame::{theme::Theme, titled_box::titled_box},
+    ui::popup::hit::Hit,
     ui::popup::settings::{Row, Settings},
     ui::popup::settings_mode::{Field, Mode},
     ui::popup::settings_section::Section,
@@ -82,13 +83,7 @@ impl StatefulWidget for SettingsPopup<'_> {
 impl SettingsPopup<'_> {
     /// A label per Section, scrolled so the selected one stays in view.
     fn tabs(&self, buf: &mut Buffer, row: Rect) {
-        let active = Section::ALL
-            .iter()
-            .position(|&section| section == self.settings.section())
-            .unwrap_or(0);
-        let first = first_tab(active, row.width);
-        let mut x = row.x;
-        for &section in Section::ALL.get(first..).unwrap_or_default() {
+        for (section, tab) in tabs(self.settings.section(), row) {
             let style = if section == self.settings.section() {
                 self.theme.chosen
             } else {
@@ -96,13 +91,7 @@ impl SettingsPopup<'_> {
             };
 
             let label = format!(" {} ", section.label());
-            let room = usize::from(row.right().saturating_sub(x));
-            if room == 0 {
-                break;
-            }
-
-            (x, _) = buf.set_stringn(x, row.y, &label, room, style);
-            x = x.saturating_add(1);
+            buf.set_stringn(tab.x, tab.y, &label, tab.width.into(), style);
         }
     }
 
@@ -271,15 +260,32 @@ impl SettingsPopup<'_> {
     }
 }
 
+/// Where each tab shown goes in `row`, a blank column between two, scrolled
+/// so that the one of `chosen` stays in view.
+fn tabs(chosen: Section, row: Rect) -> impl Iterator<Item = (Section, Rect)> {
+    let active = Section::ALL.iter().position(|&section| section == chosen);
+    let first = first_tab(active.unwrap_or(0), row.width);
+    let mut x = row.x;
+    let shown = Section::ALL.iter().skip(first);
+    shown.map_while(move |&section| {
+        let room = row.right().saturating_sub(x);
+        let tab = Rect::new(x, row.y, tab_width(section).min(room), 1);
+        x = tab.right().saturating_add(1);
+        (room > 0).then_some((section, tab))
+    })
+}
+
+fn tab_width(section: Section) -> u16 {
+    u16::try_from(section.label().width() + 2).unwrap_or(u16::MAX)
+}
+
 /// The leftmost tab shown: as far left as still shows tab `active` in
 /// `width` columns.
 fn first_tab(active: usize, width: u16) -> usize {
-    let tab_width =
-        |section: &Section| u16::try_from(section.label().width() + 2).unwrap_or(u16::MAX);
-    let mut used = Section::ALL.get(active).map_or(0, tab_width);
+    let mut used = Section::ALL.get(active).map_or(0, |&at| tab_width(at));
     let mut first = active;
     while let Some(before) = first.checked_sub(1).and_then(|at| Section::ALL.get(at)) {
-        used = used.saturating_add(tab_width(before) + 1);
+        used = used.saturating_add(tab_width(*before) + 1);
         if used > width {
             break;
         }
@@ -359,6 +365,25 @@ fn list(inner: Rect) -> Option<Rect> {
 /// How many rows the popup over `area` shows at most.
 pub fn fitting(area: Rect, settings: &Settings) -> usize {
     list(inner(popup(area, settings))).map_or(0, |list| usize::from(list.height))
+}
+
+/// What of the popup over `area` is at `at`; `None` beside its tabs and rows.
+pub fn hit(area: Rect, settings: &Settings, at: Position) -> Option<Hit> {
+    let popup = popup(area, settings);
+    if !popup.contains(at) {
+        return Some(Hit::Outside);
+    }
+
+    let inner = inner(popup);
+    let list = list(inner)?;
+    if list.contains(at) {
+        let row = settings.top() + usize::from(at.y - list.y);
+        return settings.rows().nth(row).map(Hit::Setting);
+    }
+
+    let mut tabs = tabs(settings.section(), line(inner, inner.y));
+    let (section, _) = tabs.find(|(_, tab)| tab.contains(at))?;
+    Some(Hit::Tab(section))
 }
 
 const fn line(inner: Rect, y: u16) -> Rect {

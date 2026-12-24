@@ -64,8 +64,14 @@ accounts have no such limit.
 
 ## Mouse
 
-The wheel scrolls the list, the mail or the Draft under the pointer, and a
-click opens a link or an attachment. Drag over the text of a mail to copy it,
+The wheel scrolls the list, the mail or the popup under the pointer. A click
+selects a Thread and a double click opens it; in a mail a click opens a link
+or an attachment, and in Reading it unfolds a folded Message. In the Folder
+Picker and Settings a click takes the row or the tab, and one outside a popup
+closes it. No click deletes, moves or sends anything: of the Folders to move
+mail to, it only selects one, for `Enter` to move.
+
+Drag over the text of a mail to copy it,
 without the borders and the list beside it; a double click copies a word or a
 whole URL, a triple click a paragraph. The copy goes through the terminal
 (OSC 52), so it reaches your clipboard over SSH too, if the terminal allows it.
