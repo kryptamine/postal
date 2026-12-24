@@ -36,6 +36,8 @@ pub struct Theme {
     pub error: Style,
     /// The characters a Query matched on a card; underlined under `NO_COLOR`.
     pub matched: Style,
+    /// Over the text of a mail in a Highlight, whatever its colours.
+    pub highlight: Style,
     strong: Style,
     emphasis: Style,
     pub link: Style,
@@ -86,6 +88,7 @@ impl Theme {
             } else {
                 bold.add_modifier(Modifier::UNDERLINED)
             },
+            highlight: Style::new().add_modifier(Modifier::REVERSED),
             strong: bold,
             emphasis: Style::new().add_modifier(Modifier::ITALIC),
             link: fg(Color::Blue).add_modifier(Modifier::UNDERLINED),

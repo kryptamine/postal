@@ -1,13 +1,14 @@
 use ratatui::layout::{Position, Rect};
 
 use crate::ui::{
-    input::step::Step, preview::window::Window, scene::message_page::MessagePage,
-    scene::place::Place, state::toast::Toast,
+    input::step::Step, preview::window::Window, scene::page::Page, scene::place::Place,
+    scene::within::Within, state::toast::Toast,
 };
 
 /// A mail in its pane.
 pub struct Shown<'a> {
-    pub page: MessagePage<'a>,
+    pub on: Within,
+    pub page: Page<'a>,
     /// Where the pane's text goes.
     pub text: Rect,
     pub window: Window,
@@ -29,6 +30,6 @@ impl Shown<'_> {
     }
 
     pub fn opens(&self, at: Position) -> Option<Result<Step, Toast>> {
-        self.page.opens(self.place(at)?, self.text.width)
+        self.page.opens(self.place(at)?)
     }
 }

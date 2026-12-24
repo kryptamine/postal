@@ -157,7 +157,7 @@ pub fn draw(
     preview.scroll = pane.draw(body, frame.buffer_mut());
 }
 
-fn pane<'a>(
+pub fn pane<'a>(
     preview: &'a DraftPreview,
     theme: &'a Theme,
     accounts: Accounts,

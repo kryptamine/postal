@@ -53,10 +53,10 @@ impl MailColours {
     pub fn line(self, fg: Option<Rgb>, bg: Option<Rgb>) -> (Option<Rgb>, Marks) {
         match (fg, bg) {
             (Some(fg), None) if fg.chroma() >= GREY_SPREAD => {
-                (Some(apart(fg, self.terminal, LINE)), Marks::default())
+                (Some(apart(fg, self.terminal, LINE)), Marks::FRAME)
             }
-            (_, None) => (None, Marks::BORDER),
-            (fg, Some(bg)) => (fg.map(|fg| apart(fg, bg, LINE)), Marks::default()),
+            (_, None) => (None, Marks::BORDER.with(Marks::FRAME)),
+            (fg, Some(bg)) => (fg.map(|fg| apart(fg, bg, LINE)), Marks::FRAME),
         }
     }
 }

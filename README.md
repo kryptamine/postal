@@ -65,10 +65,15 @@ accounts have no such limit.
 ## Mouse
 
 The wheel scrolls the list, the mail or the Draft under the pointer, and a
-click opens a link or an attachment. To select text the terminal's own way,
-hold its bypass key while you drag: `Shift` in most terminals, `Option` in
-iTerm2, `Fn` in Terminal.app. `mouse = false` in `config.toml`, or the Mouse
-tab of Settings (`,`), leaves the mouse to the terminal.
+click opens a link or an attachment. Drag over the text of a mail to copy it,
+without the borders and the list beside it; a double click copies a word or a
+whole URL, a triple click a paragraph. The copy goes through the terminal
+(OSC 52), so it reaches your clipboard over SSH too, if the terminal allows it.
+
+To select text the terminal's own way, hold its bypass key while you drag:
+`Shift` in most terminals, `Option` in iTerm2, `Fn` in Terminal.app.
+`mouse = false` in `config.toml`, or the Mouse tab of Settings (`,`), leaves
+the mouse to the terminal.
 
 ## Neovim
 

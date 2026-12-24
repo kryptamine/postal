@@ -3,6 +3,7 @@ mod drafts;
 mod error;
 pub mod exit;
 mod frame;
+mod highlight;
 mod input;
 mod list;
 pub mod logging;

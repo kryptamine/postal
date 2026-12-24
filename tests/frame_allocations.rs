@@ -18,7 +18,7 @@ use support::{
     home::Home,
     wait_for,
 };
-use termlens::{Key, Screen, Scroll, Terminal};
+use termlens::{Key, MouseButton, Screen, Scroll, Terminal};
 
 // More than the window of cards read around the selection at 20 rows
 // (ADR 0022), so scrolling crosses it.
@@ -262,4 +262,39 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
     let keys = down.len() + up.len();
     wait_for(|| frames(&home).len() >= warm.len() + keys);
     quit_with_steady_frames(t, &home, warm.len());
+}
+
+// Reading what a Highlight covers off the cells drawn, not off a copy.
+#[test]
+fn a_highlight_allocates_nothing_per_frame() {
+    let server = FakeImap::start(messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    t.wait_until(|s| s.contains(" · 1/")).unwrap();
+    settled_frames(&home);
+    let reversed = |s: &Screen| {
+        let cells = (0..s.rows()).flat_map(|row| (0..s.cols()).map(move |col| (row, col)));
+        let cells = cells.filter_map(|(row, col)| s.cell(row, col));
+        cells.filter(|cell| cell.style().reverse).count()
+    };
+
+    let row = (0..t.screen().rows())
+        .find(|&row| t.screen().row_text(row).contains("From    "))
+        .unwrap();
+    t.drag(MouseButton::Left, 2, row, 60, 18).unwrap();
+    t.wait_until(|s| reversed(s) > 40).unwrap();
+    // Past the Toast, and the Dwell that marks the Message read.
+    std::thread::sleep(Duration::from_secs(4));
+    settled_frames(&home);
+    t.scroll(5, 16, Scroll::Down).unwrap();
+    let warm = settled_frames(&home).len();
+    for _ in 0..10 {
+        t.scroll(5, 16, Scroll::Down).unwrap();
+        t.scroll(5, 16, Scroll::Up).unwrap();
+    }
+
+    wait_for(|| frames(&home).len() >= warm + 20);
+    assert!(reversed(&t.screen()) > 40, "{}", t.screen());
+    quit_with_steady_frames(t, &home, warm);
 }

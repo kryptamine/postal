@@ -18,4 +18,14 @@ pub const GESTURES: &[Gesture] = &[
         name: "click",
         description: "open a link or an attachment",
     },
+    Gesture {
+        modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
+        name: "drag",
+        description: "highlight text and copy it",
+    },
+    Gesture {
+        modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
+        name: "2, 3 clicks",
+        description: "copy a word, a paragraph",
+    },
 ];

@@ -130,8 +130,7 @@ impl FirstRow {
 /// rest of `row`.
 fn dated(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message, fresh: bool) -> Rect {
     let date = header_date::date(&message.received);
-    let width = u16::try_from(date.as_str().width()).unwrap_or(u16::MAX);
-    let first = FirstRow::of(row, width, fresh);
+    let first = FirstRow::of(row, columns(date.as_str()), fresh);
     if let Some(x) = first.date {
         buf.set_string(x, row.y, date.as_str(), theme.muted);
     }
@@ -141,6 +140,21 @@ fn dated(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message, fresh: b
     }
 
     first.field
+}
+
+/// Where row `field` of `message`'s header, drawn in `row`, has its value,
+/// between its label and the date.
+pub fn value(row: Rect, (message, field): (&Message, usize), fresh: bool) -> Rect {
+    if field > 0 {
+        return value_area(row);
+    }
+
+    let date = header_date::date(&message.received);
+    value_area(FirstRow::of(row, columns(date.as_str()), fresh).field)
+}
+
+fn columns(date: &str) -> u16 {
+    u16::try_from(date.width()).unwrap_or(u16::MAX)
 }
 
 fn labelled(

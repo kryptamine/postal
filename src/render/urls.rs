@@ -8,7 +8,7 @@ pub fn urls(text: &str) -> impl Iterator<Item = &str> {
 }
 
 /// Where each URL of `text` is, in bytes.
-fn places(text: &str) -> impl Iterator<Item = Range<usize>> {
+pub fn places(text: &str) -> impl Iterator<Item = Range<usize>> {
     let ends = |c: char| c.is_whitespace() || matches!(c, '<' | '>' | '"' | '“' | '”' | '«' | '»');
     let mut end = 0;
     text.split_inclusive(ends).filter_map(move |token| {

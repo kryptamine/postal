@@ -1,6 +1,10 @@
 pub mod apply;
+mod clicks;
+mod copying;
+mod dragging;
 pub mod mouse;
 pub mod opening;
+pub mod pointer;
 pub mod steer;
 pub mod take;
 pub mod timed;

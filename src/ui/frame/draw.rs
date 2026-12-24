@@ -8,6 +8,7 @@ use crate::{
     ui::frame::hint_line::{HintLine, Hints},
     ui::frame::layout,
     ui::frame::theme::Theme,
+    ui::highlight::paint::paint,
     ui::list::completion_menu::CompletionMenu,
     ui::list::inbox_view::InboxView,
     ui::list::message_list::MessageList,
@@ -19,6 +20,7 @@ use crate::{
     ui::preview::preview_pane::PreviewPane,
     ui::preview::previews::Previews,
     ui::preview::thread_pane::ThreadPane,
+    ui::scene::Scene,
     ui::state::mode::Mode,
     ui::state::screen::Screen,
     ui::state::ui::Ui,
@@ -62,6 +64,20 @@ pub fn draw(
                 frame.render_stateful_widget(widget, pane, view);
             }
 
+            for layer in screen.over.layers() {
+                layer.draw(frame, theme, accounts, panes.body);
+            }
+
+            let scene = Scene {
+                theme,
+                accounts,
+                view,
+                screen,
+                previews,
+                panes: &panes,
+            };
+
+            paint(frame.buffer_mut(), &scene);
             let keys = screen.keys();
             let hint_line = hint_line(theme, accounts, view, screen, keys);
             let mut cursor = None;
@@ -74,7 +90,7 @@ pub fn draw(
                 frame.render_widget(menu, frame.area());
             }
 
-            popups(frame, theme, accounts, panes.body, screen);
+            help(frame, theme, panes.body, screen);
         })
         .map_err(Error::Terminal)?;
     Ok(())
@@ -148,13 +164,8 @@ pub fn menu<'a>(
     })
 }
 
-/// What shows over the panes in `body`, the layer taking the keys on top,
-/// then the `?` popup over any.
-fn popups(frame: &mut Frame, theme: &Theme, accounts: Accounts, body: Rect, screen: &mut Screen) {
-    for layer in screen.over.layers() {
-        layer.draw(frame, theme, accounts, body);
-    }
-
+/// The `?` popup in `body`, over any layer.
+fn help(frame: &mut Frame, theme: &Theme, body: Rect, screen: &mut Screen) {
     let (mode, signed_out) = (screen.keys(), screen.to_sign_in().is_some());
     if let Some(help) = &mut screen.help {
         let popup = HelpPopup {
