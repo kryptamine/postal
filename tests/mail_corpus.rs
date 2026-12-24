@@ -5,7 +5,7 @@
 use crate::support;
 
 use mail_parser::MessageParser;
-use support::{fake_imap::FakeMessage, pager::paged};
+use support::{fake_imap::FakeMessage, pager::paged, raw_header};
 use termlens::Key;
 
 /// `copy` without its escape sequences: CSI styling and OSC 8 hyperlinks.
@@ -34,9 +34,7 @@ fn plain(copy: &[u8]) -> String {
 
 fn case(raw: &[u8]) -> String {
     let parsed = MessageParser::default().parse(raw).unwrap();
-    let case = parsed
-        .header_raw("X-Postal-Case")
-        .expect("no X-Postal-Case header");
+    let case = raw_header(&parsed, "X-Postal-Case").expect("no X-Postal-Case header");
     case.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 

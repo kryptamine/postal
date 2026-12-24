@@ -35,9 +35,6 @@ pub fn forward(
         .unwrap_or_else(|| original.from.clone());
     let to = message.map_or_else(String::new, |m| list(m.to()));
     let cc = message.map_or_else(String::new, |m| list(m.cc()));
-    let subject = message
-        .and_then(|m| m.subject())
-        .unwrap_or(&original.subject);
     let text = message.map_or_else(String::new, |m| {
         body_text::plain(m, body_text::WIDTH, Links::Inline)
     });
@@ -46,7 +43,7 @@ pub fn forward(
     let fields = [
         ("From", &*from),
         ("Date", date.as_str()),
-        ("Subject", subject),
+        ("Subject", &original.subject),
         ("To", &to),
         ("Cc", &cc),
     ];
@@ -63,7 +60,7 @@ pub fn forward(
     let signed = signature.map_or_else(String::new, |signature| format!("{signature}\n"));
     format!(
         "To: \nCc: \nSubject: {}\n{attach}\n\n{signed}{FORWARDED}\n{header}\n{}\n",
-        self::subject(subject),
+        subject(&original.subject),
         text.trim_end(),
     )
 }

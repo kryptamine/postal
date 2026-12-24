@@ -1,5 +1,5 @@
 use lettre::message::Mailbox;
-use mail_parser::{Address, MessageParser};
+use mail_parser::{AddressList, MessageParser, TextList};
 
 use crate::{
     compose::recipients::Recipients, domain::address, domain::answering::Answering,
@@ -52,13 +52,10 @@ pub fn reply(
     }
 
     let id = message.message_id().map(|id| format!("<{id}>"));
-    let earlier = message
-        .references()
-        .as_text_list()
-        .or_else(|| message.in_reply_to().as_text_list())
-        .unwrap_or_default();
+    let earlier = message.references().or_else(|| message.in_reply_to());
     let references: Vec<String> = earlier
         .iter()
+        .flat_map(TextList::iter)
         .map(|id| format!("<{id}>"))
         .chain(id.clone())
         .collect();
@@ -70,7 +67,7 @@ pub fn reply(
         original.sender,
         quote(&body_text::plain(&message, QUOTE_WIDTH, Links::Inline))
     );
-    let subject = subject(message.subject().unwrap_or(&original.subject));
+    let subject = subject(&original.subject);
     (
         draft(&to, &cc, &subject, signature, &said),
         answering(id, references),
@@ -112,11 +109,11 @@ fn subject(original: &str) -> String {
 }
 
 /// Each address of `headers` that parses, in order.
-pub fn mailboxes<'a>(headers: impl IntoIterator<Item = Option<&'a Address<'a>>>) -> Vec<Mailbox> {
+pub fn mailboxes<'a>(headers: impl IntoIterator<Item = Option<AddressList<'a>>>) -> Vec<Mailbox> {
     headers
         .into_iter()
         .flatten()
-        .flat_map(Address::iter)
+        .flat_map(|list| list.mailboxes())
         .filter_map(|addr| {
             let email = addr.address()?.parse().ok()?;
             Some(Mailbox::new(addr.name().map(str::to_owned), email))

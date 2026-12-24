@@ -2,9 +2,9 @@
 
 use std::fmt::Write;
 
-use mail_parser::{Addr, MessageParser};
+use mail_parser::{Mailbox, MessageParser};
 
-use super::super::fake_body::FakeBody;
+use super::super::{fake_body::FakeBody, raw_header};
 use super::EMAIL;
 
 #[derive(Clone)]
@@ -52,10 +52,10 @@ impl FakeMessage {
     /// The whole `.eml` `raw`, under its own From, To, Subject and Date.
     pub fn eml(raw: &[u8]) -> Self {
         let leak = |s: &str| -> &'static str { s.to_owned().leak() };
-        let addr = |a: &Addr<'_>| (leak(a.name().unwrap_or("")), leak(a.address().unwrap()));
+        let addr = |a: Mailbox<'_>| (leak(a.name().unwrap_or("")), leak(a.address().unwrap()));
         let parsed = MessageParser::default().parse(raw).unwrap();
         let (from_name, from_address) = addr(parsed.from().unwrap().first().unwrap());
-        let subject = parsed.header_raw("Subject").unwrap_or("");
+        let subject = raw_header(&parsed, "Subject").unwrap_or_default();
         let mut message = Self::new(
             from_name,
             subject.replace("\r\n", "").replace('\n', "").trim(),
@@ -65,7 +65,7 @@ impl FakeMessage {
         message.from_address = from_address;
         message.to = parsed
             .to()
-            .map_or_default(|to| to.iter().map(addr).collect());
+            .map_or_default(|to| to.mailboxes().map(addr).collect());
         message
     }
 

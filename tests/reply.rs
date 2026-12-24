@@ -7,7 +7,7 @@ use crate::support;
 
 use std::fs;
 
-use mail_parser::{Address, MessageParser};
+use mail_parser::{AddressList, Message, MessageParser};
 use support::{
     editor::{preview_newest, saved, sending},
     escape,
@@ -110,13 +110,18 @@ fn drafts(home: &Home) -> Vec<String> {
         .collect()
 }
 
-fn mailboxes(address: Option<&Address<'_>>) -> Vec<String> {
+fn mailboxes(address: Option<AddressList<'_>>) -> Vec<String> {
     address.map_or_else(Vec::new, |address| {
         address
-            .iter()
+            .mailboxes()
             .map(|a| a.address().unwrap().to_owned())
             .collect()
     })
+}
+
+/// The last id its `In-Reply-To` names.
+fn answers<'a>(message: &'a Message<'_>) -> Option<&'a str> {
+    message.in_reply_to()?.last()
 }
 
 /// Each line of the decoded text body, without CRLF.
@@ -170,13 +175,13 @@ fn a_reply_from_the_list_answers_the_newest_message_not_from_the_account() {
         .unwrap();
     assert_eq!(message.subject(), Some("Re: Weekly notes"));
     assert_eq!(
-        message.in_reply_to().as_text(),
+        answers(&message),
         Some("notes-2@example.com"),
         "{}",
         received.data
     );
     assert_eq!(
-        message.references().as_text_list().unwrap(),
+        message.references().unwrap().iter().collect::<Vec<_>>(),
         [
             "notes-0@example.com",
             "notes-1@example.com",
@@ -214,7 +219,7 @@ fn a_reply_from_reading_answers_the_message_at_the_cursor() {
     let message = MessageParser::default()
         .parse(received.data.as_bytes())
         .unwrap();
-    assert_eq!(message.in_reply_to().as_text(), Some("notes-2@example.com"));
+    assert_eq!(answers(&message), Some("notes-2@example.com"));
 }
 
 #[test]
@@ -231,6 +236,42 @@ fn a_subject_answered_already_gets_no_second_re() {
         .parse(received.data.as_bytes())
         .unwrap();
     assert_eq!(message.subject(), Some("RE: Weekly notes"));
+}
+
+#[test]
+fn a_reply_quotes_a_named_text_part_rather_than_the_html() {
+    let body = FakeBody::multipart(
+        "alternative",
+        vec![
+            FakeBody::text("html", "7bit", "<p>Weekly notes, html words</p>"),
+            FakeBody::plain("plain words").type_param("name", "b.txt"),
+        ],
+    );
+    let bob = FakeMessage {
+        from_address: "bob@example.com",
+        ..FakeMessage::new("Bob", "Weekly notes", DATE)
+    };
+    let imap = FakeImap::start(vec![bob.body(body)]);
+    let smtp = FakeSmtp::start();
+    let home = Home::for_servers(&imap, &smtp);
+    let lines = body_lines(&replied(&home, &smtp, &[Key::Char('r')]));
+    assert!(lines.contains(&"> plain words".to_owned()), "{lines:?}");
+}
+
+#[test]
+fn a_reply_to_a_blank_subject_names_it_as_the_list_does() {
+    let bob = FakeMessage {
+        from_address: "bob@example.com",
+        ..FakeMessage::new("Bob", "", DATE)
+    };
+    let imap = FakeImap::start(vec![bob.body(FakeBody::plain("Weekly notes, no subject"))]);
+    let smtp = FakeSmtp::start();
+    let home = Home::for_servers(&imap, &smtp);
+    let received = replied(&home, &smtp, &[Key::Char('r')]);
+    let message = MessageParser::default()
+        .parse(received.data.as_bytes())
+        .unwrap();
+    assert_eq!(message.subject(), Some("Re: (no subject)"));
 }
 
 #[test]
@@ -528,7 +569,7 @@ fn a_sent_reply_flags_the_original_answered() {
     let message = MessageParser::default()
         .parse(received[0].data.as_bytes())
         .unwrap();
-    assert_eq!(message.in_reply_to().as_text(), Some("notes-2@example.com"));
+    assert_eq!(answers(&message), Some("notes-2@example.com"));
 }
 
 // Gmail files a sent Reply in Sent Mail, outside the shown Folder: without

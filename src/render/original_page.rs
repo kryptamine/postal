@@ -1,7 +1,7 @@
 use base64::{Engine, engine::general_purpose::STANDARD};
-use mail_parser::{MessageParser, MessagePart, PartType};
+use mail_parser::MessageParser;
 
-use crate::domain::inline_image::InlineImage;
+use crate::{domain::inline_image::InlineImage, render::body_part};
 
 /// The byte order mark settles the encoding ahead of any charset the mail
 /// declares; `mail_parser` has decoded the part to UTF-8 already.
@@ -23,16 +23,12 @@ pub enum Original {
 impl Original {
     pub fn parse(raw: &[u8]) -> Self {
         let parsed = MessageParser::default().parse(raw);
-        let part = |at: Option<&MessagePart<'_>>| match at.map(|part| &part.body) {
-            Some(PartType::Html(html)) => Some(Self::Html(html.to_string())),
-            Some(PartType::Text(text)) => Some(Self::Text(text.to_string())),
-            _ => None,
-        };
-
-        // A Message without an HTML part answers `html_part` with its text.
         parsed
             .as_ref()
-            .and_then(|message| part(message.html_part(0)).or_else(|| part(message.text_part(0))))
+            .and_then(|message| {
+                let html = body_part::html(message).map(|html| Self::Html(html.into_owned()));
+                html.or_else(|| body_part::text(message).map(|text| Self::Text(text.into_owned())))
+            })
             .unwrap_or_else(|| Self::Text(String::new()))
     }
 

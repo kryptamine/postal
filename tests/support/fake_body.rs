@@ -11,7 +11,9 @@ use imap_next::imap_types::{
     core::{IString, NString, Vec1},
     envelope::Envelope,
 };
-use mail_parser::{ContentType, Message, MessageParser, MimeHeaders, PartType};
+use mail_parser::{MessageParser, MessagePart, PartKind};
+
+use super::raw_header;
 
 #[derive(Clone)]
 pub enum FakeBody {
@@ -179,36 +181,28 @@ impl FakeBody {
     /// kept in its transfer encoding.
     pub fn eml(raw: &[u8]) -> Self {
         let message = MessageParser::default().parse(raw).unwrap();
-        Self::from_part(&message, 0)
+        Self::from_part(message.root().root_part())
     }
 
-    fn from_part(message: &Message<'_>, id: u32) -> Self {
+    fn from_part(part: MessagePart<'_>) -> Self {
         let leak = |s: &str| -> &'static str { s.to_ascii_lowercase().leak() };
-        let part = &message.parts[usize::try_from(id).unwrap()];
         let content_type = part.content_type();
         let media_type = content_type.map_or("text", |t| leak(t.ctype()));
         let subtype = content_type.and_then(|t| t.subtype()).map_or("plain", leak);
-        if let PartType::Multipart(children) = &part.body {
-            let parts = children
-                .iter()
-                .map(|&child| Self::from_part(message, child))
-                .collect();
+        if matches!(part.kind(), PartKind::Multipart) {
+            let parts = part.children().map(Self::from_part).collect();
             return Self::Multipart { subtype, parts };
         }
 
-        let raw = message.raw_message();
-        let start = usize::try_from(part.raw_body_offset()).unwrap();
-        let end = usize::try_from(part.raw_end_offset()).unwrap();
-        let content = &raw[start..end];
         Self::Part {
             media_type,
             subtype,
             charset: content_type.and_then(|t| t.attribute("charset")).map(leak),
             encoding: part.content_transfer_encoding().map_or("7bit", leak),
-            content: content.to_vec(),
+            content: part.raw_body().to_vec(),
             disposition: part
                 .content_disposition()
-                .is_some_and(ContentType::is_attachment)
+                .is_some_and(|disposition| disposition.is_attachment())
                 .then(|| ("attachment", Vec::new())),
             params: Vec::new(),
             id: None,
@@ -419,9 +413,8 @@ impl FakeBody {
 /// carrying the subject alone.
 fn forwarded_fields(raw: &[u8], lines: u32) -> SpecificFields<'static> {
     let parsed = MessageParser::default().parse(raw).unwrap();
-    let subject = parsed
-        .header_raw("Subject")
-        .map(|s| IString::try_from(s.trim().to_owned()).unwrap());
+    let subject =
+        raw_header(&parsed, "Subject").map(|s| IString::try_from(s.trim().to_owned()).unwrap());
     SpecificFields::Message {
         envelope: Box::new(Envelope {
             date: NString(None),

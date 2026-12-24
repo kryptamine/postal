@@ -21,8 +21,11 @@ mod support {
     pub mod fake_smtp;
     pub mod home;
     mod query;
+    mod raw_header;
     mod relay;
     mod wait;
+
+    use raw_header::raw_header;
 }
 
 mod home;

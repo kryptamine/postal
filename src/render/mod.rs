@@ -1,5 +1,6 @@
 mod attribution;
 pub mod body;
+pub mod body_part;
 pub mod body_text;
 mod cell_grid;
 mod event_zone;

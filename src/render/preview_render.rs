@@ -1,7 +1,8 @@
-use mail_parser::{HeaderValue, Message, MessageParser, PartType};
+use mail_parser::{Message, MessageParser};
 
 use crate::{
     domain::address::Address,
+    render::body_part,
     render::html_preview::{self, Links},
     render::invitation::Invitation,
     render::invitation_card,
@@ -79,23 +80,19 @@ fn rendered(job: &Job, links: Links) -> Preview {
 /// Quote is left out unless the key keeps it (ADR 0015).
 fn body(job: &Job, message: Option<&Message<'_>>, links: Links) -> (Vec<StyledLine>, bool) {
     // Outlook names what it answers in `References` alone.
-    let reply = message.is_some_and(|m| {
-        [m.in_reply_to(), m.references()]
-            .iter()
-            .any(|header| !matches!(header, HeaderValue::Empty))
-    });
+    let reply = message.is_some_and(|m| m.in_reply_to().is_some() || m.references().is_some());
 
     let cutting = reply && !job.key.quoted;
-    let html = message.and_then(|m| m.html_part(0)).map(|p| &p.body);
-    if let Some(PartType::Html(html)) = html {
+    let html = message.and_then(body_part::html);
+    if let Some(html) = html.as_deref() {
         let own = cutting.then(|| quoted_html::cut(html)).flatten();
         let (rows, laid_out) = html_rows(own.unwrap_or(html), job, links);
         return (cut(rows, own.is_some()), laid_out);
     }
 
     let width = usize::from(job.key.width);
-    let text = message.and_then(|m| m.text_part(0)).map(|p| &p.body);
-    let Some(PartType::Text(text)) = text else {
+    let text = message.and_then(body_part::text);
+    let Some(text) = text.as_deref() else {
         return (wrap("(this Message has no text)", width), false);
     };
 

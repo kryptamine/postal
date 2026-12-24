@@ -6,7 +6,7 @@ use crate::support;
 
 use std::fs;
 
-use mail_parser::{MessageParser, MimeHeaders, PartType};
+use mail_parser::{MessageParser, PartKind};
 use support::{
     editor::{preview_newest, sending},
     fake_imap::{FakeImap, FakeMessage},
@@ -89,14 +89,13 @@ fn sent(format: &str, draft: &str) -> (String, String) {
 /// The decoded `text/plain` and `text/html` parts of `data`.
 fn parts(data: &str) -> (String, String) {
     let parsed = MessageParser::default().parse(data.as_bytes()).unwrap();
-    let text = parsed.text_part(0).unwrap();
+    let text = parsed.text_body().next().unwrap();
     assert_eq!(text.content_type().unwrap().subtype(), Some("plain"));
-    let html = parsed.html_part(0).unwrap();
-    let PartType::Html(html) = &html.body else {
-        panic!("no text/html part: {data}");
-    };
+    let html = parsed.html_body().next().unwrap();
+    assert!(matches!(html.kind(), PartKind::Html), "{data}");
+    let html = html.text().unwrap();
 
-    let text = text.text_contents().unwrap().replace("\r\n", "\n");
+    let text = text.text().unwrap().replace("\r\n", "\n");
     (text, html.replace("\r\n", "\n"))
 }
 
@@ -161,9 +160,9 @@ fn a_forward_converts_only_the_text_written_and_keeps_its_files() {
     let parsed = MessageParser::default().parse(data.as_bytes()).unwrap();
     let kind = parsed.content_type().unwrap();
     assert_eq!(kind.subtype(), Some("mixed"), "{data}");
-    let attachment = parsed.attachment(0).unwrap();
+    let attachment = parsed.attachments().next().unwrap();
     assert_eq!(attachment.attachment_name(), Some("notes.txt"));
-    assert_eq!(attachment.contents(), b"*not* Markdown\n");
+    assert_eq!(*attachment.decoded(), *b"*not* Markdown\n");
     let (text, html) = parts(&data);
     assert_eq!(text, body);
     assert!(html.contains("<strong>Read this.</strong>"), "{html}");
