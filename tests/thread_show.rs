@@ -72,10 +72,14 @@ fn opened(home: &Home, shown: &str) -> PathBuf {
     // The card's Snippet shows it before the body is in: `E` is then refused.
     t.wait_until(|s| in_preview(s, shown)).unwrap();
     t.send(Key::Char('E')).unwrap();
-    t.wait_until(|_| record.exists()).unwrap();
+    // The file goes once the TUI has the terminal back: until then a Ctrl-C
+    // is a signal, which kills Postal.
+    let path = || fs::read_to_string(&record).unwrap_or_default();
+    t.wait_until(|_| !path().is_empty() && !Path::new(&path()).exists())
+        .unwrap();
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
-    PathBuf::from(fs::read_to_string(&record).unwrap())
+    PathBuf::from(path())
 }
 
 fn show(home: &Home, args: &[&str]) -> Output {
