@@ -280,16 +280,24 @@ fn counts_unread_over_the_whole_inbox() {
 fn draws_cards_at_each_width() {
     let server = FakeImap::start(varied_messages());
     let home = Home::for_server(&server);
+    // A later run shows the Cache before it starts to connect.
+    let idling = |size| {
+        server.forget_last_run();
+        let t = postal_with(&home, size, &[]);
+        wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+        t
+    };
     for (name, cols) in [("width_100", 100), ("width_28", 28)] {
-        let mut t = postal_with(&home, (cols, 32), &[]);
+        let mut t = idling((cols, 32));
         let screen = t.snapshot_after(loaded).unwrap();
         insta::assert_snapshot!(name, screen);
         quit(t);
     }
 
-    let mut t = postal_with(&home, (19, 14), &[]);
+    let mut t = idling((19, 14));
+    // A Status that still shows is cut short, to end in an ellipsis.
     let screen = t
-        .snapshot_after(|s| s.contains("terminal too small"))
+        .snapshot_after(|s| s.contains("terminal too small") && !s.contains("…"))
         .unwrap();
     insta::assert_snapshot!("width_19", screen);
     quit(t);

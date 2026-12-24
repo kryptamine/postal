@@ -1,7 +1,8 @@
 use termlens::Screen;
 
-/// Nothing on screen is still connecting or loading: a busy machine shows
-/// those states long enough for a snapshot to catch them.
+/// Nothing on screen is still under way: a busy machine shows those states
+/// long enough for a snapshot to catch them.
 pub fn settled(screen: &Screen) -> bool {
-    !screen.contains("connecting…") && !screen.contains("Loading")
+    let under_way = ["connecting…", "syncing ", "updating…", "Loading"];
+    !under_way.iter().any(|text| screen.contains(text))
 }

@@ -335,7 +335,9 @@ fn reading_a_match_fetches_the_cursor_s_body_from_its_folder() {
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("trip").unwrap();
-    wait_selected(&mut t, "Re: Trip");
+    // The card reads `Trip`, the Thread's subject, once Sent's row joins it.
+    t.wait_until(|s| s.contains("Subject Re: Trip") && !list(s).contains("Holiday photos"))
+        .unwrap();
     // The first ends the Query, the second reads.
     t.send(Key::Enter).unwrap();
     t.send(Key::Enter).unwrap();

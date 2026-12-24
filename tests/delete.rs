@@ -44,6 +44,10 @@ fn ready(server: &FakeImap, home: &Home, newest: &str) -> Terminal {
     t
 }
 
+fn idles(server: &FakeImap) -> usize {
+    server.commands().iter().filter(|c| *c == "IDLE").count()
+}
+
 /// The `UID MOVE` commands sent, in order.
 fn moves(server: &FakeImap) -> Vec<String> {
     server
@@ -655,10 +659,11 @@ fn a_delete_right_after_an_undo_reaches_the_restored_message() {
     wait_for(|| moved(&home) == ["back under a new UID"]);
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| !list(s).contains("Newest")).unwrap();
+    let before = idles(&server);
     server.release();
 
     wait_for(|| server.subjects(TRASH) == ["Newest"]);
-    wait_for(|| server.commands().iter().filter(|c| *c == "IDLE").count() >= 3);
+    wait_for(|| idles(&server) > before);
     let screen = t.snapshot_after(|_| true).unwrap();
     quit(t);
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"], "{screen}");
@@ -698,13 +703,15 @@ fn a_delete_before_the_undo_is_sent_keeps_the_message_in_trash() {
     t.send(Key::Backspace).unwrap();
     wait_for(|| moved(&home) == ["in Trash"]);
     server.fail(Outage::Offline);
+    // The outage may come before the connection idles again after the move.
+    let before = idles(&server);
 
     t.send(Key::Char('u')).unwrap();
     t.wait_until(|s| list(s).contains("Newest")).unwrap();
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| !list(s).contains("Newest")).unwrap();
     server.recover();
-    wait_for(|| server.commands().iter().filter(|c| *c == "IDLE").count() >= 3);
+    wait_for(|| idles(&server) > before);
     quit(t);
     assert_eq!(server.subjects(TRASH), ["Newest"]);
     assert_eq!(moves(&server).len(), 1, "{:#?}", moves(&server));

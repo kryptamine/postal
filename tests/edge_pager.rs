@@ -216,12 +216,15 @@ fn a_folder_made_anew_after_its_end_was_reached_pages_again() {
 
     server.fail(Outage::Offline);
     server.renumber(messages(700));
-    server.clear_commands();
     server.recover();
-    wait_for(|| cached(&home, "INBOX", "min(uid)") == 201);
-    t.send(Key::Char('G')).unwrap();
-    wait_for(|| sent(&server, &format!("FETCH 1:200 {ITEMS}")));
-    wait_for(|| cached(&home, "INBOX", "count(*)") == 700);
+    // UIDs start at 1 again, so the new rows end at 700.
+    wait_for(|| cached(&home, "INBOX", "max(uid)") == 700);
+    // Either connection may cache it anew, 100 rows or 500: how many pages
+    // are left to ask for depends on which came first.
+    wait_for(|| {
+        t.send(Key::Char('G')).unwrap();
+        cached(&home, "INBOX", "count(*)") == 700
+    });
     quit(t);
 }
 
