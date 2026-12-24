@@ -83,7 +83,6 @@ pub fn resume(terminal: &mut Terminal<TerminalBackend>) -> io::Result<()> {
 }
 
 impl TerminalBackend {
-    /// Takes the mouse from the terminal, or gives it back.
     pub fn capture_mouse(&mut self, mouse: bool) -> io::Result<()> {
         self.mouse = mouse;
         if mouse {

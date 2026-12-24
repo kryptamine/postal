@@ -46,7 +46,6 @@ impl Layer {
         }
     }
 
-    /// Scrolls it under the wheel.
     pub const fn scroll(&mut self, travel: Travel) {
         match self {
             Self::Draft(preview) => preview.scroll = travel.from(preview.scroll),

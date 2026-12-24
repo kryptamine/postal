@@ -4,7 +4,6 @@ use crate::{
     ui::state::mode::Mode,
 };
 
-/// A row of the `?` popup.
 #[derive(Clone, Copy)]
 pub enum HelpRow {
     Keys(&'static Binding),

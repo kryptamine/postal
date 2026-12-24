@@ -3,7 +3,6 @@ use crate::{ui::input::keymap::Direction, ui::list::card_windows::Near};
 /// Where the Message List's window is, and what holds it there.
 #[derive(Clone, Copy, Default)]
 pub struct ListScroll {
-    /// Index of the first visible card.
     top: usize,
     held: Held,
 }
