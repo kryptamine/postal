@@ -208,12 +208,12 @@ impl Settings {
             }
         }
 
-        let last = self.rows().count().saturating_sub(1);
+        let rows = self.rows().count();
         match KEYS.action(key, mode::Mode::Settings) {
             Some(SettingsKey::NextTab) => self.switch(self.section.next(true)),
             Some(SettingsKey::PreviousTab) => self.switch(self.section.next(false)),
-            Some(SettingsKey::Down) => self.selection.go_to((self.selection.row() + 1).min(last)),
-            Some(SettingsKey::Up) => self.selection.go_to(self.selection.row().saturating_sub(1)),
+            Some(SettingsKey::Down) => self.selection.down(rows),
+            Some(SettingsKey::Up) => self.selection.up(),
             Some(SettingsKey::Unlink) => {
                 if let Row::Account(account) = self.selected() {
                     self.failure = None;
