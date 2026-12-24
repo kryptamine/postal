@@ -4,8 +4,8 @@ use crate::{
     domain::body_key::BodyKey, domain::thread::Key, ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_layer::open, ui::error::Error, ui::exit::Exit, ui::input::handle,
     ui::input::keymap::Action, ui::input::pane_keys, ui::input::step::Step,
-    ui::list::inbox_view::InboxView, ui::popup::hit::Hit, ui::react::take::take, ui::run::Model,
-    ui::state::toast::Toast, ui::state::ui::Ui,
+    ui::list::inbox_view::InboxView, ui::popup::hit::Hit, ui::popup::layer::Layer,
+    ui::react::take::take, ui::run::Model, ui::state::toast::Toast, ui::state::ui::Ui,
 };
 
 /// What a click does, as of the press: mail that comes in before the
@@ -14,17 +14,18 @@ pub enum Click {
     EndHints,
     Open(Step),
     Refuse(Toast),
-    Select(Row),
+    Select(Target),
     /// The second press of a double click on a row.
-    Enter(Row),
+    Enter(Target),
     Unfold(BodyKey),
-    Popup(Hit),
-    CloseHelp,
+    Hit(Hit),
+    /// Closes the popup on top, the click being beside it.
+    CloseTop,
 }
 
-/// A row a click selects and a double click opens.
+/// A row that a click selects and a double click opens.
 #[derive(Clone, PartialEq, Eq)]
-pub enum Row {
+pub enum Target {
     Thread(Key),
     /// The row of a Search counting its matches in Trash and Spam.
     LeftOut,
@@ -35,7 +36,7 @@ pub enum Row {
 /// What the first press of a double or a triple click did, where the next
 /// ones do not highlight.
 pub enum Took {
-    Selected(Row),
+    Selected(Target),
     /// All there is to do: what is under the pointer may be new.
     Done,
 }
@@ -43,14 +44,14 @@ pub enum Took {
 impl Click {
     fn took(&self) -> Option<Took> {
         match self {
-            Self::Select(row) => Some(Took::Selected(row.clone())),
-            Self::Enter(_) | Self::Unfold(_) | Self::Popup(_) | Self::CloseHelp => Some(Took::Done),
+            Self::Select(target) => Some(Took::Selected(target.clone())),
+            Self::Enter(_) | Self::Unfold(_) | Self::Hit(_) | Self::CloseTop => Some(Took::Done),
             Self::EndHints | Self::Open(_) | Self::Refuse(_) => None,
         }
     }
 
     pub fn act(self, model: &mut Model) -> Result<Option<Exit>, Error> {
-        model.pointer.took = self.took();
+        model.pointer.clicks.took = self.took();
         let Ui { view, screen } = &mut model.ui;
         let step = match self {
             Self::EndHints => {
@@ -62,11 +63,11 @@ impl Click {
                 Step::Stay
             }
             Self::Open(step) => step,
-            Self::Select(row) => {
-                row.select(&mut model.ui);
+            Self::Select(target) => {
+                target.select(&mut model.ui);
                 Step::Stay
             }
-            Self::Enter(row) => row.enter(&mut model.ui),
+            Self::Enter(target) => target.enter(&mut model.ui),
             Self::Unfold(key) => {
                 if let Some(reading) = screen.showing.reading_mut() {
                     reading.unfold(key, view.stack());
@@ -74,13 +75,17 @@ impl Click {
 
                 Step::Stay
             }
-            Self::Popup(hit) => {
+            Self::Hit(hit) => {
                 let act = screen.over.top_mut().map(|top| top.click(&hit));
                 act.map_or(Step::Stay, |act| handle::act(act, screen))
             }
-            Self::CloseHelp => {
-                screen.help = None;
-                Step::Stay
+            Self::CloseTop => {
+                if screen.help.take().is_some() {
+                    Step::Stay
+                } else {
+                    let act = screen.over.top().map(Layer::close);
+                    act.map_or(Step::Stay, |act| handle::act(act, screen))
+                }
             }
         };
 
@@ -88,7 +93,7 @@ impl Click {
     }
 }
 
-impl Row {
+impl Target {
     /// The one at `row` of the Message List.
     pub fn listed(view: &InboxView, row: usize) -> Option<Self> {
         let left_out = || view.left_out(row).map(|_| Self::LeftOut);

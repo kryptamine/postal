@@ -3,7 +3,6 @@ use ratatui::layout::{Position, Rect};
 use tokio::time::Instant;
 
 use crate::{
-    ui::drafts::local_drafts_layer,
     ui::error::Error,
     ui::exit::Exit,
     ui::frame::draw,
@@ -12,8 +11,7 @@ use crate::{
     ui::input::travel::Travel,
     ui::list::message_list,
     ui::popup::hit::Hit,
-    ui::popup::layer::Layer,
-    ui::react::click::{Click, Row, Took},
+    ui::react::click::{Click, Target, Took},
     ui::react::copying::copy,
     ui::react::dragging::Dragging,
     ui::run::Model,
@@ -21,7 +19,8 @@ use crate::{
     ui::state::ui::Ui,
 };
 
-/// Rows of a mail one notch of the wheel scrolls.
+/// Rows of a mail or a popup one notch of the wheel scrolls; the Message List
+/// goes by the card.
 const NOTCH: usize = 3;
 
 pub enum Pressed {
@@ -61,10 +60,12 @@ impl Pressed {
 
 /// What is at a place on the screen, whatever covers it left out.
 enum Under {
-    /// The `?` popup or beside it.
+    /// The `?` popup.
     Help,
     /// The layer taking the keys.
     Layer,
+    /// Beside the popup on top.
+    Outside,
     /// The Message List, in this pane.
     List(Rect),
     Mail,
@@ -128,27 +129,26 @@ fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>,
     }
 
     let count = model.pointer.clicks.press(at, now);
-    if count == 1 {
-        model.pointer.took = None;
-    }
-
-    let again = match &model.pointer.took {
+    let click = match &model.pointer.clicks.took {
         Some(Took::Done) => return Ok(None),
-        Some(Took::Selected(row)) => Some(Click::Enter(row.clone())),
-        None => None,
-    };
-
-    let under = under(model, at)?;
-    let click = match again {
-        Some(again) => Some(again),
-        None => click_on(model, under.as_ref(), at)?,
+        Some(Took::Selected(target)) => Some(Click::Enter(target.clone())),
+        None => click_on(model, at)?,
     };
 
     if let Some(click) = click {
         return Ok(Some(Press::on(click, (at, now))));
     }
 
-    if !matches!(under, Some(Under::Mail | Under::Layer)) {
+    press_mail(model, (at, now), count)
+}
+
+/// The `count`th press in a row on the text of the mail at `at`, if any.
+fn press_mail(
+    model: &mut Model,
+    (at, now): (Position, Instant),
+    count: u8,
+) -> Result<Option<Press>, Error> {
+    if !matches!(under(model, at)?, Some(Under::Mail | Under::Layer)) {
         return Ok(None);
     }
 
@@ -174,25 +174,24 @@ fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>,
 }
 
 /// What a click at `at` does to what is there but the text of a mail.
-fn click_on(model: &Model, under: Option<&Under>, at: Position) -> Result<Option<Click>, Error> {
+fn click_on(model: &Model, at: Position) -> Result<Option<Click>, Error> {
     let Ui { view, screen } = &model.ui;
     let panes = model.panes()?;
-    Ok(match (under, screen.over.top()) {
-        (Some(Under::Help), _) => {
-            let help = screen.help.as_ref();
-            help.filter(|help| !help.area.contains(at))
-                .map(|_| Click::CloseHelp)
-        }
-        (Some(Under::List(list)), _) => message_list::row_at(view, *list, at)
-            .and_then(|row| Row::listed(view, row))
+    Ok(match under(model, at)? {
+        Some(Under::Outside) => Some(Click::CloseTop),
+        Some(Under::List(list)) => message_list::row_at(view, list, at)
+            .and_then(|row| Target::listed(view, row))
             .map(Click::Select),
-        (Some(Under::Layer), Some(Layer::LocalDrafts(local))) => {
-            local_drafts_layer::under(local, panes.body, at)
-                .map(|row| Click::Select(Row::Draft(row.path.clone())))
+        Some(Under::Layer) => {
+            let top = screen.over.top();
+            top.and_then(|top| top.hit(panes.body, at))
+                .map(|hit| match hit {
+                    Hit::Draft(path) => Click::Select(Target::Draft(path)),
+                    hit => Click::Hit(hit),
+                })
         }
-        (Some(Under::Layer), Some(layer)) => layer.hit(panes.body, at).map(Click::Popup),
-        (Some(Under::Mail), _) => model.scene(&panes).folded(at).map(Click::Unfold),
-        _ => None,
+        Some(Under::Mail) => model.scene(&panes).folded(at).map(Click::Unfold),
+        Some(Under::Help) | None => None,
     })
 }
 
@@ -254,22 +253,14 @@ fn wheel(
     };
 
     match under(model, at)? {
-        None => {}
+        None | Some(Under::Outside) => {}
         Some(Under::List(_)) => model.ui.view.wheel(direction),
         Some(Under::Help) => {
-            let help = model.ui.screen.help.as_mut();
-            if let Some(help) = help.filter(|help| help.area.contains(at)) {
+            if let Some(help) = &mut model.ui.screen.help {
                 help.scroll(travel);
             }
         }
-        Some(Under::Layer) => {
-            let body = model.panes()?.body;
-            let hit = model.ui.screen.over.top().and_then(|top| top.hit(body, at));
-            if body.contains(at) && !matches!(hit, Some(Hit::Outside)) {
-                model.ui.scroll(travel);
-            }
-        }
-        Some(Under::Mail) => model.ui.scroll(travel),
+        Some(Under::Layer | Under::Mail) => model.ui.scroll(travel),
     }
 
     // A drag goes on over the rows scrolled under it; a click does not.
@@ -280,17 +271,27 @@ fn wheel(
     Ok(())
 }
 
-/// What is at `at`: whatever is open over the panes, wherever on the screen,
-/// else a pane; `None` on the Search's suggestions and the hint line.
+/// What is at `at`; `None` on the Search's suggestions, and on the hint line
+/// unless a popup is open.
 fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
     let Ui { view, screen } = &model.ui;
     let panes = model.panes()?;
-    if screen.help.is_some() {
-        return Ok(Some(Under::Help));
+    let popup = |area: Rect, inside| {
+        if area.contains(at) {
+            inside
+        } else {
+            Under::Outside
+        }
+    };
+
+    if let Some(help) = &screen.help {
+        return Ok(Some(popup(help.area, Under::Help)));
     }
 
-    if screen.over.top().is_some() {
-        return Ok(Some(Under::Layer));
+    if let Some(top) = screen.over.top() {
+        let covers = panes.body.contains(at).then_some(Under::Layer);
+        let area = top.popup(panes.body);
+        return Ok(area.map_or(covers, |area| Some(popup(area, Under::Layer))));
     }
 
     let menu = draw::menu(model.theme, view, screen.keys(), panes.hint)

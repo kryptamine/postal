@@ -22,6 +22,7 @@ use crate::{
     ui::input::step::{Live, Step},
     ui::input::travel::Travel,
     ui::list::selection::Selection,
+    ui::popup::hit::Hit,
     ui::popup::layer_act::Act,
     ui::popup::settings_keys::{KEYS, SettingsKey},
     ui::popup::settings_mode::{Field, Mode},
@@ -245,30 +246,34 @@ impl Settings {
         self.selection.wheel(travel);
     }
 
-    /// Whether a click is spent on the question before an unlink, which it
-    /// answers as any key but `y` does.
-    fn keep_account(&mut self) -> bool {
-        let asked = matches!(self.mode, Mode::Unlinking(_));
-        if asked {
+    /// While Settings asks before an unlink, a click answers as any key but
+    /// `y` does, and does nothing else.
+    pub fn click(&mut self, hit: &Hit) -> Act {
+        if matches!(self.mode, Mode::Unlinking(_)) {
             self.mode = Mode::Browsing;
+            return Act::Stay;
         }
 
-        asked
+        match hit {
+            Hit::Tab(section) => {
+                self.click_tab(*section);
+                Act::Stay
+            }
+            Hit::Setting(row) => self.click_row(*row),
+            Hit::Folder(_) | Hit::Draft(_) => Act::Stay,
+        }
     }
 
-    pub fn click_tab(&mut self, section: Section) -> Act {
-        if !self.keep_account() && section != self.section {
+    fn click_tab(&mut self, section: Section) {
+        if section != self.section {
             self.mode = Mode::Browsing;
             self.switch(section);
         }
-
-        Act::Stay
     }
 
     /// Does what `Enter` does on `row`, unless it is typed into already.
-    pub fn click_row(&mut self, row: Row) -> Act {
-        let typed = matches!(self.mode, Mode::Typing(..)) && row == self.selected();
-        if self.keep_account() || typed {
+    fn click_row(&mut self, row: Row) -> Act {
+        if matches!(self.mode, Mode::Typing(..)) && row == self.selected() {
             return Act::Stay;
         }
 

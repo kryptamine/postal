@@ -63,26 +63,49 @@ impl Layer {
         }
     }
 
-    /// What of a popup over `body` is at `at`; `None` on nothing to click,
-    /// and for a layer that is no popup.
-    pub fn hit(&self, body: Rect, at: Position) -> Option<Hit> {
+    /// Where a popup over `body` is; `None` for a layer that covers it, or
+    /// draws nothing of its own.
+    pub fn popup(&self, body: Rect) -> Option<Rect> {
         match self {
-            Self::Settings(settings) => settings_popup::hit(body, settings, at),
-            Self::Picker(picker) => picker_popup::hit(body, picker, at),
+            Self::Settings(settings) => Some(settings_popup::popup(body, settings)),
+            Self::Picker(picker) => Some(picker_popup::popup(body, picker)),
             Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
                 None
             }
         }
     }
 
+    /// What of it, over `body`, is at `at`; `None` on nothing to click.
+    pub fn hit(&self, body: Rect, at: Position) -> Option<Hit> {
+        match self {
+            Self::Settings(settings) => settings_popup::hit(body, settings, at),
+            Self::Picker(picker) => picker_popup::hit(body, picker, at),
+            Self::LocalDrafts(local) => local_drafts_layer::hit(local, body, at),
+            Self::Draft(_) | Self::Hints(_) | Self::AttachmentHints(_) => None,
+        }
+    }
+
+    /// Does what a click on `hit` does; a row of Local Drafts is selected
+    /// and opened apart, by a click and a double click.
     pub fn click(&mut self, hit: &Hit) -> Act {
-        match (self, hit) {
-            (Self::Settings(settings), Hit::Outside) => settings.close(),
-            (Self::Settings(settings), Hit::Tab(section)) => settings.click_tab(*section),
-            (Self::Settings(settings), Hit::Setting(row)) => settings.click_row(*row),
-            (Self::Picker(_), Hit::Outside) => Act::Close(Step::Stay),
-            (Self::Picker(picker), Hit::Folder(folder)) => picker_layer::click(picker, folder),
-            _ => Act::Stay,
+        match self {
+            Self::Settings(settings) => settings.click(hit),
+            Self::Picker(picker) => picker_layer::click(picker, hit),
+            Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
+                Act::Stay
+            }
+        }
+    }
+
+    /// Closes it, as a click beside a popup does.
+    pub const fn close(&self) -> Act {
+        match self {
+            Self::Settings(settings) => settings.close(),
+            Self::Draft(_)
+            | Self::LocalDrafts(_)
+            | Self::Picker(_)
+            | Self::Hints(_)
+            | Self::AttachmentHints(_) => Act::Close(Step::Stay),
         }
     }
 

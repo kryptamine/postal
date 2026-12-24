@@ -14,6 +14,7 @@ use crate::{
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, Key, Keys, listed},
     ui::input::step::{Drafting, Steer, Step},
+    ui::popup::hit::Hit,
     ui::popup::layer_act::Act,
     ui::state::mode::Mode,
     ui::state::toast::Toast,
@@ -141,13 +142,16 @@ pub fn draw(
     frame.render_widget(pane, body);
 }
 
-/// The Draft or the Outbox Message at `at` of `local`, drawn over `body`.
-pub fn under(local: &LocalDrafts, body: Rect, at: Position) -> Option<&LocalDraft> {
-    let list = text_area(body);
+/// The Draft or the Outbox Message of `local`, drawn over `body`, at `at`.
+pub fn hit(local: &LocalDrafts, body: Rect, at: Position) -> Option<Hit> {
     // A row is highlighted from border to border.
-    let inside = body.inner(Margin::new(1, 1)).contains(at);
-    let row = local.top() + usize::from(at.y.checked_sub(list.y)?);
-    local.rows().get(row).filter(|_| inside)
+    let list = body.inner(Margin::new(1, 1));
+    if !list.contains(at) {
+        return None;
+    }
+
+    let row = local.rows().get(local.top() + usize::from(at.y - list.y))?;
+    Some(Hit::Draft(row.path.clone()))
 }
 
 /// The preview of a Draft, or of an Outbox Message.

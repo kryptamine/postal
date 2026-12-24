@@ -369,12 +369,7 @@ pub fn fitting(area: Rect, settings: &Settings) -> usize {
 
 /// What of the popup over `area` is at `at`; `None` beside its tabs and rows.
 pub fn hit(area: Rect, settings: &Settings, at: Position) -> Option<Hit> {
-    let popup = popup(area, settings);
-    if !popup.contains(at) {
-        return Some(Hit::Outside);
-    }
-
-    let inner = inner(popup);
+    let inner = inner(popup(area, settings));
     let list = list(inner)?;
     if list.contains(at) {
         let row = settings.top() + usize::from(at.y - list.y);
@@ -395,7 +390,7 @@ const fn line(inner: Rect, y: u16) -> Rect {
 }
 
 /// Tall enough for the longest tab, so switching never resizes it.
-fn popup(area: Rect, settings: &Settings) -> Rect {
+pub fn popup(area: Rect, settings: &Settings) -> Rect {
     let longest = Section::ALL
         .iter()
         .map(|&section| settings.rows_of(section).count())
