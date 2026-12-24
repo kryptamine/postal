@@ -1,5 +1,6 @@
 #include "stacking.h"
 
+#include "dom.h"
 #include "row_borders.h"
 
 #include <vector>
@@ -26,6 +27,13 @@ void as_blocks(const element::ptr& el, bool top)
     if(d == display_table_row) one_rule(el);
     el->css().set_display(display_block);
     el->css().set_width(css_length::predef_value(sizing_auto));
+    // The height of a row or a cell is its least one, a block's its only one.
+    if(float high = px_or(el->css().get_height(), 0); high > 0)
+    {
+        el->css().set_min_height(css_length(high, css_units_px));
+        el->css().set_height(css_length::predef_value(sizing_auto));
+    }
+
     // Cells set left, centre and right in a row stood as a staircase once
     // stacked: each takes the first cell's alignment.
     bool first = true;

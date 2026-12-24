@@ -148,3 +148,16 @@ fn form_controls_keep_to_a_few_rows() {
         "{text}"
     );
 }
+
+// A row's height is its least one. Kept on the block it is stacked into,
+// it laid the next cell over the words that did not fit in it.
+#[test]
+fn a_stacked_cell_is_as_high_as_its_words() {
+    let body = page("a-stacked-cell-is-as-high-as-its-words");
+    let screen = preview(body, &DEFAULT, "Under Kappa");
+    for name in ["Alpha", "Bravo", "Delta", "Gamma", "Kappa"] {
+        let row = at(&screen, &format!("{name}-")).0;
+        let under = at(&screen, &format!("Under {name}")).0;
+        assert_eq!(under, row + 1, "{}", screen.text());
+    }
+}
