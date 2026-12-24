@@ -28,7 +28,7 @@ use crate::{
     ui::error::Error,
     ui::exit::Exit,
     ui::frame::draw,
-    ui::frame::layout,
+    ui::frame::layout::{self, Panes},
     ui::frame::theme::Theme,
     ui::input::handle,
     ui::list::folder_show::show,
@@ -45,6 +45,7 @@ use crate::{
     ui::react::opening::opening,
     ui::react::take::take,
     ui::react::timed::{expire, next_change},
+    ui::scene::Scene,
     ui::state::screen::Screen,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
@@ -225,6 +226,19 @@ impl Model<'_> {
         exit
     }
 
+    pub fn panes(&self) -> Result<Panes, Error> {
+        self.tty.panes(self.ui.screen.showing.mode())
+    }
+
+    pub const fn scene<'a>(&'a self, panes: &'a Panes) -> Scene<'a> {
+        Scene {
+            view: &self.ui.view,
+            screen: &self.ui.screen,
+            previews: self.previews,
+            panes,
+        }
+    }
+
     /// Says the Release this process runs was just installed, and takes on
     /// the focus the process before it knew.
     fn restarted(&mut self, restarted: &Restarted) {
@@ -255,7 +269,7 @@ impl Model<'_> {
     /// pages the screen wants, then draws it; returns where the Preview's
     /// text goes.
     fn frame(&mut self) -> Result<Option<Rect>, Error> {
-        let panes = self.tty.panes(self.ui.screen.showing.mode())?;
+        let panes = self.panes()?;
         if let Some(list) = panes.list {
             let screen = message_list::capacity(list.height);
             self.ui.view.fill(self.world.caches, screen)?;

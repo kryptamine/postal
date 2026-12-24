@@ -1,12 +1,11 @@
 use crossterm::event::{MouseButton, MouseEvent, MouseEventKind};
-use ratatui::layout::{Position, Rect};
+use ratatui::layout::Position;
 use tokio::time::Instant;
 
 use crate::{
-    ui::error::Error, ui::exit::Exit, ui::frame::draw, ui::frame::layout,
-    ui::input::keymap::Direction, ui::input::step::Step, ui::input::travel::Travel,
-    ui::preview::clicked::clicked, ui::react::take::take, ui::run::Model, ui::state::toast::Toast,
-    ui::state::ui::Ui,
+    ui::error::Error, ui::exit::Exit, ui::frame::draw, ui::input::keymap::Direction,
+    ui::input::step::Step, ui::input::travel::Travel, ui::react::take::take, ui::run::Model,
+    ui::state::toast::Toast, ui::state::ui::Ui,
 };
 
 /// Rows of a mail one notch of the wheel scrolls.
@@ -32,8 +31,8 @@ enum Under {
     /// The layer taking the keys.
     Layer,
     List,
-    /// The Preview or Reading, at this pane.
-    Mail(Rect),
+    /// The Preview or Reading.
+    Mail,
 }
 
 /// Does what the mouse asks `now`: the wheel scrolls what is under it, and
@@ -80,17 +79,19 @@ fn click(model: &mut Model, pressed: Pressed) -> Result<Option<Exit>, Error> {
 }
 
 fn press(model: &Model, at: Position) -> Result<Option<Click>, Error> {
-    let Ui { view, screen } = &model.ui;
-    if screen.over.hinting() {
+    if model.ui.screen.over.hinting() {
         return Ok(Some(Click::EndHints));
     }
 
-    let Some(Under::Mail(pane)) = under(model, at)? else {
+    if !matches!(under(model, at)?, Some(Under::Mail)) {
         return Ok(None);
-    };
+    }
 
-    let text = layout::text_area(pane);
-    let opens = clicked(view, &screen.showing, model.previews, text, at);
+    let panes = model.panes()?;
+    let opens = model
+        .scene(&panes)
+        .under(at)
+        .and_then(|shown| shown.opens(at));
     Ok(opens.map(|opens| opens.map_or_else(Click::Refuse, Click::Open)))
 }
 
@@ -104,7 +105,7 @@ fn wheel(model: &mut Model, direction: Direction, at: Position) -> Result<(), Er
     match under(model, at)? {
         None => {}
         Some(Under::List) => model.ui.view.wheel(direction),
-        Some(Under::Layer | Under::Mail(_)) => model.ui.scroll_mail(travel),
+        Some(Under::Layer | Under::Mail) => model.ui.scroll_mail(travel),
     }
 
     Ok(())
@@ -114,7 +115,7 @@ fn wheel(model: &mut Model, direction: Direction, at: Position) -> Result<(), Er
 /// which have no use for the mouse, and outside the panes.
 fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
     let Ui { view, screen } = &model.ui;
-    let panes = model.tty.panes(screen.showing.mode())?;
+    let panes = model.panes()?;
     if screen.help.is_some() {
         return Ok(None);
     }
@@ -134,5 +135,5 @@ fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
     }
 
     let mail = panes.preview.filter(|pane| pane.contains(at));
-    Ok(mail.map(Under::Mail))
+    Ok(mail.map(|_| Under::Mail))
 }
