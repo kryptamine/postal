@@ -9,14 +9,51 @@ pub struct Gesture {
 
 pub const GESTURES: &[Gesture] = &[
     Gesture {
-        modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
+        modes: &[
+            Mode::List,
+            Mode::Reading,
+            Mode::Draft,
+            Mode::LocalDrafts,
+            Mode::Queued,
+            Mode::Settings,
+        ],
         name: "wheel",
         description: "scroll what is under the pointer",
+    },
+    Gesture {
+        modes: &[Mode::List],
+        name: "click",
+        description: "select a Thread",
+    },
+    Gesture {
+        modes: &[Mode::Reading],
+        name: "click",
+        description: "unfold a Message",
     },
     Gesture {
         modes: &[Mode::List, Mode::Reading],
         name: "click",
         description: "open a link or an attachment",
+    },
+    Gesture {
+        modes: &[Mode::LocalDrafts],
+        name: "click",
+        description: "select a row",
+    },
+    Gesture {
+        modes: &[Mode::Settings],
+        name: "click",
+        description: "take a tab or a row; outside, close Settings",
+    },
+    Gesture {
+        modes: &[Mode::List],
+        name: "2 clicks",
+        description: "read the Thread",
+    },
+    Gesture {
+        modes: &[Mode::LocalDrafts],
+        name: "2 clicks",
+        description: "open the Draft or the Outbox Message",
     },
     Gesture {
         modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
@@ -26,6 +63,6 @@ pub const GESTURES: &[Gesture] = &[
     Gesture {
         modes: &[Mode::List, Mode::Reading, Mode::Draft, Mode::Queued],
         name: "2, 3 clicks",
-        description: "copy a word, a paragraph",
+        description: "copy a mail's word or paragraph",
     },
 ];

@@ -3,6 +3,7 @@ pub mod help;
 pub mod help_popup;
 mod help_row;
 mod hints_layer;
+pub mod hit;
 pub mod layer;
 pub mod layer_act;
 mod layer_kind;

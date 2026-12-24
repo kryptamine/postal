@@ -151,6 +151,15 @@ impl Reading {
         self.reveal = true;
     }
 
+    /// Unfolds the Message `key`, or puts each on its own line where it leads
+    /// a run of them, the cursor on it.
+    pub fn unfold<'a>(&mut self, key: BodyKey, stack: impl Iterator<Item = &'a Message> + Clone) {
+        if !self.unfolded(key) {
+            self.cursor = key;
+            self.fold(stack);
+        }
+    }
+
     /// Past the last page is fine: laying the stack out clamps it.
     pub const fn scroll(&mut self, travel: Travel) {
         self.scroll = travel.from(self.scroll);

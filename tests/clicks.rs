@@ -11,7 +11,7 @@ use support::{
     fake_imap::{FakeImap, FakeMessage},
     highlight::{clipboard, rest},
     home::Home,
-    picker::show,
+    picker::{mover, picked, picker, show},
     quit,
     screen::{hint_line, list},
     wait_for,
@@ -293,5 +293,251 @@ fn local_drafts_are_scrolled_selected_and_opened_with_the_mouse() {
     t.send(Key::Char('q')).unwrap();
     t.wait_until(|s| draft_selected(s, "Draft 33")).unwrap();
     wait_for(|| fs::read_dir(home.drafts_dir()).unwrap().count() == 40);
+    quit(t);
+}
+
+fn reply(sender: &'static str, body: &str, day: u32) -> FakeMessage {
+    let date = format!("2024-03-{day:02}T09:00:00Z");
+    FakeMessage::new(sender, "Plans", &date)
+        .body(FakeBody::plain(body))
+        .in_thread(0)
+}
+
+// The second press of a double click lands on what the first unfolded: it
+// neither folds it again nor copies a word of it.
+#[test]
+fn a_click_in_reading_unfolds_what_is_folded() {
+    let (_server, _home, mut t) = started(vec![
+        reply("Ada", "Ada asks", 1),
+        reply("Bob", "Bob answers", 2),
+        reply("Cid", "Cid agrees", 3),
+        reply("Dee", "Dee settles it", 4),
+    ]);
+    t.wait_until(|s| s.contains("Dee settles it")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| reading(s, "2 earlier messages")).unwrap();
+    // The blank row between two Messages is neither.
+    let row = row_with(&t.screen(), "2 earlier messages");
+    t.click(6, row + 1).unwrap();
+    t.click(6, row).unwrap();
+    t.wait_until(|s| !s.contains("earlier messages") && s.contains("│▎Bob"))
+        .unwrap();
+
+    let row = row_with(&t.screen(), "Cid agrees");
+    t.click(6, row).unwrap();
+    t.click(6, row).unwrap();
+    t.wait_until(|s| s.contains("│▎From    Cid")).unwrap();
+    rest();
+    // An unfolded Message stays so under a click.
+    t.click(6, row).unwrap();
+    let row = row_with(&t.screen(), "Ada asks");
+    t.click(6, row).unwrap();
+    t.wait_until(|s| s.contains("│▎From    Ada") && s.contains("From    Cid"))
+        .unwrap();
+    assert_eq!(clipboard(&t.screen()), "");
+    quit(t);
+}
+
+/// Where `text` starts on the screen, as (column, row).
+fn place(screen: &Screen, text: &str) -> (u16, u16) {
+    let row = row_with(screen, text);
+    let line = screen.row_text(row);
+    let before = line.split(text).next().unwrap().chars().count();
+    (u16::try_from(before).unwrap(), row)
+}
+
+fn click_on(t: &mut Terminal, text: &str) {
+    let (col, row) = place(&t.screen(), text);
+    t.click(col, row).unwrap();
+}
+
+/// Fifty more Folders than the Inbox, each of one Message.
+fn labelled() -> (FakeImap, Home, Terminal) {
+    let server = FakeImap::start(mail(2));
+    for n in 0..50 {
+        let date = "2024-01-01T09:00:00Z";
+        let held = FakeMessage::new("Eve", &format!("Held {n:02}"), date);
+        server.add_folder(&format!("Label {n:02}"), &[], vec![held]);
+    }
+
+    let home = Home::for_server(&server);
+    let mut t = spawn(&home);
+    t.wait_until(|s| s.contains("Body 02")).unwrap();
+    (server, home, t)
+}
+
+#[test]
+fn the_folder_picker_is_scrolled_and_clicked() {
+    let (_server, _home, mut t) = labelled();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| picked(s).iter().any(|row| row.starts_with("Label 00")))
+        .unwrap();
+    let (col, row) = place(&t.screen(), "Label 01");
+    // Beside the popup the wheel scrolls nothing.
+    t.scroll(1, row, Scroll::Up).unwrap();
+    for _ in 0..4 {
+        t.scroll(col, row, Scroll::Down).unwrap();
+    }
+
+    // Under the Inbox and Local Drafts, twelve rows down.
+    t.wait_until(|s| {
+        picked(s)
+            .first()
+            .is_some_and(|row| row.starts_with("Label 10"))
+    })
+    .unwrap();
+    // The Query, the rule and the border are no Folders.
+    let (query_col, query_row) = place(&t.screen(), "> ");
+    t.click(query_col, query_row).unwrap();
+    t.click(query_col, query_row + 1).unwrap();
+    t.click(query_col - 2, row).unwrap();
+    click_on(&mut t, "Label 13");
+    t.wait_until(|s| picker(s).is_empty() && s.contains(" Label 13 ") && s.contains("Held 13"))
+        .unwrap();
+
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| !picker(s).is_empty()).unwrap();
+    // A key brings the selection back into sight.
+    let selected = |s: &Screen| picked(s).iter().any(|row| row.starts_with("Label 13"));
+    t.wait_until(selected).unwrap();
+    for _ in 0..30 {
+        t.scroll(col, row, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| picked(s).iter().any(|row| row.starts_with("Label 49")))
+        .unwrap();
+    assert!(!selected(&t.screen()), "{}", t.screen());
+    t.send(Key::Up).unwrap();
+    t.wait_until(|s| picked(s).iter().any(|row| row.starts_with("Label 12")))
+        .unwrap();
+    // The hint line is outside too.
+    t.click(3, 23).unwrap();
+    t.wait_until(|s| picker(s).is_empty() && s.contains(" Label 13 "))
+        .unwrap();
+    quit(t);
+}
+
+// A click there would move mail: it only selects, for `Enter` to move.
+#[test]
+fn a_click_on_a_folder_to_move_to_moves_nothing() {
+    let (server, _home, mut t) = labelled();
+    t.send(Key::Char('m')).unwrap();
+    t.wait_until(|s| mover(s).iter().any(|row| row.starts_with("Label 04")))
+        .unwrap();
+    let (col, row) = place(&t.screen(), "Label 04");
+    t.click(col, row).unwrap();
+    t.click(col, row).unwrap();
+    t.wait_until(|s| s.cell(row, col).is_some_and(|c| c.style().reverse))
+        .unwrap();
+    assert!(!mover(&t.screen()).is_empty(), "{}", t.screen());
+    assert_eq!(server.subjects("INBOX"), ["Subject 01", "Subject 02"]);
+    t.send(Key::Enter).unwrap();
+    wait_for(|| server.subjects("Label 04") == ["Held 04", "Subject 02"]);
+    quit(t);
+}
+
+fn config(home: &Home) -> String {
+    fs::read_to_string(home.config_path()).unwrap()
+}
+
+fn sign_ins(server: &FakeImap) -> usize {
+    let commands = server.commands().into_iter();
+    commands.filter(|c| c.starts_with("AUTHENTICATE")).count()
+}
+
+fn settings(t: &mut Terminal) {
+    t.wait_until(|s| s.contains("Body 02")).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains(" Settings ")).unwrap();
+}
+
+#[test]
+fn settings_takes_the_tab_and_the_row_clicked() {
+    let (server, home, mut t) = started(mail(2));
+    settings(&mut t);
+    click_on(&mut t, "Notify");
+    t.wait_until(|s| s.contains("raises a desktop notification"))
+        .unwrap();
+    // Between two tabs there is none.
+    let (col, row) = place(&t.screen(), " Icons ");
+    t.click(col + 7, row).unwrap();
+    click_on(&mut t, "never");
+    wait_for(|| config(&home).contains("notify = \"never\""));
+
+    click_on(&mut t, "Name");
+    t.wait_until(|s| s.contains("in the From line")).unwrap();
+    click_on(&mut t, "none");
+    t.wait_until(|s| s.contains("type the Name")).unwrap();
+    t.send_str("Zoe").unwrap();
+    t.wait_until(|s| s.contains(" Zoe ")).unwrap();
+    // What is typed stays under a click on its own row.
+    rest();
+    click_on(&mut t, " Zoe ");
+    t.send(Key::Enter).unwrap();
+    wait_for(|| config(&home).contains("name = \"Zoe\""));
+
+    // Clicked outside it closes as `q` does: the Accounts, which read the
+    // Name at start, open anew.
+    // One for each of the Account's two connections.
+    wait_for(|| sign_ins(&server) == 2);
+    t.click(1, 1).unwrap();
+    t.wait_until(|s| !s.contains(" Settings ") && s.contains("Body 02"))
+        .unwrap();
+    wait_for(|| sign_ins(&server) > 2);
+    quit(t);
+}
+
+// While Settings asks whether to unlink, a click is any key but `y`.
+#[test]
+fn a_click_does_not_unlink_an_account() {
+    let (_server, home, mut t) = started(mail(2));
+    let before = config(&home);
+    settings(&mut t);
+    for target in ["  Signature", " Icons "] {
+        t.send(Key::Char('d')).unwrap();
+        t.wait_until(|s| s.contains("Unlink ")).unwrap();
+        click_on(&mut t, target);
+        t.wait_until(|s| !s.contains("Unlink ") && s.contains("+ Add account"))
+            .unwrap();
+    }
+
+    // The Account's own row is only selected: `Enter` does nothing there.
+    t.send(Key::Down).unwrap();
+    t.wait_until(|s| s.contains(" edit ")).unwrap();
+    click_on(&mut t, "@");
+    t.wait_until(|s| !s.contains(" edit ")).unwrap();
+    assert_eq!(config(&home), before);
+    quit(t);
+}
+
+#[test]
+fn the_help_is_scrolled_and_closed_with_the_mouse() {
+    let (_server, _home, mut t) = started(mail(2));
+    t.wait_until(|s| s.contains("Body 02")).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains(" Help ") && s.contains("next / previous"))
+        .unwrap();
+    let first = t.screen().row_text(4);
+    // Beside the popup the wheel scrolls nothing.
+    t.scroll(0, 10, Scroll::Down).unwrap();
+    t.scroll(60, 10, Scroll::Down).unwrap();
+    t.scroll(60, 10, Scroll::Down).unwrap();
+    t.scroll(60, 10, Scroll::Up).unwrap();
+    t.wait_until(|s| s.row_text(4) != first).unwrap();
+    t.scroll(60, 10, Scroll::Up).unwrap();
+    t.wait_until(|s| s.row_text(4) == first).unwrap();
+    // Inside it a click does nothing.
+    t.click(60, 10).unwrap();
+    t.scroll(60, 10, Scroll::Down).unwrap();
+    t.wait_until(|s| s.contains(" Help ") && s.row_text(4) != first)
+        .unwrap();
+    // The card under the click that closes it is not selected, by the
+    // second press of a double click either.
+    let row = 9;
+    t.click(2, row).unwrap();
+    t.click(2, row).unwrap();
+    t.wait_until(|s| !s.contains(" Help ") && s.contains("Body 02"))
+        .unwrap();
+    assert!(selected(&t.screen(), "Subject 02", "Body 02"));
     quit(t);
 }

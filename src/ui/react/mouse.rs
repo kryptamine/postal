@@ -11,6 +11,7 @@ use crate::{
     ui::input::keymap::Direction,
     ui::input::travel::Travel,
     ui::list::message_list,
+    ui::popup::hit::Hit,
     ui::popup::layer::Layer,
     ui::react::click::{Click, Row, Took},
     ui::react::copying::copy,
@@ -60,6 +61,8 @@ impl Pressed {
 
 /// What is at a place on the screen, whatever covers it left out.
 enum Under {
+    /// The `?` popup or beside it.
+    Help,
     /// The layer taking the keys.
     Layer,
     /// The Message List, in this pane.
@@ -68,8 +71,8 @@ enum Under {
 }
 
 /// Does what the mouse asks `now`: the wheel scrolls what is under it, a
-/// click, a release where the press was, opens it, and a drag, a double or a
-/// triple click highlights.
+/// click, a release where the press was, acts on it, and a drag, a double or a
+/// triple click highlights the text of a mail.
 pub fn act(model: &mut Model, event: MouseEvent, now: Instant) -> Result<Option<Exit>, Error> {
     let at = Position::new(event.column, event.row);
     let pressed = model.pointer.pressed.take();
@@ -138,7 +141,7 @@ fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>,
     let under = under(model, at)?;
     let click = match again {
         Some(again) => Some(again),
-        None => row_click(model, under.as_ref(), at)?,
+        None => click_on(model, under.as_ref(), at)?,
     };
 
     if let Some(click) = click {
@@ -170,21 +173,27 @@ fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>,
     }))
 }
 
-/// What a click at `at` does to a row there, of a list or of Local Drafts.
-fn row_click(model: &Model, under: Option<&Under>, at: Position) -> Result<Option<Click>, Error> {
+/// What a click at `at` does to what is there but the text of a mail.
+fn click_on(model: &Model, under: Option<&Under>, at: Position) -> Result<Option<Click>, Error> {
     let Ui { view, screen } = &model.ui;
-    let row = match (under, screen.over.top()) {
-        (Some(Under::List(list)), _) => {
-            message_list::row_at(view, *list, at).and_then(|row| Row::listed(view, row))
+    let panes = model.panes()?;
+    Ok(match (under, screen.over.top()) {
+        (Some(Under::Help), _) => {
+            let help = screen.help.as_ref();
+            help.filter(|help| !help.area.contains(at))
+                .map(|_| Click::CloseHelp)
         }
+        (Some(Under::List(list)), _) => message_list::row_at(view, *list, at)
+            .and_then(|row| Row::listed(view, row))
+            .map(Click::Select),
         (Some(Under::Layer), Some(Layer::LocalDrafts(local))) => {
-            let row = local_drafts_layer::under(local, model.panes()?.body, at);
-            row.map(|row| Row::Draft(row.path.clone()))
+            local_drafts_layer::under(local, panes.body, at)
+                .map(|row| Click::Select(Row::Draft(row.path.clone())))
         }
+        (Some(Under::Layer), Some(layer)) => layer.hit(panes.body, at).map(Click::Popup),
+        (Some(Under::Mail), _) => model.scene(&panes).folded(at).map(Click::Unfold),
         _ => None,
-    };
-
-    Ok(row.map(Click::Select))
+    })
 }
 
 /// Highlights and copies the word at `at` on the second click there, the
@@ -247,7 +256,20 @@ fn wheel(
     match under(model, at)? {
         None => {}
         Some(Under::List(_)) => model.ui.view.wheel(direction),
-        Some(Under::Layer | Under::Mail) => model.ui.scroll_mail(travel),
+        Some(Under::Help) => {
+            let help = model.ui.screen.help.as_mut();
+            if let Some(help) = help.filter(|help| help.area.contains(at)) {
+                help.scroll(travel);
+            }
+        }
+        Some(Under::Layer) => {
+            let body = model.panes()?.body;
+            let hit = model.ui.screen.over.top().and_then(|top| top.hit(body, at));
+            if body.contains(at) && !matches!(hit, Some(Hit::Outside)) {
+                model.ui.scroll_mail(travel);
+            }
+        }
+        Some(Under::Mail) => model.ui.scroll_mail(travel),
     }
 
     // A drag goes on over the rows scrolled under it; a click does not.
@@ -258,17 +280,17 @@ fn wheel(
     Ok(())
 }
 
-/// What is at `at`; `None` under the `?` popup and the Search's suggestions,
-/// which have no use for the mouse, and outside the panes.
+/// What is at `at`; `None` under the Search's suggestions, which have no use
+/// for the mouse, and outside the panes.
 fn under(model: &Model, at: Position) -> Result<Option<Under>, Error> {
     let Ui { view, screen } = &model.ui;
     let panes = model.panes()?;
     if screen.help.is_some() {
-        return Ok(None);
+        return Ok(Some(Under::Help));
     }
 
     if screen.over.top().is_some() {
-        return Ok(panes.body.contains(at).then_some(Under::Layer));
+        return Ok(Some(Under::Layer));
     }
 
     let menu = draw::menu(model.theme, view, screen.keys(), panes.hint)

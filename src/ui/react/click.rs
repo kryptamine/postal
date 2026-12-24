@@ -1,10 +1,10 @@
 use std::path::PathBuf;
 
 use crate::{
-    domain::thread::Key, ui::drafts::local_drafts::LocalDrafts,
+    domain::body_key::BodyKey, domain::thread::Key, ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_layer::open, ui::error::Error, ui::exit::Exit, ui::input::handle,
     ui::input::keymap::Action, ui::input::pane_keys, ui::input::step::Step,
-    ui::list::inbox_view::InboxView, ui::react::take::take, ui::run::Model,
+    ui::list::inbox_view::InboxView, ui::popup::hit::Hit, ui::react::take::take, ui::run::Model,
     ui::state::toast::Toast, ui::state::ui::Ui,
 };
 
@@ -17,6 +17,9 @@ pub enum Click {
     Select(Row),
     /// The second press of a double click on a row.
     Enter(Row),
+    Unfold(BodyKey),
+    Popup(Hit),
+    CloseHelp,
 }
 
 /// A row a click selects and a double click opens.
@@ -38,8 +41,17 @@ pub enum Took {
 }
 
 impl Click {
+    fn took(&self) -> Option<Took> {
+        match self {
+            Self::Select(row) => Some(Took::Selected(row.clone())),
+            Self::Enter(_) | Self::Unfold(_) | Self::Popup(_) | Self::CloseHelp => Some(Took::Done),
+            Self::EndHints | Self::Open(_) | Self::Refuse(_) => None,
+        }
+    }
+
     pub fn act(self, model: &mut Model) -> Result<Option<Exit>, Error> {
-        let screen = &mut model.ui.screen;
+        model.pointer.took = self.took();
+        let Ui { view, screen } = &mut model.ui;
         let step = match self {
             Self::EndHints => {
                 screen.over.cancel_hints();
@@ -52,12 +64,23 @@ impl Click {
             Self::Open(step) => step,
             Self::Select(row) => {
                 row.select(&mut model.ui);
-                model.pointer.took = Some(Took::Selected(row));
                 Step::Stay
             }
-            Self::Enter(row) => {
-                model.pointer.took = Some(Took::Done);
-                row.enter(&mut model.ui)
+            Self::Enter(row) => row.enter(&mut model.ui),
+            Self::Unfold(key) => {
+                if let Some(reading) = screen.showing.reading_mut() {
+                    reading.unfold(key, view.stack());
+                }
+
+                Step::Stay
+            }
+            Self::Popup(hit) => {
+                let act = screen.over.top_mut().map(|top| top.click(&hit));
+                act.map_or(Step::Stay, |act| handle::act(act, screen))
+            }
+            Self::CloseHelp => {
+                screen.help = None;
+                Step::Stay
             }
         };
 

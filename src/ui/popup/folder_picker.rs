@@ -11,6 +11,7 @@ use crate::{
     domain::per_account::{AccountId, PerAccount},
     domain::shown::Shown,
     ui::input::field::Change,
+    ui::input::travel::Travel,
     ui::list::list_scroll::ListScroll,
 };
 
@@ -161,6 +162,21 @@ impl FolderPicker {
     pub const fn up(&mut self) {
         self.selected = self.selected.saturating_sub(1);
         self.scroll.follow_selection();
+    }
+
+    /// Selects `folder`; false when it is not listed.
+    pub fn select(&mut self, folder: &Shown) -> bool {
+        let row = self.hits.iter().position(|&i| self.folders[i].same(folder));
+        if let Some(row) = row {
+            self.selected = row;
+            self.scroll.follow_selection();
+        }
+
+        row.is_some()
+    }
+
+    pub const fn wheel(&mut self, travel: Travel) {
+        self.scroll.wheel(travel);
     }
 
     /// The selected Folder; `None` while the Query matches none.
