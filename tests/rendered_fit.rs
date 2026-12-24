@@ -149,6 +149,51 @@ fn form_controls_keep_to_a_few_rows() {
     );
 }
 
+// Three blocks of 183 px and two spaces fit 560 px in a browser. A space
+// here is a cell, twice as wide, and the third block wrapped.
+#[test]
+fn columns_that_fit_in_px_stand_in_one_row() {
+    let body = page("columns-that-fit-in-px-stand-in-one-row");
+    let screen = preview(body, &DEFAULT, "planning");
+    let row = at(&screen, "Course on building").0;
+    assert_eq!(at(&screen, "Course on research").0, row);
+    assert_eq!(at(&screen, "Course on planning").0, row);
+}
+
+// Padding of 12 px is two columns, 16 px: 24 px more than the mail counted
+// on pushed the last block under the first.
+#[test]
+fn padded_columns_that_fit_in_px_stand_in_one_row() {
+    let body = page("padded-columns-that-fit-in-px-stand-in-one-row");
+    let screen = preview(body, &DEFAULT, "plans");
+    let row = at(&screen, "Course on building").0;
+    assert_eq!(at(&screen, "Course on research").0, row);
+    assert_eq!(at(&screen, "Course on plans").0, row);
+}
+
+// The space between two columns takes no cell, but the words of one that
+// has no padding still stand off the next one's.
+#[test]
+fn words_that_fill_a_column_stand_off_the_next() {
+    let body = page("words-that-fill-a-column-stand-off-the-next");
+    let screen = preview(body, &DEFAULT, "Second column");
+    let (row, col) = at(&screen, "Second column");
+    assert_eq!(at(&screen, "A line that fills").0, row);
+    let before = screen.cell(row, col - 1).unwrap().contents();
+    assert_eq!(before.trim(), "", "{}", screen.text());
+}
+
+// The words of one box share their styles in litehtml: hiding the space
+// between two columns hid the paragraph over them.
+#[test]
+fn words_before_a_row_of_columns_stay() {
+    let body = page("words-before-a-row-of-columns-stay");
+    let screen = preview(body, &DEFAULT, "Tail");
+    let words = at(&screen, "First words of the paragraph").0;
+    assert!(words < at(&screen, "Block").0, "{}", screen.text());
+    assert_eq!(at(&screen, "One").0, at(&screen, "Two").0);
+}
+
 // A row's height is its least one. Kept on the block it is stacked into,
 // it laid the next cell over the words that did not fit in it.
 #[test]
@@ -160,4 +205,14 @@ fn a_stacked_cell_is_as_high_as_its_words() {
         let under = at(&screen, &format!("Under {name}")).0;
         assert_eq!(under, row + 1, "{}", screen.text());
     }
+}
+
+// A word longer than its column takes the room of the next ones, so the
+// row still wraps: closed up, the last column would run past its box.
+#[test]
+fn a_column_with_a_longer_word_keeps_its_own_row() {
+    let body = page("a-column-with-a-longer-word-keeps-its-own-row");
+    let screen = preview(body, &DEFAULT, "End");
+    let row = at(&screen, "somebody.long@mail.example  Second").0;
+    assert_eq!(at(&screen, "Third").0, row + 1, "{}", screen.text());
 }

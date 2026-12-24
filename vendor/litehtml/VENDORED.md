@@ -23,7 +23,9 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
   stood centred where a browser sets it left.
 - `el_text::set_text` in `include/litehtml/el_text.h` replaces a word's
   text after parsing and measures it again, so `cpp/superscripts.cpp` can
-  show the digits of a `<sup>` raised.
+  show the digits of a `<sup>` raised. A space set to no text takes no room
+  (`compute_styles` in `src/el_text.cpp`), where it stayed one space:
+  `cpp/fluid_rows.cpp` closes the one between two columns.
 - `document_container::split_text` in `src/document_container.cpp` makes
   one `el_space` of a run of spaces, not one per space, and
   `document::create_node` in `src/document.cpp` splits whitespace between

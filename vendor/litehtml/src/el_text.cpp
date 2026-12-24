@@ -205,7 +205,8 @@ void litehtml::el_text::compute_styles(bool /*recursive*/)
         css().set_position(element_position_static);
     }
 
-    if(is_white_space())
+    // Postal: a space set to no text at all takes no room.
+    if(is_white_space() && !m_text.empty())
     {
         m_transformed_text = " ";
     } else
