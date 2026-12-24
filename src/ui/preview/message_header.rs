@@ -88,7 +88,6 @@ pub fn draw(
 
 /// Where a header's first row has what stands in it.
 struct FirstRow {
-    /// The label and the value.
     field: Rect,
     /// The column of the date; `None` in a row too narrow for it.
     date: Option<u16>,

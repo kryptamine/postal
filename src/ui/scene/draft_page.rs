@@ -8,7 +8,6 @@ use crate::ui::{
     scene::row::Row,
 };
 
-/// A Draft as its pane wraps it.
 pub struct DraftPage<'a> {
     written: Written<'a>,
     /// The first row of each line written, then the count of rows.

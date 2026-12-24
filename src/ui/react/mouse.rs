@@ -22,7 +22,6 @@ use crate::{
 /// Rows of a mail one notch of the wheel scrolls.
 const NOTCH: usize = 3;
 
-/// The left button held down.
 pub enum Pressed {
     /// Where it was pressed still, for its release there to act.
     Still(Press),
@@ -60,7 +59,6 @@ enum Under {
     /// The layer taking the keys.
     Layer,
     List,
-    /// The Preview or Reading.
     Mail,
 }
 

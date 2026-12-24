@@ -604,7 +604,6 @@ fn write(home: &Home, editor: impl Fn(&str) -> String, waiting: &str) -> Termina
     t
 }
 
-/// Opens Local Drafts' one row.
 fn open_local(t: &mut Terminal) {
     t.send(Key::Char('f')).unwrap();
     t.send_str("local").unwrap();

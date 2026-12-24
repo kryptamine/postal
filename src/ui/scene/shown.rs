@@ -5,7 +5,6 @@ use crate::ui::{
     scene::within::Within, state::toast::Toast,
 };
 
-/// A mail in its pane.
 pub struct Shown<'a> {
     pub on: Within,
     pub page: Page<'a>,
