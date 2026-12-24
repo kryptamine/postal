@@ -3,8 +3,10 @@
 
 use crate::support;
 
-use support::rendered::{DEFAULT, at, bg, fg, frames, html, page, pane, preview};
-use termlens::Color;
+use support::rendered::{
+    DEFAULT, Run, at, bg, fg, frames, html, page, pane, preview, quit, started,
+};
+use termlens::{Color, Screen};
 
 // A slab of the mail's colour had its text moved against it, differently on
 // a light and a dark terminal: a section shows as a frame in its colour, with
@@ -157,7 +159,9 @@ fn the_page_colour_round_a_card_is_the_page() {
     let screen = preview(body, &DEFAULT, "Footer end");
     let (row, _) = at(&screen, "Three");
     assert_eq!(bg(&screen, row, 44), Color::Default, "{}", screen.text());
-    assert_eq!(frames(&screen), 2, "{}", screen.text());
+    // The two bands meet, and share the edge between them.
+    assert_eq!(frames(&screen), 1, "{}", screen.text());
+    assert!(pane(&screen).iter().any(|row| row.contains('├')));
 }
 
 // A cover band whose logo and pictures went stood as one line of title in a
@@ -366,17 +370,17 @@ fn a_fill_with_a_notch_stays_a_fill() {
     }
 }
 
-// Text right above the card holds its top edge in place: the edge goes,
-// and the sides still run up to the top row.
+// Text right above the card holds its top edge in place, and the frame was
+// open there: the edge gets a row of its own.
 #[test]
-fn an_edge_held_by_text_keeps_the_sides_of_its_frame() {
-    let body = page("an-edge-held-by-text-keeps-the-sides-of-its-frame");
+fn an_edge_held_by_text_gets_a_row() {
+    let body = page("an-edge-held-by-text-gets-a-row");
     let screen = preview(body, &DEFAULT, "Below");
     insta::assert_snapshot!(pane(&screen).join("\n"));
 }
 
 // The spaces of a line of text are the mail's too: an edge does not step
-// out over them.
+// out over them, but takes a row under them.
 #[test]
 fn an_edge_steps_out_past_blank_cells_only() {
     let body = page("an-edge-steps-out-past-blank-cells-only");
@@ -441,4 +445,144 @@ fn a_rule_flush_against_its_box_border_is_one() {
     let (last, _) = at(&screen, "Last");
     assert_eq!(last - first, 2, "{}", screen.text());
     assert!(screen.row_text(last + 1).contains('└'), "{}", screen.text());
+}
+
+/// The rows the Preview draws of the page `name`, blank ones left out and the
+/// margin cut, on a terminal where a section 600 px wide leaves a margin.
+fn drawn(name: &str, last: &str) -> Vec<String> {
+    let run = Run {
+        size: (180, 40),
+        ..DEFAULT
+    };
+
+    let (mut t, _server) = started(page(name), &run);
+    let rows = |screen: &Screen| -> Vec<String> {
+        // Right of the list, under the header, inside the pane's own frame.
+        let title: Vec<char> = screen.row_text(0).chars().collect();
+        let left = title.iter().rposition(|&c| c == '┌').unwrap();
+        let left = u16::try_from(left).unwrap() + 1;
+        let body = screen.rect_text(left..179, 5..38);
+        body.lines()
+            .map(|row| row.trim().to_owned())
+            .filter(|row| !row.is_empty())
+            .collect()
+    };
+
+    let screen = t
+        .snapshot_after(|s| rows(s).iter().any(|row| row.contains(last)))
+        .unwrap();
+    quit(t);
+    rows(&screen)
+}
+
+/// Whether `rows` are one frame round their words: a top edge, a bottom edge
+/// and both sides on each row between.
+fn closed(rows: &[String]) -> bool {
+    let ends =
+        |row: &String, left: &[char], right: &[char]| row.starts_with(left) && row.ends_with(right);
+
+    let [top, inside @ .., bottom] = rows else {
+        return false;
+    };
+
+    ends(top, &['┌', '╭'], &['┐', '╮'])
+        && ends(bottom, &['└', '╰'], &['┘', '╯'])
+        && inside.iter().all(|r| ends(r, &['│', '├'], &['│', '┤']))
+}
+
+// With words on the mail's last row the edge had no row to move to.
+#[test]
+fn a_frame_at_the_mails_end_gets_its_edge() {
+    let rows = drawn("a-frame-at-the-mails-end-gets-its-edge", "Available");
+    assert_eq!(rows.len(), 5, "{rows:#?}");
+    assert!(closed(&rows), "{rows:#?}");
+}
+
+// The rule parted this block from a second one, which the mail does not
+// have: it read as an empty row of a table.
+#[test]
+fn a_rule_with_nothing_under_it_goes() {
+    let rows = drawn("a-rule-with-nothing-under-it-goes", "subscribed");
+    let card = &rows[1..rows.len() - 1];
+    assert_eq!(card.len(), 4, "{rows:#?}");
+    assert!(closed(card), "{rows:#?}");
+}
+
+// The logo over the rule went, and the rule was the first thing in the card.
+#[test]
+fn a_rule_with_nothing_over_it_goes() {
+    let rows = drawn("a-rule-with-nothing-over-it-goes", "machine");
+    let card = &rows[..rows.len() - 1];
+    assert_eq!(card.len(), 3, "{rows:#?}");
+    assert!(closed(card), "{rows:#?}");
+}
+
+// A title's line is narrower than the frame, and the words it parts the
+// title from need not stand right under it.
+#[test]
+fn a_short_rule_over_a_button_stays() {
+    let rows = drawn("a-short-rule-over-a-button-stays", "Bye");
+    assert!(rows.iter().any(|row| row.contains("───  ")), "{rows:#?}");
+}
+
+// A header and a body box four pixels apart are one card, and its corners
+// are of one style.
+#[test]
+fn frames_that_meet_share_an_edge() {
+    let rows = drawn("frames-that-meet-share-an-edge", "Bye");
+    let card = &rows[1..rows.len() - 1];
+    assert_eq!(card.len(), 5, "{rows:#?}");
+    assert!(closed(card), "{rows:#?}");
+    assert!(
+        card[0].starts_with('╭') && card[4].ends_with('╯'),
+        "{rows:#?}"
+    );
+    assert!(
+        card[2].starts_with('├') && card[2].ends_with('┤'),
+        "{rows:#?}"
+    );
+}
+
+#[test]
+fn a_rule_across_a_frame_joins_its_sides() {
+    let rows = drawn("a-rule-across-a-frame-joins-its-sides", "Bye");
+    let card = &rows[1..rows.len() - 1];
+    assert!(closed(card), "{rows:#?}");
+    let joined = |row: &&String| row.starts_with('├') && row.ends_with('┤');
+    assert_eq!(card.iter().filter(joined).count(), 1, "{rows:#?}");
+}
+
+// The frame stood right beside the mail's own bar, as a second line.
+#[test]
+fn a_section_with_a_bar_down_its_side_gets_no_frame() {
+    let rows = drawn(
+        "a-section-with-a-bar-down-its-side-gets-no-frame",
+        "See you",
+    );
+    let quote = &rows[1..rows.len() - 1];
+    assert!(quote.iter().any(|row| row.contains("packed")), "{rows:#?}");
+    for row in quote {
+        assert_eq!(row.matches('│').count(), 1, "{rows:#?}");
+        assert!(!row.contains(['┌', '└', '─']), "{rows:#?}");
+    }
+}
+
+// A rule over a card is the edge of what stands above it, not a bar down
+// the card's side: the card keeps its frame.
+#[test]
+fn a_card_under_a_rule_keeps_its_frame() {
+    let rows = drawn("a-card-under-a-rule-keeps-its-frame", "Bye");
+    let card = &rows[1..rows.len() - 1];
+    assert_eq!(card.len(), 3, "{rows:#?}");
+    assert!(closed(card), "{rows:#?}");
+}
+
+// Words right beside a card run on past its edge: a row put in there would
+// cut them in two, and a frame open at the top is worse than none.
+#[test]
+fn a_card_with_no_room_for_an_edge_gets_no_frame() {
+    let rows = drawn("a-card-with-no-room-for-an-edge-gets-no-frame", "Bye");
+    let text = rows.join("\n");
+    assert!(text.contains("Card one"), "{text}");
+    assert!(!text.contains(['┌', '│', '└']), "{text}");
 }

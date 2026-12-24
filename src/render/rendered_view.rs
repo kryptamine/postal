@@ -2,6 +2,7 @@ use std::{collections::HashMap, sync::Arc};
 
 use crate::{
     render::cell_grid::{self, CellGrid},
+    render::drawing::Drawing,
     render::footer,
     render::frame_padding,
     render::looks::Looks,
@@ -28,8 +29,8 @@ pub fn rows(grid: &CellGrid, look: MailLook) -> Option<Vec<StyledLine>> {
 
     let mut hrefs: HashMap<u32, Arc<str>> = HashMap::new();
     let mut lines: Vec<StyledLine> = Vec::new();
-    let outlines = outlines::of(grid, look.icons);
-    let looks = Looks::new(grid, &outlines, look.colours);
+    let Drawing { grid, outlines } = outlines::of(grid, look.icons);
+    let looks = Looks::new(&grid, &outlines, look.colours);
     let mut outline = outlines.iter().copied();
     for row in grid.rows() {
         let mut line = StyledLine::new();
