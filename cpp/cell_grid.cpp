@@ -300,7 +300,10 @@ class grid_container : public document_container, public Grid
                 if(cg_cell* cell = at(r, c))
                 {
                     uint32_t keep_round = (cell->bg & CG_BG_ROUND) && alike(rgb(color), cell->bg) ? CG_BG_ROUND : 0;
-                    cell->bg = over(cell->bg, color) | panel | keep_round;
+                    uint32_t under = cell->bg & 0x01FFFFFFu, own = over(cell->bg, color);
+                    // In the colour already under it a small box is no control.
+                    uint32_t keep_panel = under == own ? cell->bg & CG_BG_PANEL : 0;
+                    cell->bg = own | panel | keep_round | keep_panel;
                 }
     }
 

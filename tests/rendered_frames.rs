@@ -490,6 +490,23 @@ fn closed(rows: &[String]) -> bool {
         && inside.iter().all(|r| ends(r, &['│', '├'], &['│', '┤']))
 }
 
+// A cell in the colour of its section split the section in two frames, with
+// a grey bar for the cell between them.
+#[test]
+fn a_fill_in_the_colour_under_it_is_no_control() {
+    let rows = drawn("a-fill-in-the-colour-under-it-is-no-control", "questions");
+    assert!(closed(&rows), "{rows:#?}");
+    assert!(rows.iter().any(|row| row.contains("Phone")), "{rows:#?}");
+}
+
+// A link alone in a table of the section's colour was let out as a button,
+// and its section, no rectangle any more, stayed a slab.
+#[test]
+fn a_link_in_its_sections_colour_is_no_button() {
+    let rows = drawn("a-link-in-its-sections-colour-is-no-button", "survey");
+    assert!(closed(&rows), "{rows:#?}");
+}
+
 // With words on the mail's last row the edge had no row to move to.
 #[test]
 fn a_frame_at_the_mails_end_gets_its_edge() {
