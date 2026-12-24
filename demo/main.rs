@@ -22,6 +22,7 @@ mod support {
     pub mod home;
     mod query;
     mod relay;
+    mod wait;
 }
 
 mod home;

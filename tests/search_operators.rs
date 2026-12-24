@@ -3,8 +3,6 @@
 
 use crate::support;
 
-use std::time::{Duration, Instant};
-
 use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX},
@@ -191,13 +189,9 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
             .unwrap_or(0)
     };
     wait_for(|| lists() == LIMIT);
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !std::fs::read_to_string(home.log_path())
-        .is_ok_and(|log| log.contains("listed 3 Folders"))
-    {
-        assert!(Instant::now() < deadline, "timed out");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for(|| {
+        std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains("listed 3 Folders"))
+    });
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("digest").unwrap();
@@ -419,11 +413,7 @@ fn a_message_read_while_the_search_is_open_stays_in_it() {
     t.send(Key::Char('/')).unwrap();
     t.send_str("is:unread").unwrap();
     wait_selected(&mut t, "Engine notes");
-    let deadline = Instant::now() + Duration::from_secs(10);
-    while !server.seen(INBOX, FIRST_UID) {
-        assert!(Instant::now() < deadline, "timed out");
-        std::thread::sleep(Duration::from_millis(10));
-    }
+    wait_for(|| server.seen(INBOX, FIRST_UID));
 
     // Shown read, or gone.
     let unread = |s: &Screen| {

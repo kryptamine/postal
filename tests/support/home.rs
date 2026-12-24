@@ -2,10 +2,7 @@
 //! `$XDG_STATE_HOME` for its log, an `$XDG_CACHE_HOME` for its Cache and an
 //! `$XDG_DATA_HOME` for its Drafts and its Outbox.
 
-use std::{
-    ffi::OsString, fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command,
-    time::Duration,
-};
+use std::{ffi::OsString, fs, os::unix::fs::PermissionsExt, path::PathBuf, process::Command};
 
 use tempfile::TempDir;
 use termlens::{Terminal, TerminalBuilder};
@@ -14,6 +11,7 @@ use super::{
     fake_imap::{EMAIL, FakeImap},
     fake_oauth::{self, REFRESH_TOKEN},
     fake_smtp::FakeSmtp,
+    wait::PATIENCE,
 };
 
 pub struct Home {
@@ -69,7 +67,7 @@ impl Home {
             // No Release is found: nothing listens there. Its tests serve their own.
             .env("POSTAL_RELEASES_URL", "http://127.0.0.1:9/releases")
             .envs(coverage())
-            .timeout(Duration::from_secs(10))
+            .timeout(PATIENCE)
     }
 
     /// `postal`, the binary a test names, as a command beside the TUI, on

@@ -1,9 +1,13 @@
 use std::time::{Duration, Instant};
 
-/// Polls `condition` until it holds, for at most ten seconds.
+/// How long a test waits before it calls Postal stuck. Indexing 700 Messages
+/// takes a loaded Intel runner over ten seconds.
+pub const PATIENCE: Duration = Duration::from_secs(30);
+
+/// Polls `condition` until it holds, for at most `PATIENCE`.
 #[track_caller]
 pub fn wait_for(mut condition: impl FnMut() -> bool) {
-    let deadline = Instant::now() + Duration::from_secs(10);
+    let deadline = Instant::now() + PATIENCE;
     while !condition() {
         assert!(
             Instant::now() < deadline,
