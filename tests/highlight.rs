@@ -561,7 +561,7 @@ fn a_highlight_lasts_as_long_as_its_message_shows() {
     t.wait_until(|s| s.contains(" 2/2 ") && highlighted(s) == "Hello")
         .unwrap();
     server.expunge(FIRST_UID);
-    t.wait_until(|s| s.contains("Newer") && highlighted(s).is_empty())
+    t.wait_until(|s| find(s, "Newer").is_some() && highlighted(s).is_empty())
         .unwrap();
     drag(&mut t, "Newer", "Newer");
     t.wait_until(|s| highlighted(s) == "Newer").unwrap();
