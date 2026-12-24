@@ -3,7 +3,7 @@ use std::io::{self, Stdout, Write};
 use ratatui::{
     Terminal,
     backend::{Backend, ClearType, CrosstermBackend, IntoCrossterm, WindowSize},
-    buffer::Cell,
+    buffer::{Cell, CellWidth},
     crossterm::{
         cursor::MoveTo,
         event::{DisableFocusChange, DisableMouseCapture, EnableFocusChange},
@@ -105,13 +105,23 @@ impl Backend for TerminalBackend {
         let mut bg = Color::Reset;
         let mut underline = Color::Reset;
         let mut modifier = Modifier::empty();
-        let mut last: Option<(u16, u16)> = None;
+        let mut cursor: Option<(u16, u16)> = None;
+        // Where the last wide cell ends, as `(column, row)`.
+        let mut covered = (0, 0);
         for (x, y, cell) in content {
-            if !matches!(last, Some((lx, ly)) if x == lx + 1 && y == ly) {
+            // The diff also yields the column under an emoji with U+FE0F;
+            // printed, it would erase the emoji or move the row right.
+            if y == covered.1 && x < covered.0 {
+                continue;
+            }
+
+            if cursor != Some((x, y)) {
                 queue!(out, MoveTo(x, y))?;
             }
 
-            last = Some((x, y));
+            let width = cell.cell_width();
+            // Terminals disagree on how far a wide cell moves the cursor.
+            cursor = (width == 1).then_some((x + 1, y));
             // A full reset then the new set is simpler than a diff, but it
             // also resets the colours, so they are set again below.
             if cell.modifier != modifier {
@@ -132,6 +142,13 @@ impl Backend for TerminalBackend {
                     SetUnderlineColor(cell.underline_color.into_crossterm())
                 )?;
                 underline = cell.underline_color;
+            }
+
+            if width > 1 {
+                covered = (x + width, y);
+                // Blanked first: some terminals draw the emoji in one column
+                // and would keep the old text in the next.
+                queue!(out, Print("  "), MoveTo(x, y))?;
             }
 
             queue!(out, Print(cell.symbol()))?;

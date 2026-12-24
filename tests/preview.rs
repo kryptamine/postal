@@ -186,6 +186,39 @@ fn previewed(screen: &Screen, n: u32) -> bool {
     screen.row_text(5).contains(&format!("Body number {n}"))
 }
 
+// An emoji with a presentation selector drawn over text took one column more
+// than it has: its row moved right, and the ends of its words stayed behind.
+#[test]
+fn an_emoji_drawn_over_text_leaves_its_row_in_place() {
+    const EMOJI: &str = "❄️Не пропускай! 30% на Silver и Gold.";
+    let long = "x".repeat(50);
+    let server = FakeImap::start(vec![
+        message("Cy", "Last", 15, FakeBody::plain("Bye")),
+        message("Bo", "Sale", 16, FakeBody::plain(EMOJI)),
+        message("Al", "First", 17, FakeBody::plain(&long)),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| body_row(s) == long).unwrap();
+    for (subject, body) in [("Sale", EMOJI), ("Last", "Bye")] {
+        t.send(Key::Char('j')).unwrap();
+        let screen = t
+            .snapshot_after(|s| s.contains(&format!("Subject {subject}")))
+            .unwrap();
+        assert_eq!(body_row(&screen), body, "{screen}");
+    }
+
+    quit(t);
+}
+
+/// The first row of the Preview's body, beside the list.
+fn body_row(screen: &Screen) -> String {
+    let row = screen.row_text(5);
+    let inside = row.trim_end().trim_end_matches('│');
+    let (_, body) = inside.rsplit_once('│').unwrap_or_default();
+    body.trim().to_owned()
+}
+
 fn uid_fetch(uids: &str) -> String {
     format!("UID FETCH {uids} {BODY}")
 }
