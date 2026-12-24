@@ -532,9 +532,13 @@ fits the pane, does not change.
 - The frame is drawn in the blank cells along the region's edge. An edge
   with text on it moves one cell out, where every cell there is blank and
   has no fill; the border round the whole mail prints as blanks and counts
-  as such. A blank corner between two moved edges goes with them. Where an
-  edge cannot move, a level one is not drawn, and an upright one leaves a
-  gap at the text.
+  as such. A blank corner between two moved edges goes with them. Where text
+  or the end of the grid holds a level edge, the grid gets a blank row for it
+  (`src/render/room.rs`), unless words or a control beside the section run on
+  through that row. An upright one at the side of the pane gets a column, in
+  place of a blank one elsewhere. Text over one side leaves a gap in it.
+  Where a level edge still cannot be drawn, or text stands over both sides of
+  a row, there is no frame: it is closed, or it is not drawn.
 - A region as wide as the pane and four fifths of the mail high is the page
   of a dark mail: its fill goes and it gets no frame. So does one 24 rows
   high and three fifths of the mail, the card the mail is written on: no
@@ -544,7 +548,10 @@ fits the pane, does not change.
   no rectangle: the page's margins round a narrower card, which a wide pane
   framed on each side, or filled where they wrap it top and bottom too.
 - A region with the mail's own border along most of its edge gets no
-  second one.
+  second one. Nor does one with a border along the whole of its left or
+  right side: the bar is its shape, as a quote's is, and a frame beside it was
+  a second line. A line over its top does not count: it is as often the rule
+  of the block above, and cards under one lost their frame.
 - A region with no glyph inside its bounding box loses its fill and gets
   no frame: the box of a gone picture, a gutter of the page beside a card.
 - The fill stays on a control, on a region under three cells high or wide,
@@ -564,6 +571,26 @@ changed 7. Blanking the box round the whole mail changed 8 at 74 columns and
 
 Deciding a section by the size of the merged region, not of each box, was
 tried: it framed chart bars and footer gutters and improved nothing.
+
+### Lines that meet
+
+The frames of fills then stand beside the borders the mail draws, and a pass
+over the rows takes both alike (`src/render/drawing.rs`): a frame is a closed
+rectangle, and a rule parts two blocks of words.
+
+- Two frames one right under the other, their sides within one column of each
+  other, take the same columns and share one edge, `├───┤`, with no blank
+  rows round it (`src/render/stacked_frames.rs`): a card is built of a header,
+  a body and a footer box, and 4 px of difference is a column here.
+- A rule with no words between it and the edge of a frame, another rule or the
+  mail's first or last row goes (`src/render/rules.rs`). It parted a block
+  from one the mail does not have, or from a logo that went. Words count as
+  far as the sides of the frame round the rule: a short line under a title
+  parts it from the button in the middle too. A rule that other lines cross,
+  or go on right beside, is a data table's and stays, as does one with words
+  on its row.
+- A rule from one side of a frame to the other joins both, `├───┤`.
+- A frame with one round corner has four (`src/render/corners.rs`).
 
 ### Blank rows
 

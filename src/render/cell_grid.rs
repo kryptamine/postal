@@ -1,7 +1,7 @@
 //! HTML laid out on the terminal cell grid, and the bytes it crosses from
 //! the layout process in. See docs/adr/0006-rendered-view-engine.md.
 
-use crate::render::{goes_on::GoesOn, rgb::Rgb};
+use crate::render::{frame_glyphs, goes_on::GoesOn, rgb::Rgb};
 
 pub const BOLD: u32 = 1;
 pub const ITALIC: u32 = 2;
@@ -54,6 +54,53 @@ const GLYPH: usize = 32;
 const CELL_BYTES: usize = GLYPH + 4 * 4;
 
 impl Cell {
+    const BLANK: Self = Self {
+        glyph: space(),
+        fg: 0,
+        bg: 0,
+        flags: 0,
+        link: 0,
+    };
+
+    /// The cell of a row put between `above` and `below`: the fill and the
+    /// upright border that both have go on through it.
+    fn between(above: &Self, below: &Self) -> Self {
+        let bg = if above.bg == below.bg { above.bg } else { 0 };
+        let through = above.has(BORDER)
+            && below.has(BORDER)
+            && frame_glyphs::arms(above.glyph()) & frame_glyphs::DOWN != 0
+            && frame_glyphs::arms(below.glyph()) & frame_glyphs::UP != 0;
+        if !through {
+            return Self { bg, ..Self::BLANK };
+        }
+
+        let mut cell = Self { bg, ..*above };
+        cell.redraw(frame_glyphs::piece_of(frame_glyphs::UPRIGHT));
+        cell
+    }
+
+    /// A border as `glyph`, in its own colour.
+    pub fn redraw(&mut self, glyph: &str) {
+        self.glyph = [0; GLYPH];
+        for (to, from) in self.glyph.iter_mut().zip(glyph.bytes()) {
+            *to = from;
+        }
+    }
+
+    /// The border `from` holds, over this cell's own fill.
+    pub const fn take_line(&mut self, from: &Self) {
+        *self = Self {
+            bg: self.bg,
+            ..*from
+        };
+    }
+
+    /// Nothing but its fill is left.
+    pub const fn erase(&mut self) {
+        self.glyph = space();
+        self.flags = 0;
+    }
+
     pub fn glyph(&self) -> &str {
         let end = self.glyph.iter().position(|&b| b == 0).unwrap_or(GLYPH);
         std::str::from_utf8(&self.glyph[..end]).unwrap_or("\u{fffd}")
@@ -90,14 +137,18 @@ impl Cell {
             return self;
         }
 
-        let mut glyph = [0; GLYPH];
-        glyph[0] = b' ';
         Self {
-            glyph,
+            glyph: space(),
             flags: 0,
             ..self
         }
     }
+}
+
+const fn space() -> [u8; GLYPH] {
+    let mut glyph = [0; GLYPH];
+    glyph[0] = b' ';
+    glyph
 }
 
 /// `0x01RRGGBB` when set, 0 when not.
@@ -111,6 +162,7 @@ const fn colour(packed: u32) -> Option<Rgb> {
 }
 
 /// A laid out document: rows of `cols` cells, and the href of each link id.
+#[derive(Clone)]
 pub struct CellGrid {
     cols: u16,
     cells: Vec<Cell>,
@@ -139,6 +191,55 @@ impl CellGrid {
 
     pub fn cells(&self) -> &[Cell] {
         &self.cells
+    }
+
+    pub const fn cells_mut(&mut self) -> &mut Vec<Cell> {
+        &mut self.cells
+    }
+
+    /// The grid with `added[row]` blank rows before each row, and the last
+    /// of `added` after them all.
+    pub fn with_rows(&self, added: &[usize]) -> Self {
+        let rows: Vec<&[Cell]> = self.rows().collect();
+        let mut cells = Vec::with_capacity(self.cells.len());
+        for (row, &count) in added.iter().enumerate() {
+            let above = row.checked_sub(1).and_then(|above| rows.get(above));
+            for _ in 0..count {
+                match (above, rows.get(row)) {
+                    (Some(above), Some(below)) => {
+                        let pairs = above.iter().zip(*below);
+                        cells.extend(pairs.map(|(above, below)| Cell::between(above, below)));
+                    }
+                    _ => cells.extend(vec![Cell::BLANK; usize::from(self.cols)]),
+                }
+            }
+
+            cells.extend(rows.get(row).into_iter().copied().flatten());
+        }
+
+        Self {
+            cells,
+            hrefs: self.hrefs.clone(),
+            ..*self
+        }
+    }
+
+    /// The grid with a blank column first, or last, in place of the column
+    /// `cut`: it stays as wide as the pane.
+    pub fn with_column(&self, first: bool, cut: usize) -> Self {
+        let mut cells = Vec::with_capacity(self.cells.len());
+        for row in self.rows() {
+            cells.extend(first.then_some(Cell::BLANK));
+            let kept = row.iter().enumerate().filter(|&(col, _)| col != cut);
+            cells.extend(kept.map(|(_, &cell)| cell));
+            cells.extend((!first).then_some(Cell::BLANK));
+        }
+
+        Self {
+            cells,
+            hrefs: self.hrefs.clone(),
+            ..*self
+        }
     }
 
     pub fn goes_on(row: &[Cell]) -> Option<GoesOn> {

@@ -28,9 +28,9 @@ size: 120x40  cursor: hidden
 │                                        ││                                                                            │
 │                                        ││                               View statement                               │
 │                                        ││                                                                            │
-│                                        ││ │┌───────────────────────────────────────────────────────────────────────┐ │
-│                                        ││ ││  Never share your PIN. We will never ask for it by email.             │ │
-│                                        ││ │└───────────────────────────────────────────────────────────────────────┘ │
+│                                        ││ │                                                                          │
+│                                        ││ │   Never share your PIN. We will never ask for it by email.               │
+│                                        ││ │                                                                          │
 │                                        ││                                                                            │
 │                                        ││                                                                            │
 │                                        ││                                                                            │
@@ -70,9 +70,9 @@ styles:
 22: 0 dim; 41-42 dim; 119 dim
 23: 0 dim; 41-42 dim; 72-73 bg=#191c1f; 74-89 fg=#ffffff bg=#191c1f bold; 119 dim
 24: 0 dim; 41-42 dim; 119 dim
-25: 0 dim; 41-42 dim; 44 fg=#322601; 45-117 dim; 119 dim
-26: 0 dim; 41-42 dim; 44 fg=#322601; 45-117 dim; 119 dim
-27: 0 dim; 41-42 dim; 44 fg=#322601; 45-117 dim; 119 dim
+25: 0 dim; 41-42 dim; 44 fg=#322601; 119 dim
+26: 0 dim; 41-42 dim; 44-47 fg=#322601; 48-103 dim; 119 dim
+27: 0 dim; 41-42 dim; 44 fg=#322601; 119 dim
 28: 0 dim; 41-42 dim; 119 dim
 29: 0 dim; 41-42 dim; 119 dim
 30: 0 dim; 41-42 dim; 119 dim
