@@ -1,6 +1,6 @@
 //! The domain's ids as `SQLite` values, so `rusqlite` is named only in the Cache.
 
-use rusqlite::types::{FromSql, FromSqlResult, ToSql, ToSqlOutput, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlResult, ToSql, ValueRef};
 
 use crate::{
     domain::address::Address, domain::body_key::BodyKey, domain::folder_name::FolderName,
@@ -8,8 +8,8 @@ use crate::{
 };
 
 impl ToSql for Uid {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.get().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_int(self.get().into())
     }
 }
 
@@ -21,8 +21,8 @@ impl FromSql for Uid {
 
 /// `SQLite` has no unsigned 64-bit integer: the bits are kept as an `i64`.
 impl ToSql for ThreadId {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.get().cast_signed().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_int(self.get().cast_signed())
     }
 }
 
@@ -34,8 +34,8 @@ impl FromSql for ThreadId {
 
 /// Kept as an `i64`, as `ThreadId` is.
 impl ToSql for RootId {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.get().cast_signed().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_int(self.get().cast_signed())
     }
 }
 
@@ -46,8 +46,8 @@ impl FromSql for RootId {
 }
 
 impl ToSql for BodyKey {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.get().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_int(self.get())
     }
 }
 
@@ -58,8 +58,8 @@ impl FromSql for BodyKey {
 }
 
 impl ToSql for FolderName {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.as_str().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_transient_text(self.as_str())
     }
 }
 
@@ -70,7 +70,7 @@ impl FromSql for FolderName {
 }
 
 impl ToSql for Address {
-    fn to_sql(&self) -> rusqlite::Result<ToSqlOutput<'_>> {
-        Ok(self.as_str().into())
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        to.assign_transient_text(self.as_str())
     }
 }
