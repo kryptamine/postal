@@ -632,9 +632,29 @@ exception: every footer says them.
 
 `make rendered-diff` lays out every cached mail at 40, 74 and 120 columns
 with the binary of `main` and with the working tree, and lists the mails
-whose grids differ. A change is kept when each of those reads better and no
-mail that fitted the pane stops fitting it; the counts it moved go in
-this ADR.
+whose grids or final rows differ. The final rows are what the Preview draws
+of a grid: section fills made frames, text colours made roles, blank rows
+merged, the footer muted. `postal __lay-out final <cols>` prints them as text,
+and `roles` in place of `final` marks each run as `[muted|run]`; both draw for
+a black terminal with plain icons, through the code the TUI uses. A change's
+summary says `final` where the grids are alike.
+
+For both binaries it also counts the mails that do not fit and what is drawn
+broken (`scripts/broken_frames.py`):
+
+- a frame open at an end: a level edge with a side that meets no corner of
+  another;
+- a rule against an edge: its nearest row with anything on it is a frame's
+  edge, another rule or the end of the mail;
+- a rule that meets a frame's sides with no joint.
+
+A baseline older than `final` compares by its grid alone, and only its mails
+that do not fit are counted.
+
+A change is kept when each mail it lists reads better and no count grows; the
+counts it moved go in this ADR. On 1274 cached mails and 9 fixtures at 119
+columns the first counts are 87 open frames in 73 mails, 343 rules against an
+edge in 226 and 27 rules with no joint in 23.
 
 ## Measurements
 

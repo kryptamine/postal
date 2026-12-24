@@ -17,11 +17,19 @@ use crate::{
 /// `look`; `None` when the engine fails on it or it is too wide to show
 /// whole. Blank rows at the ends are dropped, and a run of them inside is one.
 pub fn render(html: &str, width: u16, look: MailLook) -> Option<Vec<StyledLine>> {
-    let grid = render_process::lay_out(html, width).filter(CellGrid::fits)?;
+    rows(&render_process::lay_out(html, width)?, look)
+}
+
+/// The rows `render` makes of `grid`; `None` when it does not fit.
+pub fn rows(grid: &CellGrid, look: MailLook) -> Option<Vec<StyledLine>> {
+    if !grid.fits() {
+        return None;
+    }
+
     let mut hrefs: HashMap<u32, Arc<str>> = HashMap::new();
     let mut lines: Vec<StyledLine> = Vec::new();
-    let outlines = outlines::of(&grid, look.icons);
-    let looks = Looks::new(&grid, &outlines, look.colours);
+    let outlines = outlines::of(grid, look.icons);
+    let looks = Looks::new(grid, &outlines, look.colours);
     let mut outline = outlines.iter().copied();
     for row in grid.rows() {
         let mut line = StyledLine::new();
