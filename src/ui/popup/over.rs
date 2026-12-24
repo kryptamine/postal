@@ -21,8 +21,8 @@ impl Over {
     }
 
     /// The open layers, the bottom first.
-    pub fn layers(&self) -> impl Iterator<Item = &Layer> {
-        self.0.iter()
+    pub fn layers(&mut self) -> impl Iterator<Item = &mut Layer> {
+        self.0.iter_mut()
     }
 
     /// The layer taking the keys; `None` leaves them to the panes.
@@ -36,6 +36,11 @@ impl Over {
 
     pub fn close_top(&mut self) {
         self.0.pop();
+    }
+
+    /// Ends Hint mode, as a key that is no label does.
+    pub fn cancel_hints(&mut self) {
+        self.0.pop_if(|top| top.hinted_on().is_some());
     }
 
     pub fn resized(&mut self) {

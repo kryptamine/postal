@@ -25,7 +25,7 @@ One email as stored on the server.
 _Avoid_: mail, letter, email
 
 **Message List**:
-The ordered rows of the shown Folder, one row per Thread, by its newest arrival first. A row names the senders in order of first appearance (the Account as `me`), counts the Messages when more than one, and shows the oldest subject with the newest Snippet and date.
+The ordered rows of the shown Folder, one row per Thread, by its newest arrival first. A row names the senders in order of first appearance (the Account as `me`), counts the Messages when more than one, and shows the oldest subject with the newest Snippet and date. The wheel over it moves its window alone: the selection and the Preview stay, and the next move of the selection brings the window back to it.
 _Avoid_: index, table, thread list
 
 **Date Group**:
@@ -117,7 +117,7 @@ Messages kept on disk between runs, so the Message List shows before the server 
 _Avoid_: store, database, offline copy
 
 **Backfill**:
-Fetching the next 500 Messages older than every cached one of an Account, as the selection nears the end of the Message List. Rows never leave the Cache to make room. All Inboxes shows rows only down to the latest of the Accounts' oldest cached arrivals, and a Backfill there fetches for that Account.
+Fetching the next 500 Messages older than every cached one of an Account, as the selection or the wheel nears the end of the Message List. Rows never leave the Cache to make room. All Inboxes shows rows only down to the latest of the Accounts' oldest cached arrivals, and a Backfill there fetches for that Account.
 _Avoid_: pagination, load more, infinite scroll
 
 **Toast**:
@@ -133,7 +133,7 @@ The connection state in the right slot of the hint line: syncing (the first fetc
 _Avoid_: indicator, banner, connection bar
 
 **Hint mode**:
-Entered with `o`: each distinct URL the Preview window shows, or every unfolded body on screen in Reading, gets a label of home-row letters, and typing one opens it. `a` and `s` label the attachments of the selected Message, in Reading of the one at the cursor, the same way.
+Entered with `o`: each distinct URL the Preview window shows, or every unfolded body on screen in Reading, gets a label of home-row letters, and typing one opens it. `a` and `s` label the attachments of the selected Message, in Reading of the one at the cursor, the same way. The wheel ends it.
 _Avoid_: link mode, follow mode, footnotes
 
 **Reading**:
@@ -173,7 +173,7 @@ A Message being written, kept on this machine until it is sent or discarded (ADR
 _Avoid_: unsent mail, composition
 
 **Local Drafts**:
-Postal's own Folder in the Folder Picker, never on the server: every Draft and every Outbox Message, newest first, with its recipients and subject, and its sender, as its `From` names it, when there is more than one Account. A held Send shows how long it has left. `Enter` opens a Draft's preview, or shows an Outbox Message read-only with its last error; `Backspace` discards a Draft.
+Postal's own Folder in the Folder Picker, never on the server: every Draft and every Outbox Message, newest first, with its recipients and subject, and its sender, as its `From` names it, when there is more than one Account. A held Send shows how long it has left. `Enter` opens a Draft's preview, or shows an Outbox Message read-only with its last error, and the wheel scrolls either; `Backspace` discards a Draft.
 _Avoid_: Drafts (the server's Folder), unsent
 
 **Send**:

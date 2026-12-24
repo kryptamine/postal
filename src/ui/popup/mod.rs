@@ -1,6 +1,7 @@
 pub mod folder_picker;
 pub mod help;
 pub mod help_popup;
+mod help_row;
 mod hints_layer;
 pub mod layer;
 pub mod layer_act;

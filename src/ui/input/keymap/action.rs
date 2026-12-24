@@ -1,5 +1,6 @@
 use crate::{
-    compose::recipients::Recipients, ui::input::field::Change, ui::input::wanted::Purpose,
+    compose::recipients::Recipients, ui::input::field::Change, ui::input::travel::Travel,
+    ui::input::wanted::Purpose,
 };
 
 /// Where a Message opens outside the TUI.
@@ -99,17 +100,16 @@ pub struct Scroll {
 }
 
 impl Scroll {
-    /// The row a pane at `from` scrolls to; past the last page, for it to clamp.
-    pub const fn moved(self, from: usize, half_page: usize) -> usize {
+    pub const fn travel(self, half_page: usize) -> Travel {
         let rows = match self.by {
             By::Line => 1,
             By::HalfPage => half_page,
             By::End => usize::MAX,
         };
 
-        match self.direction {
-            Direction::Down => from.saturating_add(rows),
-            Direction::Up => from.saturating_sub(rows),
+        Travel {
+            direction: self.direction,
+            rows,
         }
     }
 }

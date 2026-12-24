@@ -18,7 +18,7 @@ use support::{
     home::Home,
     wait_for,
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Key, Screen, Scroll, Terminal};
 
 // More than the window of cards read around the selection at 20 rows
 // (ADR 0022), so scrolling crosses it.
@@ -146,6 +146,21 @@ fn step(t: &mut Terminal, key: Key) {
         .unwrap();
 }
 
+/// Down past the last card and back up, over the Message List, then a notch
+/// over the Preview below it; returns how many frames it draws.
+fn wheel(t: &mut Terminal) -> usize {
+    let rows = usize::try_from(MESSAGES).unwrap();
+    for direction in [Scroll::Down, Scroll::Up] {
+        for _ in 0..rows {
+            t.scroll(5, 3, direction).unwrap();
+        }
+
+        t.scroll(5, 16, direction).unwrap();
+    }
+
+    2 * rows + 2
+}
+
 #[test]
 fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
     let server = FakeImap::start(messages());
@@ -177,7 +192,11 @@ fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
         settled_frames(&home);
     }
 
+    // The window the wheel reads its cards into grows once.
+    wheel(&mut t);
+    settled_frames(&home);
     let warm = frames(&home);
+    let wheeled = wheel(&mut t);
     let back = [
         Key::Char('k'),
         Key::Ctrl('d'),
@@ -201,7 +220,7 @@ fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
         t.send(key).unwrap();
     }
 
-    let keys = down.len() + back.len();
+    let keys = wheeled + down.len() + back.len();
     wait_for(|| frames(&home).len() >= warm.len() + keys);
     quit_with_steady_frames(t, &home, warm.len());
 }

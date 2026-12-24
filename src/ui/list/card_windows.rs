@@ -16,6 +16,8 @@ const MARGIN: usize = 3;
 pub struct CardWindows {
     /// Those around the selection.
     selection: Window,
+    /// Those around the top row, once the wheel took it away from there.
+    scrolled: Window,
 }
 
 struct Window {
@@ -28,6 +30,8 @@ struct Window {
 #[derive(Clone, Copy)]
 pub struct Near {
     pub selected: usize,
+    /// The list's top row, while the wheel holds it away from the selection.
+    pub scrolled: Option<usize>,
     /// How many cards the list shows at most.
     pub screen: usize,
 }
@@ -49,20 +53,19 @@ impl CardWindows {
     /// The next `fill` reads every card anew, into the same buffers.
     pub const fn forget(&mut self) {
         self.selection.rows = 0..0;
+        self.scrolled.rows = 0..0;
     }
 
-    /// The Thread `key` at `row`, when the window holds that row.
+    /// The Thread `key` at `row`, when a window holds that row.
     pub fn find(&self, row: usize, key: Key) -> Option<Found<'_>> {
-        if !self.selection.rows.contains(&row) {
-            return None;
-        }
-
-        let listing = &self.selection.listing;
+        let windows = [&self.selection, &self.scrolled];
+        let window = windows.into_iter().find(|w| w.rows.contains(&row))?;
+        let listing = &window.listing;
         let thread = listing.threads().get(listing.find(key)?)?;
         Some(Found { thread, listing })
     }
 
-    /// Has `read` fill the window anew when it lacks a row within a screen of
+    /// Has `read` fill each window anew that lacks a row within a screen of
     /// where `near` needs it, of `all` rows.
     pub fn fill(
         &mut self,
@@ -71,7 +74,13 @@ impl CardWindows {
         mut read: impl FnMut(Range<usize>, &mut Listing) -> Result<(), cache::Error>,
     ) -> Result<(), cache::Error> {
         self.selection
-            .fill((near.selected, near.screen), all, &mut read)
+            .fill((near.selected, near.screen), all, &mut read)?;
+        match near.scrolled {
+            Some(top) if self.selection.lacks((top, near.screen), all).is_some() => {
+                self.scrolled.fill((top, near.screen), all, &mut read)
+            }
+            _ => Ok(()),
+        }
     }
 }
 

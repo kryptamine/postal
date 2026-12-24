@@ -31,6 +31,8 @@ pub struct DraftPreview {
     pub queued: bool,
     /// How a Markdown Draft's body shows: its HTML as sent, or its text.
     pub view: View,
+    /// The first row shown, kept in range as it is drawn.
+    pub scroll: usize,
     /// The HTML of a Markdown Draft, made once it is first shown.
     html: Option<Arc<str>>,
     laid_out: Option<LaidOut>,
@@ -83,6 +85,7 @@ impl DraftPreview {
             answering: notes.answering,
             queued: false,
             view: View::default(),
+            scroll: 0,
             html: None,
             laid_out: None,
             asked: None,

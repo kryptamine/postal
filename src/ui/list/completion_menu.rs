@@ -27,25 +27,24 @@ pub struct CompletionMenu<'a> {
     pub above: u16,
 }
 
-impl Widget for CompletionMenu<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+impl CompletionMenu<'_> {
+    /// Where on the screen `area` it draws; `None` with nothing to suggest,
+    /// or no room for it.
+    pub fn place(&self, area: Rect) -> Option<Rect> {
         let suggestions = self.completion.suggestions();
         if suggestions.is_empty() {
-            return;
+            return None;
         }
 
-        let widest = |widths: &mut dyn Iterator<Item = usize>| {
-            u16::try_from(widths.max().unwrap_or(0)).unwrap_or(u16::MAX)
-        };
-        let text = widest(&mut suggestions.iter().map(|s| s.text.width()));
-        let detail = widest(&mut suggestions.iter().map(|s| s.detail.width()));
+        let text = widest(suggestions.iter().map(|s| s.text.as_str()));
+        let detail = widest(suggestions.iter().map(|s| s.detail.as_str()));
         let inner = text.saturating_add(if detail > 0 { GAP + detail } else { 0 });
         let width = inner.saturating_add(4).min(area.width);
         let rows = u16::try_from(suggestions.len()).unwrap_or(u16::MAX);
         let room = self.above.saturating_sub(area.y);
         let height = rows.saturating_add(2).min(room);
         if height < 3 || width < 5 {
-            return;
+            return None;
         }
 
         let x = self
@@ -53,13 +52,30 @@ impl Widget for CompletionMenu<'_> {
             .saturating_sub(2)
             .min(area.right().saturating_sub(width))
             .max(area.x);
-        let menu = Rect::new(x, self.above - height, width, height);
+        Some(Rect::new(x, self.above - height, width, height))
+    }
+}
+
+/// The widest of `texts`, in columns.
+fn widest<'a>(texts: impl Iterator<Item = &'a str>) -> u16 {
+    let widest = texts.map(UnicodeWidthStr::width).max().unwrap_or(0);
+    u16::try_from(widest).unwrap_or(u16::MAX)
+}
+
+impl Widget for CompletionMenu<'_> {
+    fn render(self, area: Rect, buf: &mut Buffer) {
+        let Some(menu) = self.place(area) else {
+            return;
+        };
+
+        let suggestions = self.completion.suggestions();
+        let text = widest(suggestions.iter().map(|s| s.text.as_str()));
         Clear.render(menu, buf);
         Block::bordered()
             .border_style(self.theme.border)
             .render(menu, buf);
 
-        let fitting = usize::from(height - 2);
+        let fitting = usize::from(menu.height - 2);
         let total = suggestions.len();
         let scrollable = total > fitting;
         let selected = self.completion.selected();
@@ -78,7 +94,12 @@ impl Widget for CompletionMenu<'_> {
             draw_row(buf, row, suggestion, text, (style, muted));
         }
 
-        let track = Rect::new(menu.right().saturating_sub(2), menu.y + 1, BAR, height - 2);
+        let track = Rect::new(
+            menu.right().saturating_sub(2),
+            menu.y + 1,
+            BAR,
+            menu.height - 2,
+        );
         scrollbar(buf, track, (offset, total), self.theme.muted);
     }
 }

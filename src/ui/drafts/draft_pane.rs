@@ -23,8 +23,15 @@ pub struct DraftPane<'a> {
     pub rendered: Option<&'a [StyledLine]>,
 }
 
-impl Widget for DraftPane<'_> {
-    fn render(self, area: Rect, buf: &mut Buffer) {
+/// The columns the pane over `area` writes in, inside its border.
+pub const fn text_width(area: Rect) -> u16 {
+    area.width.saturating_sub(2 * (1 + PADDING))
+}
+
+impl DraftPane<'_> {
+    /// Draws it from its scroll position, or the last that fills the pane;
+    /// returns the one drawn.
+    pub fn draw(&self, area: Rect, buf: &mut Buffer) -> usize {
         let title = if self.preview.queued {
             " Outbox "
         } else {
@@ -39,18 +46,15 @@ impl Widget for DraftPane<'_> {
             height: area.height.saturating_sub(2),
         };
 
-        Paragraph::new(self.lines())
-            .wrap(Wrap { trim: false })
-            .render(text, buf);
+        let written = Paragraph::new(self.lines()).wrap(Wrap { trim: false });
+        let rows = written.line_count(text.width);
+        let last_top = rows.saturating_sub(usize::from(text.height));
+        let top = self.preview.scroll.min(last_top);
+        let row = u16::try_from(top).unwrap_or(u16::MAX);
+        written.scroll((row, 0)).render(text, buf);
+        top
     }
-}
 
-/// The columns the pane over `area` writes in, inside its border.
-pub const fn text_width(area: Rect) -> u16 {
-    area.width.saturating_sub(2 * (1 + PADDING))
-}
-
-impl DraftPane<'_> {
     fn lines(&self) -> Vec<Line<'_>> {
         let preview = self.preview;
         let mut lines = Vec::new();

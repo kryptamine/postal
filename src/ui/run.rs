@@ -41,6 +41,7 @@ use crate::{
     ui::preview::preview_pane,
     ui::preview::previews::{Previews, Sources},
     ui::react::apply,
+    ui::react::mouse,
     ui::react::opening::opening,
     ui::react::take::take,
     ui::react::timed::{expire, next_change},
@@ -323,6 +324,7 @@ impl Model<'_> {
         match &event {
             Some(Ok(Event::FocusGained)) => self.away.focus(true, now),
             Some(Ok(Event::FocusLost)) => self.away.focus(false, now),
+            Some(Ok(Event::Mouse(event))) => return mouse::act(self, *event, now).map(|()| None),
             Some(Ok(Event::Key(_))) => {
                 self.away.key(now);
                 let screen = &mut self.ui.screen;

@@ -46,7 +46,11 @@ budget. Postal targets any user's mailbox, not the maintainer's.
   next window into the same slots, reusing their buffers, so the scroll
   hot path stays free of allocations (ADR 0001): the statements are
   prepared uncached, and `SQLite` gives each date its local offset.
-- **The open Thread.** The selection is always inside the window, so its
+- **A second window for the wheel.** The wheel moves the list and leaves
+  the selection (ADR 0045), whose cards the Preview and Reading still need.
+  While the rows on screen are outside the window around the selection,
+  another is read around them, by the same rule and into slots of its own.
+- **The open Thread.** The selection is always inside its window, so its
   stack, with the Messages found in other Folders, comes with the window
   rather than for every Thread on every Update, and Reading needs no read
   of its own.

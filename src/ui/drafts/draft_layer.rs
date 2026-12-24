@@ -129,6 +129,7 @@ pub fn key(preview: &mut DraftPreview, key: KeyEvent) -> Act {
         Some(DraftKey::Discard) => Act::Step(Step::Draft(Drafting::Discard)),
         Some(DraftKey::SwitchView) => {
             preview.view = preview.view.other();
+            preview.scroll = 0;
             Act::Stay
         }
         Some(DraftKey::Close) => Act::Close(Step::Stay),
@@ -145,7 +146,7 @@ pub const fn mode(preview: &DraftPreview) -> Mode {
 }
 
 pub fn draw(
-    preview: &DraftPreview,
+    preview: &mut DraftPreview,
     frame: &mut Frame,
     theme: &Theme,
     accounts: Accounts,
@@ -164,7 +165,7 @@ pub fn draw(
         rendered: preview.rendered(format, draft_pane::text_width(body)),
     };
 
-    frame.render_widget(pane, body);
+    preview.scroll = pane.draw(body, frame.buffer_mut());
 }
 
 /// Asks `previews` to lay out the HTML the Draft's preview shows in

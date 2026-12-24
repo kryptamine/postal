@@ -85,7 +85,7 @@ impl StatefulWidget for MessageList<'_> {
 
         let now = view.now();
         let dated = (!view.searching()).then_some(&now);
-        view.scroll_list(|view| first_fitting(view, dated, inner.height));
+        view.settle_list(|view, whole| first_fitting(view, dated, inner.height, whole));
         // The top group is named on the border itself, as a title.
         if let Some(group) = group(view, dated, view.list_top()) {
             name_group(self.theme, buf, area, area.y, group);
@@ -116,7 +116,8 @@ fn draw_rows(
             .then(|| starts_group(view, dated, row))
             .flatten();
         let gap = if starts.is_some() { GROUP_GAP } else { 0 };
-        // The last card may be cut short; the selected one never is.
+        // The last card may be cut short; the selected one is only while the
+        // wheel holds the list.
         if y + gap >= inner.bottom() {
             break;
         }
@@ -178,11 +179,16 @@ fn starts_group(
     group(view, dated, row).filter(|&group| Some(group) != above)
 }
 
-/// The lowest first row that keeps the selected card whole on a list
+/// The lowest first row that keeps the card at `whole` so on a list
 /// `height` rows tall, a gap above each group but the top one.
-fn first_fitting(view: &InboxView, dated: Option<&DateTime<FixedOffset>>, height: u16) -> usize {
+fn first_fitting(
+    view: &InboxView,
+    dated: Option<&DateTime<FixedOffset>>,
+    height: u16,
+    whole: usize,
+) -> usize {
     let mut used = CARD_HEIGHT;
-    let mut first = view.selected();
+    let mut first = whole;
     while first > 0 {
         let gap = starts_group(view, dated, first).map_or(0, |_| GROUP_GAP);
         if used + CARD_HEIGHT + gap > height {

@@ -9,6 +9,7 @@ use crate::{
     ui::drafts::local_drafts_layer,
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, PANES},
+    ui::input::travel::Travel,
     ui::popup::folder_picker::FolderPicker,
     ui::popup::hints_layer,
     ui::popup::layer_act::Act,
@@ -45,7 +46,19 @@ impl Layer {
         }
     }
 
-    pub fn draw(&self, frame: &mut Frame, theme: &Theme, accounts: Accounts, body: Rect) {
+    /// Scrolls it under the wheel.
+    pub const fn scroll(&mut self, travel: Travel) {
+        match self {
+            Self::Draft(preview) => preview.scroll = travel.from(preview.scroll),
+            Self::Settings(_)
+            | Self::LocalDrafts(_)
+            | Self::Picker(_)
+            | Self::Hints(_)
+            | Self::AttachmentHints(_) => {}
+        }
+    }
+
+    pub fn draw(&mut self, frame: &mut Frame, theme: &Theme, accounts: Accounts, body: Rect) {
         match self {
             Self::Settings(settings) => settings_layer::draw(settings, frame, theme, body),
             Self::Draft(preview) => draft_layer::draw(preview, frame, theme, accounts, body),
