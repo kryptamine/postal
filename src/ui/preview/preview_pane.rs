@@ -7,23 +7,12 @@ use ratatui::{
 };
 
 use crate::{
-    render::body::Body, render::stack_str::StackStr, ui::frame::layout::PADDING,
+    render::body::Body, render::stack_str::StackStr, ui::frame::layout::text_area,
     ui::frame::theme::Theme, ui::list::inbox_view::InboxView,
     ui::preview::attachment_hints::AttachmentHints, ui::preview::link_hints::LinkHints,
     ui::preview::message_header, ui::preview::preview_lines::PreviewLines, ui::widgets::border,
     ui::widgets::centred::centred,
 };
-
-/// Where a Preview's text goes in `pane`: inside the border, padded each
-/// side and not on top.
-pub const fn text_area(pane: Rect) -> Rect {
-    Rect {
-        x: pane.x.saturating_add(1 + PADDING),
-        y: pane.y.saturating_add(1),
-        width: pane.width.saturating_sub(2 * (1 + PADDING)),
-        height: pane.height.saturating_sub(2),
-    }
-}
 
 /// Where the body goes in a Preview's `text`: under the `header` rows,
 /// which stay put while the body scrolls.

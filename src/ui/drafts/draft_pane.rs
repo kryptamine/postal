@@ -2,13 +2,13 @@ use ratatui::{
     buffer::Buffer,
     layout::Rect,
     style::Style,
-    text::{Line, Span},
+    text::{Line, Span, Text},
     widgets::{Paragraph, Widget, Wrap},
 };
 
 use crate::{
     render::styled_line::StyledLine, ui::drafts::draft_preview::DraftPreview,
-    ui::frame::layout::PADDING, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
+    ui::frame::layout::text_area, ui::frame::theme::Theme, ui::frame::titled_box::titled_box,
 };
 
 /// A Draft over the whole body: what went wrong first, then the headers
@@ -23,9 +23,9 @@ pub struct DraftPane<'a> {
     pub rendered: Option<&'a [StyledLine]>,
 }
 
-/// The columns the pane over `area` writes in, inside its border.
-pub const fn text_width(area: Rect) -> u16 {
-    area.width.saturating_sub(2 * (1 + PADDING))
+/// `text` wrapped as the pane shows it.
+pub fn wrapped<'a>(text: impl Into<Text<'a>>) -> Paragraph<'a> {
+    Paragraph::new(text).wrap(Wrap { trim: false })
 }
 
 impl DraftPane<'_> {
@@ -39,14 +39,8 @@ impl DraftPane<'_> {
         };
 
         titled_box(buf, area, title, self.theme);
-        let text = Rect {
-            x: area.x.saturating_add(1 + PADDING),
-            y: area.y.saturating_add(1),
-            width: text_width(area),
-            height: area.height.saturating_sub(2),
-        };
-
-        let written = Paragraph::new(self.lines()).wrap(Wrap { trim: false });
+        let text = text_area(area);
+        let written = wrapped(self.lines());
         let rows = written.line_count(text.width);
         let last_top = rows.saturating_sub(usize::from(text.height));
         let top = self.preview.scroll.min(last_top);

@@ -24,6 +24,16 @@ pub struct Panes {
     pub body: Rect,
 }
 
+/// Where a bordered pane's text goes: padded at the sides and not on top.
+pub const fn text_area(pane: Rect) -> Rect {
+    Rect {
+        x: pane.x.saturating_add(1 + PADDING),
+        y: pane.y.saturating_add(1),
+        width: pane.width.saturating_sub(2 * (1 + PADDING)),
+        height: pane.height.saturating_sub(2),
+    }
+}
+
 pub fn split(area: Rect, mode: Mode) -> Panes {
     let body = Rect {
         height: area.height.saturating_sub(1),

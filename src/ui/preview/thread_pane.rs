@@ -12,6 +12,7 @@ use crate::{
     domain::thread,
     render::body::Body,
     render::stack_str::StackStr,
+    ui::frame::layout,
     ui::frame::theme::Theme,
     ui::list::date_label::DateLabel,
     ui::list::inbox_view::InboxView,
@@ -19,7 +20,6 @@ use crate::{
     ui::preview::link_hints::LinkHints,
     ui::preview::message_header,
     ui::preview::preview_lines::PreviewLines,
-    ui::preview::preview_pane,
     ui::preview::previews::Previews,
     ui::preview::reading::Reading,
     ui::preview::stack::{self, Placed, Shape},
@@ -53,7 +53,7 @@ impl StatefulWidget for ThreadPane<'_> {
         Block::bordered()
             .border_style(self.theme.border)
             .render(area, buf);
-        let text = preview_pane::text_area(area);
+        let text = layout::text_area(area);
         let height = usize::from(text.height);
         stack::settle(self.view, self.previews, reading, (text.width, height));
         let window = reading.scroll..reading.scroll + height;

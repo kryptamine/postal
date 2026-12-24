@@ -86,26 +86,61 @@ pub fn draw(
     labelled(theme, buf, row, label, (value, style));
 }
 
-/// Draws the date at the right of `row`, `new` before it when `fresh`;
-/// the rest of `row`, all of it when too narrow for the date.
+/// Where a header's first row has what stands in it.
+struct FirstRow {
+    /// The label and the value.
+    field: Rect,
+    /// The column of the date; `None` in a row too narrow for it.
+    date: Option<u16>,
+    /// The column of `new`, on a Message that joined the open Thread.
+    new: Option<u16>,
+}
+
+impl FirstRow {
+    const fn of(row: Rect, date_width: u16, fresh: bool) -> Self {
+        if row.width < LABEL_WIDTH + DATE_GAP + 2 * date_width {
+            return Self {
+                field: row,
+                date: None,
+                new: None,
+            };
+        }
+
+        let date = row.right() - date_width;
+        let marked = row.width >= LABEL_WIDTH + 2 * (DATE_GAP + date_width) + NEW_WIDTH;
+        let new = if fresh && marked {
+            Some(date - DATE_GAP - NEW_WIDTH)
+        } else {
+            None
+        };
+
+        let end = if let Some(new) = new { new } else { date };
+        Self {
+            field: Rect {
+                width: end - row.x - DATE_GAP,
+                ..row
+            },
+            date: Some(date),
+            new,
+        }
+    }
+}
+
+/// Draws the date at the right of `row`, `new` before it when `fresh`; the
+/// rest of `row`.
 fn dated(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message, fresh: bool) -> Rect {
     let date = header_date::date(&message.received);
     let width = u16::try_from(date.as_str().width()).unwrap_or(u16::MAX);
-    if row.width < LABEL_WIDTH + DATE_GAP + 2 * width {
-        return row;
+    let first = FirstRow::of(row, width, fresh);
+    if let Some(x) = first.date {
+        buf.set_string(x, row.y, date.as_str(), theme.muted);
     }
 
-    let mut x = row.right() - width;
-    buf.set_string(x, row.y, date.as_str(), theme.muted);
-    if fresh && row.width >= LABEL_WIDTH + 2 * (DATE_GAP + width) + NEW_WIDTH {
-        x -= DATE_GAP + NEW_WIDTH;
+    if let Some(x) = first.new {
         buf.set_string(x, row.y, NEW, theme.marker);
     }
 
-    Rect {
-        width: x - row.x - DATE_GAP,
-        ..row
-    }
+    first.field
 }
 
 fn labelled(

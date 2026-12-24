@@ -16,7 +16,7 @@ use crate::{
     ui::popup::layer::Layer,
     ui::preview::attachment_hints::AttachmentHints,
     ui::preview::link_hints::LinkHints,
-    ui::preview::preview_pane::{self, PreviewPane},
+    ui::preview::preview_pane::PreviewPane,
     ui::preview::previews::Previews,
     ui::preview::thread_pane::ThreadPane,
     ui::state::mode::Mode,
@@ -51,7 +51,7 @@ pub fn draw(
 
                 frame.render_stateful_widget(widget, pane, reading);
             } else if let Some(pane) = panes.preview {
-                let body = previews.selected(view, preview_pane::text_area(pane).width);
+                let body = previews.selected(view, layout::text_area(pane).width);
                 let widget = PreviewPane {
                     theme,
                     body,

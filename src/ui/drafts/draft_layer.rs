@@ -5,8 +5,9 @@ use crate::{
     account::config::ComposeFormat,
     compose::accounts::Accounts,
     render::mail_look::MailLook,
-    ui::drafts::draft_pane::{self, DraftPane},
+    ui::drafts::draft_pane::DraftPane,
     ui::drafts::draft_preview::DraftPreview,
+    ui::frame::layout::text_area,
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, Key, Keys, listed},
     ui::input::step::{Drafting, Step},
@@ -152,20 +153,28 @@ pub fn draw(
     accounts: Accounts,
     body: Rect,
 ) {
+    let pane = pane(preview, theme, accounts, body);
+    preview.scroll = pane.draw(body, frame.buffer_mut());
+}
+
+fn pane<'a>(
+    preview: &'a DraftPreview,
+    theme: &'a Theme,
+    accounts: Accounts,
+    body: Rect,
+) -> DraftPane<'a> {
     let sender = preview.sender(accounts);
     let format = sender.as_ref().map_or_else(
         |_| ComposeFormat::default(),
         |&account| accounts.outgoing(account).config.compose_format,
     );
-    let pane = DraftPane {
+    DraftPane {
         theme,
         preview,
         // The `From` a Send adds.
         sender: sender.map(|account| accounts.outgoing(account).from().to_string()),
-        rendered: preview.rendered(format, draft_pane::text_width(body)),
-    };
-
-    preview.scroll = pane.draw(body, frame.buffer_mut());
+        rendered: preview.rendered(format, text_area(body).width),
+    }
 }
 
 /// Asks `previews` to lay out the HTML the Draft's preview shows in
@@ -182,7 +191,7 @@ pub fn lay_out(
     };
 
     let format = accounts.outgoing(account).config.compose_format;
-    if let Some(job) = preview.wanted(format, draft_pane::text_width(body), look) {
+    if let Some(job) = preview.wanted(format, text_area(body).width, look) {
         previews.lay_out(account, job);
     }
 }
