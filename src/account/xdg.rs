@@ -3,7 +3,7 @@ use std::path::PathBuf;
 use super::user_dirs;
 
 #[derive(Debug, thiserror::Error)]
-#[error("HOME is not set{}", .variable.map(|v| format!(", nor {v}")).unwrap_or_default())]
+#[error("HOME is not set{}", .variable.map_or_default(|v| format!(", nor {v}")))]
 pub struct NoHome {
     /// The XDG variable that would have stood in for it.
     variable: Option<&'static str>,

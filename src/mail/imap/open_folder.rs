@@ -330,8 +330,7 @@ impl<'a> OpenFolder<'a> {
         self.answered(command, |_, answer| {
             if attributes::uid(answer) == Some(uid) {
                 parts = attributes::structure(answer)
-                    .map(|structure| inline_parts::find(structure, ids))
-                    .unwrap_or_default();
+                    .map_or_default(|structure| inline_parts::find(structure, ids));
             }
         })
         .await?;

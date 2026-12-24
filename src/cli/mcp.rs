@@ -71,8 +71,7 @@ impl Command {
         let about = <Args as clap::CommandFactory>::command()
             .find_subcommand(self.noun)
             .and_then(|noun| noun.find_subcommand(self.verb)?.get_about().cloned())
-            .map(|about| about.to_string())
-            .unwrap_or_default();
+            .map_or_default(|about| about.to_string());
         Tool::new(self.name(), about, (self.schema)())
     }
 }

@@ -65,8 +65,7 @@ pub async fn cut(
         .map(|(uid, part)| {
             let snippet = raw
                 .get(uid)
-                .map(|bytes| snippet::from_part(bytes, part))
-                .unwrap_or_default();
+                .map_or_default(|bytes| snippet::from_part(bytes, part));
             (*uid, snippet)
         })
         .collect())

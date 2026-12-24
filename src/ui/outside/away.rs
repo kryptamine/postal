@@ -8,7 +8,7 @@ use tokio::time::Instant;
 static AWAY: LazyLock<Duration> = LazyLock::new(|| {
     let set = std::env::var("POSTAL_AWAY").ok();
     let test = set.and_then(|secs| Duration::try_from_secs_f64(secs.parse().ok()?).ok());
-    test.unwrap_or(Duration::from_secs(5 * 60))
+    test.unwrap_or(Duration::from_mins(5))
 });
 
 /// A click this soon after the focus came is the one that brought it: which

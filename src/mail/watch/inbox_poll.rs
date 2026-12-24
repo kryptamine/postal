@@ -4,7 +4,7 @@ use crate::domain::folder_name::FolderName;
 
 /// How often `STATUS` asks after the Inbox while IDLE watches another
 /// Folder (ADR 0025).
-const EVERY: Duration = Duration::from_secs(2 * 60);
+const EVERY: Duration = Duration::from_mins(2);
 
 /// When the Inbox is next due a `STATUS`, while another Folder is shown.
 pub struct InboxPoll {

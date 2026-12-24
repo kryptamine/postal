@@ -18,7 +18,7 @@ const BATCH: usize = 20;
 const OCTETS: u32 = 32 * 1024;
 
 /// How long the pass rests once Gmail says the day's download is spent.
-const OVER_QUOTA: Duration = Duration::from_secs(24 * 60 * 60);
+const OVER_QUOTA: Duration = Duration::from_hours(24);
 
 /// The pass over the bodies the index lacks, a batch a step.
 pub struct BodyPass {

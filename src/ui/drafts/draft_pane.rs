@@ -76,13 +76,10 @@ impl<'a> DraftPane<'a> {
     }
 
     fn fields(&self, draft: &Draft) -> Vec<(&'static str, String)> {
-        let from = self.sender.clone().unwrap_or_else(|_| {
-            draft
-                .from
-                .as_ref()
-                .map(ToString::to_string)
-                .unwrap_or_default()
-        });
+        let from = self
+            .sender
+            .clone()
+            .unwrap_or_else(|_| draft.from.as_ref().map_or_default(ToString::to_string));
 
         let mut fields = vec![("From    ", from), ("To      ", draft.to.to_string())];
         if draft.cc.iter().next().is_some() {

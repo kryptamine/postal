@@ -64,8 +64,7 @@ fn text(
         .iter()
         .flatten()
         .find(|(key, _)| key.eq_ignore_ascii_case("charset"))
-        .map(|(_, value)| value.to_string())
-        .unwrap_or_default();
+        .map_or_default(|(_, value)| value.to_string());
     Some(TextPart {
         section: section.to_owned(),
         encoding: encoding::of(&other.transfer_encoding),

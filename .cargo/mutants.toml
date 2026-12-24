@@ -166,7 +166,6 @@ exclude_re = [
     # Equivalent on macOS, which counts the peak in bytes: times 1, over 1
     # and a byte more are alike.
     'render/memory_limit\.rs:.*replace \* with [+/] in peak',
-    # Login's five minutes for the browser: a test cannot wait them out, and
-    # tests set `redirect-timeout`.
-    'oauth/endpoints\.rs:\d+:\d+: replace \* with \+$',
+    # A Toast kept 17 days, not 400: a test cannot wait out either.
+    'state/toast\.rs:11:\d+: replace \* with \+$',
 ]

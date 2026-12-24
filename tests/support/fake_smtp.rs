@@ -201,8 +201,7 @@ fn auth(command: &str, state: &Mutex<State>) -> String {
     let response = words
         .next()
         .and_then(|encoded| STANDARD.decode(encoded).ok())
-        .map(|decoded| String::from_utf8(decoded).unwrap())
-        .unwrap_or_default();
+        .map_or_default(|decoded| String::from_utf8(decoded).unwrap());
     let ok = match mechanism.as_str() {
         "XOAUTH2" => response == xoauth2(),
         "PLAIN" => [APP_PASSWORD, SMTP_PASSWORD]

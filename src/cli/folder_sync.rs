@@ -26,7 +26,7 @@ use crate::{
 
 /// How long one Account's sync may take before it counts as failed: no
 /// IMAP command times out on its own, and a TUI waits on the lock meanwhile.
-const PATIENCE: Duration = Duration::from_secs(5 * 60);
+const PATIENCE: Duration = Duration::from_mins(5);
 
 enum Outcome {
     Synced {

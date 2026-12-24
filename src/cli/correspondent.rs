@@ -130,7 +130,7 @@ fn correspondent(address: String, tally: Tally, first: &str) -> (Rank, Correspon
         // A tie names the first address, not whichever the map yields last.
         let best =
             (tally.scores.iter()).max_by(|(x, a), (y, b)| a.total_cmp(b).then_with(|| y.cmp(x)));
-        best.map(|(account, _)| account.clone()).unwrap_or_default()
+        best.map_or_default(|(account, _)| account.clone())
     };
 
     let rank = Rank {

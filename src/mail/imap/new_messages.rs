@@ -91,7 +91,7 @@ fn message(attributes: &[AttributeValue<'_>], origin: Origin<'_>) -> Option<NewM
         to: envelope.map_or_else(String::new, |e| shown(e.to.iter().chain(&e.cc).flatten())),
         subject: subject(envelope),
         snippet: String::new(),
-        attachments: structure.map(attachments::find).unwrap_or_default(),
+        attachments: structure.map_or_default(attachments::find),
         root: thread.is_none().then(|| root(header, envelope)).flatten(),
         thread,
         from_me: envelope.is_some_and(|e| from(e, origin.email)),

@@ -8,7 +8,7 @@ const SHOWN_FOR: Duration = Duration::from_secs(3);
 /// How long a lasting Toast stays if nothing replaces it.
 const LASTING: Duration = Duration::from_secs(600);
 /// Longer than any session runs, for a Toast that goes at a key.
-const KEPT: Duration = Duration::from_secs(400 * 24 * 3600);
+const KEPT: Duration = Duration::from_hours(400 * 24);
 
 /// A short notice in the hint line's right slot. There is no queue: a new
 /// Toast replaces the one shown.
