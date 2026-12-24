@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use unicode_width::UnicodeWidthStr;
+
 use crate::{render::frame_glyphs, render::marks::Marks, render::paint::Paint};
 
 /// A fill this wide with nothing on it is a band set across the mail.
@@ -148,6 +150,17 @@ impl StyledLine {
                 link: run.link.as_ref(),
             }
         })
+    }
+
+    /// The URL of the link `column` cells into the line.
+    pub fn link_at(&self, column: usize) -> Option<&Arc<str>> {
+        let mut end = 0;
+        let mut segments = self.segments();
+        let at = segments.find(|segment| {
+            end += segment.text.width();
+            column < end
+        })?;
+        at.link
     }
 
     /// The heap bytes it holds, near enough for a byte-bounded cache. A URL

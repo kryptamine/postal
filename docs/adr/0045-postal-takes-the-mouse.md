@@ -26,6 +26,17 @@ only the terminal's bypass key does: `Shift` in most, `Option` in iTerm2,
 `Fn` in Terminal.app. So this is not released before that. A terminal that
 opens the plain URLs it finds may want the same key for them.
 
+## What a click does
+
+- It opens on release, where the press was, with no drag between, so a drag
+  is free to highlight. What it opens is what the press was on: mail that
+  comes in between may move another link there.
+- A URL passes the check Hint mode makes, and an attachment is opened as `a`
+  does. Nothing is saved, moved, deleted or sent by the mouse.
+- In Hint mode it ends that, as a key that is no label does; so does the
+  wheel, which moves the links from under their labels.
+- The right button and `Ctrl`+click stay unbound.
+
 ## The wheel over the Message List
 
 It moves the window and leaves the selection: with the selection following,
@@ -35,7 +46,17 @@ brings the window back to it. Mail that comes or goes meanwhile leaves the
 Thread at the top of the window where it is. The cards this needs are ADR
 0022's second window. A list that fits whole is never held.
 
-It ends Hint mode, as it moves the links from under their labels.
+## Sharing it with herdr
+
+Once a pane's program asks for the mouse, herdr passes on presses, drags and
+the wheel and starts no selection of its own there. It keeps the right click
+for its menu and `Ctrl`+click for URLs, which is why Postal binds neither.
+
+It also passes on the click that focuses the pane, which would open a link
+under it. So while the terminal says it has no focus a click opens nothing,
+nor does one pressed within 150 ms of the focus: which of the two comes first
+differs, so it is the release that decides. A terminal that never reports
+focus has every click taken. The wheel works at once, focused or not.
 
 ## Scrolling a Draft
 

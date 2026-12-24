@@ -41,7 +41,7 @@ use crate::{
     ui::preview::preview_pane,
     ui::preview::previews::{Previews, Sources},
     ui::react::apply,
-    ui::react::mouse,
+    ui::react::mouse::{self, Pressed},
     ui::react::opening::opening,
     ui::react::take::take,
     ui::react::timed::{expire, next_change},
@@ -105,6 +105,7 @@ pub struct Model<'a> {
     pub openers: Openers,
     pub notifier: Notifier,
     pub away: Away,
+    pub pressed: Option<Pressed>,
     pub releases: &'a mut Releases,
     /// Until the background work's updates end.
     listening: bool,
@@ -149,6 +150,7 @@ pub async fn run(
         openers: Openers::default(),
         notifier: Notifier::new(background.notify),
         away: Away::new(None),
+        pressed: None,
         releases: background.releases,
         listening: true,
     };
@@ -324,7 +326,7 @@ impl Model<'_> {
         match &event {
             Some(Ok(Event::FocusGained)) => self.away.focus(true, now),
             Some(Ok(Event::FocusLost)) => self.away.focus(false, now),
-            Some(Ok(Event::Mouse(event))) => return mouse::act(self, *event, now).map(|()| None),
+            Some(Ok(Event::Mouse(event))) => return mouse::act(self, *event, now),
             Some(Ok(Event::Key(_))) => {
                 self.away.key(now);
                 let screen = &mut self.ui.screen;

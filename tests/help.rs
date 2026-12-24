@@ -121,14 +121,11 @@ fn the_help_popup_scrolls_to_its_last_group() {
     t.wait_until(loaded).unwrap();
     t.send(Key::Char('?')).unwrap();
     let screen = t.snapshot_after(popup_open).unwrap();
-    assert!(
-        !screen.contains("scroll what is under the pointer"),
-        "{screen}"
-    );
+    assert!(!screen.contains("open a link or an attachment"), "{screen}");
 
     t.send(Key::Char('G')).unwrap();
     let screen = t
-        .snapshot_after(|s| s.contains("scroll what is under the pointer"))
+        .snapshot_after(|s| s.contains("open a link or an attachment"))
         .unwrap();
     assert!(!screen.contains("next / previous Message"), "{screen}");
     // At the bottom the thumb ends on the body's last row.

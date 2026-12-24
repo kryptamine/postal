@@ -1,5 +1,6 @@
 pub mod attachment_hints;
 pub mod attachment_line;
+pub mod clicked;
 pub mod hint_keys;
 pub mod hinted_on;
 pub mod link_hints;

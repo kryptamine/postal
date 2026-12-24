@@ -38,6 +38,10 @@ impl Over {
         self.0.pop();
     }
 
+    pub fn hinting(&self) -> bool {
+        self.top().is_some_and(|top| top.hinted_on().is_some())
+    }
+
     /// Ends Hint mode, as a key that is no label does.
     pub fn cancel_hints(&mut self) {
         self.0.pop_if(|top| top.hinted_on().is_some());

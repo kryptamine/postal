@@ -2,16 +2,18 @@ use ratatui::{buffer::Buffer, layout::Rect, style::Style};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    domain::message::Message, render::header_date, ui::frame::theme::Theme,
-    ui::preview::attachment_line, ui::preview::hint_keys::HintKeys, ui::widgets::truncate,
+    domain::attachment::Attachment, domain::message::Message, render::header_date,
+    ui::frame::theme::Theme, ui::preview::attachment_line, ui::preview::hint_keys::HintKeys,
+    ui::widgets::truncate,
 };
 
 /// The labels, padded so the values line up; the Subject last, which a
 /// stack leaves out for its border's.
 const LABELS: [&str; 3] = ["From    ", "To      ", "Subject "];
 const STACKED: usize = LABELS.len() - 1;
-/// The row of the attachments in a stack.
-const STACKED_ATTACHMENTS: usize = STACKED;
+/// The row of the attachments, in the Preview and in a stack.
+pub const ATTACHMENTS: usize = LABELS.len();
+pub const STACKED_ATTACHMENTS: usize = STACKED;
 pub const LABEL_WIDTH: u16 = 8;
 /// Columns between the `From` value and the date at the row's right.
 const DATE_GAP: u16 = 2;
@@ -41,6 +43,14 @@ fn value_area(row: Rect) -> Rect {
         width: row.width.saturating_sub(LABEL_WIDTH),
         ..row
     }
+}
+
+/// The attachment of `message` its row of them, drawn in `row`, names at
+/// column `x` of the screen, with its place among them.
+pub fn attachment_at(message: &Message, row: Rect, x: u16) -> Option<(usize, Attachment<'_>)> {
+    let area = value_area(row);
+    let column = usize::from(x.checked_sub(area.x)?);
+    attachment_line::at(&message.attachments, usize::from(area.width), column)
 }
 
 /// Each header row of `message`: its label, its value and the value's style.

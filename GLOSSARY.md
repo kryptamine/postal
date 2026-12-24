@@ -133,7 +133,7 @@ The connection state in the right slot of the hint line: syncing (the first fetc
 _Avoid_: indicator, banner, connection bar
 
 **Hint mode**:
-Entered with `o`: each distinct URL the Preview window shows, or every unfolded body on screen in Reading, gets a label of home-row letters, and typing one opens it. `a` and `s` label the attachments of the selected Message, in Reading of the one at the cursor, the same way. The wheel ends it.
+Entered with `o`: each distinct URL the Preview window shows, or every unfolded body on screen in Reading, gets a label of home-row letters, and typing one opens it. `a` and `s` label the attachments of the selected Message, in Reading of the one at the cursor, the same way. A click opens a link or an attachment without it, and ends it while it is on.
 _Avoid_: link mode, follow mode, footnotes
 
 **Reading**:

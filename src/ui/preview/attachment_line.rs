@@ -119,6 +119,18 @@ pub fn draw(
     }
 }
 
+/// The attachment `draw` names `column` cells into a line `room` wide, out
+/// of hint mode; `None` on a separator or a count.
+pub fn at(
+    attachments: &Attachments,
+    room: usize,
+    column: usize,
+) -> Option<(usize, Attachment<'_>)> {
+    placed(attachments, room, None)
+        .find(|placed| placed.columns.contains(&column))
+        .map(|placed| (placed.index, placed.attachment))
+}
+
 /// Every one of `attachments`, `name size`, ` · ` apart.
 pub fn write(out: &mut String, attachments: &Attachments) {
     for (index, attachment) in attachments.iter().enumerate() {

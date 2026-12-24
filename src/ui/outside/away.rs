@@ -11,12 +11,18 @@ static AWAY: LazyLock<Duration> = LazyLock::new(|| {
     test.unwrap_or(Duration::from_secs(5 * 60))
 });
 
+/// A click this soon after the focus came is the one that brought it: which
+/// of the two a terminal reports first differs.
+const FOCUSING: Duration = Duration::from_millis(150);
+
 /// Whether the user is at the terminal, as its focus and their keys say.
 pub struct Away {
     /// `None` until the terminal reports focus.
     focused: Option<bool>,
     /// The last key or use of the mouse, or the last change of focus.
     since: Instant,
+    /// When the terminal last reported it got the focus.
+    gained: Option<Instant>,
 }
 
 impl Away {
@@ -24,6 +30,7 @@ impl Away {
         Self {
             focused,
             since: Instant::now(),
+            gained: None,
         }
     }
 
@@ -35,9 +42,15 @@ impl Away {
         self.since = now;
     }
 
-    pub const fn focus(&mut self, focused: bool, now: Instant) {
+    pub fn focus(&mut self, focused: bool, now: Instant) {
+        self.gained = focused.then_some(now);
         self.focused = Some(focused);
         self.since = now;
+    }
+
+    /// Whether a click pressed at `press` was only to focus the terminal.
+    pub fn focusing(&self, press: Instant) -> bool {
+        self.focused == Some(false) || self.gained.is_some_and(|at| press < at + FOCUSING)
     }
 
     /// When the user counts as away; never while the terminal has focus.
