@@ -28,6 +28,7 @@ use crate::{
     ui::error::Error,
     ui::exit::Exit,
     ui::frame::draw,
+    ui::frame::layout,
     ui::frame::theme::Theme,
     ui::input::handle,
     ui::list::folder_show::show,
@@ -38,7 +39,6 @@ use crate::{
     ui::outside::openers::Openers,
     ui::outside::releases::Releases,
     ui::outside::wanted_parts::WantedParts,
-    ui::preview::preview_pane,
     ui::preview::previews::{Previews, Sources},
     ui::react::apply,
     ui::react::mouse::{self, Pressed},
@@ -261,7 +261,7 @@ impl Model<'_> {
             self.ui.view.fill(self.world.caches, screen)?;
         }
 
-        let text = panes.preview.map(preview_pane::text_area);
+        let text = panes.preview.map(layout::text_area);
         if let Some(text) = text {
             let sources = Sources {
                 caches: self.world.caches,

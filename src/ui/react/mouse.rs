@@ -3,9 +3,9 @@ use ratatui::layout::{Position, Rect};
 use tokio::time::Instant;
 
 use crate::{
-    ui::error::Error, ui::exit::Exit, ui::frame::draw, ui::input::keymap::Direction,
-    ui::input::step::Step, ui::input::travel::Travel, ui::preview::clicked::clicked,
-    ui::preview::preview_pane, ui::react::take::take, ui::run::Model, ui::state::toast::Toast,
+    ui::error::Error, ui::exit::Exit, ui::frame::draw, ui::frame::layout,
+    ui::input::keymap::Direction, ui::input::step::Step, ui::input::travel::Travel,
+    ui::preview::clicked::clicked, ui::react::take::take, ui::run::Model, ui::state::toast::Toast,
     ui::state::ui::Ui,
 };
 
@@ -89,30 +89,22 @@ fn press(model: &Model, at: Position) -> Result<Option<Click>, Error> {
         return Ok(None);
     };
 
-    let text = preview_pane::text_area(pane);
+    let text = layout::text_area(pane);
     let opens = clicked(view, &screen.showing, model.previews, text, at);
     Ok(opens.map(|opens| opens.map_or_else(Click::Refuse, Click::Open)))
 }
 
 fn wheel(model: &mut Model, direction: Direction, at: Position) -> Result<(), Error> {
     model.ui.screen.over.cancel_hints();
-    let under = under(model, at)?;
-    let Ui { view, screen } = &mut model.ui;
     let travel = Travel {
         direction,
         rows: NOTCH,
     };
 
-    match (under, screen.showing.reading_mut()) {
-        (None, _) => {}
-        (Some(Under::Layer), _) => {
-            if let Some(layer) = screen.over.top_mut() {
-                layer.scroll(travel);
-            }
-        }
-        (Some(Under::List), _) => view.wheel(direction),
-        (Some(Under::Mail(_)), Some(reading)) => reading.scroll(travel),
-        (Some(Under::Mail(_)), None) => view.scroll(travel),
+    match under(model, at)? {
+        None => {}
+        Some(Under::List) => model.ui.view.wheel(direction),
+        Some(Under::Layer | Under::Mail(_)) => model.ui.scroll_mail(travel),
     }
 
     Ok(())
