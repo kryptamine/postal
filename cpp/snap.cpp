@@ -33,7 +33,7 @@ bool rule_box(const element::ptr& el, const css_properties& css, const css_margi
     return zero_h && zero_min && p.top.val() == 0 && p.bottom.val() == 0 && bare(el);
 }
 
-// An empty fill under half a row high is a rule drawn in a colour: under a
+// An empty fill up to half a row high is a rule drawn in a colour: under a
 // row it covered no cell's centre, and the line under a signature or
 // between a receipt's sections left only blank rows. It takes a top border.
 void hairline(const element::ptr& el, css_properties& css, uint32_t under)
@@ -41,7 +41,7 @@ void hairline(const element::ptr& el, css_properties& css, uint32_t under)
     const web_color& own = css.get_bg().m_color;
     float high = px_or(css.get_height(), 0);
     bool narrow = px_or(css.get_width(), 4 * CW) < 4 * CW;
-    if(!own.alpha || high <= 0 || high >= CH / 2 || narrow || !bare(el) || alike(rgb(own), under)) return;
+    if(!own.alpha || high <= 0 || high > CH / 2 || narrow || !bare(el) || alike(rgb(own), under)) return;
     css_borders b = css.get_borders();
     b.top = css_border();
     b.top.style = border_style_solid;

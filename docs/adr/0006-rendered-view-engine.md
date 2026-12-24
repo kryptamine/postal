@@ -72,7 +72,7 @@ element helpers.
   as one thicker line, and here they were two rows of rules between the cards
   of a digest. This changed 40 of 861 cached mails. So does the first or last
   child whose rule lies flush against its own box's border: the last row of a
-  details table drew its rule over the table's. An empty fill under half a row
+  details table drew its rule over the table's. An empty fill up to half a row
   high, four columns wide or more and not the colour under it, is a rule in
   its colour, a top border: it covered no cell's centre, and the line under an
   Outlook signature or between a receipt's sections left only blank rows. This
@@ -583,6 +583,11 @@ The frames of fills then stand beside the borders the mail draws, and a pass
 over the rows takes both alike (`src/render/drawing.rs`): a frame is a closed
 rectangle, and a rule parts two blocks of words.
 
+- A box drawn with both uprights and no level edge at an end gets one there,
+  where no box goes on from it in the same columns: mail closes such a card
+  with a coloured band, or with the next table. This is done on the grid
+  (`cpp/borders.cpp`), where the boxes are known. With text or a border on
+  both rows the edge could take, the box stays open.
 - Two frames one right under the other, their sides within one column of each
   other, take the same columns and share one edge, `├───┤`, with no blank
   rows round it (`src/render/stacked_frames.rs`): a card is built of a header,
@@ -596,6 +601,13 @@ rectangle, and a rule parts two blocks of words.
   on its row.
 - A rule from one side of a frame to the other joins both, `├───┤`.
 - A frame with one round corner has four (`src/render/corners.rs`).
+
+On 1274 cached mails and 9 fixtures at 119 columns this changed 379, lost no
+word, and cut the open frames from 87 in 73 mails to none, the rules against
+an edge from 343 in 226 to none, and the rules with no joint from 27 in 23 to
+none. At 74 columns it changed 369, and cut the open frames from 136 in 94
+mails to 6 in 3, boxes with no room for their edge, and the rules against an
+edge from 353 in 223 to 1.
 
 ### Blank rows
 
