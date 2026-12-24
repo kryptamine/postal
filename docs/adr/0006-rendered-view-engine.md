@@ -27,7 +27,8 @@ share, `label_widths.cpp` sizes each label, `picture_boxes.cpp` fits or
 drops the boxes round pictures, `emptied_columns.cpp` the table column
 one left empty and `emptied_fluid_columns.cpp` that of a fluid layout,
 `fluid_columns.cpp` tells such columns and `fluid_rows.cpp` fits a row of
-them in cells, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
+them in cells, `row_gaps.cpp` sets cards apart and closes up a
+list, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
 with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
 table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
@@ -644,6 +645,26 @@ cut the rows from 41594 to 34668. A row that shows only fills 8 cells wide or
 more and is the row above it again goes too: a band of colour over a heading,
 or the padding of a fill, reads as one row. This changed 5 of 572.
 
+Two cards stand one blank row apart (`cpp/row_gaps.cpp`): table rows, or
+blocks in the flow, of one shape, the tags of the blocks inside them, and of
+two lines or more that the mail made itself. Only the padding of their
+pictures parted them. The row is inside the second card, or between two in
+fills of their own. A block whose lines are broken by `<br>` alone is
+prose and stays as spaced, and so does code.
+
+The one-line rows of a list stand one under the other: 8 px over and under
+each made every other row blank. A list has three rows or more of two shown
+cells, a gap as high between each two, and no rule or fill but white. Uneven
+gaps group its rows, a value under its label, and rows of one cell are the
+paragraphs of a mail: both keep their padding, as do the top of the first
+row and the bottom of the last.
+
+On 1276 cached mails and 9 fixtures, at 40, 74 and 120 columns, stacked cells
+as high as their words changed 13, 0 and 0, the columns of gone pictures 46,
+50 and 51, columns that fit in px 0, 5 and 48, lone text set left 136, 149
+and 162, and these gaps 36, 32 and 34. One mail does not fit at 40, as
+before, and no count of broken frames grew.
+
 A card pads its text with a blank row under the top of its frame and over the
 bottom. A row that shows only the sides of frames goes when the row above it
 shows only frames with a top corner among them, or the row below only frames
@@ -736,10 +757,11 @@ Release build, Apple M2 Max, 76 columns, median of 10, spawn included (about
 | Synthetic newsletter | 391 KB | 171 ms |
 
 A mail that does not fit is parsed and laid out twice, and one with a
-centred paragraph is laid out twice: over 539 cached mails the second
-passes added 8% to the total, left the median at 15 ms and moved the ninth
-decile from 45 to 59 ms. The slowest mail to gain, 55 KB, went from 77 to
-146 ms.
+centred paragraph is laid out twice, as is one whose cards or lists
+`row_gaps.cpp` spaces, which came after these figures: over 539 cached
+mails the second passes added 8% to the total, left the median at 15 ms
+and moved the ninth decile from 45 to 59 ms. The slowest mail to gain,
+55 KB, went from 77 to 146 ms.
 
 All of it runs on the render thread, behind the placeholder, once per
 (Message, width, View); drawing a laid out Preview allocates nothing. The

@@ -705,6 +705,74 @@ fn text_set_right_beside_a_cell_stays_right() {
     }
 }
 
+// Cards were set apart by the padding of their pictures.
+#[test]
+fn cards_of_several_rows_stand_apart() {
+    let body = page("cards-set-right-of-gone-pictures-stand-left-and-apart");
+    let screen = preview(body, &DEFAULT, "North park");
+    let rows = pane(&screen);
+    let second = usize::from(at(&screen, "419 000").0) - 4;
+    assert!(rows[second - 1].contains("Three-room flat"));
+    assert_eq!(rows[second - 2].trim(), "", "{}", screen.text());
+    assert!(rows[second - 3].contains("See more"), "{}", screen.text());
+}
+
+// Two blocks of one shape and two rows each are cards; lines of one row are
+// not.
+#[test]
+fn blocks_of_one_shape_stand_apart() {
+    let body = page("blocks-of-one-shape-stand-apart");
+    let screen = preview(body, &DEFAULT, "Line two");
+    let row = |text| at(&screen, text).0;
+    assert_eq!(row("Second flat"), row("365 000") + 2, "{}", screen.text());
+    assert_eq!(row("Line one"), row("419 000") + 1, "{}", screen.text());
+    assert_eq!(row("Line two"), row("Line one") + 1);
+}
+
+// Half a row of padding over and under each item made every other row of a
+// receipt blank.
+#[test]
+fn rows_of_one_line_stand_together() {
+    let body = page("rows-of-one-line-stand-together");
+    let screen = preview(body, &DEFAULT, "4.50");
+    let first = at(&screen, "Blue mug").0;
+    assert_eq!(at(&screen, "Notebook").0, first + 1, "{}", screen.text());
+    assert_eq!(at(&screen, "Pen × 3").0, first + 2, "{}", screen.text());
+    assert_eq!(first, at(&screen, "Order summary").0 + 2);
+}
+
+// Stripes part their rows, and the rows of a table with one column are the
+// paragraphs of a mail.
+#[test]
+fn rows_ruled_or_filled_keep_their_padding() {
+    let body = page("rows-ruled-or-filled-keep-their-padding");
+    let screen = preview(body, &DEFAULT, "Thank you");
+    let row = |text| at(&screen, text).0;
+    assert!(row("Striped two") > row("Striped one") + 1);
+    assert_eq!(row("Your order"), row("Hello Ann") + 2, "{}", screen.text());
+}
+
+// A value stands right under its label, and the gap is between the pairs.
+#[test]
+fn rows_spaced_in_pairs_keep_their_gaps() {
+    let body = page("rows-spaced-in-pairs-keep-their-gaps");
+    let screen = preview(body, &DEFAULT, "End");
+    let row = |text| at(&screen, text).0;
+    assert_eq!(row("MD-1"), row("Invoice number") + 1);
+    assert_eq!(row("Customer number"), row("MD-1") + 2);
+}
+
+// A rule parts its rows with their padding, and code has the lines its
+// author gave it.
+#[test]
+fn code_and_ruled_rows_keep_their_gaps() {
+    let body = page("code-and-ruled-rows-keep-their-gaps");
+    let screen = preview(body, &DEFAULT, "// two");
+    let row = |text| at(&screen, text).0;
+    assert!(row("Ruled three") > row("Ruled two") + 2);
+    assert_eq!(row("fn two()"), row("fn one()") + 2, "{}", screen.text());
+}
+
 // The dated header has two columns; the cards under it still have one each.
 #[test]
 fn cards_under_a_header_of_two_columns_are_set_left() {
@@ -714,4 +782,23 @@ fn cards_under_a_header_of_two_columns_are_set_left() {
     assert!(at(&screen, "24 Dec").1 > left + 40, "{}", screen.text());
     assert_eq!(at(&screen, "365 000").1, left, "{}", screen.text());
     assert_eq!(at(&screen, "419 000").1, left, "{}", screen.text());
+}
+
+// The blank row between two cards in fills of their own is of neither.
+#[test]
+fn cards_in_two_fills_stand_apart_on_the_page() {
+    let body = page("cards-in-two-fills-stand-apart-on-the-page");
+    let screen = preview(body, &DEFAULT, "419 000");
+    let (row, col) = at(&screen, "Second flat");
+    assert_eq!(bg(&screen, row - 1, col), Color::Default);
+    assert_eq!(row, at(&screen, "365 000").0 + 2, "{}", screen.text());
+}
+
+#[test]
+fn a_list_closes_up_under_its_header() {
+    let body = page("a-list-closes-up-under-its-header");
+    let screen = preview(body, &DEFAULT, "End");
+    let head = at(&screen, "Item").0;
+    assert_eq!(at(&screen, "Blue mug").0, head + 1, "{}", screen.text());
+    assert_eq!(at(&screen, "Pen").0, head + 3, "{}", screen.text());
 }
