@@ -552,6 +552,11 @@ fits the pane, does not change.
   right side: the bar is its shape, as a quote's is, and a frame beside it was
   a second line. A line over its top does not count: it is as often the rule
   of the block above, and cards under one lost their frame.
+- A fill in the colour already under it changes nothing, however small its
+  box: the cells stay a section's. A cell in the colour of its section was a
+  control, and split the section in two frames with a grey bar between. A
+  link alone in such a box is no button either (`cpp/buttons.cpp`), unless the
+  box round it shows nothing else.
 - A region with no glyph inside its bounding box loses its fill and gets
   no frame: the box of a gone picture, a gutter of the page beside a card.
 - The fill stays on a control, on a region under three cells high or wide,

@@ -125,15 +125,30 @@ void collapse_shell(const element::ptr& button, const Contents& contents)
     }
 }
 
+// `el` lies on a section of its own colour, which shows more than `el` does:
+// its fill shows nowhere.
+bool blends(const element::ptr& el, const Contents& contents)
+{
+    for(auto box = el->parent(); box; box = box->parent())
+    {
+        const web_color& bg = box->css().get_bg().m_color;
+        if(!bg.alpha) continue;
+        if(rgb(bg) != rgb(fill_of(el))) return false;
+        if(contents.of(box.get()).words() != contents.of(el.get()).words()) return true;
+    }
+    return false;
+}
+
 // The innermost filled box round a label is a button; the sections round
 // it are not. A page-light fill gives way to the terminal's.
 void flatten(const element::ptr& el, const Contents& contents, std::vector<element::ptr>& out)
 {
     // A word has no box of its own, and litehtml leaves its styles unset.
     if(el->is_text() || el->is_comment()) return;
-    if(label(el, contents.of(el.get())) && (filled(el) || outlined(el)) && !held_picture(el))
+    bool own_fill = filled(el) && !blends(el, contents);
+    if(label(el, contents.of(el.get())) && (own_fill || outlined(el)) && !held_picture(el))
     {
-        if(!filled(el))
+        if(!own_fill)
         {
             fill_from_border(el);
             clear_light_fills(el);
