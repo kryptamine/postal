@@ -32,14 +32,6 @@ fn place(t: &mut Terminal, place: &str) {
         .unwrap();
 }
 
-/// As `FakeImap::start`, with an empty All Mail for the background passes to
-/// read: their fetches of the Inbox would hold a Backfill behind the stall.
-fn inbox_left_alone(count: i64) -> FakeImap {
-    let server = FakeImap::start(messages(count));
-    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
-    server
-}
-
 fn cached(home: &Home, sql: &str) -> i64 {
     let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
     cache.query_row(sql, [], |row| row.get(0)).unwrap()
@@ -67,7 +59,7 @@ fn scroll_to_the_oldest(t: &mut Terminal, count: usize) {
 // oldest page last, each Message once, with its Snippet.
 #[test]
 fn scrolling_to_the_end_loads_the_older_pages_in_order() {
-    let server = inbox_left_alone(1200);
+    let server = FakeImap::start_left_alone(messages(1200));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -102,7 +94,7 @@ fn scrolling_to_the_end_loads_the_older_pages_in_order() {
 // The status slot counts a page of older Messages as it comes in.
 #[test]
 fn a_page_under_way_shows_its_progress() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -122,7 +114,7 @@ fn a_page_under_way_shows_its_progress() {
 // server answers, and its resync keeps them.
 #[test]
 fn backfilled_rows_survive_a_restart() {
-    let server = inbox_left_alone(1200);
+    let server = FakeImap::start_left_alone(messages(1200));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -153,7 +145,7 @@ fn backfilled_rows_survive_a_restart() {
 // IDLE connection numbered the Messages before it came.
 #[test]
 fn idle_removes_an_expunged_backfilled_row() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -173,7 +165,7 @@ fn idle_removes_an_expunged_backfilled_row() {
 // made the server refuse the numbers, and Postal quit on the refusal.
 #[test]
 fn a_page_renumbered_by_an_expunge_is_fetched_again() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -205,7 +197,7 @@ fn snippet_fetches(server: &FakeImap) -> usize {
 // Preview never waits on the whole page.
 #[test]
 fn a_preview_does_not_wait_for_a_pages_snippets() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -262,7 +254,7 @@ fn a_wholly_cached_inbox_asks_for_no_older_page() {
 // once the connection is back.
 #[test]
 fn a_backfill_interrupted_by_an_outage_resumes_after_reconnect() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");
@@ -287,7 +279,7 @@ fn a_backfill_interrupted_by_an_outage_resumes_after_reconnect() {
 // batch alone: the body pass, which would cut the rest, may be slow to come.
 #[test]
 fn every_snippet_of_a_page_comes_before_the_body_pass() {
-    let server = inbox_left_alone(700);
+    let server = FakeImap::start_left_alone(messages(700));
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     place(&mut t, "1/500");

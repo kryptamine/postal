@@ -242,6 +242,14 @@ pub struct FakeImap {
 }
 
 impl FakeImap {
+    /// As `start`, with an empty All Mail for the background passes to read:
+    /// they would bring the Inbox's older pages, or hold a Backfill behind a stall.
+    pub fn start_left_alone(messages: Vec<FakeMessage>) -> Self {
+        let server = Self::start(messages);
+        server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
+        server
+    }
+
     /// The Inbox holds `messages` in sequence order: the first is sequence number 1.
     pub fn start(messages: Vec<FakeMessage>) -> Self {
         let std_listener = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0)).unwrap();
