@@ -100,7 +100,12 @@ impl StyledLine {
     /// its link. A fill gone leaves nothing to show the blanks at the end.
     pub fn restyle(&mut self, marks: Marks) {
         for run in &mut self.runs {
-            run.marks = marks;
+            run.marks = if run.marks.has(Marks::FRAME) {
+                marks.with(Marks::FRAME)
+            } else {
+                marks
+            };
+
             run.paint = Paint::default();
         }
 
@@ -154,13 +159,16 @@ impl StyledLine {
 
     /// The URL of the link `column` cells into the line.
     pub fn link_at(&self, column: usize) -> Option<&Arc<str>> {
+        self.segment_at(column)?.link
+    }
+
+    /// The stretch of one look `column` cells into the line.
+    pub fn segment_at(&self, column: usize) -> Option<Segment<'_>> {
         let mut end = 0;
-        let mut segments = self.segments();
-        let at = segments.find(|segment| {
+        self.segments().find(|segment| {
             end += segment.text.width();
             column < end
-        })?;
-        at.link
+        })
     }
 
     /// The heap bytes it holds, near enough for a byte-bounded cache. A URL

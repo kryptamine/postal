@@ -3,9 +3,10 @@
 A terminal selects over whole screen rows, so a copy takes the Message List
 and the borders along with the mail, and a link opens only through Hint mode.
 Postal now asks the terminal for the mouse: the wheel scrolls the pane under
-the pointer, and a click opens a link or an attachment. It is on by default;
-`mouse = false` in `config.toml`, or the Mouse tab of Settings, gives the
-mouse back at once. Issues #444 and #445.
+the pointer, a click opens a link or an attachment, and a drag highlights text
+of the mail and copies it. It is on by default; `mouse = false` in
+`config.toml`, or the Mouse tab of Settings, gives the mouse back at once.
+Issues #444, #445 and #446.
 
 ## What is asked for
 
@@ -21,16 +22,41 @@ shell.
 
 ## What the terminal's selection loses
 
-A drag no longer selects. Until Postal highlights text itself (issue #446)
-only the terminal's bypass key does: `Shift` in most, `Option` in iTerm2,
-`Fn` in Terminal.app. So this is not released before that. A terminal that
-opens the plain URLs it finds may want the same key for them.
+A drag no longer selects in the terminal, only a Highlight in a mail. For the
+rest of the screen there is the terminal's bypass key: `Shift` in most,
+`Option` in iTerm2, `Fn` in Terminal.app. A terminal that opens the plain URLs
+it finds may want the same key for them.
+
+## A Highlight is of the mail, not of the screen
+
+Its ends are rows of the mail, header first, and columns of its text. So it
+scrolls with the mail, a drag held past the edge goes on over rows that were
+never drawn, and mail that comes in above it in Reading does not move it. The
+copy draws each of its rows again, off the screen, by the code that draws the
+pane: what is copied is what shows, and a header, a body and a wrapped Draft
+need no text of their own.
+
+- **Borders the mail draws carry a mark**, `FRAME`, whatever their colour. The
+  glyph alone does not tell: a mail may type `│`. A border between two cells
+  copies as a space, one before the text not at all.
+- **A drag from the body** does not reach the header while rows are scrolled
+  out under it: over the header it scrolls back first. One from the header
+  stays there then. Else either would take every row hidden between.
+- **A URL wrapped over rows is one word.** Rows of one link belong together
+  when the link names what they show, or shows nothing else, and so do plain
+  rows when a word fills the pane's width. A URL exactly that
+  wide takes the next word with it, until rows know their wraps (#447).
+- **A resize ends it**: the rows wrap anew.
+- It needs no focus, as a drag cannot be the click that only focuses.
+- It goes out as OSC 52, so it works over SSH; a terminal that ignores it
+  does not say so. herdr shows its own notice, so there is no Toast in it.
 
 ## What a click does
 
 - It opens on release, where the press was, with no drag between, so a drag
   is free to highlight. What it opens is what the press was on: mail that
-  comes in between may move another link there.
+  comes in between may move another link there. The first click of a double
+  click opens it too: to wait for a second would slow every click.
 - A URL passes the check Hint mode makes, and an attachment is opened as `a`
   does. Nothing is saved, moved, deleted or sent by the mouse.
 - In Hint mode it ends that, as a key that is no label does; so does the

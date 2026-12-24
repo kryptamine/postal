@@ -31,6 +31,7 @@ use crate::{
     ui::frame::layout::{self, Panes},
     ui::frame::theme::Theme,
     ui::input::handle,
+    ui::input::keymap,
     ui::list::folder_show::show,
     ui::list::message_list,
     ui::list::older_pages::OlderPages,
@@ -43,6 +44,7 @@ use crate::{
     ui::react::apply,
     ui::react::mouse::{self, Pressed},
     ui::react::opening::opening,
+    ui::react::pointer::Pointer,
     ui::react::take::take,
     ui::react::timed::{expire, next_change},
     ui::scene::Scene,
@@ -106,7 +108,7 @@ pub struct Model<'a> {
     pub openers: Openers,
     pub notifier: Notifier,
     pub away: Away,
-    pub pressed: Option<Pressed>,
+    pub pointer: Pointer,
     pub releases: &'a mut Releases,
     /// Until the background work's updates end.
     listening: bool,
@@ -151,7 +153,7 @@ pub async fn run(
         openers: Openers::default(),
         notifier: Notifier::new(background.notify),
         away: Away::new(None),
-        pressed: None,
+        pointer: Pointer::default(),
         releases: background.releases,
         listening: true,
     };
@@ -199,7 +201,8 @@ impl Model<'_> {
         let exit = match woken {
             Woken::Due => {
                 self.releases.tick(Instant::now());
-                expire(&mut self.ui, self.world).map(|()| None)
+                let scrolled = mouse::tick(self, Instant::now());
+                scrolled.and_then(|()| expire(&mut self.ui, self.world).map(|()| None))
             }
             Woken::Leaving | Woken::Finished => Ok(None),
             Woken::Update(None) => {
@@ -223,7 +226,26 @@ impl Model<'_> {
         // else changed the panes; one check after each wake covers it all.
         let Ui { view, screen } = &mut self.ui;
         screen.over.drop_unshown(view, &screen.showing);
+        self.drop_unshown_highlight()?;
         exit
+    }
+
+    /// Mail that came or went may have put another mail in the pane.
+    fn drop_unshown_highlight(&mut self) -> Result<(), Error> {
+        if let Some(highlight) = &self.ui.screen.highlight {
+            let panes = self.panes()?;
+            if !self.scene(&panes).showing(&highlight.on) {
+                self.drop_highlight();
+            }
+        }
+
+        Ok(())
+    }
+
+    /// Ends the Highlight, and the drag or the click under way.
+    fn drop_highlight(&mut self) {
+        self.ui.screen.highlight = None;
+        self.pointer.forget();
     }
 
     pub fn panes(&self) -> Result<Panes, Error> {
@@ -232,6 +254,8 @@ impl Model<'_> {
 
     pub const fn scene<'a>(&'a self, panes: &'a Panes) -> Scene<'a> {
         Scene {
+            theme: self.theme,
+            accounts: self.world.accounts,
             view: &self.ui.view,
             screen: &self.ui.screen,
             previews: self.previews,
@@ -341,8 +365,14 @@ impl Model<'_> {
             Some(Ok(Event::FocusGained)) => self.away.focus(true, now),
             Some(Ok(Event::FocusLost)) => self.away.focus(false, now),
             Some(Ok(Event::Mouse(event))) => return mouse::act(self, *event, now),
-            Some(Ok(Event::Key(_))) => {
+            // The rows wrap to another width.
+            Some(Ok(Event::Resize(..))) => self.drop_highlight(),
+            Some(Ok(Event::Key(key))) => {
                 self.away.key(now);
+                if keymap::pressed(*key) {
+                    self.drop_highlight();
+                }
+
                 let screen = &mut self.ui.screen;
                 if screen.toast.as_ref().is_some_and(|toast| toast.until_key) {
                     screen.toast = None;
@@ -370,7 +400,8 @@ impl Model<'_> {
         let away = self.away.from().filter(|_| self.releases.waits());
         // Once away, what blocked the restart may end without waking the loop.
         let away = away.map(|at| at.max(now + Duration::from_secs(1)));
-        [screen, self.releases.due(now), away]
+        let scrolls = self.pointer.pressed.as_ref().and_then(Pressed::due);
+        [screen, self.releases.due(now), away, scrolls]
             .into_iter()
             .flatten()
             .min()

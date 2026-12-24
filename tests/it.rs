@@ -32,6 +32,7 @@ mod folder_sync;
 mod folders;
 mod forward;
 mod help;
+mod highlight;
 mod html_preview;
 mod icloud;
 mod icons;

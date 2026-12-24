@@ -3,19 +3,48 @@ use ratatui::layout::Position;
 use tokio::time::Instant;
 
 use crate::{
-    ui::error::Error, ui::exit::Exit, ui::frame::draw, ui::input::keymap::Direction,
-    ui::input::step::Step, ui::input::travel::Travel, ui::react::take::take, ui::run::Model,
-    ui::state::toast::Toast, ui::state::ui::Ui,
+    ui::error::Error,
+    ui::exit::Exit,
+    ui::frame::draw,
+    ui::highlight::{Highlight, paragraph, start::Start, word},
+    ui::input::keymap::Direction,
+    ui::input::step::Step,
+    ui::input::travel::Travel,
+    ui::react::copying::copy,
+    ui::react::dragging::Dragging,
+    ui::react::take::take,
+    ui::run::Model,
+    ui::scene::within::Within,
+    ui::state::toast::Toast,
+    ui::state::ui::Ui,
 };
 
 /// Rows of a mail one notch of the wheel scrolls.
 const NOTCH: usize = 3;
 
-/// The left button held down, for its release at the same cell to act.
-pub struct Pressed {
+/// The left button held down.
+pub enum Pressed {
+    /// Where it was pressed still, for its release there to act.
+    Still(Press),
+    Dragging(Dragging),
+}
+
+pub struct Press {
     at: Position,
     when: Instant,
-    does: Click,
+    does: Option<Click>,
+    /// The text there, which a drag highlights from.
+    text: Option<(Within, Start)>,
+}
+
+impl Pressed {
+    /// When a drag next scrolls the mail.
+    pub const fn due(&self) -> Option<Instant> {
+        match self {
+            Self::Still(_) => None,
+            Self::Dragging(dragging) => dragging.due(),
+        }
+    }
 }
 
 /// What a click does, as of the press: mail that comes in before the
@@ -35,27 +64,30 @@ enum Under {
     Mail,
 }
 
-/// Does what the mouse asks `now`: the wheel scrolls what is under it, and
-/// a click, a release where the press was, opens it.
+/// Does what the mouse asks `now`: the wheel scrolls what is under it, a
+/// click, a release where the press was, opens it, and a drag, a double or a
+/// triple click highlights.
 pub fn act(model: &mut Model, event: MouseEvent, now: Instant) -> Result<Option<Exit>, Error> {
     let at = Position::new(event.column, event.row);
-    let pressed = model.pressed.take();
+    let pressed = model.pointer.pressed.take();
     model.away.key(now);
-    match event.kind {
-        MouseEventKind::ScrollDown => wheel(model, Direction::Down, at)?,
-        MouseEventKind::ScrollUp => wheel(model, Direction::Up, at)?,
-        MouseEventKind::Down(MouseButton::Left) if event.modifiers.is_empty() => {
-            let does = press(model, at)?;
-            model.pressed = does.map(|does| Pressed {
-                at,
-                when: now,
-                does,
-            });
-        }
-        MouseEventKind::Up(MouseButton::Left) => {
-            if let Some(pressed) = pressed.filter(|pressed| pressed.at == at) {
-                return click(model, pressed);
+    match (event.kind, pressed) {
+        (MouseEventKind::ScrollDown, pressed) => wheel(model, Direction::Down, (at, now), pressed)?,
+        (MouseEventKind::ScrollUp, pressed) => wheel(model, Direction::Up, (at, now), pressed)?,
+        (MouseEventKind::Down(button), _) => {
+            model.ui.screen.highlight = None;
+            if button == MouseButton::Left && event.modifiers.is_empty() {
+                model.pointer.pressed = press(model, at, now)?.map(Pressed::Still);
             }
+        }
+        (MouseEventKind::Drag(MouseButton::Left), Some(pressed)) => {
+            model.pointer.pressed = drag(model, pressed, at, now)?;
+        }
+        (MouseEventKind::Up(MouseButton::Left), Some(Pressed::Dragging(dragging))) => {
+            dragging.release(model, at, now)?;
+        }
+        (MouseEventKind::Up(MouseButton::Left), Some(Pressed::Still(press))) if press.at == at => {
+            return click(model, press);
         }
         _ => {}
     }
@@ -63,40 +95,123 @@ pub fn act(model: &mut Model, event: MouseEvent, now: Instant) -> Result<Option<
     Ok(None)
 }
 
-fn click(model: &mut Model, pressed: Pressed) -> Result<Option<Exit>, Error> {
-    if model.away.focusing(pressed.when) {
+/// Scrolls the mail under a drag held past its edge, when that is due `now`.
+pub fn tick(model: &mut Model, now: Instant) -> Result<(), Error> {
+    model.pointer.pressed = match model.pointer.pressed.take() {
+        Some(Pressed::Dragging(dragging)) => dragging.tick(model, now)?.map(Pressed::Dragging),
+        pressed => pressed,
+    };
+
+    Ok(())
+}
+
+fn click(model: &mut Model, press: Press) -> Result<Option<Exit>, Error> {
+    if model.away.focusing(press.when) {
         return Ok(None);
     }
 
     let screen = &mut model.ui.screen;
-    match pressed.does {
-        Click::EndHints => screen.over.cancel_hints(),
-        Click::Refuse(toast) => screen.toast = Some(toast),
-        Click::Open(step) => return take(model, step, None),
+    match press.does {
+        Some(Click::EndHints) => screen.over.cancel_hints(),
+        Some(Click::Refuse(toast)) => screen.toast = Some(toast),
+        Some(Click::Open(step)) => return take(model, step, None),
+        None => {}
     }
 
     Ok(None)
 }
 
-fn press(model: &Model, at: Position) -> Result<Option<Click>, Error> {
+/// The button pressed at `at`; `None` where that did all there is to do, as
+/// the second press of a double click does.
+fn press(model: &mut Model, at: Position, now: Instant) -> Result<Option<Press>, Error> {
     if model.ui.screen.over.hinting() {
-        return Ok(Some(Click::EndHints));
+        model.pointer.clicks.forget();
+        return Ok(Some(Press {
+            at,
+            when: now,
+            does: Some(Click::EndHints),
+            text: None,
+        }));
     }
 
-    if !matches!(under(model, at)?, Some(Under::Mail)) {
+    let count = model.pointer.clicks.press(at, now);
+    if !matches!(under(model, at)?, Some(Under::Mail | Under::Layer)) {
+        return Ok(None);
+    }
+
+    if count > 1 {
+        highlight_around(model, at, count)?;
         return Ok(None);
     }
 
     let panes = model.panes()?;
-    let opens = model
-        .scene(&panes)
-        .under(at)
-        .and_then(|shown| shown.opens(at));
-    Ok(opens.map(|opens| opens.map_or_else(Click::Refuse, Click::Open)))
+    let shown = model.scene(&panes).under(at);
+    let opens = shown.as_ref().and_then(|shown| shown.opens(at));
+    let text = shown.and_then(|shown| {
+        let start = Start::on(&shown, shown.place(at)?);
+        Some((shown.on, start))
+    });
+
+    Ok(Some(Press {
+        at,
+        when: now,
+        does: opens.map(|opens| opens.map_or_else(Click::Refuse, Click::Open)),
+        text,
+    }))
 }
 
-fn wheel(model: &mut Model, direction: Direction, at: Position) -> Result<(), Error> {
+/// Highlights and copies the word at `at` on the second click there, the
+/// paragraph on the third.
+fn highlight_around(model: &mut Model, at: Position, count: u8) -> Result<(), Error> {
+    let panes = model.panes()?;
+    let found = model.scene(&panes).under(at).and_then(|shown| {
+        let place = shown.place(at)?;
+        let passage = if count == 2 {
+            word::at(&shown.page, place)
+        } else {
+            paragraph::at(&shown.page, place.row)
+        };
+
+        Some((shown.on, passage?))
+    });
+
+    let Some((on, passage)) = found else {
+        return Ok(());
+    };
+
+    let ends = (passage.start, passage.end);
+    model.ui.screen.highlight = Some(Highlight::between(on, ends));
+    copy(model, &passage.text)
+}
+
+fn drag(
+    model: &mut Model,
+    pressed: Pressed,
+    at: Position,
+    now: Instant,
+) -> Result<Option<Pressed>, Error> {
+    let dragging = match pressed {
+        // Some terminals report a drag before the pointer leaves its cell.
+        Pressed::Still(press) if press.at == at => return Ok(Some(Pressed::Still(press))),
+        Pressed::Still(press) => {
+            model.pointer.clicks.forget();
+            press.text.map(|text| Dragging::new(text, at))
+        }
+        Pressed::Dragging(dragging) => Some(dragging),
+    };
+
+    let dragging = dragging.map_or(Ok(None), |dragging| dragging.to(model, at, now))?;
+    Ok(dragging.map(Pressed::Dragging))
+}
+
+fn wheel(
+    model: &mut Model,
+    direction: Direction,
+    (at, now): (Position, Instant),
+    pressed: Option<Pressed>,
+) -> Result<(), Error> {
     model.ui.screen.over.cancel_hints();
+    model.pointer.clicks.forget();
     let travel = Travel {
         direction,
         rows: NOTCH,
@@ -106,6 +221,11 @@ fn wheel(model: &mut Model, direction: Direction, at: Position) -> Result<(), Er
         None => {}
         Some(Under::List) => model.ui.view.wheel(direction),
         Some(Under::Layer | Under::Mail) => model.ui.scroll_mail(travel),
+    }
+
+    // A drag goes on over the rows scrolled under it; a click does not.
+    if let Some(Pressed::Dragging(dragging)) = pressed {
+        model.pointer.pressed = Some(Pressed::Dragging(dragging.scrolled(now)));
     }
 
     Ok(())

@@ -11,6 +11,7 @@ use crate::{
     mail::status::Status,
     ui::drafts::awaiting::Awaited,
     ui::exit::Exit,
+    ui::highlight::Highlight,
     ui::list::inbox_view::InboxView,
     ui::list::moving::Armed,
     ui::outside::contacts_check::ContactsCheck,
@@ -50,6 +51,7 @@ pub struct Screen {
     pub indexing: PerAccount<Indexing>,
     pub showing: Showing,
     pub over: Over,
+    pub highlight: Option<Highlight>,
     pub dwell: Dwell,
     pub undo: UndoStack,
     /// A Delete Forever asked once, until asked again.
