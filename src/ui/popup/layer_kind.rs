@@ -1,5 +1,5 @@
 use crate::{
-    compose::local_drafts::LocalDrafts, ui::drafts::draft_preview::DraftPreview,
+    ui::drafts::draft_preview::DraftPreview, ui::drafts::local_drafts::LocalDrafts,
     ui::popup::folder_picker::FolderPicker, ui::popup::layer::Layer, ui::popup::settings::Settings,
     ui::preview::attachment_hints::AttachmentHints, ui::preview::link_hints::LinkHints,
 };

@@ -49,13 +49,8 @@ impl StatefulWidget for PickerPopup<'_> {
             return;
         }
 
-        let inner = inner(popup);
-        *cursor = self.query(buf, popup, inner);
-        let list = Rect {
-            y: inner.y + 2,
-            height: inner.height.saturating_sub(2),
-            ..inner
-        };
+        *cursor = self.query(buf, popup, inner(popup));
+        let list = list(popup);
 
         if self.picker.is_empty() {
             return centred("no matches", list, buf);
@@ -70,7 +65,7 @@ impl PickerPopup<'_> {
         let fitting = usize::from(list.height);
         let total = self.picker.rows().count();
         let scrollable = total > fitting;
-        let offset = (self.picker.selected() + 1).saturating_sub(fitting);
+        let offset = self.picker.top();
         let rows = self.picker.rows().enumerate().skip(offset).take(fitting);
         let highlight_width = popup
             .width
@@ -174,6 +169,21 @@ const fn title(picker: &FolderPicker) -> &'static str {
 fn popup(area: Rect, picker: &FolderPicker) -> Rect {
     let rows = u16::try_from(picker.rows().count().max(1)).unwrap_or(u16::MAX);
     popup_area(area, WIDTH, rows.saturating_add(CHROME))
+}
+
+/// Where the rows go, under the Query and the rule.
+const fn list(popup: Rect) -> Rect {
+    let inner = inner(popup);
+    Rect {
+        y: inner.y + 2,
+        height: inner.height.saturating_sub(2),
+        ..inner
+    }
+}
+
+/// How many rows the popup over `area` shows at most.
+pub fn fitting(area: Rect, picker: &FolderPicker) -> usize {
+    usize::from(list(popup(area, picker)).height)
 }
 
 const fn inner(popup: Rect) -> Rect {

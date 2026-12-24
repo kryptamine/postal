@@ -11,6 +11,7 @@ use crate::{
     domain::per_account::{AccountId, PerAccount},
     domain::shown::Shown,
     ui::input::field::Change,
+    ui::list::list_scroll::ListScroll,
 };
 
 #[derive(Clone, Copy)]
@@ -39,6 +40,7 @@ pub struct FolderPicker {
     hits: Vec<usize>,
     /// Index into `hits`.
     selected: usize,
+    scroll: ListScroll,
     matcher: Matcher,
 }
 
@@ -76,6 +78,7 @@ impl FolderPicker {
             query: String::new(),
             hits: Vec::new(),
             selected: 0,
+            scroll: ListScroll::default(),
             matcher: Matcher::new(Config::DEFAULT),
         }
     }
@@ -146,15 +149,18 @@ impl FolderPicker {
         if change.apply(&mut self.query) {
             self.rematch();
             self.selected = 0;
+            self.scroll.follow_selection();
         }
     }
 
     pub fn down(&mut self) {
         self.selected = (self.selected + 1).min(self.hits.len().saturating_sub(1));
+        self.scroll.follow_selection();
     }
 
     pub const fn up(&mut self) {
         self.selected = self.selected.saturating_sub(1);
+        self.scroll.follow_selection();
     }
 
     /// The selected Folder; `None` while the Query matches none.
@@ -170,6 +176,24 @@ impl FolderPicker {
             .filter(|&heading| heading)
             .count();
         self.selected + headings
+    }
+
+    /// Brings the window, `fitting` rows tall, in range of the rows, with
+    /// the heading right above the selected one.
+    pub fn settle(&mut self, fitting: usize) {
+        let selected = self.selected();
+        self.scroll
+            .settle_lines((selected, self.rows().count(), fitting));
+        let headed = self.heading_at().nth(self.selected).unwrap_or(false);
+        let follows = self.scroll.wheeled().is_none();
+        if headed && follows && fitting > 1 && self.scroll.top() == selected {
+            self.scroll.keep(selected - 1);
+        }
+    }
+
+    /// The first of `rows` shown.
+    pub const fn top(&self) -> usize {
+        self.scroll.top()
     }
 
     pub const fn is_empty(&self) -> bool {

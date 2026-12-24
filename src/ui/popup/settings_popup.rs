@@ -56,10 +56,10 @@ impl StatefulWidget for SettingsPopup<'_> {
         let popup = popup(area, self.settings);
         titled_box(buf, popup, TITLE, self.theme);
         let inner = inner(popup);
-        if inner.height < HEADER + FOOTER + 1 || inner.width < 20 {
+        let Some(list) = list(inner) else {
             centred("terminal too small", popup.inner(Margin::new(1, 1)), buf);
             return;
-        }
+        };
 
         self.tabs(buf, line(inner, inner.y));
         let rule = "─".repeat(usize::from(inner.width));
@@ -74,11 +74,6 @@ impl StatefulWidget for SettingsPopup<'_> {
         let at = line(inner, inner.y + 4);
         truncate::draw(buf, at, section.about(), self.theme.muted);
 
-        let list = Rect {
-            y: inner.y + HEADER,
-            height: inner.height - HEADER - FOOTER,
-            ..inner
-        };
         *cursor = self.list(buf, list);
         self.footer(buf, inner);
     }
@@ -116,8 +111,7 @@ impl SettingsPopup<'_> {
     fn list(&self, buf: &mut Buffer, list: Rect) -> Option<Position> {
         let settings = self.settings;
         let selected = settings.selected();
-        let offset = offset(settings, list);
-        let rows = settings.rows().skip(offset);
+        let rows = settings.rows().skip(settings.top());
         let mut cursor = None;
         for (row, y) in rows.zip(list.y..list.bottom()) {
             let chosen = row == selected;
@@ -353,13 +347,18 @@ fn primary(settings: &Settings) -> Option<&'static str> {
     }
 }
 
-/// The first row shown, keeping the selected one in `list`.
-fn offset(settings: &Settings, list: Rect) -> usize {
-    let at = settings
-        .rows()
-        .position(|row| row == settings.selected())
-        .unwrap_or(0);
-    (at + 1).saturating_sub(usize::from(list.height))
+/// Where the tab's rows go in the popup's `inner`; `None` when too small.
+fn list(inner: Rect) -> Option<Rect> {
+    (inner.height > HEADER + FOOTER && inner.width >= 20).then(|| Rect {
+        y: inner.y + HEADER,
+        height: inner.height - HEADER - FOOTER,
+        ..inner
+    })
+}
+
+/// How many rows the popup over `area` shows at most.
+pub fn fitting(area: Rect, settings: &Settings) -> usize {
+    list(inner(popup(area, settings))).map_or(0, |list| usize::from(list.height))
 }
 
 const fn line(inner: Rect, y: u16) -> Rect {

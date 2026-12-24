@@ -3,9 +3,9 @@ use ratatui::{Frame, layout::Rect};
 
 use crate::{
     compose::accounts::Accounts,
-    compose::local_drafts::LocalDrafts,
     ui::drafts::draft_layer,
     ui::drafts::draft_preview::DraftPreview,
+    ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_layer,
     ui::frame::theme::Theme,
     ui::input::keymap::{Binding, Hint, PANES},
