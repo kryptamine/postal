@@ -2,7 +2,6 @@ use std::{
     collections::{HashMap, HashSet},
     mem,
     num::NonZeroUsize,
-    ops::Range,
     panic,
     sync::Arc,
     thread,
@@ -27,8 +26,8 @@ use crate::{
     domain::shown::Shown,
     domain::thread::{self as threads, Key, Thread},
     ui::input::field::Change,
+    ui::list::card_windows::{CardWindows, Found, Near},
     ui::list::completion::Completion,
-    ui::list::folder_list,
     ui::list::left_out_count::LeftOutCount,
     ui::list::matched::Matched,
     ui::list::words_pattern::{pattern, scores},
@@ -66,10 +65,8 @@ pub struct Search {
     haystacks: Vec<(usize, Utf32String)>,
     /// Threads holding a match, best match first; `None` for an empty Query.
     hits: Option<Vec<usize>>,
-    /// The rows whose Threads `listing` holds.
-    window: Range<usize>,
-    listing: Listing,
-    /// The window's Threads, kept for its buffer.
+    cards: CardWindows,
+    /// The Threads a window reads, kept for its buffer.
     wanted: Vec<(Key, i64)>,
     /// The Folders searched, and the window's buffers.
     scope: Scope,
@@ -108,8 +105,7 @@ impl Search {
             threads: Vec::new(),
             haystacks: Vec::new(),
             hits: None,
-            window: 0..0,
-            listing: Listing::empty(),
+            cards: CardWindows::default(),
             wanted: Vec::new(),
             scope: Scope::empty(),
             aside: Scope::empty(),
@@ -126,10 +122,6 @@ impl Search {
         search.run(caches, shown)?;
         search.suggest(caches)?;
         Ok(search)
-    }
-
-    pub const fn listing(&self) -> &Listing {
-        &self.listing
     }
 
     pub fn query(&self) -> &str {
@@ -170,7 +162,7 @@ impl Search {
     }
 
     /// Asks the Cache for the Query's candidates and ranks them; the next
-    /// `fill` reads the window anew. With no match, those in Trash and Spam
+    /// `fill` reads the cards anew. With no match, those in Trash and Spam
     /// are listed; else they are counted, for the last row.
     pub fn run(&mut self, caches: &PerAccount<Cache>, shown: &Shown) -> Result<(), cache::Error> {
         let again = self.ran == self.query;
@@ -228,7 +220,7 @@ impl Search {
             self.haystacks.push((thread, Utf32String::from(text)));
         }
 
-        self.window = 0..0;
+        self.cards.forget();
         self.rematch();
     }
 
@@ -276,7 +268,7 @@ impl Search {
 
     /// The role of the Folder the Thread at `row` is listed from.
     pub fn role(&self, row: usize) -> Option<Role> {
-        let newest = self.listing.newest(self.thread_at(row)?)?;
+        let newest = self.found(row)?.newest()?;
         self.scope.role(newest.account, newest.folder.as_ref()?)
     }
 
@@ -290,7 +282,9 @@ impl Search {
     }
 
     pub fn key(&self, row: usize) -> Option<Key> {
-        self.threads.get(self.thread(row)?).map(|&(key, _)| key)
+        self.threads
+            .get(thread_index(self.hits.as_ref(), row)?)
+            .map(|&(key, _)| key)
     }
 
     pub fn find(&self, key: Key) -> Option<usize> {
@@ -299,43 +293,22 @@ impl Search {
         self.hits.as_ref().map_or(Some(index), ranked)
     }
 
-    /// The Thread at `row`, when the window holds it.
-    pub fn thread_at(&self, row: usize) -> Option<&Thread> {
-        self.listing.threads().get(self.window_index(row)?)
+    /// The Thread at `row`, when a window holds it.
+    pub fn found(&self, row: usize) -> Option<Found<'_>> {
+        self.cards.find(row, self.key(row)?)
     }
 
-    /// Where among the window's Threads the one at `row` is.
-    fn window_index(&self, row: usize) -> Option<usize> {
-        if !self.window.contains(&row) {
-            return None;
-        }
-
-        self.listing.find(self.key(row)?)
-    }
-
-    /// Reads the window anew around `selected` unless it holds the rows
-    /// within `screen` of it already.
-    pub fn fill(
-        &mut self,
-        caches: &PerAccount<Cache>,
-        selected: usize,
-        screen: usize,
-    ) -> Result<(), cache::Error> {
-        let Some(window) = folder_list::around(&self.window, selected, screen, self.rows()) else {
-            return Ok(());
-        };
-
-        self.wanted.clear();
-        for row in window.clone() {
-            if let Some(&thread) = self.thread(row).and_then(|i| self.threads.get(i)) {
-                self.wanted.push(thread);
-            }
-        }
-
-        self.window = window;
-        let (wanted, scope) = (&self.wanted, &mut self.scope);
-        self.listing
-            .refill(|here, elsewhere| cache::threads(caches, scope, wanted, (here, elsewhere)))
+    /// Reads the cards `near` needs unless the window holds them already.
+    pub fn fill(&mut self, caches: &PerAccount<Cache>, near: Near) -> Result<(), cache::Error> {
+        let all = self.rows();
+        let (threads, hits) = (&self.threads, self.hits.as_ref());
+        let (wanted, scope) = (&mut self.wanted, &mut self.scope);
+        self.cards.fill(near, all, |window, listing| {
+            wanted.clear();
+            wanted.extend(window.filter_map(|row| threads.get(thread_index(hits, row)?).copied()));
+            listing
+                .refill(|here, elsewhere| cache::threads(caches, scope, wanted, (here, elsewhere)))
+        })
     }
 
     /// The Threads among `keys` it shows, read whole whether the window
@@ -362,10 +335,10 @@ impl Search {
     /// none for an empty Query, or when the match is in a Message the card
     /// does not show. Does not allocate once the buffers have grown.
     pub fn card(&mut self, row: usize) -> Option<(&[Message], &Thread, Matched<'_>)> {
-        // Not `thread_at`, whose borrow would cover all of `self`.
-        let at = self.window_index(row)?;
-        let thread = self.listing.threads().get(at)?;
-        let messages = self.listing.messages();
+        let key = self.key(row)?;
+        // Not `found`, whose borrow would cover all of `self`.
+        let Found { thread, listing } = self.cards.find(row, key)?;
+        let messages = listing.messages();
         self.units.clear();
         card(&mut self.card, messages, thread);
         let ascii = self.card.is_ascii();
@@ -393,14 +366,6 @@ impl Search {
         }
 
         Some((messages, thread, Matched::new(&self.units, ascii)))
-    }
-
-    /// The index among `threads` of the Thread shown at `row`, which may be
-    /// past their end.
-    fn thread(&self, row: usize) -> Option<usize> {
-        self.hits
-            .as_ref()
-            .map_or(Some(row), |hits| hits.get(row).copied())
     }
 
     fn rematch(&mut self) {
@@ -438,6 +403,12 @@ impl Search {
         ranked.sort_unstable_by(|a, b| b.0.cmp(&a.0).then(a.1.cmp(&b.1)));
         self.hits = Some(ranked.into_iter().map(|(_, i)| i).collect());
     }
+}
+
+/// The index among a Search's Threads of the one its `hits` show at `row`,
+/// which may be past their end.
+fn thread_index(hits: Option<&Vec<usize>>, row: usize) -> Option<usize> {
+    hits.map_or(Some(row), |hits| hits.get(row).copied())
 }
 
 /// The haystacks `pattern` matches, with their scores and Threads. Spread

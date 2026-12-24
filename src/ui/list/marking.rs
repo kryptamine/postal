@@ -36,7 +36,7 @@ pub fn mark_unread(ui: &mut Ui, world: World) -> Result<(), Error> {
         let marked = if unread {
             per_account(&listing, |thread| listing.newest(thread).into_iter())
         } else {
-            let each = |thread| listing.stack(Some(thread)).filter(|m| m.unread);
+            let each = |thread| listing.stack(thread).filter(|m| m.unread);
             per_account(&listing, each)
         };
 
