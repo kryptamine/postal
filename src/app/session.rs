@@ -100,6 +100,7 @@ pub async fn session(
         config_dir: dir,
         notify: shared.notify,
         contacts: shared.contacts,
+        mouse: shared.mouse,
         releases: opening.releases,
         restarted: opening.restarted,
     };

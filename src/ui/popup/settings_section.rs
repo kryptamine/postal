@@ -9,6 +9,7 @@ pub enum Section {
     Name,
     Send,
     Mailto,
+    Mouse,
     Contacts,
     Update,
     Secrets,
@@ -24,6 +25,7 @@ impl Section {
             Self::Name,
             Self::Send,
             Self::Mailto,
+            Self::Mouse,
             Self::Contacts,
             Self::Update,
             Self::Secrets,
@@ -36,6 +38,7 @@ impl Section {
             Self::Name,
             Self::Send,
             Self::Mailto,
+            Self::Mouse,
             Self::Update,
             Self::Secrets,
         ]
@@ -50,6 +53,7 @@ impl Section {
             Self::Send => "Send",
             Self::Secrets => "Secrets",
             Self::Mailto => "Mailto",
+            Self::Mouse => "Mouse",
             Self::Contacts => "Contacts",
             Self::Update => "Update",
         }
@@ -64,6 +68,7 @@ impl Section {
             Self::Send => "how a Draft's body is sent, and how long u can take it back",
             Self::Secrets => "where the passwords and tokens of the Accounts are kept",
             Self::Mailto => "whether a mailto: link in another app opens in Postal",
+            Self::Mouse => "whether the mouse scrolls and opens links, or is the terminal's",
             Self::Contacts => "whether the people in macOS Contacts are Correspondents",
             Self::Update => "what Postal does once a newer Release is out",
         }
