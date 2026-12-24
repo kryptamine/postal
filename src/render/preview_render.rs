@@ -39,7 +39,7 @@ pub fn render(job: &Job) -> Preview {
 
 /// What the Preview of `key` shows when rendering it panicked.
 pub fn failed(key: PreviewKey) -> Preview {
-    let body = note(
+    let body = wrap(
         "(this Message could not be rendered)",
         usize::from(key.width),
     );
@@ -96,7 +96,7 @@ fn body(job: &Job, message: Option<&Message<'_>>, links: Links) -> (Vec<StyledLi
     let width = usize::from(job.key.width);
     let text = message.and_then(|m| m.text_part(0)).map(|p| &p.body);
     let Some(PartType::Text(text)) = text else {
-        return (note("(this Message has no text)", width), false);
+        return (wrap("(this Message has no text)", width), false);
     };
 
     // The signature ends at the Quote, shown or not.
@@ -118,8 +118,8 @@ fn html_rows(html: &str, job: &Job, links: Links) -> (Vec<StyledLine>, bool) {
     }
 
     let width = usize::from(job.key.width);
-    let converted = html_preview::render(html, width, links)
-        .unwrap_or_else(|_| note("(this Message could not be shown)", width));
+    let converted = html_preview::wrapped(html, width, links)
+        .unwrap_or_else(|_| wrap("(this Message could not be shown)", width));
     (converted, false)
 }
 
@@ -132,11 +132,4 @@ fn cut(mut rows: Vec<StyledLine>, quote: bool) -> Vec<StyledLine> {
     }
 
     rows
-}
-
-fn note(text: &str, width: usize) -> Vec<StyledLine> {
-    wrap(text, width)
-        .into_iter()
-        .map(StyledLine::plain)
-        .collect()
 }

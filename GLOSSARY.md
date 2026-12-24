@@ -137,7 +137,7 @@ Entered with `o`: each distinct URL the Preview window shows, or every unfolded 
 _Avoid_: link mode, follow mode, footnotes
 
 **Highlight**:
-Text of a mail marked with the mouse and copied to the clipboard as the button is released: a drag over the header or the body, in the Preview, Reading or the preview of a Draft or an Outbox Message; a double click takes a word or a whole URL, a triple click a paragraph. It holds the rows as shown, without borders, labels and the blanks a row ends in, scrolls with the mail, stays within one Message in Reading, and goes at the next click or key.
+Text of a mail marked with the mouse and copied to the clipboard as the button is released: a drag over the header or the body, in the Preview, Reading or the preview of a Draft or an Outbox Message; a double click takes a word or a whole URL, a triple click a paragraph. It copies the lines as the mail has them, without the breaks Postal wrapped them at, borders, labels and the blanks a row ends in, scrolls with the mail, stays within one Message in Reading, and goes at the next click or key.
 _Avoid_: selection (the selection is the cursor), copy mode
 
 **Reading**:

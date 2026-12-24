@@ -125,7 +125,7 @@ fn draw(theme: &Theme, row: &Row<'_>, area: Rect, buf: &mut Buffer) {
         Row::Blank => {}
         Row::Text(text, style) => {
             for (line, y) in wrap::wrap(text, width).into_iter().zip(y..area.bottom()) {
-                buf.set_stringn(x, y, line, width, style);
+                buf.set_stringn(x, y, line.text, width, style);
             }
         }
         Row::Url(url) => {

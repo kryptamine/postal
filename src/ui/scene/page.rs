@@ -45,6 +45,25 @@ impl Page<'_> {
         }
     }
 
+    /// The columns of row `row` before it goes on from the one above; 0 when
+    /// it does not. This does not allocate.
+    pub fn indent(&self, row: usize) -> usize {
+        match self.row(row) {
+            Row::Styled(line) => line.goes_on.map_or(0, |on| on.indent),
+            Row::Plain(_) => 0,
+        }
+    }
+
+    /// The spaces between row `row` and the one above, which Postal broke
+    /// apart; `None` when the mail did.
+    pub fn gap(&self, row: usize) -> Option<usize> {
+        match (self.row(row), &self.kind) {
+            (Row::Styled(line), _) => line.goes_on.map(|on| on.spaces),
+            (Row::Plain(_), Kind::Draft(page)) => page.gap(row),
+            (Row::Plain(_), Kind::Message(_)) => None,
+        }
+    }
+
     /// Hands `read` the glyphs of row `row`, drawn off the screen. A row of
     /// nothing but borders has none, unlike a blank one.
     pub fn read<R>(&self, row: usize, read: impl FnOnce(Vec<Glyph<'_>>) -> R) -> R {

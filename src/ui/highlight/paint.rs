@@ -22,7 +22,7 @@ pub fn paint(buf: &mut Buffer, scene: &Scene<'_>) {
             continue;
         };
 
-        let columns = columns(highlight.ends(), row);
+        let columns = columns(&shown.page, highlight.ends(), row);
         let first = usize::from(y) * screen + usize::from(text.x);
         let cells = first..first + usize::from(text.width);
         let Some(cells) = buf.content.get_mut(cells).filter(|_| !columns.is_empty()) else {

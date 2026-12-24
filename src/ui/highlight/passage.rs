@@ -1,4 +1,4 @@
-use std::ops::Range;
+use std::{iter, ops::Range};
 
 use crate::ui::{
     highlight::columns,
@@ -12,17 +12,33 @@ pub struct Passage {
     pub text: String,
 }
 
-/// The text of `page` from `start` to `end`, a line to a row as shown,
+/// The text of `page` from `start` to `end`, in the lines the mail has it,
 /// without the rows of nothing but borders.
 pub fn between(page: &Page<'_>, (start, end): (Place, Place)) -> Passage {
-    let mut lines = Vec::new();
+    let mut lines: Vec<String> = Vec::new();
     for row in start.row..=end.row.min(page.rows().saturating_sub(1)) {
-        lines.extend(page.read(row, |glyphs| {
-            let taken = taken(glyphs.iter(), &columns((start, end), row)).unwrap_or(0..0);
+        let read = page.read(row, |glyphs| {
+            let columns = columns(page, (start, end), row);
+            let taken = taken(glyphs.iter(), &columns).unwrap_or(0..0);
             let line = glyphs.iter().filter(|glyph| glyph.touches(&taken));
             let line = line.map(|glyph| glyph.symbol).collect::<String>();
             (!glyphs.is_empty()).then_some(line)
-        }));
+        });
+
+        let Some(read) = read else {
+            continue;
+        };
+
+        match (page.gap(row), lines.last_mut()) {
+            (Some(_), Some(_)) if read.is_empty() => {}
+            (Some(spaces), Some(line)) => {
+                // A drag that starts past the end of a row takes no break.
+                let spaces = if line.is_empty() { 0 } else { spaces };
+                line.extend(iter::repeat_n(' ', spaces));
+                line.push_str(&read);
+            }
+            _ => lines.push(read),
+        }
     }
 
     Passage {

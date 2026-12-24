@@ -34,6 +34,7 @@
 #include "text.h"
 #include "titles.h"
 #include "word_breaks.h"
+#include "wraps.h"
 
 #include <litehtml.h>
 
@@ -531,6 +532,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     shape_buttons(buttons, container);
     grid->mark_links(doc->root());
     grid->mark_code(doc->root());
+    mark_wraps(doc->root(), container);
     keep_small_print(container);
     return grid;
 }

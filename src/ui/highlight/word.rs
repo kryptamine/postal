@@ -1,4 +1,4 @@
-use std::{ops::Range, sync::Arc};
+use std::ops::Range;
 
 use crate::{
     render::urls,
@@ -20,17 +20,15 @@ struct Placed {
     offset: usize,
     row: usize,
     columns: Range<usize>,
-    link: Option<Arc<str>>,
 }
 
 impl Run {
-    fn push(&mut self, row: usize, glyphs: &[Glyph<'_>]) {
+    fn push<'g>(&mut self, row: usize, glyphs: impl Iterator<Item = &'g Glyph<'g>>) {
         for glyph in glyphs {
             self.glyphs.push(Placed {
                 offset: self.text.len(),
                 row,
                 columns: glyph.columns.clone(),
-                link: glyph.link.cloned(),
             });
 
             self.text.push_str(glyph.symbol);
@@ -55,99 +53,34 @@ impl Run {
             text: self.text.get(range)?.to_owned(),
         })
     }
-
-    fn url(&self, place: Place) -> Option<Range<usize>> {
-        let offset = self.at(place)?.offset;
-        urls::places(&self.text).find(|url| url.contains(&offset))
-    }
-
-    /// Whether `url`, over several rows, is one URL that wrapped: the link
-    /// there names it, or shows nothing else, as one that counts clicks does.
-    fn wrapped(&self, url: Range<usize>, place: Place) -> bool {
-        let Some(link) = self.at(place).and_then(|at| at.link.as_ref()) else {
-            return true;
-        };
-
-        let shown = self.text.get(url).unwrap_or_default();
-        let ends = self.glyphs.iter().map(|at| at.offset).skip(1);
-        let ends = ends.chain([self.text.len()]);
-        let linked = self.glyphs.iter().zip(ends);
-        let linked = linked.filter(|(at, _)| at.link.as_ref() == Some(link));
-        let linked: String = linked
-            .filter_map(|(at, end)| self.text.get(at.offset..end))
-            .collect();
-        link.contains(shown) || linked == shown && shown.matches("://").count() == 1
-    }
 }
 
-/// The word of `page` at `place`: the whole URL there, over the rows it
-/// wraps to, else what stands between spaces, quotes and brackets.
+/// The word of `page` at `place`, over the rows it wraps to: the whole URL
+/// there, else what stands between spaces, quotes and brackets.
 pub fn at(page: &Page<'_>, place: Place) -> Option<Passage> {
-    let joined = joined(page, place.row);
-    let whole = joined.url(place);
-    if let Some(url) = whole.filter(|url| joined.wrapped(url.clone(), place)) {
-        return joined.passage(url);
-    }
-
-    let mut row = Run::default();
-    page.read(place.row, |glyphs| row.push(place.row, &glyphs));
-    let word = || word_at(&row.text, row.at(place)?.offset);
-    row.passage(row.url(place).or_else(word)?)
+    let run = joined(page, place.row);
+    let offset = run.at(place)?.offset;
+    let url = urls::places(&run.text).find(|url| url.contains(&offset));
+    run.passage(url.or_else(|| word_at(&run.text, offset))?)
 }
 
-/// Row `row` with the rows a URL there may have wrapped from and to.
+/// Row `row` with those before and after it that a break inside a word parts.
 fn joined(page: &Page<'_>, row: usize) -> Run {
-    let unit = page.unit(row);
-    let mut first = row;
-    while first > unit.start && wraps(page, first - 1) {
-        first -= 1;
-    }
-
-    let mut last = row;
-    while last + 1 < unit.end && wraps(page, last) {
-        last += 1;
-    }
-
+    let inside = |row: usize| page.gap(row) == Some(0);
+    let first = (0..=row).rev().find(|&row| !inside(row)).unwrap_or(row);
+    let after = (row + 1..page.rows()).take_while(|&row| inside(row));
+    let last = after.last().unwrap_or(row);
     let mut run = Run::default();
     for row in first..=last {
-        page.read(row, |glyphs| run.push(row, inked(&glyphs)));
+        let indent = if row > first { page.indent(row) } else { 0 };
+        page.read(row, |glyphs| {
+            let end = glyphs.iter().rposition(|glyph| !glyph.blank());
+            let shown = glyphs.iter().take(end.map_or(0, |end| end + 1));
+            run.push(row, shown.filter(|glyph| glyph.columns.start >= indent));
+        });
     }
 
     run
-}
-
-/// Whether the word that ends row `row` may go on in the next.
-fn wraps(page: &Page<'_>, row: usize) -> bool {
-    page.read(row, |glyphs| {
-        page.read(row + 1, |next| {
-            joins(inked(&glyphs), inked(&next), page.width)
-        })
-    })
-}
-
-/// The glyphs of a row without the blanks at its ends and the `>` that every
-/// row of a quoted line repeats.
-fn inked<'a, 'b>(glyphs: &'b [Glyph<'a>]) -> &'b [Glyph<'a>] {
-    let start = glyphs.iter().position(|g| !g.blank() && g.symbol != ">");
-    let end = glyphs.iter().rposition(|g| !g.blank());
-    let inked = start
-        .zip(end)
-        .and_then(|(start, end)| glyphs.get(start..=end));
-    inked.unwrap_or_default()
-}
-
-/// Whether both ends are of one link, or the word alone fills `row` to the
-/// pane's `width`.
-fn joins(row: &[Glyph<'_>], next: &[Glyph<'_>], width: u16) -> bool {
-    let (Some(last), Some(first)) = (row.last(), next.first()) else {
-        return false;
-    };
-
-    match (&last.link, &first.link) {
-        (Some(link), Some(next)) => link == next,
-        (None, None) => last.columns.end == usize::from(width) && !row.iter().any(Glyph::blank),
-        _ => false,
-    }
 }
 
 /// The word around the byte `at` of `text`, without the full stop or comma
