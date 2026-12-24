@@ -14,6 +14,49 @@ use crate::{
 
 const SEPARATOR: &str = " · ";
 
+/// An attachment on the line, and its columns there, its label's included.
+struct Placed<'a> {
+    index: usize,
+    attachment: Attachment<'a>,
+    label: Option<StackStr<2>>,
+    /// Off for a lone one too wide for the line.
+    sized: bool,
+    columns: Range<usize>,
+}
+
+/// The attachments that a line `room` wide names, each where it goes; none
+/// when it has room only for how many there are.
+fn placed<'a>(
+    attachments: &'a Attachments,
+    room: usize,
+    labels: Option<&'a HintKeys>,
+) -> impl Iterator<Item = Placed<'a>> {
+    let fitting = fitting(attachments, room, labels);
+    let lone = fitting == 0 && attachments.iter().count() == 1;
+    let shown = if lone { 1 } else { fitting };
+    let mut start = 0;
+    let shown = attachments.iter().take(shown).enumerate();
+    shown.map(move |(index, attachment)| {
+        let label = labels.and_then(|labels| labels.label(index));
+        let labelled = label.as_ref().map_or(0, |l| l.as_str().width() + 1);
+        let named = if lone {
+            attachment.name.width()
+        } else {
+            width(&attachment)
+        };
+
+        let columns = start..start + labelled + named;
+        start = columns.end + SEPARATOR.width();
+        Placed {
+            index,
+            attachment,
+            label,
+            sized: !lone,
+            columns,
+        }
+    })
+}
+
 /// Draws `attachments` in `area`, `name size` each, as many as fit with a
 /// count of the rest; in hint mode, each after its label in `labels`.
 pub fn draw(
@@ -23,16 +66,14 @@ pub fn draw(
     attachments: &Attachments,
     labels: Option<&HintKeys>,
 ) {
-    let label = |index| labels.and_then(|labels| labels.label(index));
-    let total = attachments.iter().count();
-    let fitting = fitting(attachments, usize::from(area.width), labels);
-
-    let mut x = area.x;
-    let mut put = |text: &str, style| {
-        let left = area.right().saturating_sub(x);
+    // Draws `text` at `column` of the line; returns the column after it.
+    let mut put = |column: usize, text: &str, style| {
+        let x = area
+            .x
+            .saturating_add(u16::try_from(column).unwrap_or(u16::MAX));
         let cell = Rect {
             x,
-            width: left,
+            width: area.right().saturating_sub(x),
             ..area
         };
 
@@ -40,47 +81,41 @@ pub fn draw(
             truncate::draw(buf, cell, text, style);
         }
 
-        x = x.saturating_add(u16::try_from(text.width()).unwrap_or(u16::MAX));
+        column + text.width()
     };
 
-    if fitting == 0 {
-        // Too narrow for one with the count: the name alone, or the count.
-        if let Some(only) = attachments.iter().next().filter(|_| total == 1) {
-            if let Some(label) = label(0) {
-                put(label.as_str(), theme.label);
-                put(" ", theme.muted);
-            }
-
-            put(only.name, theme.sender);
-        } else {
-            let mut count = StackStr::<64>::new();
-            // The keys are capped below the room left, so the writes cannot fail.
-            write!(count, "{total} attachments").ok();
-            write_keys(&mut count, 0..total, labels);
-            put(count.as_str(), theme.muted);
+    let (mut named, mut end) = (0, 0);
+    for placed in placed(attachments, usize::from(area.width), labels) {
+        if placed.index > 0 {
+            put(end, SEPARATOR, theme.muted);
         }
 
-        return;
+        let mut x = placed.columns.start;
+        if let Some(label) = placed.label {
+            x = put(x, label.as_str(), theme.label);
+            x = put(x, " ", theme.muted);
+        }
+
+        x = put(x, placed.attachment.name, theme.sender);
+        if placed.sized {
+            x = put(x, " ", theme.muted);
+            let size = file_size::shown(placed.attachment.size);
+            put(x, size.as_str(), theme.muted);
+        }
+
+        (named, end) = (placed.index + 1, placed.columns.end);
     }
 
-    for (index, attachment) in attachments.iter().take(fitting).enumerate() {
-        if index > 0 {
-            put(SEPARATOR, theme.muted);
-        }
-
-        if let Some(label) = label(index) {
-            put(label.as_str(), theme.label);
-            put(" ", theme.muted);
-        }
-
-        put(attachment.name, theme.sender);
-        put(" ", theme.muted);
-        put(file_size::shown(attachment.size).as_str(), theme.muted);
-    }
-
-    if fitting < total {
-        put(SEPARATOR, theme.muted);
-        put(rest(fitting..total, labels).as_str(), theme.muted);
+    let total = attachments.iter().count();
+    if named == 0 {
+        let mut count = StackStr::<64>::new();
+        // The keys are capped below the room left, so the writes cannot fail.
+        write!(count, "{total} attachments").ok();
+        write_keys(&mut count, 0..total, labels);
+        put(0, count.as_str(), theme.muted);
+    } else if named < total {
+        let x = put(end, SEPARATOR, theme.muted);
+        put(x, rest(named..total, labels).as_str(), theme.muted);
     }
 }
 

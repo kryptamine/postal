@@ -3,7 +3,6 @@ use crossterm::event::KeyEvent;
 use crate::{
     domain::body_key::BodyKey,
     domain::message::Message,
-    domain::message_ref::MessageRef,
     domain::per_account::AccountId,
     ui::input::wanted::{Purpose, Wanted},
     ui::preview::hint_keys::{HintKeys, Typed},
@@ -12,14 +11,12 @@ use crate::{
 };
 
 /// Hint mode on one Message's attachment line: a label before each
-/// attachment, and typing one picks it for `purpose`.
+/// attachment, and typing one picks it.
 pub struct AttachmentHints {
     account: AccountId,
     body_key: BodyKey,
-    message: MessageRef,
-    /// Each attachment's name and size, in the line's order.
-    attachments: Vec<(String, u64)>,
-    purpose: Purpose,
+    /// Each attachment, in the line's order.
+    wanted: Vec<Wanted>,
     keys: HintKeys,
     pub hinted_on: HintedOn,
 }
@@ -39,23 +36,17 @@ impl AttachmentHints {
             return Err(Toast::new("no attachments"));
         }
 
-        // One found only with its Thread has no UID here to fetch by.
-        let Some(on_server) = message.on_server() else {
-            return Err(Toast::new("open the Message from its Folder"));
-        };
-
-        let attachments: Vec<_> = message
+        let wanted = message
             .attachments
             .iter()
-            .map(|a| (a.name.to_owned(), a.size))
-            .collect();
+            .enumerate()
+            .map(|attachment| Wanted::of(message, attachment, purpose))
+            .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             account: message.account,
             body_key: message.body_key,
-            message: on_server,
-            keys: HintKeys::new(attachments.len()),
-            attachments,
-            purpose,
+            keys: HintKeys::new(wanted.len()),
+            wanted,
             hinted_on,
         })
     }
@@ -69,18 +60,7 @@ impl AttachmentHints {
         match self.keys.key(key) {
             Typed::Partial => Picked::Partial,
             Typed::Cancel => Picked::Cancel,
-            Typed::Picked(index) => {
-                let (name, size) = &self.attachments[index];
-                Picked::Wanted(Wanted {
-                    account: self.account,
-                    message: self.message.clone(),
-                    body_key: self.body_key,
-                    index,
-                    name: name.clone(),
-                    size: *size,
-                    purpose: self.purpose,
-                })
-            }
+            Typed::Picked(index) => Picked::Wanted(self.wanted.swap_remove(index)),
         }
     }
 }

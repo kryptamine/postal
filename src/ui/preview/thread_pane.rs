@@ -3,7 +3,7 @@ use std::fmt::Write;
 use ratatui::{
     buffer::Buffer,
     layout::Rect,
-    widgets::{Block, Clear, StatefulWidget, Widget},
+    widgets::{Block, StatefulWidget, Widget},
 };
 use unicode_width::UnicodeWidthStr;
 
@@ -71,17 +71,24 @@ impl StatefulWidget for ThreadPane<'_> {
                 continue;
             }
 
-            let rows = placed.top.max(window.start)..placed.bottom().min(window.end);
-            for row in rows {
-                let y = text.y + u16::try_from(row - window.start).unwrap_or(u16::MAX);
-                let line = Rect::new(text.x, y, text.width, 1);
-                self.row(buf, line, (&placed, reading), row - placed.top);
+            let pinned = placed.pinned(&window);
+            for (y, row) in (text.y..text.bottom()).zip(0..) {
+                let Some(offset) = placed.row_at(&window, row) else {
+                    continue;
+                };
+
                 if at_cursor {
                     buf.set_string(text.x - 1, y, CURSOR, self.theme.title);
                 }
-            }
 
-            self.pin(buf, area, (&placed, reading), placed.pinned(&window));
+                // A pinned header ends in a rule across it as in the Preview.
+                if row < pinned && offset + 1 == placed.header() {
+                    border::rule(buf, area, y, self.theme.border);
+                } else {
+                    let line = Rect::new(text.x, y, text.width, 1);
+                    self.row(buf, line, (&placed, reading), offset);
+                }
+            }
         }
 
         let mut place = StackStr::<24>::new();
@@ -184,29 +191,6 @@ impl ThreadPane<'_> {
             }
             Body::Unavailable(why) => {
                 truncate::draw(buf, row, why, self.theme.muted);
-            }
-        }
-    }
-
-    /// Draws the last `rows` rows of the header of `placed` over the top of
-    /// the text of `pane`, the last of them a rule across it as in the Preview.
-    fn pin(
-        &self,
-        buf: &mut Buffer,
-        pane: Rect,
-        (placed, reading): (&Placed<'_>, &Reading),
-        rows: usize,
-    ) {
-        let text = preview_pane::text_area(pane);
-        let header = placed.header();
-        let first = header - rows;
-        for (y, offset) in (text.y..text.bottom()).zip(first..header) {
-            let line = Rect::new(text.x, y, text.width, 1);
-            Clear.render(line, buf);
-            if offset + 1 == header {
-                border::rule(buf, pane, y, self.theme.border);
-            } else {
-                self.row(buf, line, (placed, reading), offset);
             }
         }
     }

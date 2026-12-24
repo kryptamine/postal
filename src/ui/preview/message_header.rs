@@ -10,6 +10,8 @@ use crate::{
 /// stack leaves out for its border's.
 const LABELS: [&str; 3] = ["From    ", "To      ", "Subject "];
 const STACKED: usize = LABELS.len() - 1;
+/// The row of the attachments in a stack.
+const STACKED_ATTACHMENTS: usize = STACKED;
 pub const LABEL_WIDTH: u16 = 8;
 /// Columns between the `From` value and the date at the row's right.
 const DATE_GAP: u16 = 2;
@@ -30,6 +32,15 @@ pub fn stack_rows(message: &Message) -> usize {
 
 fn attachment_rows(message: Option<&Message>) -> usize {
     usize::from(message.is_some_and(|m| !m.attachments.is_empty()))
+}
+
+/// Where a header row `row` has its value, right of the label.
+fn value_area(row: Rect) -> Rect {
+    Rect {
+        x: row.x + LABEL_WIDTH.min(row.width),
+        width: row.width.saturating_sub(LABEL_WIDTH),
+        ..row
+    }
 }
 
 /// Each header row of `message`: its label, its value and the value's style.
@@ -95,13 +106,7 @@ fn labelled(
     (value, style): (&str, Style),
 ) {
     buf.set_stringn(row.x, row.y, label, usize::from(row.width), theme.field);
-    let value_area = Rect {
-        x: row.x + LABEL_WIDTH.min(row.width),
-        width: row.width.saturating_sub(LABEL_WIDTH),
-        ..row
-    };
-
-    truncate::draw(buf, value_area, value, style);
+    truncate::draw(buf, value_area(row), value, style);
 }
 
 /// The icon in the label column, and the attachments where values go.
@@ -117,13 +122,7 @@ fn attachments(
     }
 
     buf.set_stringn(row.x, row.y, theme.icons.attachment(), 1, theme.field);
-    let value_area = Rect {
-        x: row.x + LABEL_WIDTH.min(row.width),
-        width: row.width.saturating_sub(LABEL_WIDTH),
-        ..row
-    };
-
-    attachment_line::draw(theme, buf, value_area, &message.attachments, labels);
+    attachment_line::draw(theme, buf, value_area(row), &message.attachments, labels);
 }
 
 /// Draws row `field` of `message`'s header in a stack, which has no Subject;
@@ -141,7 +140,7 @@ pub fn draw_stacked(
         labelled(theme, buf, row, label, (value, style));
     } else if field < STACKED {
         draw(theme, buf, row, (message, field), None);
-    } else if field == STACKED {
+    } else if field == STACKED_ATTACHMENTS {
         attachments(theme, buf, row, message, labels);
     }
 }

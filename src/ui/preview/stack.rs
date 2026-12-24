@@ -52,6 +52,20 @@ impl Placed<'_> {
         (self.bottom() - window.start).min(self.header())
     }
 
+    /// Its row that shows at `row` of `window`, the pinned ones over those
+    /// scrolled under them; `None` where another Message shows, or none.
+    pub fn row_at(&self, window: &Range<usize>, row: usize) -> Option<usize> {
+        let pinned = self.pinned(window);
+        if row < pinned {
+            return Some(self.header() - pinned + row);
+        }
+
+        let at = window.start + row;
+        (self.top..self.bottom())
+            .contains(&at)
+            .then(|| at - self.top)
+    }
+
     /// The lines of its rendered body that `rows` of the stack show.
     pub fn body_lines(&self, rows: &Range<usize>) -> Range<usize> {
         let start = self.top + self.header();
