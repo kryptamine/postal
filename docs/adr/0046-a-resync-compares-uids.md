@@ -22,6 +22,10 @@ over its rows, every number past the gap named the Message after the right one.
 A UID command may carry one (RFC 3501 7.4.1), and a search after it leaves the
 Message out already, so the open and the answer number the Folder apart.
 
+**A body the server answers nothing for drops its row**, in whichever Folder it
+is, once a `UID SEARCH` leaves it out too. A resync there instead would write
+new mail the Notifier never hears of.
+
 ## Considered options
 
 - **Search only when HIGHESTMODSEQ moved.** Saves the list on a quiet Folder,
