@@ -13,9 +13,9 @@ pub fn personal(server: &FakeImap) {
     server.as_icloud();
     server.deliver(PERSONAL.mail(
         ("Crux Climbing", "hello@crux-climbing.example"),
-        "Your membership renews on 1 December",
+        "Your membership renews next month",
         at(8, "10:00"),
-        "Hi Sam,\n\nYour yearly membership renews on 1 December. Nothing to do if \
+        "Hi Sam,\n\nYour yearly membership renews next month. Nothing to do if \
          you're staying with us; to change your plan, visit\n\n\
          https://crux-climbing.example/membership\n\nSee you on the wall,\nCrux Climbing",
     ));

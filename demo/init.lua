@@ -5,6 +5,7 @@ vim.o.termguicolors = false
 vim.o.number = false
 vim.o.laststatus = 0
 vim.o.ruler = false
+vim.opt.fillchars = { eob = " " }
 vim.o.showmode = false
 vim.o.shortmess = vim.o.shortmess .. "I"
 vim.g.have_nerd_font = true

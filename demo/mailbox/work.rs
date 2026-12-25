@@ -67,14 +67,14 @@ fn older(server: &FakeImap) {
 /// Six Messages in one Thread, two of them Sam's from Sent Mail.
 #[expect(clippy::too_many_lines, reason = "mail text, not logic")]
 fn porto(server: &FakeImap) {
-    let subject = "Offsite in Porto: plan for December";
+    let subject = "Offsite in Porto: the plan";
     let reply = format!("Re: {subject}");
     server.deliver(
         WORK.mail(
             MAYA,
             subject,
             at(4, "10:02"),
-            "Hi all,\n\nHere is the first plan for the offsite, 9 to 11 December in Porto.\n\n\
+            "Hi all,\n\nHere is the first plan for the offsite in Porto, Tuesday to Thursday.\n\n\
              Day 1: arrive, dinner by the river.\nDay 2: roadmap for next year, then a long walk.\n\
              Day 3: retro on the launch, back home by the evening.\n\n\
              The house is booked: https://stays.example.com/porto/ribeira-house\n\n\
@@ -98,7 +98,7 @@ fn porto(server: &FakeImap) {
             ("Tomás Reyes", "tomas@example.com"),
             &reply,
             at(3, "09:20"),
-            "Count me in. I land at 14:30 on the 9th, so I may miss the start of \
+            "Count me in. I land at 14:30 on Tuesday, so I may miss the start of \
              dinner. I can bring the projector.\n\nTomás",
         )
         .in_thread(0),
@@ -130,8 +130,12 @@ fn porto(server: &FakeImap) {
             MAYA,
             &reply,
             ago(95),
-            "Final plan attached to the calendar invite. Train tickets from Lisbon \
-             are on me; send me your arrival times by Wednesday.\n\nSee you in Porto!\n\nMaya",
+            "Here is the final plan:\n\n\
+             - Tuesday: arrive, dinner at Casa do Rio at 20:00\n\
+             - Wednesday: roadmap, the search demo at 15:00, a long walk\n\
+             - Thursday: retro on the launch, home by the evening\n\n\
+             Train tickets from Lisbon are on me. Send me your arrival times by \
+             Friday, and tell me if you eat fish.\n\nSee you in Porto!\n\nMaya",
         )
         .in_thread(0)
         .unread(),
@@ -224,7 +228,7 @@ fn projects(server: &FakeImap) {
                 ("Atelier Nord", "billing@atelier-nord.example"),
                 "Invoice 2026-114",
                 at(14, "08:00"),
-                "Hello Sam,\n\nPlease find the invoice for the November workshop attached.\n\n\
+                "Hello Sam,\n\nPlease find the invoice for last month's workshop attached.\n\n\
                  Atelier Nord",
             ),
             &[("application", "pdf", "invoice-2026-114.pdf", 64)],

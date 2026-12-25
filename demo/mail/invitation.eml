@@ -1,6 +1,6 @@
 From: Harbor Studio <events@harbor-studio.example>
 To: Sam Okafor <me@example.com>
-Subject: You're invited: Harbor Design Night, 4 December
+Subject: You're invited: Harbor Design Night
 Date: @DATE@
 MIME-Version: 1.0
 Content-Type: multipart/alternative; boundary="harbor-night"
@@ -10,7 +10,7 @@ Content-Type: text/plain; charset=utf-8
 Content-Transfer-Encoding: 8bit
 
 Harbor Design Night
-Thursday 4 December, 19:00, The Boathouse, Pier 3
+Next Thursday, 19:00, The Boathouse, Pier 3
 
 Three short talks on designing for the keyboard, then drinks by the water.
 
@@ -69,7 +69,7 @@ Content-Transfer-Encoding: 8bit
 <div style="font-family:Helvetica,Arial,sans-serif;font-size:12px;letter-spacing:2px;line-height:1.5;text-align:left;color:#5ec4b6;">WHEN</div>
 </td></tr>
 <tr><td align="left" style="font-size:0px;padding:0 20px;word-break:break-word;">
-<div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;color:#ffffff;">Thursday 4 December<br>19:00 to 22:00</div>
+<div style="font-family:Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5;text-align:left;color:#ffffff;">Next Thursday<br>19:00 to 22:00</div>
 </td></tr>
 </tbody></table>
 </div>

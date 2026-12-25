@@ -28,7 +28,7 @@ impl Home {
     pub fn new(postal: &Path, imap: (&FakeImap, &FakeImap), smtp: (&FakeSmtp, &FakeSmtp)) -> Self {
         let server = |port: u16| format!("host = \"127.0.0.1\"\nport = {port}\ntls = false\n");
         let dirs = Dirs::new(&format!(
-            "email = \"{EMAIL}\"\nname = \"Sam Okafor\"\nicons = \"nerd\"\n\n\
+            "email = \"{EMAIL}\"\nname = \"Sam Okafor\"\nicons = \"nerd\"\nupdate = \"off\"\n\n\
              [imap]\n{}\n[smtp]\n{}\n[secrets]\nstore = \"file\"\n{}\n\
              [[account]]\nemail = \"{PERSONAL}\"\nname = \"Sam Okafor\"\nprovider = \"icloud\"\n\n\
              [account.imap]\n{}\n[account.smtp]\n{}",
@@ -83,15 +83,15 @@ impl Home {
     /// A few files for an `Attach:` line to find.
     fn write_files(&self) {
         let home = self.home_dir();
-        for file in [
-            "Documents/porto-agenda.pdf",
-            "Documents/q4-budget-notes.md",
-            "Documents/search-demo-slides.pdf",
-            "Pictures/ridge-walk.jpg",
+        for (file, kilobytes) in [
+            ("Documents/porto-agenda.pdf", 96),
+            ("Documents/q4-budget-notes.md", 4),
+            ("Documents/search-demo-slides.pdf", 840),
+            ("Pictures/ridge-walk.jpg", 512),
         ] {
             let path = home.join(file);
             fs::create_dir_all(path.parent().unwrap()).unwrap();
-            fs::write(path, "demo\n").unwrap();
+            fs::write(path, vec![b'\n'; kilobytes * 1024]).unwrap();
         }
     }
 
