@@ -71,6 +71,7 @@ mod rendered_fit;
 mod rendered_frames;
 mod rendered_images;
 mod rendered_text;
+mod rendered_titles;
 mod rendered_view;
 mod reply;
 mod resize;

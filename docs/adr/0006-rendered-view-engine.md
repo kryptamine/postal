@@ -726,6 +726,13 @@ more are set in, as legal lines can outnumber the body's
 - Text at 1.4 times the body's size and 18 px or more, in no colour of the
   mail's own, is a heading and takes the style of Postal's own titles. This
   changed 241 of 473 cached mails.
+- So are one or two rows of words of 18 px or more at 1.4 times the size of
+  the words right under them, whatever size the body is taken to be. Over a
+  body of 12 px the titles were the only text of 13 px or more, and were
+  taken for the body. The rows hold no other words of their column, and the
+  words under them share columns with them: a word set large in a line and a
+  sum at the end of a row are no headings. This changed 114, 128 and 131 of
+  1287 cached mails at 40, 74 and 120 columns.
 
 ### Every fix is a rule for all mail
 
