@@ -808,25 +808,32 @@ fn log_says(home: &Home, text: &str) -> bool {
     std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
 }
 
-// The fetch connection caches a renumbered Trash anew by itself. The UID the
-// Delete got there is a stranger's from then on: the Undo must not move it.
-#[test]
-fn an_undo_after_trash_was_renumbered_moves_no_other_message() {
-    let server = server();
+/// Newest deleted, and Trash renumbered and cached anew since, which the
+/// fetch connection does by itself.
+fn deleted_before_trash_was_renumbered(server: &FakeImap, home: &Home) -> Terminal {
     server.without_gmail();
-    let home = Home::for_server(&server);
-    let mut t = ready(&server, &home, "Newest");
+    let mut t = ready(server, home, "Newest");
     server.stall(Stall::Index);
     wait_for(|| server.commands().iter().any(|c| c.contains("<0.32768>")));
     t.send(Key::Backspace).unwrap();
     wait_for(|| server.subjects(TRASH) == ["Newest"]);
-    wait_for(|| rows_in_trash(&home) == 1);
+    wait_for(|| rows_in_trash(home) == 1);
 
     // The body pass, due in Trash next, finds it.
-    renumbered_trash(&server);
+    renumbered_trash(server);
     server.release();
-    wait_for(|| log_says(&home, "UIDVALIDITY of [Gmail]/Trash changed"));
-    wait_for(|| rows_in_trash(&home) > 1);
+    wait_for(|| log_says(home, "UIDVALIDITY of [Gmail]/Trash changed"));
+    wait_for(|| rows_in_trash(home) > 1);
+    t
+}
+
+// The UID the Delete got in Trash is a stranger's once Trash is renumbered:
+// the Undo must not move it.
+#[test]
+fn an_undo_after_trash_was_renumbered_moves_no_other_message() {
+    let server = server();
+    let home = Home::for_server(&server);
+    let mut t = deleted_before_trash_was_renumbered(&server, &home);
     server.clear_commands();
     t.send(Key::Char('u')).unwrap();
     t.wait_until(|s| hint_line(s).contains("nothing to undo"))
@@ -834,6 +841,22 @@ fn an_undo_after_trash_was_renumbered_moves_no_other_message() {
     quit(t);
     assert_eq!(moves(&server), Vec::<String>::new());
     assert_eq!(server.subjects(INBOX), ["Oldest", "Middle"]);
+}
+
+// The Cache knows it already: the Undo says so offline too, and does not
+// put back a row the server would take out again.
+#[test]
+fn an_undo_after_trash_was_renumbered_is_refused_offline_too() {
+    let server = server();
+    let home = Home::for_server(&server);
+    let mut t = deleted_before_trash_was_renumbered(&server, &home);
+    server.fail(Outage::Offline);
+    t.send(Key::Char('u')).unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("nothing to undo"))
+        .unwrap();
+    assert!(!list(&screen).contains("Newest"), "{screen}");
+    quit(t);
 }
 
 /// The Inbox made anew without "Newest", under UIDs that give its old one to

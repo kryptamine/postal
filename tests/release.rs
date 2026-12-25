@@ -8,7 +8,7 @@ use std::{fs, os::unix::fs::PermissionsExt, path::PathBuf, thread, time::Duratio
 use support::{
     fake_body::FakeBody,
     fake_codesign::FakeCodesign,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FakeImap, FakeMessage, Stall},
     fake_releases::{FakeReleases, archive_path},
     home::Home,
     notifier::Notifier,
@@ -157,6 +157,76 @@ fn install_restarts_on_the_release_once_the_user_is_away() {
         installed.notifier.wait_for(1),
         ["Postal | Release 99.0.0 installed"]
     );
+    quit(t);
+}
+
+/// Away from a terminal without focus, told by the time this returns.
+fn go_away(t: &mut Terminal) {
+    t.focus_out().unwrap();
+    thread::sleep(Duration::from_millis(2500));
+}
+
+// A popup left open is what the user comes back to: the restart waits.
+#[test]
+fn a_restart_waits_for_an_open_popup() {
+    let server = inbox();
+    let home = home(&server, Some("install"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let t = installed.terminal(&home, &releases).env("POSTAL_AWAY", "1");
+    let mut t = installed.spawn(t);
+    t.focus_in().unwrap();
+    t.wait_until(|s| s.contains("99.0.0 installed · I restart"))
+        .unwrap();
+    latest_is_running(&releases);
+
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("┌ Help ")).unwrap();
+    go_away(&mut t);
+    assert!(t.screen().contains("┌ Help "), "{}", t.screen());
+
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    quit(t);
+}
+
+// Cut off, a page of older Messages would be asked for from the start.
+#[test]
+fn a_restart_waits_for_a_backfill() {
+    let older = (1..=700).map(|n| {
+        let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
+        FakeMessage::new("Sender", &format!("Message {n}"), &date.to_rfc3339())
+    });
+    let newest = FakeMessage::new("Alice", "Weekly notes", "2024-03-02T09:00:00Z");
+    let server = FakeImap::start_left_alone(older.chain([newest]).collect());
+    let home = home(&server, Some("install"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let t = installed.terminal(&home, &releases).env("POSTAL_AWAY", "1");
+    let mut t = installed.spawn(t);
+    t.focus_in().unwrap();
+    t.wait_until(|s| s.contains(" 1/500 ") && s.contains("I restart"))
+        .unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    latest_is_running(&releases);
+
+    server.stall(Stall::Older);
+    t.send(Key::Char('G')).unwrap();
+    wait_for(|| {
+        server
+            .commands()
+            .iter()
+            .any(|c| c.starts_with("FETCH 1:201"))
+    });
+    go_away(&mut t);
+    assert_eq!(installed.notifier.notified(), Vec::<String>::new());
+
+    server.release();
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
     quit(t);
 }
 

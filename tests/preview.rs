@@ -579,6 +579,32 @@ fn scrolls_half_a_page_and_back_to_the_top_on_another_message() {
     quit(t);
 }
 
+// The next mail is as long, so its length alone does not bring it to its top.
+#[test]
+fn a_scrolled_preview_starts_over_on_the_next_mail_and_stays_where_no_key_moves() {
+    let long = |name: &str| {
+        let lines: Vec<_> = (1..=40).map(|n| format!("{name} {n}")).collect();
+        FakeBody::plain(&lines.join("\r\n"))
+    };
+    let server = FakeImap::start(vec![
+        message("Sender", "Older", 1, long("Older")),
+        message("Sender", "Newer", 2, long("Newer")),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 80);
+    t.wait_until(|s| s.row_text(18).contains("Newer 1"))
+        .unwrap();
+    t.send(Key::Ctrl('d')).unwrap();
+    wait_top(&mut t, "Newer 8");
+    // Already on the first row, `k` moves nothing, and `Ctrl-D` goes on.
+    t.send(Key::Char('k')).unwrap();
+    t.send(Key::Ctrl('d')).unwrap();
+    wait_top(&mut t, "Newer 15");
+    t.send(Key::Char('j')).unwrap();
+    wait_top(&mut t, "Older 1");
+    quit(t);
+}
+
 // New mail in another Thread leaves the Preview as scrolled; a reply in the
 // Thread shown brings it back to the top, on the new Message.
 #[test]

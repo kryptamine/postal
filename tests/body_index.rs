@@ -705,6 +705,76 @@ fn a_refused_refetch_waits_for_the_next_connection() {
     quit(t);
 }
 
+// Each waits on its own: neither another Folder cached anew meanwhile nor the
+// first of them, on the next connection, takes the rest off the list.
+#[test]
+fn every_refused_refetch_comes_on_the_next_connection() {
+    let mail = |subject: &str, word: &str| {
+        FakeMessage::new("Ada", subject, "2024-05-01T09:00:00Z")
+            .body(FakeBody::plain(&past_the_snippet(word)))
+    };
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    let folders = ["Plans", "Projects", "Work"];
+    for folder in folders {
+        server.add_folder(folder, &[], vec![mail(folder, &format!("old{folder}"))]);
+    }
+
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    for folder in folders {
+        wait_for(|| found(&home, &format!("old{folder}")) == [folder]);
+    }
+
+    quit(t);
+
+    for folder in folders {
+        server.renumber_folder(folder, vec![mail(folder, &format!("new{folder}"))]);
+    }
+
+    server.refuse(Refusal::FetchIn("Plans"));
+    server.also_refuse(Refusal::FetchIn("Projects"));
+    let t = started(&server, &home);
+    wait_for(|| log_says(&home, "refetching Plans was refused"));
+    wait_for(|| log_says(&home, "refetching Projects was refused"));
+    wait_for(|| found(&home, "newWork") == ["Work"]);
+
+    server.accept();
+    server.fail(Outage::Offline);
+    server.recover();
+    // The idle fetch connection finds itself cut only once it has work.
+    server.deliver(mail("Later", "laterword"));
+    wait_for(|| found(&home, "newPlans") == ["Plans"]);
+    wait_for(|| found(&home, "newProjects") == ["Projects"]);
+    quit(t);
+}
+
+// The body pass itself may find the Folder renumbered: passed over then, it
+// is indexed once cached anew, with no reconnect between.
+#[test]
+fn a_folder_the_body_pass_finds_renumbered_is_indexed_once_cached_anew() {
+    let mail = |subject: &str, word: &str, day: u32| {
+        FakeMessage::new("Ada", subject, &format!("2024-05-0{day}T09:00:00Z"))
+            .body(FakeBody::plain(&past_the_snippet(word)))
+    };
+    // The newest body is asked for first: the Inbox's, then Projects'.
+    let server = FakeImap::start(vec![mail("Subject", "inboxword", 2)]);
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![mail("Plans", "plansword", 1)]);
+    server.stall(Stall::Index);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| cached(&home, "Projects") == 1);
+    wait_for(|| server.commands().iter().any(|c| indexing(c)));
+
+    server.renumber_folder("Projects", vec![mail("Stranger", "strangerword", 1)]);
+    server.release();
+    wait_for(|| found(&home, "strangerword") == ["Stranger"]);
+    quit(t);
+    let signed_in = |c: &&String| c.starts_with("AUTHENTICATE");
+    assert_eq!(server.commands().iter().filter(signed_in).count(), 2);
+}
+
 // Passed over for its UIDs, a renumbered Folder comes back into the walk and
 // the index once it is cached anew, whole, though the first try is cut short.
 #[test]
