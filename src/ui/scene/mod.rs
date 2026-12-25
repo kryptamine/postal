@@ -125,21 +125,14 @@ impl<'a> Scene<'a> {
         };
 
         let header = page.header();
-        // A pane too short for the header shows its first rows alone.
-        let (fixed, scrolled) = if usize::from(text.height) < header {
-            (0, 0)
-        } else {
-            (header, self.view.preview_scroll())
-        };
-
         Some(Shown {
             on: Within::Preview(message.account, message.body_key),
             window: Window {
                 header,
                 rows: page.rows(),
-                fixed,
+                fixed: header,
                 above: 0,
-                scrolled,
+                scrolled: self.view.preview_scroll(),
             },
             page: Page {
                 kind: Kind::Message(page),
