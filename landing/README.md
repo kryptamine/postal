@@ -1,8 +1,9 @@
 # landing
 
 Postal's landing page, privacy policy and terms: a static
-[Astro](https://astro.build) site. Its one script is the install command's
-copy button, hidden where scripts do not run.
+[Astro](https://astro.build) site. Its two scripts are the install command's
+copy button, hidden where scripts do not run, and the videos: each plays only
+on screen, can be paused, and waits to be started under reduced motion.
 
 ```
 pnpm install

@@ -3,6 +3,7 @@
 // says how each is shot again. A video plays muted, as a moving still.
 import { Image } from 'astro:assets';
 
+import { posterOf } from '@app/posters';
 import type { Still, Video } from '@app/media';
 
 type Props = (Still | Video) & {
@@ -14,6 +15,7 @@ type Props = (Still | Video) & {
 };
 
 const props = Astro.props;
+const poster = 'video' in props ? await posterOf(props.video) : undefined;
 const name = 'still' in props ? (props.still.src.split('/').pop() ?? '') : props.video;
 const id = `zoom-${name.split('.', 1)[0]}`;
 ---
@@ -37,11 +39,13 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           aria-label={props.shows}
           width="1600"
           height="1000"
+          poster={poster}
           autoplay
           muted
           loop
           playsinline
-          preload="metadata"
+          preload="none"
+          data-thumbnail
         >
           <source src={`/media/${props.video}.webm`} type="video/webm" />
           <source src={`/media/${props.video}.mp4`} type="video/mp4" />
@@ -55,8 +59,16 @@ const id = `zoom-${name.split('.', 1)[0]}`;
     </span>
   </button>
 
-  <!-- A native popover: the page ships no JavaScript, and Esc or a tap outside closes it.
-       A video in it plays once shown, from the bytes the thumbnail already fetched. -->
+  {'video' in props && (
+    <figcaption class="under">
+      <span>{props.shows}</span>
+      <button class="toggle" type="button" data-toggle hidden>
+        Pause
+      </button>
+    </figcaption>
+  )}
+
+  <!-- A native popover: it opens without JavaScript, and Esc or a tap outside closes it. -->
   <div id={id} class="zoom" popover role="dialog" aria-label={props.shows}>
     <div class="bar">
       <p class="caption">{props.shows}</p>
@@ -88,11 +100,12 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           aria-label={props.shows}
           width="1600"
           height="1000"
-          autoplay
+          poster={poster}
+          controls
           muted
           loop
           playsinline
-          preload="metadata"
+          preload="none"
         >
           <source src={`/media/${props.video}.webm`} type="video/webm" />
           <source src={`/media/${props.video}.mp4`} type="video/mp4" />
@@ -102,6 +115,61 @@ const id = `zoom-${name.split('.', 1)[0]}`;
     <p class="swipe muted">Swipe sideways to see the whole screen.</p>
   </div>
 </figure>
+
+<script>
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Paused by the reader, or never started for one who asked for less motion.
+  const held = new WeakSet<Element>();
+
+  // A play() cut short by a pause rejects, and there is nothing to do about it.
+  const play = (video: HTMLVideoElement): void => {
+    video.play().catch(() => null);
+  };
+
+  // A video in a closed popover has no box, so it counts as off screen.
+  const seen = new IntersectionObserver((entries) => {
+    for (const { target, isIntersecting } of entries) {
+      if (target instanceof HTMLVideoElement) {
+        if (isIntersecting && !held.has(target)) {
+          play(target);
+        } else {
+          target.pause();
+        }
+      }
+    }
+  });
+
+  for (const video of document.querySelectorAll<HTMLVideoElement>('.media video')) {
+    const toggle = video.closest('.media')?.querySelector<HTMLButtonElement>('[data-toggle]');
+    if (video.dataset.thumbnail !== undefined && toggle) {
+      const label = (): void => {
+        toggle.textContent = held.has(video) ? 'Play' : 'Pause';
+      };
+
+      if (still) {
+        held.add(video);
+        video.autoplay = false;
+        video.pause();
+      }
+
+      label();
+      toggle.hidden = false;
+      toggle.addEventListener('click', () => {
+        if (held.delete(video)) {
+          play(video);
+        } else {
+          held.add(video);
+          video.pause();
+        }
+
+        label();
+      });
+    }
+
+    seen.observe(video);
+  }
+</script>
 
 <style>
   .media {
@@ -156,6 +224,42 @@ const id = `zoom-${name.split('.', 1)[0]}`;
     border-radius: var(--media-radius);
   }
 
+  .under {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+    color: var(--color-text-muted);
+    font-size: var(--text-caption);
+  }
+
+  .toggle {
+    flex-shrink: 0;
+    min-width: 4rem;
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-text);
+    font: inherit;
+    text-align: right;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
+    cursor: pointer;
+  }
+
+  .toggle:hover {
+    color: var(--link-fg);
+  }
+
+  /* On a phone the frame runs to the edges: a terminal needs the width. */
+  @media (max-width: 47.99rem) {
+    .open {
+      width: calc(100% + var(--space-2) * 2);
+      margin-inline: calc(var(--space-2) * -1);
+    }
+  }
+
   .hint {
     position: absolute;
     right: var(--space-3);
@@ -179,6 +283,13 @@ const id = `zoom-${name.split('.', 1)[0]}`;
     stroke-width: 2;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  /* It covers the terminal's last row, so where there is a pointer it waits for it. */
+  @media (hover: hover) {
+    .hint {
+      opacity: 0;
+    }
   }
 
   .open:hover .hint,
