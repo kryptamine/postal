@@ -34,7 +34,8 @@ is always `chore(deps)`.
 by rebase or squash so the history stays linear. Postal is in production and
 nothing is pushed to `main` directly; the ruleset in
 `.github/rulesets/main.json` rejects such a push. Work on a branch, open a pull
-request with `gh pr create`, and merge it with `gh pr merge --rebase`.
+request in the order of [Landing a change](#landing-a-change-mandatory), and
+merge it with `gh pr merge --rebase`.
 A pull request body follows
 [.github/pull_request_template.md](.github/pull_request_template.md): Summary,
 Evidence, Merge Danger and the checklist, every section filled and no
@@ -42,6 +43,32 @@ attribution line. How to fill each section is in
 [.claude/skills/pr/SKILL.md](.claude/skills/pr/SKILL.md), for any agent.
 Keep each commit to one thing: a refactor, a feature and a formatting sweep
 are three commits.
+
+## Landing a change (mandatory)
+
+**The full gate runs once, over the final code.** Each step may edit what the
+later ones check, so keep the order:
+
+1. Write the change and commit it on the branch. While working, run the single
+   test file you touch: `cargo nextest run inbox::`.
+2. Review the code, if a review is due, and commit its fixes.
+3. Run what the change calls for: `make rendered-diff` for the rendered View,
+   `scripts/sanitize.sh` for `cpp/` and `vendor/`, `make mutants-diff`
+   (ADR 0042) for `src/`.
+4. Run the `delete-comment` skill with the branch as its scope.
+5. Run the gate: `make check`, and `make landing` when `landing/` or
+   `assets/brand/` changed. A branch that touches only one of these runs less:
+   - `landing/`, `assets/brand/`: `make landing`;
+   - `lua/`, `nvim/`, `doc/`: `make nvim` and `cargo nextest run nvim::`;
+   - `docs/`, `.claude/`, root `*.md`: nothing.
+6. After a feature or a bug fix, run `make install`, so the user can try it in
+   their own Postal. Then push and open the pull request with the `pr` skill.
+
+- When a target of the gate fails, fix it and rerun that target, plus
+  `make lint` if the fix changed code; the rest stays green.
+- After a green gate, an edit to comments alone reruns only the linter of its
+  language: `make lint`, `make -C nvim lint` or `make landing`. Docs and commit
+  messages rerun nothing. Any other edit reruns step 5.
 
 ## Type rule (mandatory)
 
@@ -142,14 +169,8 @@ checks this.
   its landing on `main` closes the issue. A commit for part of one says `Refs #N`.
 - Tests land with the behaviour they cover.
 - `make` lists the targets: `make check` is lint, `cargo deny`, tests
-  and the Neovim check, and `make mutants-diff` (ADR 0042) runs by hand
-  before a pull request that changes `src/`; `make install` puts a
-  release build where a user has it.
-- After a feature or a bug fix is committed, run `make install`, so the
-  user can try the change in their own Postal at once.
-- While working, run the single test file you touch:
-  `cargo nextest run inbox::`. Run the full suite once, as the last step
-  before the commit: after the code review and its fixes.
+  and the Neovim check; `make install` puts a release build where a user
+  has it.
 - The code is the source of truth, then the docs, then a comment. A doc that
   contradicts the code is a bug in the doc: fix it in the change that found it.
 

@@ -72,9 +72,11 @@ AGENTS.md:
 2. `refactor: delete comments that restate the code` for the deletions, its
    body listing the counts per class and `Refs #N` for each Excuse issue.
 
-Before the commit run, for what the scope touched: `cargo clippy
---all-targets`, `clang-format -i cpp/*` and `clang-tidy cpp/*.cpp`,
-`make -C nvim check`, `make landing`. Then the full suite once.
+Before the commit run only the linter of each language touched: `make lint`
+for Rust and C++, `make -C nvim lint` for Lua, `make landing` for the site.
+Never run the tests or `make check` for this pass: a comment changes no
+behaviour. With the branch as scope, skip the linters too when `make check`
+is still to come, as the order in AGENTS.md has it.
 
 ## Report
 

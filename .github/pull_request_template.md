@@ -33,8 +33,9 @@ meaning changes.
 
 ## Before merging
 
-- [ ] `make check` passes locally.
-- [ ] `delete-comment` ran over the final diff, review fixes included.
+- [ ] `delete-comment` ran over the branch, review fixes included.
+- [ ] After it, the gate for what the branch touched passes locally:
+      `make check`, or less as "Landing a change" in AGENTS.md says.
 - [ ] Tests cover the new behaviour through the fake servers.
 - [ ] One logical change per commit, Conventional Commits, no co-author
       trailer.

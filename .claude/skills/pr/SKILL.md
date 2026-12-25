@@ -26,11 +26,15 @@ Write in English, whatever language the request came in. Add no "Generated
 with" line or other attribution, for the same reason
 [AGENTS.md](../../../AGENTS.md) forbids a co-author trailer in a commit.
 
-## Before the body: the comments
+## Before the body: the gate
 
-Run the [delete-comment](../delete-comment/SKILL.md) skill with the branch as
-its scope, and commit what it deletes before the body is written. The pass
-made while writing the code misses what its author finds useful.
+The body comes last in "Landing a change" of [AGENTS.md](../../../AGENTS.md):
+the comment pass and the gate are done by now. Take their results from this
+session and do not run them again.
+
+If [delete-comment](../delete-comment/SKILL.md) has not run over the branch,
+run it now and commit what it deletes. After a green gate that costs a linter,
+not a second `make check`.
 
 ## Summary
 

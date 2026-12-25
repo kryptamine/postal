@@ -73,5 +73,7 @@ fn header(name: &str, value: &str) -> String { ... }
 
 ## Comment pass
 
-Write the code first. As the last step before reporting, check the comments this
-change added or touched against the rules above, editing comments only.
+Write the code first, then check the comments this change added or touched
+against the rules above, editing comments only. Do it before the full gate, never
+after. On a branch bound for a pull request the `delete-comment` skill is this
+pass: do not make both.

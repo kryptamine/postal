@@ -54,7 +54,8 @@ Commits follow [Conventional Commits](https://www.conventionalcommits.org):
 `feat(imap): add folder listing`, imperative and lowercase, with a body that
 says why. One logical change per commit; a refactor and a feature are two.
 
-Every change reaches `main` through a pull request that passes CI. Put
+Every change reaches `main` through a pull request that passes CI. "Landing a
+change" in [AGENTS.md](AGENTS.md) gives the order of the checks before it. Put
 `Closes #N` in the commit that finishes an issue.
 
 ## License
