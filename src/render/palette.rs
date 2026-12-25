@@ -1,6 +1,6 @@
 use crate::{
     render::cell_grid::GREY_SPREAD,
-    render::rgb::{Rgb, WHITE},
+    render::rgb::{BLACK, Rgb, WHITE},
 };
 
 /// A colour this dark on a light page reads as black: WCAG luminance.
@@ -8,6 +8,9 @@ const INK: f32 = 0.12;
 /// A grey this well set off from what it lies on is ordinary text even in a
 /// mail that sets most of its text lighter: WCAG's enhanced contrast.
 const PLAIN: f32 = 7.0;
+/// Text under this contrast to its fill is hidden: a preheader in the colour
+/// of the page, or near it.
+const FAINT: f32 = 1.6;
 /// Hues within this many degrees are shades of one colour.
 const SHADES: f32 = 30.0;
 
@@ -68,7 +71,7 @@ impl Palette {
     /// The role of text in `fg` where the mail has `under` beneath it.
     pub fn role(&self, fg: Rgb, under: Rgb) -> Role {
         if grey(fg) {
-            return if fg.contrast(under) >= self.ink * 0.95 {
+            return if fg.contrast(under) >= self.ink.min(furthest(fg, under)) * 0.95 {
                 Role::Ink
             } else {
                 Role::Muted
@@ -82,6 +85,18 @@ impl Palette {
         let accent = self.accents.iter().find(|&&accent| shades(accent, fg));
         Role::Accent(accent.copied().unwrap_or(fg))
     }
+}
+
+/// The most contrast with `under` a colour on the side of `fg` can have: a
+/// mid tone is close to white and to black alike.
+fn furthest(fg: Rgb, under: Rgb) -> f32 {
+    let end = if fg.luminance() > under.luminance() {
+        WHITE
+    } else {
+        BLACK
+    };
+
+    end.contrast(under).max(FAINT)
 }
 
 fn grey(colour: Rgb) -> bool {
