@@ -1,7 +1,7 @@
 #!/bin/sh
 # Stands in for `postal` in `make smoke`: `--version` an old release,
-# `thread show` a Thread, anything else the Correspondents tests/nvim.rs
-# gives the real one.
+# `thread show` a Thread, `attachment save` a file, slowly, anything else
+# the Correspondents tests/nvim.rs gives the real one.
 if [ "$1" = "--version" ]; then
 	echo 'postal 0.0.1'
 	exit 0
@@ -9,6 +9,19 @@ fi
 
 if [ "$1 $2" = "thread show" ]; then
 	printf '%s\n' 'From: Bob <bob@example.com>' 'Recipients: me@example.com' 'Date: 2024-11-18 09:00' '' 'Shall we meet?'
+	exit 0
+fi
+
+# attachment save <message> <number> --dir <path>
+if [ "$1 $2" = "attachment save" ]; then
+	sleep 0.5
+	if [ "$4" != 1 ]; then
+		echo "postal: $3 has no attachment $4" >&2
+		exit 1
+	fi
+
+	echo 'total 4711' >"$6/invoice.pdf"
+	echo "$6/invoice.pdf"
 	exit 0
 fi
 

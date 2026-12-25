@@ -3,6 +3,8 @@
 -- per line. The editor that owns the mail lists and runs its tools.
 local server, mail = arg[1], tonumber(arg[2])
 local editor = vim.fn.sockconnect("pipe", server, { rpc = true })
+-- What the editor knows this process by, to answer a call on.
+local channel = vim.rpcrequest(editor, "nvim_get_api_info")[1]
 
 local function send(message)
 	message.jsonrpc = "2.0"
@@ -13,6 +15,17 @@ end
 -- Runs Lua `code` in the editor that owns the mail, on the arguments after it.
 local function ask(code, ...)
 	return vim.rpcrequest(editor, "nvim_exec_lua", code, { ... })
+end
+
+-- Runs tool `name` in the editor, which answers by setting `_G.answer`: a
+-- request would hold the editor until a fetch ends.
+local function call(name, args)
+	_G.answer = nil
+	ask("require('postal.agent').serve(...)", mail, name, args, channel)
+	vim.wait(2 ^ 31 - 1, function()
+		return _G.answer ~= nil or vim.tbl_isempty(vim.api.nvim_get_chan_info(editor))
+	end, 20)
+	return _G.answer or os.exit(0)
 end
 
 for line in io.lines() do
@@ -28,8 +41,7 @@ for line in io.lines() do
 		result = { tools = ask("return require('postal.agent').tools(...)", mail) }
 	elseif message.method == "tools/call" then
 		local params = message.params
-		local code = "return require('postal.agent').serve(...)"
-		result = ask(code, mail, params.name, params.arguments or vim.empty_dict())
+		result = call(params.name, params.arguments or vim.empty_dict())
 	elseif message.method == "ping" then
 		result = vim.empty_dict()
 	end

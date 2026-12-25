@@ -72,14 +72,22 @@ function M.tools(mail)
 	return tools.list(chat and chat.kind.tools or {})
 end
 
---- Answers a call of Postal's MCP server for mail buffer `mail`.
-function M.serve(mail, name, args)
-	local chat = chats[mail]
-	if not chat or chat.ended then
-		return { content = { { type = "text", text = "the chat about this mail has ended" } }, isError = true }
+--- Answers a call of Postal's MCP server for mail buffer `mail`, the one on
+--- RPC `channel`.
+function M.serve(mail, name, args, channel)
+	local function respond(text, failure)
+		local result = { content = { { type = "text", text = text or failure } }, isError = text == nil }
+		-- The server may be gone by the time a fetch ends.
+		pcall(vim.rpcnotify, channel, "nvim_exec_lua", "_G.answer = ...", { result })
 	end
 
-	return tools.run(chat, name, args)
+	local chat = chats[mail]
+	if not chat or chat.ended then
+		respond(nil, "the chat about this mail has ended")
+		return
+	end
+
+	tools.run(chat, name, args, respond)
 end
 
 --- Whether an edit of the agent's to mail buffer `mail` waits for review.

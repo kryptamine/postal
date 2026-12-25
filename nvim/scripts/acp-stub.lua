@@ -93,7 +93,7 @@ local OPTIONS = {
 }
 
 -- Asks to write and to read the Message, then says the subject it read.
-local function read_message(session)
+local function read_message(session, prompt)
 	local claude = { claudeCode = { toolName = "mcp__postal__write_draft" } }
 	local write = { toolCallId = "write", title = "postal - write_draft (MCP)", _meta = claude }
 	call("session/request_permission", { sessionId = session, toolCall = write, options = OPTIONS })
@@ -102,6 +102,24 @@ local function read_message(session)
 	local written = mcp.call("tools/call", { name = "write_draft", arguments = { body = "gone" } })
 	local text = mcp.call("tools/call", { name = "read_message", arguments = vim.empty_dict() }).content[1].text
 	local subject = text:match("\nSubject: ([^\n]*)") or "none"
+	-- The Thread names no real attachment, so only the stub `postal` has one.
+	if prompt[#prompt].text == "what is attached?" then
+		local fetch = { toolCallId = "fetch", title = "mcp__postal__fetch_attachment", kind = "other" }
+		call("session/request_permission", { sessionId = session, toolCall = fetch, options = OPTIONS })
+		for _, args in ipairs({ { message = "--json", number = 1 }, { message = "m1", number = 2 } }) do
+			local refused = mcp.call("tools/call", { name = "fetch_attachment", arguments = args })
+			chunk(session, refused.isError and refused.content[1].text .. "\n" or "not refused")
+		end
+
+		local fetched = mcp.call("tools/call", { name = "fetch_attachment", arguments = { message = "m1", number = 1 } })
+		local path = fetched.content[1].text
+		local inside = vim.fs.dirname(path) == vim.uv.cwd()
+		local file = assert(io.open(path))
+		chunk(session, "It says " .. file:read("l") .. (inside and " in " or " outside ") .. path)
+		file:close()
+		return
+	end
+
 	chunk(session, "It is about " .. subject .. (written.isError and "." or ", and I changed it."))
 end
 
@@ -118,7 +136,7 @@ end
 
 local function turn(session, prompt)
 	if mcp.message then
-		read_message(session)
+		read_message(session, prompt)
 		return
 	elseif mcp.signature then
 		sign(session)
@@ -218,9 +236,9 @@ while true do
 			return tool.name
 		end, mcp.call("tools/list", vim.empty_dict()).tools)
 
-		mcp.message = vim.deep_equal(tools, { "read_message" })
+		mcp.message = vim.deep_equal(tools, { "fetch_attachment", "read_message" })
 		mcp.signature = vim.deep_equal(tools, { "read_signature", "write_signature" })
-		local draft = vim.deep_equal(tools, { "read_draft", "write_draft" })
+		local draft = vim.deep_equal(tools, { "fetch_attachment", "read_draft", "write_draft" })
 		assert(mcp.message or mcp.signature or draft, vim.inspect(tools))
 		send({ id = message.id, result = { sessionId = "stub" } })
 	elseif message.method == "session/prompt" then

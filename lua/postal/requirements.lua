@@ -57,14 +57,14 @@ function M.failed(spec, failed, info)
 	return ("%s\nThis is %s, now %s: npm install -g %s"):format(why, name, spec.npx, spec.npx)
 end
 
---- What a failed `postal thread show` run by `cmd` means for the user.
-function M.thread(cmd, stderr)
+--- What a failed `postal <command>`, run as `cmd`, means for the user.
+function M.command(cmd, command, stderr)
 	if vim.fn.executable(cmd) == 0 then
 		return ("`%s` is not on PATH: install Postal, or set `cmd` in setup()."):format(cmd)
 	end
 
 	if stderr:find("unrecognized subcommand", 1, true) then
-		return ("`%s` predates `postal thread show`: install a newer Postal."):format(cmd)
+		return ("`%s` predates `postal %s`: install a newer Postal."):format(cmd, command)
 	end
 
 	return vim.trim(stderr)
