@@ -204,7 +204,7 @@ def print_counts(bins, drawn):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--base", default="main", help="baseline git ref (default: main)")
+    parser.add_argument("--base", help="baseline git ref (default: where the branch left origin/main)")
     parser.add_argument("--baseline", type=pathlib.Path, help="pre-built baseline binary")
     parser.add_argument("--candidate", type=pathlib.Path, help="pre-built candidate binary")
     parser.add_argument("--cols", default=DEFAULT_COLS, help=f"widths (default: {DEFAULT_COLS})")
@@ -218,8 +218,9 @@ def main():
     if args.baseline:
         base_bin, base_label = args.baseline, str(args.baseline)
     else:
-        sha, base_bin = build_baseline(args.base, cand_bin)
-        base_label = f"{args.base} ({sha})"
+        base = args.base or git("merge-base", "origin/main", "HEAD")
+        sha, base_bin = build_baseline(base, cand_bin)
+        base_label = f"{base} ({sha})"
 
     bins = [probe(base_bin), probe(cand_bin)]
     mails = list(corpus.mails(args.cache))
