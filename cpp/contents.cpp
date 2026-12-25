@@ -13,13 +13,6 @@ namespace cg
 {
 namespace
 {
-const element* block_of(const element::ptr& text)
-{
-    auto block = text->parent();
-    while(block && block->css().get_display() == display_inline) block = block->parent();
-    return block.get();
-}
-
 void cap(Holds& h)
 {
     if(!h.over && cells(h.words().c_str()) > WORDS_KEPT)
@@ -64,7 +57,7 @@ Holds Contents::gather(const element::ptr& el)
         el->get_text(raw);
         h.text = loosely_squeezed(raw);
         h.length = cells(h.words().c_str());
-        if(!h.words().empty()) h.block = block_of(el);
+        if(!h.words().empty()) h.block = block_of(el).get();
         cap(h);
         return holds[el.get()] = h;
     }

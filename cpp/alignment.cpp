@@ -18,12 +18,6 @@ namespace
 {
 const size_t PARAGRAPH_LINES = 3;
 
-bool in_flow(const element::ptr& el)
-{
-    style_display d = el->css().get_display();
-    return d == display_inline || d == display_inline_text;
-}
-
 // The rows the words `el` lays out itself stand on, and the breaks it
 // forces between them: those of its inline children, not of blocks in it.
 void lines(const element::ptr& el, std::set<float>& rows, size_t& breaks)
@@ -37,7 +31,7 @@ void lines(const element::ptr& el, std::set<float>& rows, size_t& breaks)
             position p = child->get_placement();
             if(float(p.height) > 0) rows.insert(float(p.y));
         }
-        else if(in_flow(child)) lines(child, rows, breaks);
+        else if(in_line(child)) lines(child, rows, breaks);
     }
 }
 
@@ -95,7 +89,7 @@ bool ends_right(const element::ptr& el, const Contents& contents)
     element::ptr last = el, block = el;
     while(last)
     {
-        if(!last->is_text() && !in_flow(last)) block = last;
+        if(!last->is_text() && !in_line(last)) block = last;
         const auto& in = last->children();
         auto child = std::find_if(in.rbegin(), in.rend(), [&](auto& c) { return shows(c, contents); });
         last = child == in.rend() ? nullptr : *child;
@@ -123,7 +117,7 @@ bool beside(const element::ptr& el, const std::vector<element::ptr>& shown, bool
 
 void lone(const element::ptr& el, const Contents& contents)
 {
-    if(set_right(el->css()) && !in_flow(el) && !starts_right(el)) el->css().set_text_align(text_align_left);
+    if(set_right(el->css()) && !in_line(el) && !starts_right(el)) el->css().set_text_align(text_align_left);
     std::vector<element::ptr> shown;
     for(auto& child : el->children())
         if(shows(child, contents)) shown.push_back(child);
@@ -168,7 +162,7 @@ bool left_align_paragraphs(const element::ptr& root)
 {
     if(root->is_comment() || root->is_text() || root->css().get_display() == display_none) return false;
     bool changed = false;
-    if(root->css().get_text_align() == text_align_center && !in_flow(root))
+    if(root->css().get_text_align() == text_align_center && !in_line(root))
     {
         std::set<float> rows;
         size_t breaks = 0;

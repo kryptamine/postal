@@ -60,6 +60,13 @@ element::ptr link_of(const element::ptr& el)
     return nullptr;
 }
 
+element::ptr block_of(const element::ptr& el)
+{
+    element::ptr block = el->parent();
+    while(block && block->css().get_display() == display_inline) block = block->parent();
+    return block;
+}
+
 std::vector<element::ptr> cells_of(const element::ptr& row)
 {
     std::vector<element::ptr> cells;
@@ -119,6 +126,12 @@ element::ptr table_of(const element::ptr& el)
     auto p = el->parent();
     while(p && !tag_is(p, "table")) p = p->parent();
     return p;
+}
+
+bool in_line(const element::ptr& el)
+{
+    style_display d = el->css().get_display();
+    return d == display_inline || d == display_inline_text;
 }
 
 void leaf_boxes(const element::ptr& el, std::vector<position>& out)
