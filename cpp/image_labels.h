@@ -25,8 +25,8 @@ class ImageLabels
     LabelWidths& widths() { return label_widths; }
     // Images that say or open something, hidden or shown.
     [[nodiscard]] const std::vector<litehtml::element::ptr>& pictures() const { return pictured; }
-    // Icons kept as labels.
-    [[nodiscard]] const std::set<const litehtml::element*>& icons() const { return labelled_icons; }
+    // Icons in a link, kept as labels or gone.
+    [[nodiscard]] const std::set<const litehtml::element*>& icons() const { return linked_icons; }
     // The label of an image `label` kept, by the id it gave it.
     [[nodiscard]] const std::string* of(litehtml::uint_ptr image) const;
 
@@ -42,7 +42,7 @@ class ImageLabels
     MailWords mail_words;
     std::set<const litehtml::element*> redundant;
     std::vector<litehtml::element::ptr> pictured;
-    std::set<const litehtml::element*> labelled_icons;
+    std::set<const litehtml::element*> linked_icons;
     // The words the icons of a table all start their names with.
     std::map<const litehtml::element*, std::string> prefixes;
     // Images before the mail's first words or after its last.

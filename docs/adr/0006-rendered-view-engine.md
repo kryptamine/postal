@@ -234,7 +234,12 @@ element helpers.
   networks a sender is on (`icon_bars.cpp`): `Instagram LinkedIn X YT`
   over the footer only spoke of the sender, and it goes. Higher up, such
   a row is the mail's own: the companies whose people found a profile.
-  This changed 96 of 911 cached mails.
+  This changed 96 of 911 cached mails. The block right before the bar goes
+  with it when it is its caption, one line of up to 40 cells that ends in a
+  colon and holds no link: `Connect with us:` stood over nothing. So does
+  the caption of a bar whose icons all went before, for want of a name or
+  after the mail's last words, while the bar keeps the gap it stands for.
+  This changed 5 of 1287 cached mails.
 
   Each label gets a `src` of its own, since mail reuses one icon file under
   many `alt`s. A percentage width stays, so a long `alt` cannot widen its
