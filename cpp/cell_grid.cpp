@@ -410,6 +410,10 @@ class grid_container : public document_container, public Grid
     void import_css(std::string&, const std::string&, std::string&) override {}
 };
 
+// Blocks in a browser that litehtml's sheet leaves inline. Added to that sheet:
+// `user_css` would win over a mail's own `display: none`.
+const char* const block_css = "address, main, details, summary, dialog, search { display: block; }";
+
 // A border is a whole cell, so the box's background stops inside it, and
 // HTML-hidden elements take no room.
 const char* const user_css = "* { background-clip: padding-box !important; }"
@@ -483,8 +487,8 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     bool loose = how.loose;
     auto grid = std::make_unique<cg_grid>(cols, how);
     grid_container& container = grid->container;
-    auto doc =
-        document::createFromString(estring(std::string(html, len), encoding::utf_8), &container, master_css, user_css);
+    auto doc = document::createFromString(estring(std::string(html, len), encoding::utf_8), &container,
+                                          std::string(master_css) + block_css, user_css);
     if(!doc) return nullptr;
     hide_invisible(doc->root());
     container.images.label(doc->root(), cols);

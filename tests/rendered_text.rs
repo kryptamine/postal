@@ -819,3 +819,33 @@ fn a_list_closes_up_under_its_header() {
     assert_eq!(at(&screen, "Blue mug").0, head + 1, "{}", screen.text());
     assert_eq!(at(&screen, "Pen").0, head + 3, "{}", screen.text());
 }
+
+// An order's address is a block of its own, as in a browser: its name stood
+// against the title over it.
+#[test]
+fn an_address_stands_under_its_title() {
+    let body = page("an-address-stands-under-its-title");
+    let screen = preview(body, &DEFAULT, "Springfield");
+    let (title, left) = at(&screen, "Shipping address");
+    assert_eq!(
+        at(&screen, "Ann Lee"),
+        (title + 1, left),
+        "{}",
+        screen.text()
+    );
+}
+
+// What makes it a block is weaker than the mail's own styles.
+#[test]
+fn an_address_the_mail_hides_stays_hidden() {
+    let body = page("an-address-the-mail-hides-stays-hidden");
+    let screen = preview(body, &DEFAULT, "End");
+    let rows = pane(&screen).join("\n");
+    assert!(!rows.contains("Hidden lane"), "{rows}");
+    assert_eq!(
+        at(&screen, "Ann Lee").0,
+        at(&screen, "Sent by").0,
+        "{}",
+        screen.text()
+    );
+}
