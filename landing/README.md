@@ -3,7 +3,8 @@
 Postal's landing page, privacy policy and terms: a static
 [Astro](https://astro.build) site. Its two scripts are the install command's
 copy button, hidden where scripts do not run, and the videos: each plays only
-on screen, can be paused, and waits to be started under reduced motion.
+on screen, can be paused, and waits to be started under reduced motion. Without
+scripts a video is its poster, which opens a larger one with controls.
 
 ```
 pnpm install

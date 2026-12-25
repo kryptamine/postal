@@ -22,7 +22,7 @@ export const posterOf = async (video: string): Promise<string> => {
     src,
     format: 'webp',
     width: 1600,
-    quality: 85,
+    quality: 65,
   });
 
   return url;
