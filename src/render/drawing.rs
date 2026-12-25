@@ -201,7 +201,7 @@ impl Drawing {
 
             side.push(i);
             if arms != 0 && arms & way == 0 {
-                return (arms & LEVEL != 0 && arms & (UP | DOWN) != 0).then_some(side);
+                return (arms & (UP | DOWN) != 0).then_some(side);
             }
         }
     }

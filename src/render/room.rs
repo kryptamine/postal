@@ -99,7 +99,6 @@ fn shows(cell: &Cell) -> bool {
 /// keeps two words apart.
 fn spare_column(grid: &CellGrid, cols: usize) -> Option<usize> {
     let mut spare = vec![true; cols];
-    let kept = cell_grid::TEXT | cell_grid::ALT | cell_grid::UNDERLINE | cell_grid::WIDE_TAIL;
     for row in grid.rows() {
         for (col, around) in (1..).zip(row.windows(3)) {
             let [before, cell, after] = around else {
@@ -107,9 +106,10 @@ fn spare_column(grid: &CellGrid, cols: usize) -> Option<usize> {
             };
 
             let level = frame_glyphs::arms(cell.glyph()) == frame_glyphs::LEVEL;
-            let empty = !cell.has(kept) && (cell.glyph() == " " || level);
+            let empty = !cell.has(cell_grid::TEXT) && (cell.glyph() == " " || level);
             let fill = cell.bg() == before.bg() && cell.panel() == before.panel();
-            spare[col] &= empty && fill && !(before.has(kept) && after.has(kept));
+            spare[col] &=
+                empty && fill && !(before.has(cell_grid::TEXT) && after.has(cell_grid::TEXT));
         }
     }
 

@@ -25,7 +25,7 @@ impl<'a> Unwrapped<'a> {
 
     fn matched(&mut self, rest: &'a str, row: &str) -> Option<GoesOn> {
         let dropped = self.0.strip_suffix(rest)?;
-        let repeated = row.len() - row.trim_start_matches(['>', ' ']).len();
+        let repeated = row.bytes().take_while(|b| b"> ".contains(b)).count();
         let (indent, rest) = (0..=repeated)
             .filter_map(|indent| Some((indent, row.get(indent..)?)))
             .filter(|(_, text)| !text.is_empty())
