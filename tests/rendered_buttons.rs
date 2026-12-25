@@ -7,7 +7,7 @@ use support::escape;
 use support::rendered::{
     DEFAULT, Run, at, bg, fg, frames, html, page, pane, preview, quit, started,
 };
-use termlens::{Color, Key};
+use termlens::{Color, Key, Screen};
 
 // litehtml split an inline around a block inside it even through an
 // inline-block, which cut a link-wrapped button's box in two empty halves.
@@ -277,4 +277,44 @@ fn an_outlined_button_with_a_white_link_is_one_row() {
         screen.text()
     );
     assert_eq!(at(&screen, "End").0 - at(&screen, "Above").0, 4);
+}
+
+// A flex row stretches a button to the height of the words beside it, and
+// each row more was a row of fill under the label.
+#[test]
+fn a_button_in_a_flex_row_is_one_row_high() {
+    let body = page("a-button-in-a-flex-row-is-one-row-high");
+    let screen = preview(body, &DEFAULT, "Order summary");
+    let (row, _) = at(&screen, "or  ");
+    for label in ["Open the order", "Go to the shop"] {
+        assert_eq!(at(&screen, label).0, row, "{}", screen.text());
+        assert_one_row(&screen, label);
+    }
+}
+
+// A cell is as high as its row, whatever its button asks for.
+#[test]
+fn a_button_cell_beside_higher_text_is_one_row_high() {
+    let body = page("a-button-cell-beside-higher-text-is-one-row-high");
+    let screen = preview(body, &DEFAULT, "End");
+    assert_one_row(&screen, "Track it");
+    assert_eq!(at(&screen, "Three").0 - at(&screen, "One").0, 2);
+}
+
+// The rows cut take what lies behind the button, not the fill of the cell
+// beside it, and a square cell round a rounded link is cut as any other.
+#[test]
+fn a_rounded_button_in_a_square_cell_is_one_row_high() {
+    let body = page("a-rounded-button-in-a-square-cell-is-one-row-high");
+    let screen = preview(body, &DEFAULT, "End");
+    assert_one_row(&screen, "Track it");
+}
+
+/// The fill behind `label` shows on its row and on neither beside it.
+fn assert_one_row(screen: &Screen, label: &str) {
+    let (row, col) = at(screen, label);
+    assert!(matches!(bg(screen, row, col), Color::Rgb(..)), "{label}");
+    for r in [row - 1, row + 1] {
+        assert_eq!(bg(screen, r, col), Color::Default, "{}", screen.text());
+    }
 }

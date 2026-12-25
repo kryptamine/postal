@@ -282,6 +282,14 @@ element helpers.
   an icon, 64 px, is no button: a header band round a logo and the
   account's name, a link, was cut back to a slab round the name once the
   logo went.
+  A flex row stretches its items to the height of the highest, and a table
+  row its cells, and no property of the button says so: after the draw the
+  rows of its box over and under its label give up their fill. On 1283
+  cached mails 1 had such a button, two of them. The other fills of two to
+  four rows with words in them, 45, keep their rows: 28 are cards, one link
+  round several lines, 8 are labels that wrap in a column narrower than
+  they are, and the rest are badges and yellow boxes, light enough to give
+  way to the terminal.
 - A filled box at most 48 px wide holding a mark of up to three cells and
   no link, as the 1, 2, 3 of a mail's steps, is a badge: it loses its fill,
   which read as a block of colour three cells by two, and a mark set in a

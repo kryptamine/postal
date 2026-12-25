@@ -5,6 +5,8 @@
 #include "dom.h"
 #include "word_cells.h"
 
+#include <litehtml/render_item.h>
+
 #include <algorithm>
 #include <cstdint>
 
@@ -126,6 +128,31 @@ void collapse_shell(const element::ptr& button, const Contents& contents)
     }
 }
 
+// The outermost box in the fill the label of `button` lies on that shows
+// nothing else.
+element::ptr shell_of(const element::ptr& button, const Contents& contents)
+{
+    const std::string label = contents.of(button.get()).words();
+    auto shows_label = [&](const element::ptr& el) { return contents.of(el.get()).words() == label; };
+    element::ptr shell = button;
+    for(element::ptr el = button; el;)
+    {
+        if(fill_of(el).alpha) shell = el;
+        auto inner = std::find_if(el->children().begin(), el->children().end(), shows_label);
+        el = inner == el->children().end() ? nullptr : *inner;
+    }
+
+    const uint32_t fill = rgb(fill_of(shell));
+    for(auto box = shell->parent(); box && shows_label(box); box = box->parent())
+    {
+        const web_color own = fill_of(box);
+        if(own.alpha && rgb(own) != fill) break;
+        if(own.alpha) shell = box;
+    }
+
+    return shell;
+}
+
 // `el` lies on a section of its own colour, which shows more than `el` does:
 // its fill shows nowhere.
 bool blends(const element::ptr& el, const Contents& contents)
@@ -142,7 +169,7 @@ bool blends(const element::ptr& el, const Contents& contents)
 
 // The innermost filled box round a label is a button; the sections round
 // it are not. A page-light fill gives way to the terminal's.
-void flatten(const element::ptr& el, const Contents& contents, std::vector<element::ptr>& out)
+void flatten(const element::ptr& el, const Contents& contents, std::vector<Button>& out)
 {
     // A word has no box of its own, and litehtml leaves its styles unset.
     if(el->is_text() || el->is_comment()) return;
@@ -160,7 +187,7 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<eleme
         collapse(el);
         drop_spacers(el, contents);
         collapse_shell(el, contents);
-        out.push_back(el);
+        out.push_back({el, shell_of(el, contents)});
         return;
     }
     for(auto& child : el->children()) flatten(child, contents, out);
@@ -188,6 +215,15 @@ Box words_of(const element::ptr& button, Grid& grid)
             std::min(box.c1, grid.cols - 1)};
 }
 
+// The fill the words of `box` lie on in row `r`; 0 where it has none.
+uint32_t label_fill(Grid& grid, const Box& box, int r)
+{
+    for(int c = box.c0; c <= box.c1; c++)
+        if(const cg_cell& cell = *grid.at(r, c); (cell.flags & CG_TEXT) && (cell.bg & ~CG_BG_PANEL))
+            return cell.bg & ~CG_BG_PANEL;
+    return 0;
+}
+
 // `box` holds the button's words; the fill round them is cut back or let
 // out to BUTTON_PAD cells past the first and the last glyph of any row.
 void shape(Grid& grid, const Box& box)
@@ -204,9 +240,7 @@ void shape(Grid& grid, const Box& box)
     int from = first - BUTTON_PAD, to = last + BUTTON_PAD, end = grid.cols - 1;
     for(int r = box.r0; r <= box.r1; r++)
     {
-        uint32_t fill = 0;
-        for(int c = box.c0; c <= box.c1 && !fill; c++)
-            if(grid.at(r, c)->flags & CG_TEXT) fill = grid.at(r, c)->bg & ~CG_BG_PANEL;
+        const uint32_t fill = label_fill(grid, box, r);
         // A box round the button in its own fill is part of its shape.
         int c0 = box.c0, c1 = box.c1;
         while(c0 > 0 && fill_only(grid, box, r, c0 - 1, fill)) c0--;
@@ -228,16 +262,62 @@ void shape(Grid& grid, const Box& box)
         if(pill && to <= end && grid.at(r, to)->flags == 0) grid.at(r, to)->flags = CG_CAP_RIGHT;
     }
 }
-} // namespace
 
-void shape_buttons(const std::vector<element::ptr>& buttons, Grid& grid)
+// The cells `el` fills.
+Box filled_cells(const element::ptr& el, const Grid& grid)
 {
-    for(auto& button : buttons) shape(grid, words_of(button, grid));
+    auto item = el->get_render_item();
+    if(!item) return {0, -1, 0, -1};
+    position p = el->get_placement();
+    p += item->get_paddings();
+    p.round();
+    return cells_of(p).within({0, grid.rows() - 1, 0, grid.cols - 1});
 }
 
-std::vector<element::ptr> flatten_buttons(const element::ptr& root, const Contents& contents)
+uint32_t colour(uint32_t bg) { return bg & ~(CG_BG_PANEL | CG_BG_ROUND); }
+
+// The colour the boxes round `el` draw behind it; 0 for the page's own.
+uint32_t behind(const element::ptr& el)
 {
-    std::vector<element::ptr> buttons;
+    const element::ptr box = el->parent();
+    if(!box) return 0;
+    const uint32_t under = behind(box);
+    const web_color own = fill_of(box);
+    return own.alpha ? over(under, own) : under;
+}
+
+// A box as high as the row it lies in, a stretched flex item or a cell,
+// fills the rows over and under its label: they take what lies behind it.
+void cut_rows(Grid& grid, const element::ptr& shell, const Box& words)
+{
+    const Box box = filled_cells(shell, grid);
+    if(!box.holds({words.r0, words.r1, box.c0, box.c1})) return;
+    const uint32_t fill = colour(label_fill(grid, words, words.r0)), ground = behind(shell);
+    for(int r = box.r0; r <= box.r1; r++)
+    {
+        if(r >= words.r0 && r <= words.r1) continue;
+        const uint32_t beside = box.c0 > 0 ? grid.at(r, box.c0 - 1)->bg : 0;
+        const uint32_t bare = colour(beside) == ground ? beside : ground | (ground ? CG_BG_PANEL : 0);
+        for(int c = box.c0; c <= box.c1; c++)
+            if(cg_cell& cell = *grid.at(r, c); cell.flags == 0 && colour(cell.bg) == fill) cell.bg = bare;
+    }
+}
+} // namespace
+
+void shape_buttons(const std::vector<Button>& buttons, Grid& grid)
+{
+    for(auto& button : buttons)
+    {
+        const Box words = words_of(button.el, grid);
+        if(words.r1 < words.r0 || words.c1 < words.c0) continue;
+        cut_rows(grid, button.shell, words);
+        shape(grid, words);
+    }
+}
+
+std::vector<Button> flatten_buttons(const element::ptr& root, const Contents& contents)
+{
+    std::vector<Button> buttons;
     flatten(root, contents, buttons);
     return buttons;
 }

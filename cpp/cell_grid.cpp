@@ -546,7 +546,7 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     container.images.label(doc->root(), cols);
     drop_icon_bars(doc->root(), container.images.icons());
     const auto pane = float(cols) * CW;
-    std::vector<element::ptr> buttons;
+    std::vector<Button> buttons;
     {
         Contents contents(doc->root());
         // First: the boxes of a gone picture hide the column round it.
