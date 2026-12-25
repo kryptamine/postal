@@ -26,7 +26,7 @@ what is missing, and whether `postal` is the release the plugin came with.
 
 ## Development
 
-`make check` formats, lints and runs the headless smoke check against stub
+`make check` lints and runs the headless smoke check against stub
 `postal` and ACP agents.
 
 ## License

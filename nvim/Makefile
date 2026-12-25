@@ -15,4 +15,4 @@ lint: ## fail if a Lua file is not formatted
 smoke: ## complete a Draft's recipients and chat with a stub agent, headless
 	nvim --clean --headless --cmd "set rtp^=.." -c "lua vim.schedule(function() dofile('scripts/smoke.lua') end)"
 
-check: fmt lint smoke ## the gate before any commit
+check: lint smoke ## the gate before a push
