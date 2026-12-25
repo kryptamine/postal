@@ -8,6 +8,7 @@ import Media from '@app/components/Media.astro';
 import thread from '@app/assets/media/thread.png';
 import browser from '@app/assets/media/browser.png';
 import Airmail from '@app/components/Airmail.astro';
+import Compare from '@app/components/Compare.astro';
 import Feature from '@app/components/Feature.astro';
 import rendered from '@app/assets/media/rendered.png';
 import onboarding from '@app/assets/media/onboarding.png';
@@ -209,10 +210,7 @@ const providers = [
         terminal.
       </p>
     </div>
-    <div class="pair">
-      <Media still={browser} caption="In a web browser" shows="A newsletter in a web browser" />
-      <Media still={rendered} caption="In Postal" shows="The same newsletter in Postal" />
-    </div>
+    <Compare postal={rendered} browser={browser} />
     <ul class="points">
       <li>
         <kbd>v</kbd> <span>switches to plain text.</span>
@@ -582,12 +580,6 @@ const providers = [
     display: grid;
     gap: var(--space-4);
     padding-block: var(--space-8);
-  }
-
-  .pair {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
-    gap: var(--space-3);
   }
 
   .points {

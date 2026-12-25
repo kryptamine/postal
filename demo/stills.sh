@@ -86,5 +86,5 @@ from email import policy
 message = email.message_from_bytes(open(sys.argv[1], "rb").read(), policy=policy.default)
 open(sys.argv[2], "w").write(message.get_body(("html",)).get_content())
 EOF
-"$chrome" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
+"$chrome" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=3 \
 	--window-size=880,660 --screenshot="$PWD/$out/browser.png" "file://$work/newsletter.html" 2>/dev/null
