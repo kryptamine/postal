@@ -52,7 +52,6 @@ fn a_card_as_wide_as_the_pane_takes_its_columns_from_blank_ones() {
     ));
 }
 
-// The first column of the fill is no blank one.
 #[test]
 fn a_column_for_a_side_is_not_taken_from_a_fill() {
     insta::assert_snapshot!(drawn("a-column-for-a-side-is-not-taken-from-a-fill"));
@@ -77,7 +76,8 @@ fn text_over_the_side_of_a_card_leaves_it_one_card() {
     insta::assert_snapshot!(drawn("text-over-the-side-of-a-card-leaves-it-one-card"));
 }
 
-// A chart's bars are something to look at, however pale their colour.
+// The bars are in the dullest colour that is not yet a grey, which would be a
+// section's background and nothing to see.
 #[test]
 fn a_rule_over_bars_of_colour_stays() {
     insta::assert_snapshot!(drawn("a-rule-over-bars-of-colour-stays"));
@@ -115,7 +115,6 @@ fn a_box_that_ends_beside_two_boxes_keeps_its_bottom() {
     insta::assert_snapshot!(drawn("a-box-that-ends-beside-two-boxes-keeps-its-bottom"));
 }
 
-// The third box runs through the row that goes, and only gets shorter.
 #[test]
 fn a_tall_box_beside_two_boxes_stays_whole() {
     insta::assert_snapshot!(drawn("a-tall-box-beside-two-boxes-stays-whole"));
