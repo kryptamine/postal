@@ -92,7 +92,7 @@ mutants-diff: ## list the changes in this branch no test notices (needs cargo-mu
 	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base origin/main HEAD) > target/mutants.diff
 	NEXTEST_TEST_THREADS=num-cpus cargo mutants --in-diff target/mutants.diff --output target --jobs 3
 
-nvim: ## format, lint and smoke-test the Neovim plugin
+nvim: ## lint and smoke-test the Neovim plugin
 	$(MAKE) -C nvim check
 
 sanitize: ## lay out every cached HTML mail under ASan and UBSan
