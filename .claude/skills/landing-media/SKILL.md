@@ -47,7 +47,7 @@ of working that produced them, and the traps on the way.
   test capture at once.
 - `stills.sh` crops each shot about its centre to its slot's ratio, so a
   window wider than the ratio loses its edges: after a font change, size
-  the cells so the window already has the ratio (132x36 is 16:10 at 22pt).
+  the cells so the window already has the ratio (132x33 is 16:10 in Maple Mono at 20pt).
 - Downloading tools through `npx` may be refused; the HTML mails are
   written by hand in MJML's output style, which needs nothing.
 
