@@ -7,6 +7,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
+    log_says,
     picker::{show, show_until, wait_picked},
     postal, quit,
     screen::hint_line,
@@ -102,6 +103,8 @@ fn new_mail_shows_with_its_snippet_at_once() {
     let home = Home::for_server(&server);
     let mut t = idling(&server, &home);
     t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    // The last of the background passes, each of which shows the Inbox anew.
+    wait_for(|| log_says(&home, "read every envelope of INBOX"));
 
     server.stall(Stall::Part);
     server.deliver(message("Erin", "Brand new", "2024-06-01T00:00:00Z").unread());

@@ -270,7 +270,8 @@ fn counts_unread_over_the_whole_inbox() {
     // over the rows would say 1.
     let server = FakeImap::start(five_hundred_and_three(true));
     let home = Home::for_server(&server);
-    let mut t = postal(&home);
+    // A sync longer than the Dwell would mark the newest Read.
+    let mut t = postal_with(&home, (80, 25), &[("POSTAL_DWELL", "600")]);
     t.wait_until(loaded).unwrap();
     wait_picked(&mut t, "Inbox 4 / 503");
     quit(t);

@@ -25,6 +25,10 @@ fn postal(home: &Home, (cols, rows): (u16, u16), no_color: bool) -> Terminal {
     builder.spawn(env!("CARGO_BIN_EXE_postal")).unwrap()
 }
 
+fn helped(screen: &Screen) -> bool {
+    screen.contains(" Help ") && screen.contains("esc close")
+}
+
 fn fixture(name: &str) -> FakeBody {
     let path = format!("{}/tests/fixtures/{name}.eml", env!("CARGO_MANIFEST_DIR"));
     FakeBody::eml(&std::fs::read(path).unwrap())
@@ -48,6 +52,12 @@ fn preview_in(body: FakeBody, size: (u16, u16), shown: &str, no_color: bool) -> 
     }
 
     t.send(Key::Char('v')).unwrap();
+    // The Rendered View shows the same words: once the help popup, asked for
+    // after it, came and went, the text View is on.
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(helped).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| !helped(s)).unwrap();
     // Side by side, the list's Snippet holds the mail's words before the Preview.
     let screen = t
         .snapshot_after(|s| {
@@ -181,11 +191,15 @@ fn the_preview_stopped_on_is_rendered_before_those_scrolled_past() {
         .collect();
     let server = FakeImap::start(messages);
     let home = Home::for_server(&server);
+    let started = Instant::now();
     let mut t = postal(&home, (120, 40), false);
     t.wait_until(|s| {
         s.contains(&format!(" 1/{ISSUES} ")) && in_preview(s, &format!("Issue {ISSUES} begins"))
     })
     .unwrap();
+    // One newsletter on this machine, and more: the render under way and the
+    // one stopped on take less than three, those scrolled past far longer.
+    let one = started.elapsed();
 
     for _ in 1..ISSUES {
         t.send(Key::Char('j')).unwrap();
@@ -199,7 +213,8 @@ fn the_preview_stopped_on_is_rendered_before_those_scrolled_past() {
         })
         .unwrap();
     let waited = stopped.elapsed();
-    assert!(waited < Duration::from_secs(3), "{waited:?}\n{screen}");
+    let most = Duration::from_secs(3).max(one * 3);
+    assert!(waited < most, "{waited:?} of {most:?}\n{screen}");
     quit(t);
 }
 

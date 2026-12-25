@@ -527,8 +527,15 @@ fn a_search_matches_the_messages_of_every_account() {
 }
 
 /// Picks the two `matches` of `query`, which leaves `other` out, and
-/// deletes them; the hint line after.
-fn delete_two_matches(two: &Two, query: &str, matches: [&str; 2], other: &str) -> String {
+/// deletes them; the hint line after. Quits once the servers `moved` them:
+/// a Move not sent by then waits for the next run.
+fn delete_two_matches(
+    two: &Two,
+    query: &str,
+    matches: [&str; 2],
+    other: &str,
+    moved: impl FnMut() -> bool,
+) -> String {
     let mut t = postal(two);
     t.wait_until(|s| matches.iter().all(|m| s.contains(m)))
         .unwrap();
@@ -545,6 +552,7 @@ fn delete_two_matches(two: &Two, query: &str, matches: [&str; 2], other: &str) -
     let screen = t
         .snapshot_after(|s| s.contains("deleted · u to undo"))
         .unwrap();
+    wait_for(moved);
     quit(t);
     screen.row_text(screen.rows() - 1)
 }
@@ -568,10 +576,12 @@ fn a_delete_of_matches_takes_no_thread_of_the_other_account_by_its_root() {
     second.as_icloud();
     let two = two_on(first, second);
 
-    let hint = delete_two_matches(&two, "bravo", ["Bravo notes", "Bravo memo"], "Alpha plans");
+    let matches = ["Bravo notes", "Bravo memo"];
+    let hint = delete_two_matches(&two, "bravo", matches, "Alpha plans", || {
+        two.second.subjects("Deleted Messages") == ["Bravo notes"]
+            && two.first.subjects("Trash") == ["Bravo memo"]
+    });
     assert!(hint.contains("2 deleted"), "{hint}");
-    wait_for(|| two.second.subjects("Deleted Messages") == ["Bravo notes"]);
-    wait_for(|| two.first.subjects("Trash") == ["Bravo memo"]);
     assert_eq!(two.first.subjects("INBOX"), ["Alpha plans"]);
 }
 
@@ -591,9 +601,11 @@ fn a_delete_of_matches_takes_no_thread_of_the_other_account_by_its_gmail_id() {
     second.add_folder("[Gmail]/Trash", &["\\Trash"], vec![]);
     let two = two_on(first, second);
 
-    let hint = delete_two_matches(&two, "alpha", ["Alpha news", "Alpha memo"], "Bravo notes");
+    let matches = ["Alpha news", "Alpha memo"];
+    let hint = delete_two_matches(&two, "alpha", matches, "Bravo notes", || {
+        two.first.subjects("[Gmail]/Trash").len() == 2
+    });
     assert!(hint.contains("2 deleted"), "{hint}");
-    wait_for(|| two.first.subjects("[Gmail]/Trash").len() == 2);
     assert_eq!(two.second.subjects("INBOX"), ["Bravo notes"]);
 }
 
