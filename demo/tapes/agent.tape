@@ -6,7 +6,7 @@ Source demo/tapes/setup.tape
 
 Type "gjr"
 Sleep 2s
-Type "5GI"
+Type "6GI"
 Type "hi maya,"
 Enter
 Enter
@@ -28,11 +28,11 @@ Escape
 Enter
 Sleep 2.2s
 Ctrl+W
-Type "h5G"
+Type "h6G"
 Sleep 500ms
 Type "\a"
 Sleep 1s
-Type "7G"
+Type "8G"
 Sleep 400ms
 Type "\a"
 Sleep 1s
