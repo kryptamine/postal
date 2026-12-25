@@ -3,6 +3,7 @@
 #include "collapse.h"
 #include "colour.h"
 #include "dom.h"
+#include "word_cells.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -179,15 +180,10 @@ bool fill_only(Grid& grid, const Box& button, int r, int c, uint32_t fill)
 // its own to ask for. Empty when it shows none.
 Box words_of(const element::ptr& button, Grid& grid)
 {
-    std::vector<position> words;
-    leaf_boxes(button, words);
     Box box{INT32_MAX, -1, INT32_MAX, -1};
-    for(auto& p : words)
-    {
-        Box word = cells_of(p);
+    for(auto& word : word_cells(button))
         box = {std::min(box.r0, word.r0), std::max(box.r1, word.r1), std::min(box.c0, word.c0),
                std::max(box.c1, word.c1)};
-    }
     return {std::max(box.r0, 0), std::min(box.r1, grid.rows() - 1), std::max(box.c0, 0),
             std::min(box.c1, grid.cols - 1)};
 }

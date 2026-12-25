@@ -54,8 +54,6 @@ std::vector<litehtml::element::ptr> rows_of(const litehtml::element::ptr& table)
 bool spanned(const litehtml::element::ptr& table, const char* attr);
 // The nearest table around `el`; null outside one.
 litehtml::element::ptr table_of(const litehtml::element::ptr& el);
-// Where the layout put what `el` shows: each word, or image, under it.
-void leaf_boxes(const litehtml::element::ptr& el, std::vector<litehtml::position>& out);
 } // namespace cg
 
 #endif
