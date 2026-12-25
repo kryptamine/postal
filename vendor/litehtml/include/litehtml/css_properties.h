@@ -317,6 +317,15 @@ namespace litehtml
         const css_offsets& get_offsets() const;
         void               set_offsets(const css_offsets& mCssOffsets);
 
+        // Postal: where the block is `at` wide, its lines leave `room` of it free, half on
+        // each side, and it still reports `longest` as the width they take.
+        struct inset
+        {
+            pixel_t at      = 0_px;
+            pixel_t room    = 0_px;
+            pixel_t longest = 0_px;
+        };
+        inset             line_inset;
         const css_length& get_text_indent() const;
         void              set_text_indent(const css_length& mCssTextIndent);
 

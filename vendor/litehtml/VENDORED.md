@@ -80,6 +80,12 @@ Postal's changes, marked `Postal:` in the source unless said otherwise:
 - `document::to_pixels` in `src/document.cpp` takes `vh` and `vmin` as 0
   and `vmax` as `vw`: a mail has no screen height, and the 1000 rows media
   queries are told made `min-height: 100vh` a thousand blank rows.
+- `css_properties::line_inset` in `include/litehtml/css_properties.h` leaves
+  a part of a block free of its lines, half on each side, at the one width it
+  is set for: `_render_content` and `new_box` in
+  `src/render_inline_context.cpp`. The block reports the width its lines took
+  without it, read from `max_line_width`, so nothing around it moves.
+  `cpp/even_lines.cpp` breaks centred lines evenly with it.
 
 To update, replace these directories from a newer commit, apply the changes
 again and update the hash.

@@ -8,11 +8,13 @@
 #include "borders.h"
 #include "buttons.h"
 #include "cell_gaps.h"
+#include "cell_widths.h"
 #include "colour.h"
 #include "content_floors.h"
 #include "contents.h"
 #include "dom.h"
 #include "emptied_fluid_columns.h"
+#include "even_lines.h"
 #include "float_gaps.h"
 #include "floated_cells.h"
 #include "fluid_rows.h"
@@ -104,6 +106,11 @@ class grid_container : public document_container, public Grid
     // A side of a box was past the pane, where its words were not.
     bool lost_border = false;
     Try how;
+    // What the choice of a layout asks, before centred lines are evened: they
+    // span fewer columns, and may part from the words beside them.
+    // `columns_shown`: from the first the mail shows something in to the last.
+    int columns_shown = 0;
+    std::vector<std::string> words_shown;
     // The size the mail's body is set in (`body_size`).
     float body = 0;
 
@@ -457,29 +464,74 @@ struct cg_grid
 
 namespace
 {
-// The boxes were built from the styles before a pass changed them.
-void lay_out(const document::ptr& doc, float width)
+// Returns the widths it began with, which give the same columns again.
+CellWidths lay_out(const document::ptr& doc, float width)
 {
+    CellWidths asked(doc->root());
+    // The boxes were built from the styles before a pass changed them.
     doc->rebuild_render_tree();
     doc->render(width);
+    return asked;
 }
 
-void draw(const document::ptr& doc, grid_container& container)
+void paint(const document::ptr& doc, grid_container& container)
 {
     float width = float(container.cols) * CW;
-    LabelWidths& labels = container.images.widths();
-    lay_out(doc, width);
-    if(widen_to_content(doc->root_render())) lay_out(doc, width);
-    if(labels.let_out_spilt()) lay_out(doc, width);
-    bool spilt = labels.shrink_spilt();
-    if(left_align_paragraphs(doc->root()) || spilt) lay_out(doc, width);
-    if(settle_row_gaps(doc->root())) lay_out(doc, width);
     container.wipe();
     // Wider than the pane: litehtml skips a box wholly outside the clip, and
     // text there must be drawn to count as lost.
     position clip(0, 0, std::max(width, float(doc->width())), doc->height());
     doc->draw(0, 0, 0, &clip);
     container.lost_border |= apply_borders(container, container.frames, container.content_box());
+}
+
+// Returns the widths its last layout began with.
+CellWidths draw(const document::ptr& doc, grid_container& container)
+{
+    float width = float(container.cols) * CW;
+    LabelWidths& labels = container.images.widths();
+    CellWidths asked = lay_out(doc, width);
+    if(widen_to_content(doc->root_render())) asked = lay_out(doc, width);
+    if(labels.let_out_spilt()) asked = lay_out(doc, width);
+    bool spilt = labels.shrink_spilt();
+    if(left_align_paragraphs(doc->root()) || spilt) asked = lay_out(doc, width);
+    if(settle_row_gaps(doc->root())) asked = lay_out(doc, width);
+    paint(doc, container);
+    return asked;
+}
+
+void even_out(const document::ptr& doc, grid_container& container, const CellWidths& asked)
+{
+    const std::vector<Evened> evened = even_lines(doc->root());
+    if(evened.empty()) return;
+    const float width = float(container.cols) * CW;
+    asked.restore();
+    lay_out(doc, width);
+    if(restore_grown(evened))
+    {
+        asked.restore();
+        lay_out(doc, width);
+    }
+
+    paint(doc, container);
+}
+
+// The words a layout shows, sorted; each a run of text cells in a row.
+std::vector<std::string> words_shown(const Grid& grid)
+{
+    std::vector<std::string> words;
+    std::string word;
+    for(size_t i = 0; i < grid.drawn.size(); i++)
+    {
+        const cg_cell& c = grid.drawn[i];
+        bool letter = (c.flags & CG_TEXT) && c.glyph[0] && !is(c, " ");
+        if(letter) word += c.glyph;
+        if((!letter || (i + 1) % size_t(grid.cols) == 0) && !word.empty())
+            words.push_back(std::move(word)), word.clear();
+    }
+
+    std::sort(words.begin(), words.end());
+    return words;
 }
 
 std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Try how)
@@ -529,9 +581,13 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     rows_as_high_as_cells(doc->root());
     container.body = body_size(doc->root());
     if(loose) loosen(doc->root(), swatches);
-    draw(doc, container);
-    if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) draw(doc, container);
-    if(loose && container.spilt() && cut_labels(doc->root())) draw(doc, container);
+    CellWidths asked = draw(doc, container);
+    if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) asked = draw(doc, container);
+    if(loose && container.spilt() && cut_labels(doc->root())) asked = draw(doc, container);
+    const Box shown = container.content_box();
+    container.columns_shown = std::max(shown.c1 - shown.c0 + 1, 0);
+    container.words_shown = words_shown(container);
+    even_out(doc, container, asked);
     shape_buttons(buttons, container);
     grid->mark_links(doc->root());
     grid->mark_code(doc->root());
@@ -541,45 +597,20 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     return grid;
 }
 
-// From the first column the mail shows something in to the last.
-int columns_shown(const cg_grid& grid)
-{
-    Box box = grid.container.content_box();
-    return box.c1 < box.c0 ? 0 : box.c1 - box.c0 + 1;
-}
-
 // A mail's mobile styles fix widths for a phone, `width: 320px`, and in a
 // pane just under their breakpoint its words stood in a column under two
 // thirds of it.
 bool for_a_phone(const cg_grid& grid)
 {
-    int shown = columns_shown(grid), cols = grid.container.cols;
+    int shown = grid.container.columns_shown, cols = grid.container.cols;
     return float(cols) * CW <= PHONE_PX && shown > 0 && shown * 3 < cols * 2;
-}
-
-// The words a layout shows, sorted; each a run of text cells in a row.
-std::vector<std::string> words_shown(const cg_grid& grid)
-{
-    const grid_container& g = grid.container;
-    std::vector<std::string> words;
-    std::string word;
-    for(size_t i = 0; i < g.drawn.size(); i++)
-    {
-        const cg_cell& c = g.drawn[i];
-        bool letter = (c.flags & CG_TEXT) && c.glyph[0] && !is(c, " ");
-        if(letter) word += c.glyph;
-        if((!letter || (i + 1) % size_t(g.cols) == 0) && !word.empty()) words.push_back(std::move(word)), word.clear();
-    }
-
-    std::sort(words.begin(), words.end());
-    return words;
 }
 
 // The desktop layout shows every word the phone one does and more:
 // words two columns glue together, or one moves, are not the same words.
 bool fuller(const cg_grid& wide, const cg_grid& phone)
 {
-    std::vector<std::string> more = words_shown(wide), less = words_shown(phone);
+    const std::vector<std::string>&more = wide.container.words_shown, &less = phone.container.words_shown;
     if(!std::includes(more.begin(), more.end(), less.begin(), less.end())) return false;
     size_t glyphs = 0;
     for(auto& w : more) glyphs += w.size();
@@ -605,7 +636,7 @@ std::unique_ptr<cg_grid> laid_out(const char* html, size_t len, int32_t cols)
     if(!wide) return grid;
     // A phone layout hides what the picture beside it says: a step's title,
     // a link of the menu. The desktop one shows it.
-    bool wider = for_a_phone(*grid) && columns_shown(*wide) > columns_shown(*grid);
+    bool wider = for_a_phone(*grid) && wide->container.columns_shown > grid->container.columns_shown;
     return wider || fuller(*wide, *grid) ? std::move(wide) : std::move(grid);
 }
 } // namespace
