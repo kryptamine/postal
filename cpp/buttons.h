@@ -18,6 +18,8 @@ struct Button
     // The outermost box in the fill its label lies on that shows nothing
     // else. Inside `el` where that is a band round a button in white.
     litehtml::element::ptr shell;
+    // A fill on words in their line, with no padding over or under them.
+    bool marked_words;
 };
 
 // Every button under `root` loses its padding, height and borders: its

@@ -301,6 +301,82 @@ fn a_button_cell_beside_higher_text_is_one_row_high() {
     assert_eq!(at(&screen, "Three").0 - at(&screen, "One").0, 2);
 }
 
+// The padding that set a button apart went with its rows of fill, and the
+// label touched the words over and under it.
+#[test]
+fn a_button_stands_off_the_words_round_it() {
+    let body = page("a-button-stands-off-the-words-round-it");
+    let screen = preview(body, &DEFAULT, "Questions?");
+    let (row, _) = at(&screen, "Upgrade now");
+    assert_eq!(row - at(&screen, "Your trial").0, 2, "{}", screen.text());
+    assert_eq!(at(&screen, "Questions?").0 - row, 2, "{}", screen.text());
+    assert_one_row(&screen, "Upgrade now");
+}
+
+#[test]
+fn a_row_of_buttons_stays_a_row() {
+    let body = page("a-row-of-buttons-stays-a-row");
+    let screen = preview(body, &DEFAULT, "Below");
+    let (row, _) = at(&screen, "Accept");
+    assert_eq!(at(&screen, "Decline").0, row, "{}", screen.text());
+    assert_eq!(at(&screen, " or ").0, row, "{}", screen.text());
+    assert_eq!(row - at(&screen, "Above").0, 2, "{}", screen.text());
+    assert_eq!(at(&screen, "Below").0 - row, 2, "{}", screen.text());
+}
+
+#[test]
+fn two_buttons_one_under_the_other_stand_apart() {
+    let body = page("two-buttons-one-under-the-other-stand-apart");
+    let screen = preview(body, &DEFAULT, "Try the editor");
+    let (row, _) = at(&screen, "Try the agent");
+    assert_eq!(at(&screen, "Login").0, row, "{}", screen.text());
+    assert_eq!(at(&screen, "Try the editor").0 - row, 2);
+}
+
+// The row between must be the band's own: outside it, it cut the band.
+#[test]
+fn a_white_button_stands_off_the_words_in_its_band() {
+    let body = page("a-white-button-stands-off-the-words-in-its-band");
+    let screen = preview(body, &DEFAULT, "End");
+    let (words, col) = at(&screen, "A special rate");
+    let (row, _) = at(&screen, "Register now");
+    assert_eq!(row - words, 2, "{}", screen.text());
+    assert_eq!(bg(&screen, words + 1, col), bg(&screen, words, col));
+}
+
+// A row between the lines of a sentence would read as two paragraphs.
+#[test]
+fn a_filled_link_in_prose_stays_in_its_paragraph() {
+    let body = page("a-filled-link-in-prose-stays-in-its-paragraph");
+    let screen = preview(body, &DEFAULT, "as prose does");
+    let rows = pane(&screen);
+    let first = rows.iter().position(|r| r.contains("Go now")).unwrap();
+    assert!(!rows[first + 1].is_empty(), "{}", screen.text());
+}
+
+// The first line of a card, or a count over its unit, is a link alone on a
+// fill, as a button is; the rows of its card stay together.
+#[test]
+fn a_line_of_a_card_in_its_fill_is_not_parted_from_it() {
+    let body = page("a-line-of-a-card-in-its-fill-is-not-parted-from-it");
+    let screen = preview(body, &DEFAULT, "End");
+    for (line, next) in [("Welcome, Ada", "The games"), ("12", "views")] {
+        let gap = at(&screen, next).0 - at(&screen, line).0;
+        assert_eq!(gap, 1, "{line}: {}", screen.text());
+    }
+}
+
+// Words on the page's own background read as words on a black fill, and a
+// break inside a wrapper of the button was not seen from outside it.
+#[test]
+fn a_black_button_stands_off_the_words_round_it() {
+    let body = page("a-black-button-stands-off-the-words-round-it");
+    let screen = preview(body, &DEFAULT, "Below");
+    let (row, _) = at(&screen, "Go now");
+    assert_eq!(row - at(&screen, "Above").0, 2, "{}", screen.text());
+    assert_eq!(at(&screen, "Below").0 - row, 2, "{}", screen.text());
+}
+
 // The rows cut take what lies behind the button, not the fill of the cell
 // beside it, and a square cell round a rounded link is cut as any other.
 #[test]
@@ -308,6 +384,14 @@ fn a_rounded_button_in_a_square_cell_is_one_row_high() {
     let body = page("a-rounded-button-in-a-square-cell-is-one-row-high");
     let screen = preview(body, &DEFAULT, "End");
     assert_one_row(&screen, "Track it");
+}
+
+#[test]
+fn buttons_that_wrap_in_a_flex_row_stand_apart() {
+    let body = page("buttons-that-wrap-in-a-flex-row-stand-apart");
+    let screen = preview(body, &DEFAULT, "End");
+    let gap = at(&screen, "Decline all").0 - at(&screen, "Accept all").0;
+    assert_eq!(gap, 2, "{}", screen.text());
 }
 
 /// The fill behind `label` shows on its row and on neither beside it.

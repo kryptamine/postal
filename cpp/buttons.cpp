@@ -182,12 +182,15 @@ void flatten(const element::ptr& el, const Contents& contents, std::vector<Butto
             clear_light_fills(el);
         }
 
+        const css_margins& padding = el->css().get_padding();
+        const bool marked_words = el->css().get_display() == display_inline && !shown(el->css().get_borders().top) &&
+                                  px_or(padding.top, 1) <= 0 && px_or(padding.bottom, 1) <= 0;
         // A slab three rows high reads as no button, and a border a cell
         // thick only adds a row to the fill that is its shape.
         collapse(el);
         drop_spacers(el, contents);
         collapse_shell(el, contents);
-        out.push_back({el, shell_of(el, contents)});
+        out.push_back({el, shell_of(el, contents), marked_words});
         return;
     }
     for(auto& child : el->children()) flatten(child, contents, out);
