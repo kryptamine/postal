@@ -11,7 +11,7 @@ use crate::{
     cli::answer::{Answer, Answers},
     cli::args::FolderSync,
     cli::named_folder::named,
-    cli::patience::patience,
+    cli::patience::{patience, timed_out},
     compose::outbox::Outbox,
     compose::outgoing::Outgoing,
     domain::address::Address,
@@ -81,7 +81,7 @@ impl Outcome {
                 format!("{account} {folder}: {new} new\n")
             }
             Self::Open => format!("{account}: Postal is open and keeps it live\n"),
-            Self::SignedOut => format!("{account}: signed out; open Postal to sign in\n"),
+            Self::SignedOut => format!("{}\n", accounts::signed_out(account)),
             Self::Failed(error) => format!("{account}: {error}\n"),
         }
     }
@@ -210,7 +210,7 @@ impl Syncing<'_> {
             Some(Ok(new)) => Outcome::Synced { folder, new },
             Some(Err(error)) if error.signed_out() => Outcome::SignedOut,
             Some(Err(error)) => Outcome::Failed(error.to_string()),
-            None => Outcome::Failed(format!("timed out after {} s", patience.as_secs())),
+            None => Outcome::Failed(timed_out(patience)),
         }
     }
 }

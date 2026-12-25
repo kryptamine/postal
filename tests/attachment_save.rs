@@ -12,6 +12,7 @@ use support::{
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
 };
+use termlens::Key;
 
 /// A photo's content as the fake sends it, `AAECAwQF`, decoded.
 const PHOTO: [u8; 6] = [0, 1, 2, 3, 4, 5];
@@ -175,7 +176,7 @@ fn an_attachment_not_there_is_refused_before_connecting() {
     let unknown = format!("{account}0000000000000");
     assert_eq!(
         refused(&home, &unknown, "1"),
-        format!("postal: no Folder in the Cache holds {unknown}")
+        format!("postal: the Cache holds no Message {unknown}")
     );
     assert_eq!(server.commands(), Vec::<String>::new());
 }
@@ -213,7 +214,7 @@ fn a_folder_gone_since_the_sync_gives_no_file() {
         listed = serde_json::from_slice(&output.stdout).unwrap_or_default();
         listed.len() == 1
     });
-    t.send(termlens::Key::Ctrl('c')).unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 
     server.remove_folder("Work");
@@ -235,9 +236,56 @@ fn a_fetch_that_cannot_end_says_why() {
         "postal: {}: signed out; open Postal to sign in",
         support::fake_imap::EMAIL.to_lowercase()
     );
+    // An outage passes by itself: it must not send the user to sign in.
+    server.fail(Outage::Bye);
+    let outage = refused(&home, &id, "1");
+    assert!(!outage.contains("signed out"), "{outage}");
+    server.recover();
     server.fail(Outage::Revoked);
     assert_eq!(refused(&home, &id, "1"), signed_out);
     server.recover();
     fs::remove_file(home.secret_path()).unwrap();
     assert_eq!(refused(&home, &id, "1"), signed_out);
+}
+
+// A Reading brings a Message of another Folder with its Thread, and with no
+// UID: a listing numbers its files, so the refusal must not call it unknown.
+#[test]
+fn a_message_known_only_from_its_thread_says_its_folder_is_to_come() {
+    let server = FakeImap::start(vec![lunch().in_thread(0)]);
+    server.add_folder("Archive", &[], vec![contract().in_thread(0)]);
+    server.add_all_mail("[Gmail]/All Mail");
+    let home = Home::for_server(&server);
+    let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
+    t.wait_until(|s| s.contains("Noon?")).unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("/2 ") && s.contains("Ada"))
+        .unwrap();
+    t.send(Key::Ctrl('c')).unwrap();
+    assert!(t.wait_exit().unwrap().success());
+    // As it is until the background pass has cached the other Folders.
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    cache
+        .execute("DELETE FROM message WHERE mailbox <> 'INBOX'", [])
+        .unwrap();
+    drop(cache);
+
+    let listed = json(&home, &["message", "list"]);
+    let thread = json(
+        &home,
+        &["thread", "show", listed[0]["thread"].as_str().unwrap()],
+    );
+    let filed = thread
+        .iter()
+        .find(|row| row["subject"] == "Contract")
+        .unwrap();
+    assert_eq!(filed["attachments"][0]["name"], "report.pdf");
+    let id = filed["message"].as_str().unwrap();
+    assert_eq!(
+        refused(&home, id, "1"),
+        format!(
+            "postal: {id} is known only from its Thread: \
+             an open Postal has yet to fetch its Folder"
+        )
+    );
 }

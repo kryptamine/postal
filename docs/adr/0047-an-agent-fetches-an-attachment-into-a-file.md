@@ -9,7 +9,12 @@ and only the TUI could fetch one. Issue #477.
 `--dir` names or else where the TUI's `s` saves. It answers with the path.
 Postal reads nothing out of the file: an agent that opens PDFs and images
 does it better than any text Postal could cut from them, scans included.
-`message show` and `thread show` number the attachments the command takes.
+`message show` and `thread show` number the attachments.
+
+A Message known only from its Thread (ADR 0009) has no UID to fetch by until
+the TUI's Folder pass (ADR 0032) has cached All Mail. Its attachments are
+numbered all the same, as it does carry them, and the command answers that
+its Folder is yet to be fetched rather than that the ID is unknown.
 
 ## Beside an open TUI
 

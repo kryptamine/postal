@@ -48,7 +48,8 @@ impl Answers for MessageShow {
             message: &self.id,
             thread: ids::thread(&Key::new(account.to_owned(), kept.thread, kept.root, key)),
             account,
-            folder: kept.folder.as_deref().map(modified_utf7::decode),
+            folder: (kept.on_server.as_ref())
+                .map(|held| modified_utf7::decode(held.message.folder.as_str())),
             from: &kept.from,
             recipients: &kept.to,
             subject: &kept.subject,
