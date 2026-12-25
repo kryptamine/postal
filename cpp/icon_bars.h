@@ -10,8 +10,8 @@
 namespace cg
 {
 // Hides each box in the last third of the mail's words that shows no word
-// and three or more of `icons`, the labelled ones, each a link to a page of
-// its own.
+// and three or more of `icons`, each a link to a page of its own. With it, or
+// where its icons all went before, goes its caption.
 void drop_icon_bars(const litehtml::element::ptr& root, const std::set<const litehtml::element*>& icons);
 } // namespace cg
 

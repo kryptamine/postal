@@ -270,6 +270,7 @@ void ImageLabels::label_one(const element::ptr& el)
     element::ptr link = link_of(el);
     std::string link_text;
     if(link) shown_text(link, link_text);
+    if(link && icon && !invisible(el)) linked_icons.insert(el.get());
     bool sole = link && squeezed(link_text).empty();
     std::string label = text_for(el, icon, link, sole);
     if(!label_widths.fit(el, cells(label.c_str()), icon, sole))
@@ -280,7 +281,6 @@ void ImageLabels::label_one(const element::ptr& el)
 
     labels.push_back(std::move(label));
     if(auto image = std::dynamic_pointer_cast<el_image>(el)) image->set_image(labels.size());
-    if(icon) labelled_icons.insert(el.get());
 }
 
 const std::string* ImageLabels::of(uint_ptr image) const

@@ -326,6 +326,40 @@ fn a_bar_of_network_icons_over_the_footer_goes() {
     assert!(!screen.contains("Instagram"), "{}", screen.text());
 }
 
+// The line that introduced the bar announced nothing once it went.
+#[test]
+fn a_caption_goes_with_its_bar_of_icons() {
+    let body = page("a-caption-goes-with-its-bar-of-icons");
+    let screen = preview(body, &DEFAULT, "Thanks for joining");
+    assert!(!screen.contains("Find us here"), "{}", screen.text());
+}
+
+#[test]
+fn a_line_that_is_no_caption_of_a_bar_stays() {
+    let body = page("a-line-that-is-no-caption-of-a-bar-stays");
+    let screen = preview(body, &DEFAULT, "Thanks for joining");
+    assert!(screen.contains("Write to us here:"), "{}", screen.text());
+}
+
+// A picture is more than the words under it announce.
+#[test]
+fn a_picture_over_the_caption_of_a_bar_stays() {
+    let icon = |name: &str| {
+        format!(
+            "<a href=\"https://{name}.example\"><img src=\"{name}.png\" height=\"24\" alt=\"{name}\"></a>"
+        )
+    };
+    let icons = icon("One") + &icon("Two") + &icon("Three");
+    let body = html(&format!(
+        "<p>Your order has shipped and will arrive on Friday</p>\
+         <div><img src=\"p.png\" alt=\"The team\" width=\"300\" height=\"200\"><br>Find us here:</div>\
+         <div>{icons}</div><p>Unsubscribe</p>"
+    ));
+    let screen = preview(body, &DEFAULT, "Unsubscribe");
+    assert!(!screen.contains("Three"), "{}", screen.text());
+    assert!(screen.contains("The team"), "{}", screen.text());
+}
+
 // A link or a cell sized for its picture cut the picture's name to that
 // size: `Тел…` in 32 px, `[revolut.co…` in 100 px.
 #[test]
