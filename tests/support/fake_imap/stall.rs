@@ -5,6 +5,7 @@ use std::{sync::Mutex, time::Duration};
 use imap_next::imap_types::{
     command::CommandBody,
     fetch::MacroOrMessageDataItemNames,
+    search::SearchKey,
     sequence::{SeqOrUid, Sequence, SequenceSet},
 };
 
@@ -43,6 +44,8 @@ pub enum Stall {
     /// As `Fetch`, but only for a `UID FETCH` up to `*`, as new mail is asked
     /// for.
     Since,
+    /// After a `UID SEARCH UID` is recorded, before its answer.
+    Search,
     /// After a `UID MOVE` is recorded, before it is made.
     Move,
     /// After a `UID STORE` is recorded, before it is made.
@@ -58,7 +61,7 @@ pub(super) async fn wait_unless_stalled(inbox: &Mutex<Inbox>, stall: Stall, cut:
     }
 }
 
-/// Holds a `FETCH`, a `UID MOVE` or a `UID STORE` while a stall covers it;
+/// Holds a `FETCH`, a `UID SEARCH UID`, a `UID MOVE` or a `UID STORE` while a stall covers it;
 /// `writable` when the connection's Folder was `SELECT`ed. Returns false
 /// when `fail` cut the connection while it waited.
 pub(super) async fn wait_unless_command_stalled(
@@ -90,6 +93,11 @@ pub(super) async fn wait_unless_command_stalled(
             }
 
             wait_unless_fetch_stalled(inbox, macro_or_item_names, *uid, cut).await;
+        }
+        CommandBody::Search { criteria, .. }
+            if matches!(criteria.as_ref(), [SearchKey::Uid(_)]) =>
+        {
+            wait_unless_stalled(inbox, Stall::Search, Some(cut)).await;
         }
         CommandBody::Move { .. } => wait_unless_stalled(inbox, Stall::Move, Some(cut)).await,
         CommandBody::Store { .. } => wait_unless_stalled(inbox, Stall::Store, Some(cut)).await,

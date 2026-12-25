@@ -445,6 +445,12 @@ fn refetched_under_idle(server: &FakeImap, home: &Home) -> Terminal {
     server.add_folder("Projects", &[], vec![plans]);
     let mut t = idling(server, home);
     show_until(&mut t, "projects", "Projects", "Body of Plans");
+    // Renumbered amid its resync, the sync connection would find it out itself.
+    wait_for(|| {
+        let commands = server.commands();
+        let shown = commands.iter().rposition(|c| c == "SELECT \"Projects\"");
+        shown.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
 
     let strangers = (1..=300).map(|n| {
         let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);

@@ -92,7 +92,7 @@ fn resync_picks_up_new_expunged_and_flag_changed_messages() {
     let commands = server.commands();
     for expected in [
         format!("UID FETCH {new}:* {ITEMS}"),
-        "UID SEARCH UID 101:104".to_owned(),
+        "UID SEARCH UID 101:*".to_owned(),
         "UID FETCH 101:104 (UID FLAGS) (CHANGEDSINCE 5)".to_owned(),
     ] {
         assert!(commands.contains(&expected), "{expected}: {commands:#?}");
@@ -128,13 +128,8 @@ fn an_unchanged_inbox_is_checked_without_listing_it() {
         commands.contains(&"UID FETCH 101 UID".to_owned()),
         "{commands:#?}"
     );
-    // Counts that match prove nothing was expunged; equal mod-sequences, no flag changed.
-    for skipped in [
-        "UID SEARCH UID",
-        "CHANGEDSINCE",
-        "UID FETCH 105:*",
-        "FETCH 1:*",
-    ] {
+    // Equal mod-sequences: no flag changed.
+    for skipped in ["CHANGEDSINCE", "UID FETCH 105:*", "FETCH 1:*"] {
         assert!(
             !commands.iter().any(|c| c.contains(skipped)),
             "{skipped}: {commands:#?}"
@@ -142,8 +137,92 @@ fn an_unchanged_inbox_is_checked_without_listing_it() {
     }
 }
 
+fn forget(home: &Home, uid: u32) {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let forgotten = cache
+        .execute("DELETE FROM message WHERE uid = ?1", [uid])
+        .unwrap();
+    assert_eq!(forgotten, 1);
+}
+
+// A Message gone from the server and one missing from the Cache leave the
+// counts equal: counted alone, neither would ever be noticed.
 #[test]
-fn an_expunge_older_than_the_cache_needs_no_search() {
+fn a_message_gone_and_one_missing_at_equal_counts_are_both_put_right() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+
+    forget(&home, FIRST_UID + 2);
+    server.expunge(FIRST_UID + 1);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Newest") && !s.contains("Oldest"))
+        .unwrap();
+    wait_picked(&mut t, "Inbox 1 / 3");
+    quit(t);
+}
+
+// Without `UIDPLUS` a Message moved away stays behind flagged `\Deleted`:
+// taken for one the Cache lacks, it would come back to the list.
+#[test]
+fn a_missing_message_flagged_deleted_stays_out() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+
+    forget(&home, FIRST_UID + 1);
+    forget(&home, FIRST_UID + 2);
+    server.flag_deleted(FIRST_UID + 1);
+    let mut t = postal(&home);
+    let screen = t.snapshot_after(|s| s.contains("Newest")).unwrap();
+    quit(t);
+    assert!(!screen.contains("Oldest"), "{screen}");
+}
+
+// The Cache lacks the `\Deleted` one on purpose: numbered over its rows, the
+// expunge would take the Message after the one the server named.
+#[test]
+fn an_expunge_past_a_message_the_cache_lacks_takes_the_right_one() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+
+    forget(&home, FIRST_UID + 1);
+    server.flag_deleted(FIRST_UID + 1);
+    let mut t = postal(&home);
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    server.expunge(FIRST_UID + 2);
+    let screen = t.snapshot_after(|s| !s.contains("Newest")).unwrap();
+    quit(t);
+    assert!(screen.contains("Third"), "{screen}");
+}
+
+// The search already leaves the Message out: its `EXPUNGE` read against the
+// rows left would take the one after it too.
+#[test]
+fn an_expunge_told_amid_a_resync_takes_no_other_message() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    first_run(&home, &server);
+
+    server.stall(Stall::Search);
+    let mut t = postal(&home);
+    wait_for(|| {
+        let commands = server.commands();
+        commands.iter().any(|c| c.starts_with("UID SEARCH UID"))
+    });
+    server.expunge(FIRST_UID + 1);
+    server.release();
+    t.wait_until(|s| !s.contains("Oldest")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    server.deliver(FakeMessage::new("Erin", "Just in", "2024-06-01T10:00:00Z"));
+    let screen = t.snapshot_after(|s| s.contains("Just in")).unwrap();
+    quit(t);
+    assert!(screen.contains("Newest"), "{screen}");
+}
+
+#[test]
+fn an_expunge_older_than_the_cache_takes_no_cached_message() {
     let messages = (0..503)
         .map(|i| {
             let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(i);
@@ -159,14 +238,7 @@ fn an_expunge_older_than_the_cache_needs_no_search() {
     let t = postal(&home);
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     quit(t);
-    assert!(
-        !server
-            .commands()
-            .iter()
-            .any(|c| c.starts_with("UID SEARCH UID")),
-        "{:#?}",
-        server.commands()
-    );
+    assert_eq!(cached(&home), 500);
 
     server.forget_last_run();
     server.expunge(FIRST_UID + 4);
@@ -176,17 +248,18 @@ fn an_expunge_older_than_the_cache_needs_no_search() {
     assert!(
         server
             .commands()
-            .contains(&"UID SEARCH UID 104:603".to_owned()),
+            .contains(&"UID SEARCH UID 104:*".to_owned()),
         "{:#?}",
         server.commands()
     );
-    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
-    let gone: i64 = cache
-        .query_row("SELECT count(*) FROM message WHERE uid = 105", [], |row| {
-            row.get(0)
-        })
-        .unwrap();
-    assert_eq!(gone, 0);
+    assert_eq!(cached(&home), 499);
+}
+
+fn cached(home: &Home) -> i64 {
+    rusqlite::Connection::open(home.cache_path())
+        .unwrap()
+        .query_row("SELECT count(*) FROM message", [], |row| row.get(0))
+        .unwrap()
 }
 
 #[test]

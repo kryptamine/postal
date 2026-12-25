@@ -226,6 +226,9 @@ fn search(criteria: &[SearchKey<'_>], inbox: &Folder) -> Option<Vec<u32>> {
         let matches = match criteria {
             [SearchKey::Unseen] => !stored.message.seen,
             [SearchKey::Uid(set)] => contains(set, stored.uid, max),
+            [SearchKey::Uid(set), SearchKey::Undeleted] => {
+                contains(set, stored.uid, max) && !stored.deleted
+            }
             // The relay's stand-in for `X-GM-THRID n`.
             [SearchKey::Header(field, value)] if field.as_ref() == b"X-GM-THRID" => {
                 value.as_ref() == stored.thrid().to_string().as_bytes()

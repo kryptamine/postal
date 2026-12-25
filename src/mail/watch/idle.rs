@@ -12,12 +12,12 @@ use crate::{
     mail::imap::{ImapSession, OpenFolder, Pushed},
     mail::outbox::outbox_flush::Sender,
     mail::passes::snippets,
+    mail::sequence_numbers::SequenceNumbers,
     mail::steering::{Asked, Steering},
     mail::sync::{self, Error},
     mail::update::Update,
     mail::watch::folder_list,
     mail::watch::inbox_poll::InboxPoll,
-    mail::watch::sequence_numbers::SequenceNumbers,
     mail::watch::tell::Tell,
 };
 
@@ -270,15 +270,13 @@ fn resync_for(
 
     // Rows the fetch connection added below the numbered ones take this
     // connection's own SELECT to number.
-    let backfilled = matches!(
-        (cache.oldest_uid(folder)?, sequence.oldest()),
-        (Some(cached), Some(numbered)) if cached < numbered
-    );
+    let backfilled = cache
+        .oldest_uid(folder)?
+        .is_some_and(|cached| cached < sequence.first());
     Ok(backfilled.then_some("older Messages were backfilled"))
 }
 
-/// Resyncs `folder` and cuts its Snippets; numbers the cached UIDs as the
-/// resync's `SELECT` did. `None` when the server no longer has it.
+/// Resyncs `folder` and cuts its Snippets. `None` when the server no longer has it.
 async fn resynced(
     server: &mut ImapSession,
     cache: &Cache,
@@ -302,7 +300,7 @@ async fn resynced(
         mut open,
         new,
         replaced,
-        oldest,
+        sequence,
     }) = resynced.await?
     else {
         return Ok(None);
@@ -312,13 +310,7 @@ async fn resynced(
     arrived(tell, folder, if replaced { &[] } else { &new });
     send(Update::Inbox);
     snippets::fetch(&mut open, cache, folder, None, || send(Update::Inbox)).await?;
-    let uids = cache.uids(folder)?;
-    Ok(Some(SequenceNumbers::new(
-        open.opening,
-        open.state.uid_validity,
-        oldest,
-        uids,
-    )))
+    Ok(Some(sequence))
 }
 
 /// The rows of the Folder of `sequence` that `pushed` changes, plus the
@@ -365,5 +357,11 @@ async fn changes(
 
     // `state` is left as the resync saw it, so the next one asks for all since.
     let reported = Reported::new(state, sequence.exists(), open.unread_count().await?);
-    Ok(Some(Changes::update(reported, new, expunged, flags)))
+    Ok(Some(Changes {
+        reported,
+        new,
+        missed: Vec::new(),
+        expunged,
+        flags,
+    }))
 }

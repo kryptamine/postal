@@ -7,23 +7,9 @@ use crate::{
 pub struct Changes {
     pub reported: Reported,
     pub new: Vec<NewMessage>,
+    /// Old mail the Cache lacked, below its newest: none of it an arrival.
+    pub missed: Vec<NewMessage>,
     pub expunged: Vec<Uid>,
     /// A UID not in the Cache is ignored.
     pub flags: Vec<(Uid, MessageFlags)>,
-}
-
-impl Changes {
-    pub const fn update(
-        reported: Reported,
-        new: Vec<NewMessage>,
-        expunged: Vec<Uid>,
-        flags: Vec<(Uid, MessageFlags)>,
-    ) -> Self {
-        Self {
-            reported,
-            new,
-            expunged,
-            flags,
-        }
-    }
 }
