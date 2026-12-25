@@ -87,4 +87,4 @@ message = email.message_from_bytes(open(sys.argv[1], "rb").read(), policy=policy
 open(sys.argv[2], "w").write(message.get_body(("html",)).get_content())
 EOF
 "$chrome" --headless --disable-gpu --hide-scrollbars --force-device-scale-factor=2 \
-	--window-size=800,600 --screenshot="$PWD/$out/browser.png" "file://$work/newsletter.html" 2>/dev/null
+	--window-size=880,660 --screenshot="$PWD/$out/browser.png" "file://$work/newsletter.html" 2>/dev/null
