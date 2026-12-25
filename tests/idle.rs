@@ -48,6 +48,17 @@ fn four_messages() -> Vec<FakeMessage> {
     ]
 }
 
+/// A Message a day from 2024-01-01, UIDs from `FIRST_UID` on.
+fn daily(subjects: &[&str]) -> Vec<FakeMessage> {
+    subjects
+        .iter()
+        .zip(1..)
+        .map(|(subject, day)| {
+            FakeMessage::new("Sender", subject, &format!("2024-01-{day:02}T10:00:00Z"))
+        })
+        .collect()
+}
+
 #[test]
 fn new_mail_appears_above_and_the_selection_stays_on_its_message() {
     let server = FakeImap::start(four_messages());
@@ -258,14 +269,7 @@ fn an_expunge_past_older_messages_takes_out_its_own_row() {
 // is numbered with the rest, or an expunge after it would take a neighbour.
 #[test]
 fn an_expunge_after_mail_at_a_late_uidnext_takes_out_its_own_row() {
-    let messages = ["One", "Two", "Three", "Four"]
-        .iter()
-        .zip(1..)
-        .map(|(subject, day)| {
-            FakeMessage::new("Sender", subject, &format!("2024-01-0{day}T10:00:00Z"))
-        })
-        .collect();
-    let server = FakeImap::start(messages);
+    let server = FakeImap::start(daily(&["One", "Two", "Three", "Four"]));
     let home = Home::for_server(&server);
     quit(idling(&server, &home));
     server.forget_last_run();
@@ -284,6 +288,32 @@ fn an_expunge_after_mail_at_a_late_uidnext_takes_out_its_own_row() {
         screen.contains("Two") && screen.contains("Four"),
         "{screen}"
     );
+}
+
+// Both at once: the oldest cached Message gone while Postal was closed, and
+// a Message past a late `UIDNEXT`. A miscount of either takes out a neighbour.
+#[test]
+fn an_expunge_after_the_oldest_went_and_mail_at_a_late_uidnext_takes_out_its_own_row() {
+    let server = FakeImap::start(daily(&["One", "Two", "Three", "Four", "Five"]));
+    let home = Home::for_server(&server);
+    quit(idling(&server, &home));
+    server.forget_last_run();
+    server.expunge(FIRST_UID);
+    server.deliver_ahead_of_uid_next(FakeMessage::new(
+        "Sender",
+        "Just in",
+        "2024-06-01T10:00:00Z",
+    ));
+
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Just in") && !s.contains("One"))
+        .unwrap();
+    server.expunge(FIRST_UID + 2);
+    let screen = t.snapshot_after(|s| !s.contains("Three")).unwrap();
+    quit(t);
+    for kept in ["Two", "Four", "Five", "Just in"] {
+        assert!(screen.contains(kept), "{kept}: {screen}");
+    }
 }
 
 // With the oldest cached Message gone the rest are numbered back from the
