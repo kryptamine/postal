@@ -4,9 +4,8 @@
 local REPLY = {
 	"Hi Maya,",
 	"",
-	"Thanks for sorting out the plan. My flight lands in Lisbon at 14:30 on",
-	"the 9th, so I'll take the 16:09 train and should reach Porto by 19:00.",
-	"Could you save me a seat at dinner?",
+	"Thanks for sorting out the plan. My flight lands in Lisbon at 14:30 on Tuesday, "
+		.. "so I should reach Porto by 19:00. Could you save me a seat at dinner?",
 	"",
 	"See you there,",
 	"Sam",
