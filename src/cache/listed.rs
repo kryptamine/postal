@@ -82,8 +82,8 @@ impl Reader {
     }
 
     /// The Messages matching `query` in the Trash and Spam it leaves out,
-    /// each with which of the two, newest first, until `visit` breaks; none
-    /// for a Query of no terms.
+    /// each with which of the two, newest first, until `visit` breaks. A Query
+    /// of no terms matches them all.
     pub fn excluded(
         &self,
         query: &Query,
@@ -91,10 +91,6 @@ impl Reader {
     ) -> Result<(), Error> {
         let mut folders = self.folders()?;
         folders.retain(|folder| query.leaves_out(&folder.account, folder));
-        if query.terms.is_empty() || folders.is_empty() {
-            return Ok(());
-        }
-
         let places: Vec<_> = (folders.iter())
             .map(|folder| (folder.account.as_str(), folder.name.as_str()))
             .collect();
