@@ -153,6 +153,13 @@ void litehtml::render_item_inline_context::for_each_inline_impl(Callback&& callb
     }
 }
 
+// Postal: none at any other width, as when a table measures its columns.
+static litehtml::css_properties::inset inset_at(const litehtml::css_properties& css, litehtml::pixel_t width)
+{
+    const bool same = std::abs(float(width - css.line_inset.at)) < 1;
+    return same ? css.line_inset : litehtml::css_properties::inset{};
+}
+
 litehtml::pixel_t litehtml::render_item_inline_context::_render_content(pixel_t /*x*/, pixel_t /*y*/, bool second_pass,
                                                                         const containing_block_context& self_size,
                                                                         formatting_context*             fmt_ctx)
@@ -335,7 +342,7 @@ litehtml::pixel_t litehtml::render_item_inline_context::_render_content(pixel_t 
         }
     }
 
-    return m_max_line_width;
+    return std::max(m_max_line_width, inset_at(src_el()->css(), child_size.render_width).longest);
 }
 
 void litehtml::render_item_inline_context::fix_line_width(element_float flt, const containing_block_context& self_size,
@@ -519,8 +526,9 @@ litehtml::pixel_t litehtml::render_item_inline_context::new_box(const line_box_i
     // inline-start edge: the left edge for LTR and the right edge for RTL.
     const auto    direction  = src_el()->css().get_direction();
     const bool    rtl        = direction == css_direction_rtl;
-    const pixel_t line_left  = new_pos.left + text_indent + (rtl ? 0_px : first_line_margin);
-    const pixel_t line_right = new_pos.left + new_pos.width - (rtl ? first_line_margin : 0_px);
+    const pixel_t inset      = inset_at(src_el()->css(), self_size.render_width).room / 2;
+    const pixel_t line_left  = new_pos.left + text_indent + (rtl ? 0_px : first_line_margin) + inset;
+    const pixel_t line_right = new_pos.left + new_pos.width - (rtl ? first_line_margin : 0_px) - inset;
     const bool    use_ellipsis =
         !rtl && css().get_text_overflow() == text_overflow_ellipsis && css().get_overflow_x() != overflow_visible;
     if(m_line_pool.empty())

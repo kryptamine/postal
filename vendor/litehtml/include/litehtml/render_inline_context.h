@@ -62,6 +62,9 @@ namespace litehtml
         void    apply_vertical_align(vertical_align va, pixel_t baseline_shift = -1_px) override;
 
       public:
+        // Postal: the width its lines took at the last layout.
+        pixel_t max_line_width() const { return m_max_line_width; }
+
         bool fragments_into_lines() const override
         {
             return true;

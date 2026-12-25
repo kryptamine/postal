@@ -17,7 +17,8 @@ buffer of cells: `cell_grid.cpp` draws into the cells of `grid.cpp`,
 `snap.cpp` snaps the styles before layout, `floated_cells.cpp` keeps a
 floated cell in its row, `regrouped_cells.cpp` sets a cell shown as a
 table group as a block, `row_heights.cpp` makes a row as high as its
-cells ask and `alignment.cpp` sets text left,
+cells ask, `alignment.cpp` sets text left and `even_lines.cpp` breaks
+centred lines evenly, from the column widths `cell_widths.cpp` keeps,
 `image_labels.cpp` decides each image, `icon_bars.cpp` drops a bar of
 networks, `said_already.cpp` finds an alt the
 mail says in words, `mail_words.cpp` holds the mail's words in reading
@@ -330,6 +331,17 @@ element helpers.
   not counting the breaks the mail put in, is a paragraph and is set left,
   and the layout runs again (`alignment.cpp`): a title, a button and an
   address stay centred. This changed 117 of 539 cached mails.
+- A centred block of words that wraps onto two lines breaks evenly
+  (`even_lines.cpp`): the second was whatever did not fit, often one short
+  word alone. It is padded to the least width that holds it in two lines. The
+  breaks the mail put in stay, and so does a menu, links parted by `|`,
+  `•` or `·`. Its lines are given less room, and the box
+  keeps its width (`line_inset` in `vendor/`): padding asked its table for a
+  wider column, and the words beside it wrapped anew. It is the last change to
+  a layout, and what chooses among the tries below, the columns and the words
+  a layout shows, is read before it. A block that grew by a row gets its room
+  back, alone. This changed 421, 358 and 323 of 1287 cached mails at 40, 74
+  and 120 columns, and the height of none.
 - Text set right is set left where nothing else shows in its row: it stood
   right of a picture, now gone. A price beside its item stays, whether cells,
   floats, inline-blocks or flex make the row, and so do the words right under

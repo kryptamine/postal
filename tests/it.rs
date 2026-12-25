@@ -70,6 +70,7 @@ mod rendered_buttons;
 mod rendered_fit;
 mod rendered_frames;
 mod rendered_images;
+mod rendered_lines;
 mod rendered_text;
 mod rendered_titles;
 mod rendered_view;
