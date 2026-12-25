@@ -89,7 +89,7 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 # cargo-mutants needs a/ and b/, which a config such as mnemonicPrefix renames.
 mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
 	@mkdir -p target
-	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base main HEAD) > target/mutants.diff
+	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base origin/main HEAD) > target/mutants.diff
 	NEXTEST_TEST_THREADS=num-cpus cargo mutants --in-diff target/mutants.diff --output target --jobs 3
 
 nvim: ## format, lint and smoke-test the Neovim plugin
@@ -98,7 +98,7 @@ nvim: ## format, lint and smoke-test the Neovim plugin
 sanitize: ## lay out every cached HTML mail under ASan and UBSan
 	scripts/sanitize.sh
 
-rendered-diff: ## diff laid-out HTML mails between BASE (default main) and the working tree
+rendered-diff: ## diff laid-out HTML mails between BASE (default the merge base) and the working tree
 	python3 -B scripts/rendered-diff.py $(if $(BASE),--base $(BASE)) $(if $(COLS),--cols $(COLS)) $(if $(CACHE),--cache $(CACHE)) $(if $(DIFF),--diff)
 
 brand: ## write the design tokens and draw the logo files in assets/brand

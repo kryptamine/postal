@@ -10,9 +10,10 @@ each one the suite still passes: a missed mutant.
 The bar is zero missed mutants, held three ways:
 
 - **`make mutants-diff` runs by hand before a pull request** that changes
-  `src/`. It mutates only the lines the branch changed against `main`,
-  uncommitted ones included, so new code arrives with no missed mutant. It
-  writes to `target/mutants.out` and leaves `mutants.out/` to a layer run.
+  `src/`. It mutates only the lines the branch changed against
+  `origin/main`, uncommitted ones included, so new code arrives with no
+  missed mutant. It writes to `target/mutants.out` and leaves `mutants.out/`
+  to a layer run.
 - **The code already there is swept a layer at a time**, about two hours of
   `cargo mutants` each, one issue per sweep. A whole run is some 6,900
   mutants, more than a day on one machine.
