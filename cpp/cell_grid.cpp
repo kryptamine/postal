@@ -37,6 +37,7 @@
 #include "text.h"
 #include "titles.h"
 #include "word_breaks.h"
+#include "word_cells.h"
 #include "wraps.h"
 
 #include <litehtml.h>
@@ -423,30 +424,13 @@ struct cg_grid
 
     cg_grid(int cols, Try how) : container(cols, how) {}
 
-    // Calls `f` on each drawn cell of `el`'s leaf boxes: its words, or the
-    // box of an image inside it. False when it has none.
-    template <class F> bool each_cell(const element::ptr& el, F f)
-    {
-        std::vector<position> boxes;
-        leaf_boxes(el, boxes);
-        for(auto& p : boxes)
-        {
-            auto [r0, r1, c0, c1] = cells_of(p);
-            for(int r = r0; r <= r1 && r < container.rows(); r++)
-                for(int c = c0; c <= c1; c++)
-                    if(cg_cell* cell = container.at(r, c)) f(*cell);
-        }
-
-        return !boxes.empty();
-    }
-
     void mark_links(const element::ptr& el)
     {
         if(tag_is(el, "a"))
             if(const char* href = el->get_attr("href"); href && *href)
             {
                 auto id = uint32_t(hrefs.size() + 1);
-                if(each_cell(el, [id](cg_cell& c) { c.link = id; })) hrefs.emplace_back(href);
+                if(each_cell(container, el, [id](cg_cell& c) { c.link = id; })) hrefs.emplace_back(href);
                 return;
             }
         for(auto& child : el->children()) mark_links(child);
@@ -457,7 +441,7 @@ struct cg_grid
         if(el->is_comment() || el->css().get_display() == display_none) return;
         if(tag_is(el, "code") || tag_is(el, "pre") || tag_is(el, "kbd") || tag_is(el, "samp"))
         {
-            each_cell(el, [](cg_cell& c) {
+            each_cell(container, el, [](cg_cell& c) {
                 if(c.flags & CG_TEXT) c.flags |= CG_CODE;
             });
             return;

@@ -38,6 +38,7 @@ table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
 of a float and the text beside it, `swatches.cpp` squares a legend's
 colours, `superscripts.cpp` raises the digits
 of a `<sup>`, `font_sizes.cpp` tells the small print and the headings,
+`word_cells.cpp` the cells a word is drawn on,
 `wraps.cpp` the rows that go on from the one above (ADR 0045), and
 `colour.cpp`, `text.cpp` and `dom.cpp` hold the colour, cell-width and
 element helpers.

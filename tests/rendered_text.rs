@@ -367,6 +367,23 @@ fn strikethrough_and_code_keep_their_marks() {
     );
 }
 
+// A word a part of a cell off was marked a cell to the right of its glyphs.
+#[test]
+fn a_link_in_a_column_of_a_broken_width_is_underlined_whole() {
+    let cell = "<td align=\"center\">Read <a href=\"https://a.example/\">the guide</a> now</td>";
+    let body = html(&format!(
+        "<table width=\"100%\"><tr><td width=\"17%\">Plan</td>{cell}{cell}</tr></table>"
+    ));
+    let screen = preview(body, &DEFAULT, "Plan");
+    let (row, first) = at(&screen, "Plan");
+    let glyphs: Vec<char> = screen.row_text(row).chars().collect();
+    let underlined: String = (first..118)
+        .filter(|&col| screen.cell(row, col).unwrap().style().underline)
+        .map(|col| glyphs[usize::from(col)])
+        .collect();
+    assert_eq!(underlined, "the guidethe guide", "{}", screen.with_styles());
+}
+
 // Inline links styled in plain ink without CSS underline still read as
 // clickable, while multi-line clickable cards and footers stay clean.
 #[test]
