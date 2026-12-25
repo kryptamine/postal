@@ -330,6 +330,11 @@ element helpers.
   floats, inline-blocks or flex make the row, and so do the words right under
   a column set right, a total, unless they had a picture, as a card has. So
   does Hebrew or Arabic, which starts there.
+- `address`, `main`, `details`, `summary`, `dialog` and `search` are blocks,
+  as in a browser; litehtml's sheet leaves them inline, and an order's
+  address stood on the row of its title. The rule is added to that sheet and
+  not to the user one, which would show an address the mail hides. No italic
+  comes with it, as it would in a browser: here italic marks emphasis.
 - A table does not inherit the alignment an `align` attribute or `<center>`
   set round it, as in Blink, which maps them to `-webkit-` values a table
   resets; one a style sets, it does. Under `<td align="center">`, a
