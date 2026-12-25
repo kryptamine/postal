@@ -40,7 +40,6 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           width="1600"
           height="1000"
           poster={poster}
-          autoplay
           muted
           loop
           playsinline
@@ -149,8 +148,6 @@ const id = `zoom-${name.split('.', 1)[0]}`;
 
       if (still) {
         held.add(video);
-        video.autoplay = false;
-        video.pause();
       }
 
       label();
@@ -166,8 +163,19 @@ const id = `zoom-${name.split('.', 1)[0]}`;
         label();
       });
     }
+  }
 
-    seen.observe(video);
+  // The videos wait for the page, so none delays the poster of the first screen.
+  const watch = (): void => {
+    for (const video of document.querySelectorAll('.media video')) {
+      seen.observe(video);
+    }
+  };
+
+  if (document.readyState === 'complete') {
+    watch();
+  } else {
+    addEventListener('load', watch, { once: true });
   }
 </script>
 
