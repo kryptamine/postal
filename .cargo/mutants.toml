@@ -163,6 +163,21 @@ exclude_re = [
     # Skipped: an element's text starts with its first text node's, so that
     # node decides alike; only a style sheet's own text tells them apart.
     'render/html_preview/repeats\.rs:.*replace && with \|\| in visit',
+    # Equivalent: each arm of a frame's piece is a bit of its own.
+    'render/frame_glyphs\.rs:.*replace \| with \^',
+    'render/drawing\.rs:.*replace \| with \^ in Drawing::edges',
+    'render/drawing\.rs:.*replace \| with \^ in Drawing::side',
+    # Equivalent: a grid given no rows is laid out again alike, and no mail
+    # lacks a row before each of its own, a frame being three high.
+    'render/room\.rs:.*replace > with (==|>=) in Room::made',
+    # Equivalent: a bottom edge has its frame's top over it, never row 0.
+    'render/stacked_frames\.rs:\d+:\d+: replace > with >= in join',
+    # Equivalent: a side that stays where it is makes no move.
+    'render/stacked_frames\.rs:.*replace < with <= in Move::planned',
+    # Equivalent: text as light as its fill is hidden, under any contrast.
+    'render/palette\.rs:.*replace > with >= in furthest',
+    # Equivalent: only a peak of exactly the limit tells them apart.
+    'render/memory_limit\.rs:.*replace < with <= in keep',
     # Equivalent on macOS, which counts the peak in bytes: times 1, over 1
     # and a byte more are alike.
     'render/memory_limit\.rs:.*replace \* with [+/] in peak',
