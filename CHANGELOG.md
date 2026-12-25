@@ -1,5 +1,56 @@
 # Changelog
 
+## [0.26.0](https://github.com/kryptamine/postal/compare/v0.25.2...v0.26.0) (2026-12-25)
+
+
+### Features
+
+* **cli:** save an attachment to a file ([ef17f76](https://github.com/kryptamine/postal/commit/ef17f7647eb31001c380a1510d6a8fa360065255)), closes [#477](https://github.com/kryptamine/postal/issues/477)
+* **demo:** give the newsletter a chart, cards and two buttons ([9671c68](https://github.com/kryptamine/postal/commit/9671c684104bf547209f201d0484257bd715e7d2))
+* **nvim:** let the agent read attachments ([68377fb](https://github.com/kryptamine/postal/commit/68377fbc02a138737f282e292ee60fb1317ecab6)), closes [#477](https://github.com/kryptamine/postal/issues/477)
+* **nvim:** widen the agent's pane ([9b7ba1a](https://github.com/kryptamine/postal/commit/9b7ba1a2c7ed16c5db451d090cd6ea21fafd6e41))
+* **render:** break a centred block of two lines evenly ([64a1f57](https://github.com/kryptamine/postal/commit/64a1f57f4a8f480c1eb1c0631daa3d5351379778)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **render:** close every section frame and drop rules that part nothing ([c49cded](https://github.com/kryptamine/postal/commit/c49cded561e320b2640e46993d21ed157cc341b3)), closes [#458](https://github.com/kryptamine/postal/issues/458)
+* **render:** diff and count the final rows of the rendered View ([d8bdba5](https://github.com/kryptamine/postal/commit/d8bdba552ed1784e98fd08d0fffaa3cad10f7244)), closes [#457](https://github.com/kryptamine/postal/issues/457)
+* **render:** drop the caption of a bar of icons that went ([02e43a5](https://github.com/kryptamine/postal/commit/02e43a5ef7420eb3e709cbe0b10681c44155f986)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **render:** give the width of a gone picture's column to its row ([b45e3b5](https://github.com/kryptamine/postal/commit/b45e3b51887c6463c020d4c89fcc1bbe85fd803a)), closes [#460](https://github.com/kryptamine/postal/issues/460)
+* **render:** keep columns that fit in px in one row ([a1a88b2](https://github.com/kryptamine/postal/commit/a1a88b269e4e2a9b1ee52ac6a795d365be7f0b2d)), closes [#460](https://github.com/kryptamine/postal/issues/460)
+* **render:** part cards and close up lists of one-line rows ([ce15da7](https://github.com/kryptamine/postal/commit/ce15da725f225889432fae59bf9a520800202b63)), closes [#460](https://github.com/kryptamine/postal/issues/460)
+* **render:** read a grey against what its fill allows ([b2bb8f6](https://github.com/kryptamine/postal/commit/b2bb8f6d07cfae3a90549f5234ff7f1e81da764d)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **render:** set a button off the words round it ([411261f](https://github.com/kryptamine/postal/commit/411261fd07913fa8e4e1c2bc1cc5462ff6e17d91)), closes [#459](https://github.com/kryptamine/postal/issues/459)
+* **render:** set an address and five more elements as blocks ([aaceb7e](https://github.com/kryptamine/postal/commit/aaceb7ebfec80d16abe74e636b8a9e8ed303d948)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **render:** set lone right-aligned text left ([0cec155](https://github.com/kryptamine/postal/commit/0cec155568a13f873633a31b4d719780c35c87f4)), closes [#460](https://github.com/kryptamine/postal/issues/460)
+* **render:** tell a heading by the words under it ([c7afeaa](https://github.com/kryptamine/postal/commit/c7afeaa5f62fc3b52fdd05ddbc79932301bde52e)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **ui:** click in reading and the popups ([1036caf](https://github.com/kryptamine/postal/commit/1036caf5999a91474ab1b31364616fd478cca32a)), closes [#448](https://github.com/kryptamine/postal/issues/448)
+* **ui:** copy a highlight without the wraps postal added ([981f0d9](https://github.com/kryptamine/postal/commit/981f0d99da1bcaea532070e28f6bb492b82dd3a0)), closes [#447](https://github.com/kryptamine/postal/issues/447)
+* **ui:** highlight text of a mail and copy it ([6e79b6f](https://github.com/kryptamine/postal/commit/6e79b6ff6c32a53d55c9d3dd6b7eedae0cece34d)), closes [#446](https://github.com/kryptamine/postal/issues/446)
+* **ui:** open links and attachments with a click ([0ca50da](https://github.com/kryptamine/postal/commit/0ca50da21e57e9b590101feea8491dd298734a0d)), closes [#445](https://github.com/kryptamine/postal/issues/445)
+* **ui:** scroll with the wheel what is under the pointer ([7f60410](https://github.com/kryptamine/postal/commit/7f6041021f949dc2f2db91d2cf980025ef56e2ee)), closes [#445](https://github.com/kryptamine/postal/issues/445)
+* **ui:** select a row with a click, open it with a double click ([160d6e3](https://github.com/kryptamine/postal/commit/160d6e35bce8c02c0440171e63827e0dda60f5b6)), closes [#448](https://github.com/kryptamine/postal/issues/448)
+* **ui:** take the mouse from the terminal ([7555329](https://github.com/kryptamine/postal/commit/7555329a61baaf93814a2bf8884ad2a2df35bcfb)), closes [#445](https://github.com/kryptamine/postal/issues/445)
+
+
+### Bug Fixes
+
+* **cli:** say when a Message is known only from its Thread ([d88f48a](https://github.com/kryptamine/postal/commit/d88f48a1ca9e46b4189218137a6898b448f99b70)), closes [#477](https://github.com/kryptamine/postal/issues/477)
+* **demo:** size the stills for the terminal's new font ([d48d7d1](https://github.com/kryptamine/postal/commit/d48d7d1c0917ac36ce25d42f75b64c9c446929a8))
+* **demo:** step over the From line in the tapes ([3b2e016](https://github.com/kryptamine/postal/commit/3b2e01605293e266b18ca20d1bb7334916fb1da2))
+* **nvim:** answer a fetch whose chat has ended ([145b7b0](https://github.com/kryptamine/postal/commit/145b7b09f9288a832ed9fe5df872d7a6db7b2790)), closes [#477](https://github.com/kryptamine/postal/issues/477)
+* **preview:** drop the row of a Message the server no longer has ([19748e6](https://github.com/kryptamine/postal/commit/19748e6c23293527dc94cafa815b4dbad91a394f)), closes [#470](https://github.com/kryptamine/postal/issues/470)
+* **render:** close a bordered box that lacks an edge ([b09c8f5](https://github.com/kryptamine/postal/commit/b09c8f57e57e044b2347e3039e591d9250ecaa02)), closes [#458](https://github.com/kryptamine/postal/issues/458)
+* **render:** draw a row's rule once and keep forms small ([287b265](https://github.com/kryptamine/postal/commit/287b2655f26a7b362237a7e4136063aad9b4035d))
+* **render:** keep a bracket that a link to join by opens ([4d97b80](https://github.com/kryptamine/postal/commit/4d97b808fb1710c116c55ef21c14854bfd09e5ff))
+* **render:** keep a deeply nested mail from ending Postal ([e879fcb](https://github.com/kryptamine/postal/commit/e879fcb08d7e33bd5c5454d20aae29715d46fe24))
+* **render:** keep a section whole under a fill of its own colour ([b16d091](https://github.com/kryptamine/postal/commit/b16d091f209c83450f5e260152ed9f94d15ba76a)), closes [#458](https://github.com/kryptamine/postal/issues/458)
+* **render:** keep a stretched button on one row of fill ([f8ba53a](https://github.com/kryptamine/postal/commit/f8ba53a9fde2b34f1d890dff36a6d2ae7810f029)), closes [#459](https://github.com/kryptamine/postal/issues/459)
+* **render:** keep the breaks of a line right in a copy ([02c65bd](https://github.com/kryptamine/postal/commit/02c65bd4aef32de9436274367257c747779a7835)), closes [#447](https://github.com/kryptamine/postal/issues/447)
+* **render:** let a stacked cell grow with its words ([f3c539c](https://github.com/kryptamine/postal/commit/f3c539c65225febce1674a50cd74a66c82407344)), closes [#460](https://github.com/kryptamine/postal/issues/460)
+* **render:** limit the memory a layout may take ([8126168](https://github.com/kryptamine/postal/commit/8126168daf2be6a5e21106683f5540c603941879))
+* **render:** mark a link on the cells its words are drawn on ([07df37d](https://github.com/kryptamine/postal/commit/07df37d78405d6bd0617e5a9d29be49bc4132fb3)), closes [#461](https://github.com/kryptamine/postal/issues/461)
+* **sync:** compare the cached UIDs with the server's on every resync ([264ee5d](https://github.com/kryptamine/postal/commit/264ee5d994404044cab9e526d8c5fec675637190)), closes [#470](https://github.com/kryptamine/postal/issues/470)
+* **ui:** keep a row in place when an emoji is drawn over text ([88f2ccd](https://github.com/kryptamine/postal/commit/88f2ccd93882556e63903839d752f8ed9d657705))
+* **ui:** read a key that comes together with a resize ([982a659](https://github.com/kryptamine/postal/commit/982a659da5478acccb2786fe766e3162327c9512))
+
 ## [0.25.2](https://github.com/kryptamine/postal/compare/v0.25.1...v0.25.2) (2026-12-23)
 
 
