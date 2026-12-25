@@ -128,8 +128,6 @@ void collapse_shell(const element::ptr& button, const Contents& contents)
     }
 }
 
-// The outermost box in the fill the label of `button` lies on that shows
-// nothing else.
 element::ptr shell_of(const element::ptr& button, const Contents& contents)
 {
     const std::string label = contents.of(button.get()).words();
@@ -266,7 +264,6 @@ void shape(Grid& grid, const Box& box)
     }
 }
 
-// The cells `el` fills.
 Box filled_cells(const element::ptr& el, const Grid& grid)
 {
     auto item = el->get_render_item();
