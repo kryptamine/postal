@@ -1,34 +1,9 @@
 //! The layout process prints a grid, or the final rows made of it, as text
 //! when asked, which `scripts/rendered-diff.py` diffs between two builds.
 
-use std::{
-    io::Write,
-    process::{Command, Output, Stdio},
-};
+use crate::support;
 
-fn laid_out(html: &str, args: &[&str]) -> Vec<u8> {
-    let output = run(html, args);
-    assert!(output.status.success());
-    output.stdout
-}
-
-fn run(html: &str, args: &[&str]) -> Output {
-    let mut child = Command::new(env!("CARGO_BIN_EXE_postal"))
-        .arg("__lay-out")
-        .args(args)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(html.as_bytes())
-        .unwrap();
-    child.wait_with_output().unwrap()
-}
+use support::layout::{laid_out, rows, run};
 
 #[test]
 fn rows_and_hrefs_print_as_text() {
@@ -68,11 +43,6 @@ fn a_layout_past_its_memory_is_given_up() {
 
 const CARD: &str =
     include_str!("fixtures/html/the-final-rows-print-as-the-preview-draws-them.html");
-
-fn rows(html: &str, form: &str, cols: &str) -> Vec<String> {
-    let text = String::from_utf8(laid_out(html, &[form, cols])).unwrap();
-    text.lines().map(|row| row.trim_end().to_owned()).collect()
-}
 
 // The grid has a fill where the Preview has a frame, and all the blank rows:
 // a diff of grids alone misses whatever is drawn after the layout.

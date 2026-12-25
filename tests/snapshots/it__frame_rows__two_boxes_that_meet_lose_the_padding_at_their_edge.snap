@@ -1,0 +1,14 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"two-boxes-that-meet-lose-the-padding-at-their-edge\")"
+---
+fits
+Above
+
+[border|┌─────────────────────┐]
+[border|│]Header               [border|│]
+[border|├─────────────────────┤]
+[border|│]Body                 [border|│]
+[border|└─────────────────────┘]
+
+Below

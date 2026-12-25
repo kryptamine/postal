@@ -1,0 +1,8 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"boxes-flush-in-a-rounded-box-keep-their-own-corners\")"
+---
+fits
+ [accent|╭┬─╮][border|┌┐][accent|╮]
+ [accent|│└─╯][border|└┘][accent|│]
+ [accent|╰─────╯]

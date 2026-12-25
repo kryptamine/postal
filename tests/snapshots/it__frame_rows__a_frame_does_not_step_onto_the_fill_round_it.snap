@@ -1,0 +1,20 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-frame-does-not-step-onto-the-fill-round-it\")"
+---
+fits
+ [border|┌──────────────────────────────────────────────────────────────────────┐]
+ Two                                                                    [border|│]
+ lines                                                                  [border|│]
+ of it                                                                  [border|│]
+ here                                                                   [border|│]
+ [border|└──────────────────────────────────────────────────────────────────────┘]
+Under
+
+End
+
+x
+
+x
+
+x

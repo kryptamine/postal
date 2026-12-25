@@ -1,0 +1,8 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-rule-flush-against-two-boxes-stays-a-rule\")"
+---
+fits
+    [border|┌┐]
+ [border|───├┤]
+ end[accent|└┘]

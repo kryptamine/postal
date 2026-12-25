@@ -16,7 +16,7 @@ use support::{
     quit,
     rendered::page,
 };
-use termlens::Key;
+use termlens::{Key, MouseButton};
 
 const PARAGRAPH: &str = "One paragraph goes on well past the edge of the pane it is shown in, \
                          and it is one line in the mail, however many rows it takes here.";
@@ -144,6 +144,68 @@ fn a_field_of_an_invitation_copies_as_one_line() {
     copied(
         &mut t,
         "The large room on the second floor behind the kitchen, where the old printer stood",
+    );
+    quit(t);
+}
+
+// The label's columns and a prefix the value repeats both go.
+#[test]
+fn a_quoted_field_of_an_invitation_copies_its_prefix_once() {
+    let event = EVENT.replace("LOCATION:", "LOCATION:> ");
+    let body = FakeBody::multipart(
+        "alternative",
+        vec![
+            FakeBody::plain("Last"),
+            FakeBody::text("calendar", "7bit", event),
+        ],
+    );
+    let (mut t, _server, _home, _browser) = open(body, "Last");
+    drag(&mut t, "> The large", "stood");
+    copied(
+        &mut t,
+        "> The large room on the second floor behind the kitchen, where the old printer stood",
+    );
+    quit(t);
+}
+
+#[test]
+fn a_long_link_of_an_invitation_copies_whole() {
+    let link = LONG.replace("example.com", "meet.google.com");
+    let event = EVENT.replace("SUMMARY:", &format!("DESCRIPTION:{link}\r\nSUMMARY:"));
+    let body = FakeBody::multipart(
+        "alternative",
+        vec![
+            FakeBody::plain("Last"),
+            FakeBody::text("calendar", "7bit", event),
+        ],
+    );
+    let (mut t, _server, _home, _browser) = open(body, "Last");
+    let (col, row) = at(&t.screen(), "https://");
+    t.drag(MouseButton::Left, col, row, 118, row + 1).unwrap();
+    copied(&mut t, &link);
+    quit(t);
+}
+
+// The edges of a box are rows of the pane, not of the mail.
+#[test]
+fn a_copy_over_a_box_has_no_rows_for_its_edges() {
+    let (mut t, _server, _home, _browser) = open(page("highlight_bordered"), "Last");
+    copy_from(&mut t, "Above");
+    copied(&mut t, "Above\n\nBoxed\n\nLast");
+    quit(t);
+}
+
+// The last row of the cell is like the start of the paragraph right under it:
+// taken for it, the paragraph itself was found nowhere.
+#[test]
+fn a_paragraph_that_starts_like_a_wrapped_cell_copies_as_one_line() {
+    let (mut t, _server, _home, _browser) = open(page("highlight_like_a_cell"), "Item");
+    t.send(Key::Char('v')).unwrap();
+    t.wait_until(|s| find(s, "in the mail").is_some()).unwrap();
+    drag(&mut t, "Item two", "in the mail");
+    copied(
+        &mut t,
+        "Item two is a paragraph with words enough to wrap at the edge, one line in the mail",
     );
     quit(t);
 }

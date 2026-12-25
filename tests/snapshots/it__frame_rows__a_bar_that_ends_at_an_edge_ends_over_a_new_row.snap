@@ -1,0 +1,12 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-bar-that-ends-at-an-edge-ends-over-a-new-row\")"
+---
+fits
+           [border|│ ┌─────────────────────────────────────────┐  │]
+           [border|│ │]日本 日本語 日本 日本 日本語 日本 日本 日[border|│  │   ][accent|┌─────────┐]
+   Link    [border|│ │]本語 日本 日本 日本語 日本 日本 日本語 日[border|│  │   ][accent|│][border|│        ][accent|│]
+           [border|│ │]本                                       [border|│  │   ][accent|│][border|│  ]Tres  [accent|│]
+           [border|│ └─────────────────────────────────────────┘  │   ][accent|│         │]
+           [border|│  ]end                                         [border|│   ][accent|└─────────┘]
+           [border|│                                              │]

@@ -1,0 +1,13 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-box-does-not-widen-over-what-stands-beside-it\")"
+---
+fits
+[border|┌────────────────────┐]
+[border|│]Header              [border|│]Pay
+[border|└────────────────────┘]
+[border|┌─────────────────────┐]
+[border|│]Body                 [border|│]
+[border|└─────────────────────┘]
+
+Below

@@ -1,0 +1,15 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-card-in-a-filled-band-is-framed\")"
+---
+fits
+Dark
+[border|┌───────────────────────────────────────────────────────────────────────┐]
+[border|│]Light card                                                             [border|│]
+[border|│]two                                                                    [border|│]
+[border|│]three                                                                  [border|│]
+[border|│]four                                                                   [border|│]
+[border|└───────────────────────────────────────────────────────────────────────┘]
+Dark again
+
+End

@@ -1,0 +1,9 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-rule-beside-a-bar-is-not-kept-by-words-over-the-bar\")"
+---
+fits
+1
+
+[border|│]
+[border|│  ]Quoted

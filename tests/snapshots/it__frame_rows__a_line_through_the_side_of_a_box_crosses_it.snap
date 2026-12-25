@@ -1,0 +1,20 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-line-through-the-side-of-a-box-crosses-it\")"
+---
+fits
+[border|╭────────────────────────────────────────────╮]
+[border|│  ]Title                                     [border|│]
+[border|│  ──────────────────────────────────────────┼──]
+[border|│  ]Body                                      [border|│]
+[border|╰────────────────────────────────────────────╯]
+
+One
+
+Two
+
+Three
+
+Four
+
+x

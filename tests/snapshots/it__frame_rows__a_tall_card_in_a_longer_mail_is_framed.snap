@@ -1,0 +1,63 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-tall-card-in-a-longer-mail-is-framed\")"
+---
+fits
+[border|┌────────────────────────────────────────────────────┐]
+[border|│ ]Line 1                                             [border|│]
+[border|│ ]Line 2                                             [border|│]
+[border|│ ]Line 3                                             [border|│]
+[border|│ ]Line 4                                             [border|│]
+[border|│ ]Line 5                                             [border|│]
+[border|│ ]Line 6                                             [border|│]
+[border|│ ]Line 7                                             [border|│]
+[border|│ ]Line 8                                             [border|│]
+[border|│ ]Line 9                                             [border|│]
+[border|│ ]Line 10                                            [border|│]
+[border|│ ]Line 11                                            [border|│]
+[border|│ ]Line 12                                            [border|│]
+[border|│ ]Line 13                                            [border|│]
+[border|│ ]Line 14                                            [border|│]
+[border|│ ]Line 15                                            [border|│]
+[border|│ ]Line 16                                            [border|│]
+[border|│ ]Line 17                                            [border|│]
+[border|│ ]Line 18                                            [border|│]
+[border|│ ]Line 19                                            [border|│]
+[border|│ ]Line 20                                            [border|│]
+[border|│ ]Line 21                                            [border|│]
+[border|│ ]Line 22                                            [border|│]
+[border|│ ]Line 23                                            [border|│]
+[border|│ ]Line 24                                            [border|│]
+[border|│ ]Line 25                                            [border|│]
+[border|└────────────────────────────────────────────────────┘]
+Line 1
+Line 2
+Line 3
+Line 4
+Line 5
+Line 6
+Line 7
+Line 8
+Line 9
+Line 10
+Line 11
+Line 12
+Line 13
+Line 14
+Line 15
+Line 16
+Line 17
+Line 18
+Line 19
+Line 20
+Line 21
+Line 22
+Line 23
+Line 24
+Line 25
+Line 26
+Line 27
+Line 28
+Line 29
+Line 30
+End

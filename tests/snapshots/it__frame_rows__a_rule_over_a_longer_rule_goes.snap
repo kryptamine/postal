@@ -1,0 +1,10 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-rule-over-a-longer-rule-goes\")"
+---
+fits
+   Title
+
+             [border|──────────────────────────────]
+
+   Body

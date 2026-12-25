@@ -1,0 +1,22 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-column-for-a-side-leaves-the-words-at-the-edge\")"
+---
+fits
+ Page
+
+[border|┌────────────────────────────────────────────────────────────────────────┐]
+[border|│]Title                                                                   [border|│]
+[border|├────────────────────────────────────────────────────────────────────────┤]
+[border|│]Body                                                                    [border|│]
+[border|│]more                                                                    [border|│]
+[border|└────────────────────────────────────────────────────────────────────────┘]
+ Total                                                            EUR 12
+
+ One
+
+ Two
+
+ Three
+
+ Four
