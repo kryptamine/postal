@@ -22,6 +22,7 @@ The domain, the contact address and the date the policies take effect are
 written once, in `landing/src/site.ts`; every page reads them from there.
 
 The site is static. `.github/workflows/landing.yml` builds `landing/` on
-a push to `main` that touches it and deploys it to GitHub Pages; the
+a push to `main` that touches it, and once a release is published, for the
+version on the home page, and deploys it to GitHub Pages; the
 custom domain is set in the repository's Pages settings, not by a
 `CNAME` file, which a deployment from Actions ignores.

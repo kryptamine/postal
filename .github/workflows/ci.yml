@@ -80,6 +80,7 @@ jobs:
               - .github/workflows/ci.yml
             landing:
               - 'landing/**'
+              - CHANGELOG.md
               - 'assets/brand/**'
               - scripts/brand.py
               - .github/workflows/ci.yml
