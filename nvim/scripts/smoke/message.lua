@@ -87,6 +87,43 @@ if not vim.deep_equal(message_outcomes, { "no", "yes" }) then
 	fail("over a Message the agent was answered " .. vim.inspect(message_outcomes))
 end
 
+-- An attachment is fetched into the agent's own directory, while the editor
+-- goes on, and goes with the chat
+if not os.getenv("POSTAL_BIN") then
+	vim.api.nvim_buf_set_lines(message_pane, -2, -1, false, { "what is attached?" })
+	vim.cmd.normal(vim.keycode("<CR>"))
+	local longest, last = 0, vim.uv.hrtime()
+	local ticking = assert(vim.uv.new_timer())
+	ticking:start(0, 10, function()
+		local now = vim.uv.hrtime()
+		longest, last = math.max(longest, now - last), now
+	end)
+	local answered = vim.wait(10000, function()
+		return said(message_pane):find("It says total 4711 in ", 1, true) ~= nil
+	end)
+	ticking:close()
+	local pane_says = said(message_pane)
+	if not answered then
+		fail("the agent did not read the attachment: " .. vim.inspect(pane_says))
+	end
+
+	for _, want in ipairs({
+		"`message` must be a Message's ID",
+		"m1 has no attachment 2",
+		"fetch_attachment · the agent has invoice.pdf",
+	}) do
+		if not pane_says:find(want, 1, true) then
+			fail("over an attachment the pane has no " .. want .. ": " .. vim.inspect(pane_says))
+		end
+	end
+
+	if longest > 4e8 then
+		fail(("the editor stood still for %d ms over a fetch"):format(longest / 1e6))
+	end
+
+	s.fetched = pane_says:match("in (/%S+/invoice%.pdf)")
+end
+
 -- `gx` on a link's marker opens its URL, listed at the end as Postal lays
 -- a Message out, and :PostalLinks lists each at its line
 local opened_urls = {}
@@ -120,4 +157,10 @@ end
 vim.cmd("bwipeout! " .. message_buf)
 if vim.api.nvim_buf_is_valid(message_pane) then
 	fail("the pane outlived its Message")
+end
+
+if s.fetched and not vim.wait(5000, function()
+	return vim.uv.fs_stat(vim.fs.dirname(s.fetched)) == nil
+end) then
+	fail("the attachment outlived its chat: " .. s.fetched)
 end

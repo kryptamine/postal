@@ -36,7 +36,7 @@ function M.check()
 	if ok and result.code == 0 then
 		vim.health.ok("`" .. config.options.cmd .. "` runs `postal thread show`")
 	else
-		vim.health.error(requirements.thread(config.options.cmd, ok and result.stderr or tostring(result)))
+		vim.health.error(requirements.command(config.options.cmd, "thread show", ok and result.stderr or tostring(result)))
 	end
 
 	versions()

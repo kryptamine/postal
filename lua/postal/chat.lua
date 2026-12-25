@@ -27,7 +27,9 @@ function Chat:fetch_thread()
 			self.thread = result.stdout ~= "" and result.stdout
 		else
 			self.thread = false
-			self.pane:notice("No Thread for the agent: " .. requirements.thread(config.options.cmd, result.stderr))
+			self.pane:notice(
+				"No Thread for the agent: " .. requirements.command(config.options.cmd, "thread show", result.stderr)
+			)
 		end
 
 		self:next()
@@ -42,6 +44,37 @@ function Chat:fetch_thread()
 
 	if not ok then
 		done({ code = -1, stderr = tostring(failure) })
+	end
+end
+
+--- Fetches attachment `number` of the Message with ID `message` into the
+--- agent's directory, and answers with the file's path.
+function Chat:fetch_attachment(message, number, respond)
+	local command = { config.options.cmd, "attachment", "save", message, tostring(number), "--dir", self.cwd }
+	local job
+	local function done(result)
+		self.fetches[job or false] = nil
+		if self.ended then
+			return
+		end
+
+		if result.code == 0 then
+			local path = vim.trim(result.stdout)
+			self.pane:dim("ok", "fetch_attachment · the agent has " .. vim.fs.basename(path))
+			respond(path)
+		else
+			local why = requirements.command(config.options.cmd, "attachment save", result.stderr)
+			self.pane:dim("denied", "No attachment for the agent: " .. why)
+			respond(nil, why)
+		end
+	end
+
+	local ok, started = pcall(vim.system, command, { text = true }, vim.schedule_wrap(done))
+	if ok then
+		job = started
+		self.fetches[job] = true
+	else
+		done({ code = -1, stderr = tostring(started) })
 	end
 end
 
@@ -249,7 +282,18 @@ function Chat:fail_to_start(failed, info)
 	self:stop()
 end
 
-function Chat:begin(cwd)
+--- Removes the agent's directory, the attachments fetched into it included,
+--- once no fetch is left to write there.
+function Chat:clean_up()
+	for job in pairs(self.fetches) do
+		job:kill(9)
+		job:wait()
+	end
+
+	vim.fn.delete(self.cwd, "rf")
+end
+
+function Chat:begin()
 	local capabilities = { fs = { readTextFile = false, writeTextFile = false }, terminal = false }
 	self.conn:request("initialize", { protocolVersion = 1, clientCapabilities = capabilities }, function(failed, agent)
 		if failed then
@@ -267,7 +311,7 @@ function Chat:begin(cwd)
 			env = {},
 		}
 
-		self.conn:request("session/new", { cwd = cwd, mcpServers = { server } }, function(refusal, session)
+		self.conn:request("session/new", { cwd = self.cwd, mcpServers = { server } }, function(refusal, session)
 			if refusal and refusal.code == acp.AUTH_REQUIRED then
 				self:sign_in()
 			elseif refusal then
@@ -285,7 +329,7 @@ end
 --- `send(text)`, `stop()` and `close()`.
 function M.start(mail, name, ended, actions)
 	local kind = kinds[vim.b[mail].postal_kind]
-	local self = setmetatable({ mail = mail, kind = kind, name = name, calls = {}, queue = {} }, Chat)
+	local self = setmetatable({ mail = mail, kind = kind, name = name, calls = {}, queue = {}, fetches = {} }, Chat)
 	self.path = vim.api.nvim_buf_get_name(mail)
 	self.review = ended and ended.review
 	if self.review then
@@ -308,11 +352,13 @@ function M.start(mail, name, ended, actions)
 		self.pane:notice(how.note)
 	end
 
-	-- An empty directory: the agent's own tools find nothing on disk, the
-	-- Draft's headers and the other Drafts included.
+	-- A directory of its own: the agent's tools find no Draft or header on
+	-- disk, only the attachments it fetched (ADR 0047). Resolved, as an agent
+	-- compares a file's real path with it.
 	local cwd = vim.fn.tempname()
 	vim.fn.mkdir(cwd, "p")
-	local conn, failure = acp.start(how.cmd, cwd, {
+	self.cwd = vim.uv.fs_realpath(cwd) or cwd
+	local conn, failure = acp.start(how.cmd, self.cwd, {
 		request = function(method, params, respond)
 			self:request(method, params, respond)
 		end,
@@ -325,6 +371,7 @@ function M.start(mail, name, ended, actions)
 			self.ended = true
 			self.busy = false
 			self.queue = {}
+			self:clean_up()
 			self.pane:end_turn()
 			if not self.closing then
 				self.pane:notice(name .. " ended (" .. code .. "): " .. vim.trim(stderr))
@@ -333,6 +380,7 @@ function M.start(mail, name, ended, actions)
 	})
 
 	if not conn then
+		self:clean_up()
 		self:give_up(name .. " cannot start: " .. failure)
 		return self
 	end
@@ -344,7 +392,7 @@ function M.start(mail, name, ended, actions)
 		self.thread = false
 	end
 
-	self:begin(cwd)
+	self:begin()
 	return self
 end
 
