@@ -29,7 +29,8 @@ drops the boxes round pictures, `emptied_columns.cpp` the table column
 one left empty and `emptied_fluid_columns.cpp` that of a fluid layout,
 `fluid_columns.cpp` tells such columns and `fluid_rows.cpp` fits a row of
 them in cells, `row_gaps.cpp` sets cards apart and closes up a
-list, `buttons.cpp` and `titles.cpp` collapse buttons and cover bands
+list, `button_gaps.cpp` sets a button off the words round it,
+`buttons.cpp` and `titles.cpp` collapse buttons and cover bands
 with `collapse.cpp`, `contents.cpp` gathers what
 each element shows for those passes in one walk, `row_borders.cpp` draws the rules of
 table rows, `form_controls.cpp` bounds the controls of a form, `loosen.cpp`,
@@ -290,6 +291,17 @@ element helpers.
   round several lines, 8 are labels that wrap in a column narrower than
   they are, and the rest are badges and yellow boxes, light enough to give
   way to the terminal.
+- A button stands off the words right over and under it by a blank row
+  (`button_gaps.cpp`): the room its padding gave went with its rows of
+  fill, and the label touched the words. It is measured after the layout,
+  so a button that stands apart already gets nothing. What stands beside
+  the button in its row moves with it, so a row of buttons stays a row.
+  Words the mail did not break off are lines of the button's paragraph and
+  stay. So does the next line of a card: words in the same fill, or a cell
+  of the same link, a count over its unit. A fill on words in their line
+  with no padding over or under them had no room to keep. At 119 columns
+  the mails with a button touching words went from 37 to 9 of 1283 cached
+  ones, and the two rules changed 62 of 1615.
 - A filled box at most 48 px wide holding a mark of up to three cells and
   no link, as the 1, 2, 3 of a mail's steps, is a badge: it loses its fill,
   which read as a block of colour three cells by two, and a mark set in a

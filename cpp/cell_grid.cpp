@@ -6,6 +6,7 @@
 #include "alignment.h"
 #include "badges.h"
 #include "borders.h"
+#include "button_gaps.h"
 #include "buttons.h"
 #include "cell_gaps.h"
 #include "cell_widths.h"
@@ -486,7 +487,7 @@ void paint(const document::ptr& doc, grid_container& container)
 }
 
 // Returns the widths its last layout began with.
-CellWidths draw(const document::ptr& doc, grid_container& container)
+CellWidths draw(const document::ptr& doc, grid_container& container, const std::vector<Button>& buttons)
 {
     float width = float(container.cols) * CW;
     LabelWidths& labels = container.images.widths();
@@ -496,6 +497,7 @@ CellWidths draw(const document::ptr& doc, grid_container& container)
     bool spilt = labels.shrink_spilt();
     if(left_align_paragraphs(doc->root()) || spilt) asked = lay_out(doc, width);
     if(settle_row_gaps(doc->root())) asked = lay_out(doc, width);
+    if(part_buttons(doc->root(), buttons)) asked = lay_out(doc, width);
     paint(doc, container);
     return asked;
 }
@@ -581,9 +583,10 @@ std::unique_ptr<cg_grid> rendered(const char* html, size_t len, int32_t cols, Tr
     rows_as_high_as_cells(doc->root());
     container.body = body_size(doc->root());
     if(loose) loosen(doc->root(), swatches);
-    CellWidths asked = draw(doc, container);
-    if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW)) asked = draw(doc, container);
-    if(loose && container.spilt() && cut_labels(doc->root())) asked = draw(doc, container);
+    CellWidths asked = draw(doc, container, buttons);
+    if(loose && container.spilt() && stack_spilt_tables(doc->root(), float(cols) * CW))
+        asked = draw(doc, container, buttons);
+    if(loose && container.spilt() && cut_labels(doc->root())) asked = draw(doc, container, buttons);
     const Box shown = container.content_box();
     container.columns_shown = std::max(shown.c1 - shown.c0 + 1, 0);
     container.words_shown = words_shown(container);
