@@ -8,7 +8,7 @@ Show
 Sleep 600ms
 Type "c"
 Sleep 1.2s
-Type "A"
+Type "jA"
 Set TypingSpeed 260ms
 Type "Ma"
 Sleep 1.2s
