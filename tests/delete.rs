@@ -10,6 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Refusal, Stall},
     home::Home,
+    log_says,
     picker::{show_until, wait_picked},
     postal, quit,
     screen::{hint_line, list},
@@ -802,10 +803,6 @@ fn renumbered_trash(server: &FakeImap) {
     let strangers =
         (1..=FIRST_UID).map(|n| message("Zed", &format!("Stranger {n}"), "2024-04-01T09:00:00Z"));
     server.renumber_folder(TRASH, strangers.collect());
-}
-
-fn log_says(home: &Home, text: &str) -> bool {
-    std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
 }
 
 /// Newest deleted, and Trash renumbered and cached anew since, which the
