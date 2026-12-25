@@ -1,5 +1,25 @@
 # Changelog
 
+## [0.27.0](https://github.com/kryptamine/postal/compare/v0.26.0...v0.27.0) (2026-12-25)
+
+
+### Features
+
+* **landing:** compare the newsletter at full width ([781ff3e](https://github.com/kryptamine/postal/commit/781ff3e6d7ba6d703149301b92c188c01882688c))
+* **landing:** give the media room and the reader control of it ([90efc6d](https://github.com/kryptamine/postal/commit/90efc6d1fcd685a061a4efe26a1cdd21d49886ae))
+* **landing:** show the newest version and its release date ([3916065](https://github.com/kryptamine/postal/commit/3916065f63ff02bb4c11edde9f797d5f77fdc0c6))
+
+
+### Bug Fixes
+
+* **landing:** keep the Install button beside the logo on a phone ([08a26c4](https://github.com/kryptamine/postal/commit/08a26c4bbbc6a3f1f5b476e035f1c92be1492824))
+* **landing:** name the Astro types for the linter ([e83e4ba](https://github.com/kryptamine/postal/commit/e83e4ba87da2789765143f266e0e82f693f0be1b))
+
+
+### Performance Improvements
+
+* **landing:** load the videos after the page ([2727c0a](https://github.com/kryptamine/postal/commit/2727c0a6e17deb63da247f093619a7ad1b3bab2c))
+
 ## [0.26.0](https://github.com/kryptamine/postal/compare/v0.25.2...v0.26.0) (2026-12-25)
 
 
