@@ -47,7 +47,13 @@ of working that produced them, and the traps on the way.
   test capture at once.
 - `stills.sh` crops each shot about its centre to its slot's ratio, so a
   window wider than the ratio loses its edges: after a font change, size
-  the cells so the window already has the ratio (132x33 is 16:10 in Maple Mono at 20pt).
+  the cells so the window is a row taller than the ratio (112x29 for 16:10 in
+  Maple Mono at 20pt): the crop then takes Ghostty's grab handle, a small
+  "…" at the top edge, and leaves the sides.
+- `Set` after the first command is ignored: a tape sets its font size and
+  frame before it sources `setup.tape`.
+- A poster is a frame at a fixed second (`media` in the `Makefile`): when a
+  tape's timing changes, look at its poster again.
 - Downloading tools through `npx` may be refused; the HTML mails are
   written by hand in MJML's output style, which needs nothing.
 

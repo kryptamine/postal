@@ -2,8 +2,13 @@
 # completes each operator's value.
 Output landing/public/media/search.mp4
 Output landing/public/media/search.webm
+Set FontSize 26
+Set Width 1600
+Set Height 1000
 Source demo/tapes/setup.tape
 
+Type "g"
+Sleep 300ms
 Show
 Sleep 1s
 Type "/"

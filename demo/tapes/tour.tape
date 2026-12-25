@@ -1,18 +1,18 @@
-# The tour of the README and of the landing page's hero: an HTML mail and an
-# invitation in the Preview, a Thread read full screen, then a Search
-# completed from its menu.
-Output assets/tour.gif
+# The tour of the README and the landing page's hero: an HTML mail, whose
+# first frame is the poster, an invitation, a Thread read full screen, then
+# a Search completed from its menu.
 Output landing/public/media/tour.mp4
 Output landing/public/media/tour.webm
+Set FontSize 27
+Set Width 2400
+Set Height 1500
 Source demo/tapes/setup.tape
 
-Type "g"
-Sleep 500ms
+Type "gjjj"
+Sleep 1.5s
 Show
-Sleep 1.2s
+Sleep 2.5s
 Set TypingSpeed 250ms
-Type "jjj"
-Sleep 2.2s
 Type "jjjj"
 Sleep 2.2s
 Type "gj"
