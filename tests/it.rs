@@ -13,6 +13,7 @@ mod support;
 mod accounts;
 mod architecture;
 mod attach;
+mod attachment_save;
 mod attachments;
 mod avatars;
 mod backfill;

@@ -1,6 +1,8 @@
 mod accounts;
 pub mod answer;
 pub mod args;
+mod attachment_rows;
+mod attachment_save;
 mod command_output;
 mod correspondent;
 mod correspondent_list;
@@ -13,6 +15,7 @@ mod message_list;
 mod message_search;
 mod message_show;
 mod named_folder;
+mod patience;
 mod plain_body;
 pub mod setup_mailto;
 mod thread_rows;

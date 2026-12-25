@@ -55,6 +55,11 @@ pub enum Command {
         #[command(subcommand)]
         verb: Message,
     },
+    /// The files Messages carry
+    Attachment {
+        #[command(subcommand)]
+        verb: Attachment,
+    },
     /// Serve these commands to an agent as MCP tools on stdin and stdout
     Mcp,
     /// Replace this postal with the latest release
@@ -116,6 +121,12 @@ pub enum Message {
     Search(MessageSearch),
 }
 
+#[derive(Subcommand)]
+pub enum Attachment {
+    /// Fetch one attachment from the server into a file, and name the file
+    Save(AttachmentSave),
+}
+
 // Each struct of arguments is also its MCP tool's parameters (ADR 0030).
 #[derive(clap::Args, Deserialize, JsonSchema)]
 pub struct ThreadShow {
@@ -163,6 +174,19 @@ pub struct MessageList {
 pub struct MessageShow {
     /// The Message's ID, as a listing names it
     pub id: String,
+}
+
+#[derive(clap::Args, Deserialize, JsonSchema)]
+pub struct AttachmentSave {
+    /// The Message's ID, as a listing names it
+    pub id: String,
+    /// Which of its attachments, from 1, as message show and thread show
+    /// number them
+    pub number: usize,
+    /// Where to write it, the download directory when not given; a file
+    /// already there is kept, and the new one gets a number
+    #[arg(long, value_name = "PATH")]
+    pub dir: Option<PathBuf>,
 }
 
 #[derive(clap::Args, Deserialize, JsonSchema)]

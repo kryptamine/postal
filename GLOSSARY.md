@@ -97,7 +97,7 @@ How the Preview shows HTML mail after `v`: its text in reading order, wrapped to
 _Avoid_: plain mode, raw view
 
 **Attachment**:
-A file a Message carries beside its text: a part sent as an attachment, or a non-text part with a file name; an image the HTML shows by `cid:` is none, and an attached Message counts as one. A row of the Message List whose Thread has one is marked left of its subject, and the Preview, Reading, `$PAGER` and the editor `E` opens name each with its size under the header. `a` opens one in the program the desktop picks for it, `s` saves one to the download directory; either fetches it from the server each time, as it is never cached.
+A file a Message carries beside its text: a part sent as an attachment, or a non-text part with a file name; an image the HTML shows by `cid:` is none, and an attached Message counts as one. A row of the Message List whose Thread has one is marked left of its subject, and the Preview, Reading, `$PAGER` and the editor `E` opens name each with its size under the header. `a` opens one in the program the desktop picks for it, `s` saves one to the download directory; either fetches it from the server each time, as it is never cached. `postal attachment save` does so for an agent (ADR 0047).
 _Avoid_: file, enclosure
 
 **Invitation**:

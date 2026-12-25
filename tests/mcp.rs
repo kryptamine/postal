@@ -105,8 +105,13 @@ fn inbox() -> Vec<FakeMessage> {
             ..FakeMessage::new("Ada Lovelace", "Weekly notes", "2024-11-18T09:00:00Z")
         }
         .body(FakeBody::plain("The notes")),
-        FakeMessage::new("Bob", "Invoice 1042", "2024-11-16T09:00:00Z")
-            .body(FakeBody::plain("Please pay")),
+        FakeMessage::new("Bob", "Invoice 1042", "2024-11-16T09:00:00Z").body(FakeBody::multipart(
+            "mixed",
+            vec![
+                FakeBody::plain("Please pay"),
+                FakeBody::file("application", "pdf").disposition_param("filename", "invoice.pdf"),
+            ],
+        )),
     ]
 }
 
@@ -125,6 +130,7 @@ fn each_command_is_a_tool_with_its_arguments() {
     assert_eq!(
         names,
         [
+            "attachment_save",
             "correspondent_list",
             "folder_list",
             "folder_sync",
@@ -180,6 +186,15 @@ fn a_tool_answers_as_its_command_beside_an_open_tui() {
     let found = client.call("message_search", &json!({ "query": "from:bob -is:unread" }));
     let subject = &found["structuredContent"]["items"][0]["subject"];
     assert_eq!(subject, "Invoice 1042");
+
+    let dir = tempfile::tempdir().unwrap();
+    let saved = client.call(
+        "attachment_save",
+        &json!({ "id": rows[1]["message"], "number": 1, "dir": dir.path() }),
+    );
+    let path = dir.path().join("invoice.pdf");
+    assert_eq!(saved["structuredContent"]["items"][0]["path"], json!(path));
+    assert!(path.exists());
 
     // A failure is the tool's, and the server keeps serving.
     let refused = client.call("message_show", &json!({ "id": "nonsense" }));

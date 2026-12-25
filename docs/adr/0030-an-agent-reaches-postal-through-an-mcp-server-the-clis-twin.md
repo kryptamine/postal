@@ -59,7 +59,7 @@ The server starts with reads only (issue #144), as the CLI does: it opens
 the Cache read-only, never syncs and never writes, runs beside a TUI
 already open, and refuses a missing Cache or one of another schema. It
 knows what the TUI or a `folder_sync` (ADR 0033) last synced, the one tool
-that writes.
+that writes the Cache; `attachment_save` (ADR 0047) writes a file.
 
 Writes come later, each in its own decision: a Move, an Archive, a flag, a
 Draft. Two things hold for them already:

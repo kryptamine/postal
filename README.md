@@ -135,8 +135,9 @@ Settings, gives the links back to the handler before.
 
 `postal mcp` serves Postal's mail to any [MCP](https://modelcontextprotocol.io)
 client on its stdio: Folders, Threads, Messages and Search, from what the
-last sync left, and `folder_sync`, which fetches new mail when the TUI is
-not open. In Claude Code:
+last sync left, `folder_sync`, which fetches new mail when the TUI is not
+open, and `attachment_save`, which fetches an attachment into a file for the
+agent to read. In Claude Code:
 
 ```sh
 claude mcp add postal -- postal mcp

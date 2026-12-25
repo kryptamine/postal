@@ -67,8 +67,8 @@ Lowest first:
   and `logging/`.
 - `cli/`: the commands beside the TUI: the arguments, `correspondent list`,
   `folder list` and `sync`, `message list`, `show` and `search`, `thread
-  show`, the IDs they hand out, `mcp`, which serves each command as an MCP tool,
-  `update`, `setup-mailto`.
+  show`, `attachment save`, the IDs they hand out, `mcp`, which serves each
+  command as an MCP tool, `update`, `setup-mailto`.
 - `app/`: the TUI's run and `postal login`, the thread that hears a
   takeover's SIGTERM (`app::moved`), and `postal <mailto-url>`
   beside a TUI already open or in the terminal `config.toml` chooses
