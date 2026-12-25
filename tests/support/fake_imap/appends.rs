@@ -19,7 +19,7 @@ pub(super) fn append(command: Command<'static>, inbox: &mut Inbox) -> Status<'st
         return Status::bad(tag, None, "not faked").unwrap();
     };
 
-    if inbox.refusal == Some(Refusal::Append) {
+    if inbox.refusals.contains(&Refusal::Append) {
         return Status::no(tag, None, "Internal error").unwrap();
     }
 

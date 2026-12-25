@@ -312,6 +312,10 @@ fn a_renumbered_folder_is_backfilled_once_cached_anew() {
     wait_for(|| cached(&home, oldest) == 301);
     show(&mut t, "projects");
     place(&mut t, "1/100");
+    // With every body indexed nothing but the page opens Projects again, so
+    // it is what finds the Folder renumbered.
+    let unindexed = "SELECT count(*) FROM message WHERE NOT bodied";
+    wait_for(|| cached(&home, unindexed) == 0);
 
     server.renumber_folder("Projects", messages(400));
     t.send(Key::Char('G')).unwrap();

@@ -79,6 +79,24 @@ fn a_quote_in_the_text_view_copies_its_prefix_once() {
     quit(t);
 }
 
+// A drag that ends on it takes neither it nor the blank the row wrapped at.
+#[test]
+fn a_drag_ending_on_a_repeated_prefix_stops_at_the_row_before() {
+    let quote = FakeBody::plain(&format!("> {PARAGRAPH}\r\nLast"));
+    let (mut t, _server, _home, _browser) = open(quote, "Last");
+    let screen = t.screen();
+    let (col, row) = at(&screen, "> One");
+    let first: String = screen
+        .row_text(row)
+        .chars()
+        .skip(usize::from(col))
+        .collect();
+    t.drag(MouseButton::Left, col, row, col + 1, row + 1)
+        .unwrap();
+    copied(&mut t, first.trim_end_matches([' ', '│']));
+    quit(t);
+}
+
 // Columns copy row by row as shown, though each wraps, and so do a float and
 // the text beside it.
 #[test]
@@ -223,6 +241,16 @@ fn a_blank_past_the_edge_makes_no_line() {
         open(FakeBody::plain(&mail.replace('\n', "\r\n")), "The end");
     copy_from(&mut t, "Start");
     copied(&mut t, &format!("Start\n{full}\n> {quoted}\nThe end"));
+    quit(t);
+}
+
+#[test]
+fn a_paragraph_as_wide_as_the_pane_is_copied_to_its_edge() {
+    let full = "a".repeat(PANE - 5) + " full";
+    let (mut t, _server, _home, _browser) = open(FakeBody::plain(&full), "full");
+    let place = at(&t.screen(), "full");
+    clicks(&mut t, 3, place);
+    copied(&mut t, &full);
     quit(t);
 }
 

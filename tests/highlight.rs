@@ -21,7 +21,7 @@ use support::{
     rendered::page,
     wait_for,
 };
-use termlens::{Key, MouseButton, Scroll};
+use termlens::{Key, MouseButton, Scroll, Terminal};
 
 fn numbered(name: &str, count: usize) -> String {
     let lines: Vec<String> = (1..=count).map(|n| format!("{name} {n:02}")).collect();
@@ -153,13 +153,14 @@ fn borders_are_left_out() {
 #[test]
 fn a_double_click_takes_a_word_and_a_triple_click_a_paragraph() {
     let body = FakeBody::plain(
-        "Your code is 482913.\r\nOr \"ABC-123\", don't share (it)\r\n\r\nSecond part",
+        "Your code is 482913.\r\nOr \"ABC-123\", don't share (it)\r\n\r\nSecond 'quoted' part",
     );
-    let (mut t, _server, _home, _browser) = open(body, "Second part");
+    let (mut t, _server, _home, _browser) = open(body, "Second");
     for (pointed, word) in [
         ("2913.", "482913"),
         ("C-123", "ABC-123"),
         ("n't", "don't"),
+        ("uoted", "quoted"),
         ("it)", "it"),
         ("Your", "Your"),
     ] {
@@ -347,6 +348,31 @@ fn a_drag_past_the_edge_scrolls_the_mail() {
     quit(t);
 }
 
+// Its row under the header is the mail's edge while the mail is scrolled.
+#[test]
+fn a_drag_held_on_the_header_scrolls_back_and_on_the_row_under_it_does_not() {
+    let body = FakeBody::plain(&numbered("Line", 60));
+    let (mut t, _server, _home, _browser) = open(body, "Line 01");
+    let (col, first) = at(&t.screen(), "Line 01");
+    for _ in 0..5 {
+        t.scroll(col, 10, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| find(s, "Line 16").is_some_and(|(_, row)| row == first))
+        .unwrap();
+    let (_, row) = at(&t.screen(), "Line 20");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    t.mouse_move(col, first).unwrap();
+    t.wait_until(|s| highlighted(s).starts_with("Line 16"))
+        .unwrap();
+    rest();
+    assert_eq!(at(&t.screen(), "Line 16").1, first, "{}", t.screen());
+    t.mouse_move(col, first - 1).unwrap();
+    t.wait_until(|s| find(s, "Line 01").is_some()).unwrap();
+    t.mouse_up(MouseButton::Left, col, first).unwrap();
+    quit(t);
+}
+
 // It is of the text and not of the screen: the wheel takes it along.
 #[test]
 fn a_highlight_scrolls_with_the_mail() {
@@ -382,16 +408,101 @@ fn thread_mail() -> Vec<FakeMessage> {
     ]
 }
 
-#[test]
-fn in_reading_a_highlight_stays_in_its_message() {
-    let server = FakeImap::start(thread_mail());
-    let home = Home::for_server(&server);
-    let browser = Browser::new();
-    let mut t = spawn_with(&home, &browser, &[]);
+/// Reading `thread_mail`, on the first row of its first Message.
+fn reading(server: &FakeImap, home: &Home) -> Terminal {
+    let mut t = spawn_with(home, &Browser::new(), &[]);
     t.wait_until(|s| s.contains("Second 01")).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| !s.contains(" Inbox ") && s.contains("First 01"))
         .unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    t
+}
+
+// Held past an edge of the pane, a drag scrolls no further than its Message
+// goes, whatever the stack holds there.
+#[test]
+fn in_reading_a_drag_scrolls_to_the_ends_of_its_message_alone() {
+    let server = FakeImap::start(thread_mail());
+    let home = Home::for_server(&server);
+    let mut t = reading(&server, &home);
+    let (col, row) = at(&t.screen(), "First 05");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    t.mouse_move(col + 1, 29).unwrap();
+    t.wait_until(|s| find(s, "First 40").is_some()).unwrap();
+    rest();
+    // The pane's last row, over its border and the hint line.
+    assert_eq!(at(&t.screen(), "First 40").1, 27, "{}", t.screen());
+    t.mouse_up(MouseButton::Left, col + 1, 29).unwrap();
+
+    for _ in 0..4 {
+        t.scroll(5, 10, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| find(s, "First 40").is_some_and(|(_, row)| row == 15))
+        .unwrap();
+    let (_, row) = at(&t.screen(), "Second 02");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    t.mouse_move(col, 0).unwrap();
+    t.wait_until(|s| highlighted(s).starts_with("Bob")).unwrap();
+    rest();
+    assert_eq!(at(&t.screen(), "First 40").1, 15, "{}", t.screen());
+    t.mouse_up(MouseButton::Left, col, 0).unwrap();
+    quit(t);
+}
+
+// The wheel took the Message out over the pane: the drag has all of it from
+// where it started, not what stands before.
+#[test]
+fn in_reading_a_drag_whose_message_scrolled_out_takes_its_end() {
+    let server = FakeImap::start(thread_mail());
+    let home = Home::for_server(&server);
+    let mut t = reading(&server, &home);
+    for _ in 0..8 {
+        t.scroll(5, 10, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| find(s, "First 40").is_some() && find(s, "Second 03").is_some())
+        .unwrap();
+    let (col, row) = at(&t.screen(), "First 38");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    t.mouse_move(col + 1, row).unwrap();
+    for _ in 0..8 {
+        t.scroll(col, row, Scroll::Down).unwrap();
+    }
+
+    t.wait_until(|s| find(s, "First").is_none() && find(s, "Second 20").is_some())
+        .unwrap();
+    t.mouse_move(col, 1).unwrap();
+    t.mouse_up(MouseButton::Left, col, 1).unwrap();
+    copied(&mut t, "First 38\nFirst 39\nFirst 40");
+    quit(t);
+}
+
+// What stands in for a body is Postal's and no text of the mail.
+#[test]
+fn in_reading_the_row_in_place_of_a_body_starts_no_highlight() {
+    let server = FakeImap::start(thread_mail());
+    server.refuse_body(FIRST_UID);
+    let home = Home::for_server(&server);
+    let mut t = spawn_with(&home, &Browser::new(), &[]);
+    t.wait_until(|s| s.contains("Second 01")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| find(s, "Couldn't load").is_some() && find(s, "Second 01").is_some())
+        .unwrap();
+    let (col, row) = at(&screen, "Couldn't load");
+    t.drag(MouseButton::Left, col, row, col, 1).unwrap();
+    rest();
+    assert_eq!(highlighted(&t.screen()), "");
+    quit(t);
+}
+
+#[test]
+fn in_reading_a_highlight_stays_in_its_message() {
+    let server = FakeImap::start(thread_mail());
+    let home = Home::for_server(&server);
+    let mut t = reading(&server, &home);
     for _ in 0..8 {
         t.scroll(5, 10, Scroll::Down).unwrap();
     }
@@ -499,8 +610,37 @@ fn a_highlight_lasts_as_long_as_its_message_shows() {
     drag(&mut t, "Newer", "Newer");
     t.wait_until(|s| highlighted(s) == "Newer").unwrap();
     t.resize(110, 30).unwrap();
-    t.wait_until(|s| s.contains("Newer") && highlighted(s).is_empty())
+    // The first frame at a new size may still lack it.
+    rest();
+    let screen = t.snapshot_after(|s| s.contains("Newer")).unwrap();
+    assert_eq!(highlighted(&screen), "");
+    quit(t);
+}
+
+// A reply takes the Preview over, and the Highlight does not come back with
+// the Message it was on.
+#[test]
+fn a_highlight_stays_gone_when_its_message_shows_again() {
+    let mail = |subject, body, date| {
+        FakeMessage::new("Ada", subject, date)
+            .in_thread(0)
+            .body(FakeBody::plain(body))
+    };
+    let server = FakeImap::start(vec![mail("Plans", "The coast", "2024-11-18T09:00:00Z")]);
+    let home = Home::for_server(&server);
+    let mut t = spawn_with(&home, &Browser::new(), &[]);
+    t.wait_until(|s| find(s, "The coast").is_some()).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    drag(&mut t, "The coast", "The coast");
+    t.wait_until(|s| highlighted(s) == "The coast").unwrap();
+
+    server.deliver(mail("Re: Plans", "The hills", "2024-11-19T09:00:00Z"));
+    t.wait_until(|s| find(s, "The hills").is_some() && highlighted(s).is_empty())
         .unwrap();
+    server.expunge(FIRST_UID + 1);
+    t.wait_until(|s| find(s, "The coast").is_some()).unwrap();
+    rest();
+    assert_eq!(highlighted(&t.screen()), "");
     quit(t);
 }
 
@@ -529,7 +669,16 @@ fn a_draft_highlights_its_header_and_body() {
     // The header's label is left out, and a Subject over two rows is whole.
     let subject = at(&t.screen(), "Long");
     clicks(&mut t, 3, subject);
-    copied(&mut t, &format!("Long {}end", "word ".repeat(30)));
+    let whole = format!("Long {}end", "word ".repeat(30));
+    copied(&mut t, &whole);
+    // From its first row and from the next alike, and the first field too.
+    let from = at(&t.screen(), "me@");
+    rest();
+    clicks(&mut t, 3, from);
+    rest();
+    assert_eq!(highlighted(&t.screen()), "me@example.com");
+    clicks(&mut t, 3, (subject.0, subject.1 + 1));
+    copied(&mut t, &whole);
     let (col, row) = at(&t.screen(), "To  ");
     t.drag(MouseButton::Left, col, row, col + 60, row).unwrap();
     copied(&mut t, "bob@example.com");

@@ -59,7 +59,7 @@ pub(super) fn answer_fetch(
         return Status::no(tag, None, text).unwrap();
     }
 
-    if (asked.whole || !asked.parts.is_empty()) && inbox.refusal == Some(Refusal::OverQuota) {
+    if (asked.whole || !asked.parts.is_empty()) && inbox.refusals.contains(&Refusal::OverQuota) {
         let text = "Account exceeded command or bandwidth limits. (Failure)";
         return Status::no(tag, Some(code("OVERQUOTA")), text).unwrap();
     }

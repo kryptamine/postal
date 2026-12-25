@@ -10,7 +10,7 @@ use support::{
     editor::sending,
     escape,
     fake_body::FakeBody,
-    fake_imap::{FIRST_UID, FakeImap, FakeMessage},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     fake_smtp::FakeSmtp,
     home::Home,
     picker::picked,
@@ -446,6 +446,24 @@ fn the_wheel_moves_the_list_and_not_the_selection() {
     quit(t);
 }
 
+// From one end to the other, past every card read around the selection.
+#[test]
+fn a_jump_across_the_list_shows_its_cards() {
+    let (server, home, browser) = start(many(200));
+    // Each batch of bodies indexed has the list read its cards anew.
+    server.stall(Stall::Index);
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| preview(s, "1/200", 200)).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c.contains("<0.32768>")));
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| preview(s, "200/200", 1) && card(s, 1) && card(s, 5))
+        .unwrap();
+    t.send(Key::Char('g')).unwrap();
+    t.wait_until(|s| preview(s, "1/200", 200) && card(s, 200) && card(s, 196))
+        .unwrap();
+    quit(t);
+}
+
 // Mail that comes, and mail deleted elsewhere, the selected one too, leave
 // the list where the wheel put it.
 #[test]
@@ -536,6 +554,40 @@ fn the_wheel_near_the_end_starts_a_backfill() {
     t.wait_until(|s| preview(s, "1/500", 700)).unwrap();
     scroll_list(&mut t, 480, Scroll::Down);
     t.wait_until(|s| preview(s, "1/700", 700)).unwrap();
+    quit(t);
+}
+
+// A page is asked for near the end alone, however many cards the wheel passed.
+#[test]
+fn the_wheel_far_from_the_end_asks_for_no_older_page() {
+    let (server, home, browser) = start(many(700));
+    // The Folder pass walks it alone, so only a page brings the Inbox more.
+    server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| preview(s, "1/500", 700)).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    scroll_list(&mut t, 100, Scroll::Down);
+    t.wait_until(|s| card(s, 600) && !card(s, 601)).unwrap();
+    // Once every row there is comes, none is left to ask for.
+    thread::sleep(Duration::from_millis(500));
+    let screen = t.screen();
+    assert!(preview(&screen, "1/500", 700), "{screen}");
+    quit(t);
+}
+
+// A key that takes the selected Thread away brings the list back to it.
+#[test]
+fn a_delete_brings_a_scrolled_list_back_to_the_selection() {
+    let (server, home, browser) = start(many(200));
+    server.add_folder("Trash", &["\\Trash"], Vec::new());
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| preview(s, "1/200", 200)).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    scroll_list(&mut t, 100, Scroll::Down);
+    t.wait_until(|s| card(s, 100) && !card(s, 101)).unwrap();
+    t.send(Key::Backspace).unwrap();
+    t.wait_until(|s| preview(s, "1/199", 199) && card(s, 199) && !card(s, 100))
+        .unwrap();
     quit(t);
 }
 

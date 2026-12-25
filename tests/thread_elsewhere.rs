@@ -3,10 +3,13 @@
 
 use crate::support;
 
+use std::{thread, time::Duration};
+
 use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
+    picker::show_until,
     quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -214,6 +217,24 @@ fn offline_reading_shows_the_folders_messages_only() {
     assert!(screen.row_text(0).contains(" 1/1 "), "{screen}");
     assert!(!screen.contains("The coast?"), "{screen}");
     quit(t);
+}
+
+// Gmail keeps Trash out of All Mail, where the search looks: what it found
+// there would join a conversation the user threw this Message out of.
+#[test]
+fn a_thread_read_in_trash_is_not_searched_for_elsewhere() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    show_until(&mut t, "trash", " Trash ", "Binned reply");
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| !s.contains(" Trash ") && s.contains("From    Eve"))
+        .unwrap();
+    thread::sleep(Duration::from_millis(500));
+    let screen = t.screen();
+    quit(t);
+    assert!(screen.row_text(0).contains(" 1/1 "), "{screen}");
+    assert!(!searched_thread(&server), "{:#?}", server.commands());
 }
 
 // Elsewhere each Message is a Thread of its own: there is nothing to look for.

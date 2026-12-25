@@ -7,6 +7,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX},
     home::Home,
+    picker::wait_picked,
     postal,
     screen::{hint_line, list},
     search::{message, messages, quit, ready, selected_subject, show, wait_selected},
@@ -336,6 +337,23 @@ fn the_menu_finds_people_by_a_word_of_their_name_and_lists_every_folder() {
 
     t.send_str(" in:").unwrap();
     t.wait_until(|s| ends(s, "in:") && s.contains("│ Inbox ") && s.contains("│ Project X"))
+        .unwrap();
+    quit(t);
+}
+
+// The narrowest menu there is: one letter in a box, typed in the other case.
+#[test]
+fn a_folder_of_one_letter_is_suggested() {
+    let server = FakeImap::start(people());
+    // `Я` in modified UTF-7.
+    server.add_folder("&BC8-", &[], Vec::new());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Bernoulli")).unwrap();
+    wait_picked(&mut t, "Я 0");
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("in:я").unwrap();
+    t.wait_until(|s| ends(s, "in:я") && s.contains("│ Я │"))
         .unwrap();
     quit(t);
 }

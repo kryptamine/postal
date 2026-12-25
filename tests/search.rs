@@ -13,7 +13,7 @@ use support::{
     search::{above, message, messages, quit, ready, selected_subject, show, wait_selected},
     wait_for,
 };
-use termlens::{Color, Key, Terminal};
+use termlens::{Color, Key, Screen, Terminal};
 
 #[test]
 fn a_query_narrows_the_list_best_match_first_and_the_preview_follows() {
@@ -745,5 +745,31 @@ fn the_count_is_by_smart_case_and_capped_as_the_list_is() {
     // Until it is counted anew, the row may still say what `digest` had.
     t.wait_until(|s| hint_line(s).contains("/Weekly") && list(s).contains(" 1 more in Trash"))
         .unwrap();
+    quit(t);
+}
+
+// The Folder's name has a blank before it, however long the Snippet it cuts.
+#[test]
+fn a_long_snippet_stops_a_blank_before_the_folder_of_its_card() {
+    let server = FakeImap::start(messages());
+    let body = "x".repeat(200);
+    let long = message("Eve", "Flight refund", "2023-09-01T09:00:00Z", &body);
+    server.add_folder("Trash", &["\\Trash"], vec![long]);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("refund").unwrap();
+    let named = |s: &Screen| {
+        let row = list(s)
+            .lines()
+            .find(|row| row.contains("Trash"))?
+            .to_owned();
+        row.contains("xxx").then_some(row)
+    };
+    let screen = t.snapshot_after(|s| named(s).is_some()).unwrap();
+    let row = named(&screen).unwrap();
+    let before = row.split("Trash").next().unwrap();
+    assert!(before.ends_with(' ') && !before.ends_with("  "), "{screen}");
     quit(t);
 }

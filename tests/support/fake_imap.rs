@@ -206,7 +206,7 @@ struct Inbox {
     /// UIDs whose body, whole or any section of it, a `UID FETCH` is answered
     /// `NO` for, as Gmail does for a Message it cannot serve.
     refused: Vec<u32>,
-    refusal: Option<Refusal>,
+    refusals: Vec<Refusal>,
     outage: Option<Outage>,
     /// Bumped to drop every connection open before.
     cut: u64,
@@ -268,7 +268,7 @@ impl FakeImap {
             stalls: Vec::new(),
             outage: None,
             refused: Vec::new(),
-            refusal: None,
+            refusals: Vec::new(),
             cut: 0,
             open: Vec::new(),
             appended: Vec::new(),
@@ -643,11 +643,16 @@ impl FakeImap {
 
     /// Answers every command `refusal` names with a plain `NO`, until `accept`.
     pub fn refuse(&self, refusal: Refusal) {
-        self.inbox.lock().unwrap().refusal = Some(refusal);
+        self.inbox.lock().unwrap().refusals = vec![refusal];
+    }
+
+    /// As `refuse`, beside the refusals in force.
+    pub fn also_refuse(&self, refusal: Refusal) {
+        self.inbox.lock().unwrap().refusals.push(refusal);
     }
 
     pub fn accept(&self) {
-        self.inbox.lock().unwrap().refusal = None;
+        self.inbox.lock().unwrap().refusals.clear();
     }
 }
 

@@ -15,7 +15,7 @@ pub(super) fn refused_or_stored(
     command: Command<'static>,
     opened: &Opened,
 ) -> Status<'static> {
-    if inbox.refusal == Some(Refusal::Store) {
+    if inbox.refusals.contains(&Refusal::Store) {
         return Status::no(Some(command.tag), None, "Internal error").unwrap();
     }
 

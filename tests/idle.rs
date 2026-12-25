@@ -286,6 +286,35 @@ fn an_expunge_after_mail_at_a_late_uidnext_takes_out_its_own_row() {
     );
 }
 
+// With the oldest cached Message gone the rest are numbered back from the
+// newest, past those older than the Cache.
+#[test]
+fn an_expunge_after_the_oldest_cached_message_went_takes_out_its_own_row() {
+    let hourly = |i: i64| {
+        let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(i);
+        FakeMessage::new("Sender", &format!("Message {i}"), &date.to_rfc3339())
+    };
+    let server = FakeImap::start_left_alone((1..=503).map(hourly).collect());
+    let home = Home::for_server(&server);
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Message 503 ")).unwrap();
+    quit(t);
+
+    // UID 104 is the oldest of the Cache's 104 to 603.
+    server.expunge(FIRST_UID + 3);
+    server.deliver(hourly(504));
+    server.forget_last_run();
+    let mut t = idling(&server, &home);
+    t.wait_until(|s| s.contains("Message 504 ")).unwrap();
+
+    server.expunge(FIRST_UID + 501);
+    let screen = t.snapshot_after(|s| !s.contains("Message 502 ")).unwrap();
+    quit(t);
+    for kept in [501, 503, 504] {
+        assert!(screen.contains(&format!("Message {kept} ")), "{screen}");
+    }
+}
+
 // Messages older than the Cache still count in the sequence numbers: an
 // expunge among them shifts every cached row's number down by one.
 #[test]
@@ -401,24 +430,21 @@ fn ctrl_r_says_updating_until_the_resync_ends() {
     quit(t);
 }
 
-// The fetch connection may cache the shown Folder anew under IDLE. What this
-// connection hears belongs to the old numbering, whose UIDs would be written
-// among the new ones: it selects the Folder again instead.
-#[test]
-fn a_shown_folder_refetched_under_idle_is_selected_again() {
-    let server = FakeImap::start(four_messages());
+fn cached_plans(home: &Home, sql: &str) -> i64 {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let sql = format!("SELECT {sql} FROM message WHERE mailbox = 'Projects'");
+    cache.query_row(&sql, [], |row| row.get(0)).unwrap()
+}
+
+/// Projects shown and watched by IDLE, renumbered to hold Strangers 1 to 300
+/// and cached anew by the fetch connection, which IDLE does not know of.
+fn refetched_under_idle(server: &FakeImap, home: &Home) -> Terminal {
     // The Folder pass walks it alone, so Projects keeps its newest page only.
     server.add_folder("[Gmail]/All Mail", &["\\All"], Vec::new());
     let plans = message("Bob", "Plans", "2024-02-01T09:00:00Z");
     server.add_folder("Projects", &[], vec![plans]);
-    let home = Home::for_server(&server);
-    let mut t = idling(&server, &home);
+    let mut t = idling(server, home);
     show_until(&mut t, "projects", "Projects", "Body of Plans");
-    let cached = |sql: &str| -> i64 {
-        let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
-        let sql = format!("SELECT {sql} FROM message WHERE mailbox = 'Projects'");
-        cache.query_row(&sql, [], |row| row.get(0)).unwrap()
-    };
 
     let strangers = (1..=300).map(|n| {
         let date = chrono::DateTime::UNIX_EPOCH + chrono::Duration::hours(n);
@@ -432,14 +458,24 @@ fn a_shown_folder_refetched_under_idle_is_selected_again() {
             .unwrap()
             .contains("UIDVALIDITY of Projects changed")
     });
-    wait_for(|| cached("min(uid)") == 201);
+    wait_for(|| cached_plans(home, "min(uid)") == 201);
+    t
+}
+
+// What this connection hears belongs to the old numbering, whose UIDs would
+// be written among the new ones: it selects the Folder again instead.
+#[test]
+fn a_shown_folder_refetched_under_idle_is_selected_again() {
+    let server = FakeImap::start(four_messages());
+    let home = Home::for_server(&server);
+    let t = refetched_under_idle(&server, &home);
 
     server.clear_commands();
     server.deliver_to(
         "Projects",
         message("Yan", "One more", "2024-06-01T09:00:00Z"),
     );
-    wait_for(|| cached("max(uid)") == 301);
+    wait_for(|| cached_plans(&home, "max(uid)") == 301);
     quit(t);
     let commands = server.commands();
     let at = |sent: &str| commands.iter().position(|c| c.starts_with(sent));
@@ -529,7 +565,12 @@ fn a_resync_overtaken_by_a_refetch_starts_over() {
     wait_for(|| log().contains("INBOX was renumbered under a fetch: none written"));
     wait_for(|| server.commands().iter().any(|c| c == "SELECT \"INBOX\""));
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    server.deliver(message("Eve", "After it", "2024-06-02T09:00:00Z"));
+    wait_for(|| {
+        let commands = server.commands();
+        commands.iter().any(|c| c.starts_with("UID FETCH 301:*"))
+    });
     quit(t);
-    // Otherwise only the next announcement would tell.
+    // The announcement finds the Folder under the numbers it was read by.
     assert!(!log().contains("the Folder was refetched under a new UIDVALIDITY"));
 }

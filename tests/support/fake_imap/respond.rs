@@ -100,7 +100,7 @@ fn refused(inbox: &Inbox, body: &CommandBody<'_>, folder: &Folder) -> Option<&'s
     );
     let fetches = matches!(body, CommandBody::Fetch { .. });
     let searches = matches!(body, CommandBody::Search { .. });
-    match inbox.refusal? {
+    inbox.refusals.iter().find_map(|refusal| match *refusal {
         Refusal::Open(name) if opens && name == folder.name => {
             Some("Account exceeded command or bandwidth limits")
         }
@@ -108,7 +108,7 @@ fn refused(inbox: &Inbox, body: &CommandBody<'_>, folder: &Folder) -> Option<&'s
         Refusal::FetchIn(name) if fetches && name == folder.name => Some("Internal error"),
         Refusal::Search if searches => Some("Internal error"),
         _ => None,
-    }
+    })
 }
 
 /// The Folder `body` reads, `None` when it is gone. The Inbox stands in
@@ -154,7 +154,9 @@ fn answer_folders(
         return Status::no(tag, Some(code("NONEXISTENT")), "Unknown Mailbox").unwrap();
     };
 
-    if matches!(inbox.refusal, Some(Refusal::Status(name)) if name == folder.name) {
+    let refuses =
+        |refusal: &Refusal| matches!(refusal, Refusal::Status(name) if *name == folder.name);
+    if inbox.refusals.iter().any(refuses) {
         return Status::no(tag, None, "Internal error").unwrap();
     }
 

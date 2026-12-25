@@ -12,6 +12,7 @@ use support::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     picker::{picked, picker},
+    quit,
 };
 use termlens::{Key, Terminal};
 
@@ -243,6 +244,38 @@ fn a_search_notes_the_matches_in_trash_and_lists_them_when_alone() {
     assert_eq!(text(&found, "subject"), ["Old offer"]);
     assert_eq!(found[0]["folder"], "[Gmail]/Trash");
     assert_eq!(output.stderr, b"");
+}
+
+// The note names each Folder that holds a match, by the operator listing it.
+#[test]
+fn a_search_notes_the_matches_in_spam_too() {
+    let server = FakeImap::start(inbox());
+    server.add_folder(
+        "[Gmail]/Spam",
+        &["\\Junk"],
+        vec![
+            FakeMessage::new("Mallory", "Old invoice", "2024-11-08T09:00:00Z").in_thread(2),
+            FakeMessage::new("Mallory", "Weekly prize", "2024-11-07T09:00:00Z").in_thread(3),
+        ],
+    );
+    let home = Home::for_server(&server);
+    synced(&server, &home);
+    let mut t = home.terminal().spawn(env!("CARGO_BIN_EXE_postal")).unwrap();
+    t.wait_until(|s| s.contains("Second notes")).unwrap();
+    open(&mut t, "spam", "Weekly prize");
+    quit(t);
+
+    for (query, note) in [
+        ("weekly", "1 more in Spam: add in:spam to list them"),
+        (
+            "-from:ada",
+            "3 more in Trash and Spam: add in:trash in:spam to list them",
+        ),
+    ] {
+        let output = postal(&home, &["message", "search", query, "--json"]);
+        let stderr = String::from_utf8(output.stderr).unwrap();
+        assert_eq!(stderr, format!("postal: {note}\n"), "{query}");
+    }
 }
 
 #[test]

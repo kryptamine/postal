@@ -16,7 +16,7 @@ use support::{
     picker::picked,
     quit,
 };
-use termlens::{Key, Screen, Terminal};
+use termlens::{Color, Key, Screen, Terminal};
 
 const WRITTEN: &str = "To: Bob Example <bob@example.com>\nSubject: Café plans\n\nHi Bob\n";
 
@@ -180,6 +180,17 @@ fn an_outbox_message_shows_read_only_with_its_last_error() {
         .unwrap();
     assert!(screen.contains("SMTP: "), "{screen}");
     assert!(!screen.contains("y send"), "{screen}");
+    // Every row of what went wrong reads as an error, and no field does.
+    let red = |row| {
+        let cell = screen.cell(row, 2).unwrap();
+        cell.style().fg == Color::Indexed(1)
+    };
+    let field = (0..screen.rows())
+        .find(|&row| screen.row_text(row).contains("From    "))
+        .unwrap();
+    // The blank row between them is drawn in no style.
+    assert!((1..field - 1).all(red), "{screen}");
+    assert!(!red(field), "{screen}");
 
     // Read-only: no key sends, edits or discards it, and Ctrl-Q is no `q`.
     t.send(Key::Ctrl('q')).unwrap();

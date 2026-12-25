@@ -59,7 +59,11 @@ impl FakeReleases {
     /// Publishes `tag` as the latest release, its archive holding `script`
     /// as the binary, beside the archive's sha256.
     pub fn publish(&self, tag: &str, script: &str) {
-        let archive = pack(script);
+        self.publish_archive(tag, pack(script));
+    }
+
+    /// As `publish`, the archive given as it is served.
+    pub fn publish_archive(&self, tag: &str, archive: Vec<u8>) {
         let sha = hex(digest(&SHA256, &archive).as_ref());
         self.publish_tag(tag);
         let mut published = self.published.lock().unwrap();

@@ -209,6 +209,19 @@ fn update_refuses_a_release_signed_by_someone_else() {
     assert_eq!(installed.refused().as_deref(), Some("99.0.0\n"));
 }
 
+// Its sha256 holds, so only `tar` can tell: a file it never wrote must not
+// be what the update fails on.
+#[test]
+fn update_says_when_the_archive_does_not_unpack() {
+    let releases = FakeReleases::start();
+    releases.publish_archive("v99.0.0", b"no archive".to_vec());
+    let installed = Installed::at("bin");
+
+    let output = installed.update(&releases);
+
+    installed.assert_kept(&output, "tar could not unpack");
+}
+
 // A release built for another machine, or broken, is caught before the swap.
 #[test]
 fn update_keeps_the_binary_when_the_release_does_not_run() {
