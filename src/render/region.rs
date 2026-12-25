@@ -184,16 +184,8 @@ impl<'a> Region<'a> {
         };
 
         let (left, right) = (*cols.start(), *cols.end());
-        let open = |row: usize, col: usize| {
-            let i = row * self.cols + col;
-            let inside =
-                (self.top..=self.bottom).contains(&row) && (self.left..=self.right).contains(&col);
-            if inside {
-                !taken(&self.cells[i])
-            } else {
-                free(i)
-            }
-        };
+        // `edges` moves a side only onto cells that are free.
+        let open = |row: usize, col: usize| !taken(&self.cells[row * self.cols + col]);
 
         if rows
             .clone()
