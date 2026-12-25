@@ -34,6 +34,14 @@ media: demo-build ## record the landing page's videos from demo/tapes with VHS
 	for tape in demo/tapes/*.tape; do \
 		[ "$$tape" = demo/tapes/setup.tape ] || vhs "$$tape" || exit 1; \
 	done
+	for frame in tour:0.5 search:10 compose:12 agent:6; do \
+		name=$${frame%:*}; \
+		ffmpeg -v error -y -ss $${frame#*:} -i landing/public/media/$$name.mp4 \
+			-frames:v 1 landing/src/assets/posters/$$name.png || exit 1; \
+	done
+	ffmpeg -v error -y -i landing/public/media/tour.mp4 \
+		-vf "fps=12,scale=1200:-1:flags=lanczos,split[a][b];[a]palettegen=max_colors=64:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
+		assets/tour.gif
 
 stills: demo-build ## shoot the landing page's screenshots in your Ghostty (macOS)
 	demo/stills.sh

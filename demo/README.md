@@ -24,12 +24,15 @@ when Postal quits.
 
 `make media` records each tape of `tapes/` with
 [VHS](https://github.com/charmbracelet/vhs) into `landing/public/media/`, as
-MP4 and WebM. `tour.tape` also writes `assets/tour.gif`, the README's tour;
-its video is the landing page's hero.
+MP4 and WebM, then takes from each the frame the page shows until it plays
+(`landing/src/assets/posters/`), and scales `assets/tour.gif`, the README's
+tour, down from the video of `tour.tape`, the landing page's hero.
 `setup.tape` is shared: the palette and font of the stills, and the demo
 started off camera, with `open` stubbed so a link opened on camera starts
-nothing. A tape of the page shows one action in 5 to 11 seconds; each starts from the
-same mailbox, so a new take replaces the old one whole.
+nothing. A tape of the page shows one action, in 5 to 11 seconds, or 16 for
+a whole message written and sent. A video beside a column of text is shot
+with larger cells than the hero, so it reads at half the width. Each starts
+from the same mailbox, so a new take replaces the old one whole.
 
 ## Screenshots
 
