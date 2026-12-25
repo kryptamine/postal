@@ -1,8 +1,8 @@
 -- The recipients of a Postal Draft: where one starts under the cursor, and
 -- the Correspondents `postal correspondent list` offers for it.
 local address = require("postal.address")
-local config = require("postal.config")
 local mail = require("postal.mail")
+local run = require("postal.run")
 
 local M = {}
 
@@ -47,28 +47,18 @@ end
 --- answer is in by the first recipient typed; `done()` runs once it is.
 function M.ask(buf, done)
 	local path = vim.api.nvim_buf_get_name(buf)
-	local command = { config.options.cmd, "correspondent", "list", "--json", "--draft", path }
 	local asking = {}
 	drafts[buf] = asking
-	local ok, job = pcall(vim.system, command, { text = true }, function(result)
-		vim.schedule(function()
-			-- `list` may have waited for it already.
-			if asking.job then
-				take(asking, result)
-			end
+	asking.job = run.start({ "correspondent", "list", "--json", "--draft", path }, function(result)
+		-- `list` may have waited for it already.
+		if asking.list == nil then
+			take(asking, result)
+		end
 
-			if done and vim.api.nvim_buf_is_valid(buf) then
-				done()
-			end
-		end)
+		if done and vim.api.nvim_buf_is_valid(buf) then
+			done()
+		end
 	end)
-
-	if ok then
-		asking.job = job
-	else
-		vim.notify_once("postal: " .. tostring(job), vim.log.levels.WARN)
-		asking.list = false
-	end
 end
 
 --- The Correspondents for buffer `buf`'s Draft, best first, each with

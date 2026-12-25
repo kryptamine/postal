@@ -154,6 +154,25 @@ if not vim.deep_equal(listed, { "6 [1] https://example.com/notes", "7 [2] https:
 	fail(":PostalLinks listed " .. vim.inspect(listed))
 end
 
+-- A chat closed in the middle of a fetch leaves no process behind: the MCP
+-- server waits for the answer, blind to the end of its stdin
+local mcp_pid
+if s.fetched then
+	vim.cmd("PostalAgent")
+	vim.api.nvim_buf_set_lines(message_pane, -2, -1, false, { "fetch for ever" })
+	vim.cmd.normal(vim.keycode("<CR>"))
+	local waiting = vim.fs.dirname(s.fetched) .. "/waiting"
+	if not vim.wait(5000, function()
+		return vim.uv.fs_stat(waiting) ~= nil
+	end) then
+		fail("the agent's last fetch never started")
+	end
+
+	for _, message in ipairs(s.sent()) do
+		mcp_pid = message.mcp_pid or mcp_pid
+	end
+end
+
 vim.cmd("bwipeout! " .. message_buf)
 if vim.api.nvim_buf_is_valid(message_pane) then
 	fail("the pane outlived its Message")
@@ -163,4 +182,10 @@ if s.fetched and not vim.wait(5000, function()
 	return vim.uv.fs_stat(vim.fs.dirname(s.fetched)) == nil
 end) then
 	fail("the attachment outlived its chat: " .. s.fetched)
+end
+
+if mcp_pid and not vim.wait(5000, function()
+	return vim.uv.kill(mcp_pid, 0) ~= 0
+end) then
+	fail("the MCP server outlived its chat")
 end

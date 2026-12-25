@@ -12,8 +12,13 @@ if [ "$1 $2" = "thread show" ]; then
 	exit 0
 fi
 
-# attachment save <message> <number> --dir <path>
+# attachment save <message> <number> --dir <path>; the third never comes
 if [ "$1 $2" = "attachment save" ]; then
+	if [ "$4" = 3 ]; then
+		touch "$6/waiting"
+		exec sleep 30
+	fi
+
 	sleep 0.5
 	if [ "$4" != 1 ]; then
 		echo "postal: $3 has no attachment $4" >&2
