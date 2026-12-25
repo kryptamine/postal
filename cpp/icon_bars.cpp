@@ -73,7 +73,6 @@ bool broken(const element::ptr& el)
     return el->is_break() || std::any_of(in.begin(), in.end(), broken);
 }
 
-// One short line of words that ends in a colon.
 bool caption(const element::ptr& block)
 {
     if(!block || link_of(block) || broken(block)) return false;

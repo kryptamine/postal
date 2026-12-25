@@ -35,7 +35,6 @@ using Line = std::vector<Piece>;
 struct Prose
 {
     std::vector<Line> lines = std::vector<Line>(1);
-    // A space stands after the words so far.
     bool spaced = false;
     bool linked = false;
     // A mark stands alone, as between the links of a menu.
