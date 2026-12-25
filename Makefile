@@ -111,4 +111,4 @@ landing: ## lint, type-check and build the landing page
 landing-dev: ## serve the landing page at http://localhost:4321, reloading on edits
 	cd landing && pnpm install --frozen-lockfile && pnpm dev
 
-check: lint deny test nvim ## the gate before a commit
+check: lint deny test nvim ## the gate before a push, run once over the final code
