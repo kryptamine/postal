@@ -4,6 +4,7 @@
   "exclude": ["dist"],
   "compilerOptions": {
     "baseUrl": ".",
+    "types": ["astro/client"],
     "paths": {
       "@app/*": ["src/*"],
       "@brand/*": ["../assets/brand/*"]
