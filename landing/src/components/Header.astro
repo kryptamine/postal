@@ -84,6 +84,7 @@ import Logo from '@app/components/Logo.astro';
   /* On a phone the nav wraps under the logo: keep both rows tight. */
   @media (max-width: 47.99rem) {
     .inner {
+      position: relative;
       row-gap: 0;
       padding-block: var(--space-2) 0;
     }
@@ -98,9 +99,12 @@ import Logo from '@app/components/Logo.astro';
       padding-inline: var(--space-half);
     }
 
+    /* Beside the logo: the row of links has no room for it on a narrow phone. */
     nav .install {
-      margin-left: auto;
-      padding-inline: calc(var(--cell) * 1.5);
+      position: absolute;
+      top: var(--space-2);
+      right: max(var(--space-2), env(safe-area-inset-right, 0px));
+      padding-inline: var(--space-2);
     }
   }
 </style>
