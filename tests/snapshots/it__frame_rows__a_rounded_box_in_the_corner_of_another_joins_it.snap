@@ -1,0 +1,12 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-rounded-box-in-the-corner-of-another-joins-it\")"
+---
+fits
+[border|┌────────────────────────────────────────┐]
+[border|│]Order                                   [border|│]
+[border|│╭────────────────────╮                  │]
+[border|││]Paid                [border|│                  │]
+[border|└┴────────────────────┴──────────────────┘]
+
+Below

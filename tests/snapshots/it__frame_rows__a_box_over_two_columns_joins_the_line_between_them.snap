@@ -1,0 +1,12 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-box-over-two-columns-joins-the-line-between-them\")"
+---
+fits
+[border|┌──────────────────────┐]
+[border|│]Total                 [border|│]
+[border|├──────────┬───────────┤]
+[border|│]One       [border|│]Two        [border|│]
+[border|└──────────┴───────────┘]
+
+Below

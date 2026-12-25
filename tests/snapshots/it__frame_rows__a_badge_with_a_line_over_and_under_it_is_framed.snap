@@ -1,0 +1,14 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-badge-with-a-line-over-and-under-it-is-framed\")"
+---
+fits
+ Above
+
+[border|┌────┐]
+[border|│]Hi  [border|│]
+[border|└────┘]
+
+ Below
+
+ x

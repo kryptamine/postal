@@ -1,0 +1,22 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-column-for-a-side-is-not-taken-from-a-fill\")"
+---
+fits
+ Page
+
+[border|┌────────────────────────────────────────────────────────────────────────┐]
+[border|│]Title                                                                   [border|│]
+[border|├────────────────────────────────────────────────────────────────────────┤]
+[border|│]Body                                                                    [border|│]
+[border|│]more                                                                    [border|│]
+[border|└────────────────────────────────────────────────────────────────────────┘]
+                                                                       [fill|  ]
+
+ One
+
+ Two
+
+ Three
+
+ Four

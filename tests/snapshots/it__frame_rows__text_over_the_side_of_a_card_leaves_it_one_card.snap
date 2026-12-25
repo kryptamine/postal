@@ -1,0 +1,21 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"text-over-the-side-of-a-card-leaves-it-one-card\")"
+---
+fits
+Page
+
+[border|╭────────────────────────────────────────────────────────────────────────╮]
+[border|│ ]Over                                                                   [border|│]
+[border|├────────────────────────────────────────────────────────────────────────┤]
+Every line of this dark card starts right at the edge of the pane, and is[border|│]
+as wide as it, so that the frame lacks a column at both of its sides,    [border|│]
+whatever else it holds.                                                  [border|│]
+[border|╰────────────────────────────────────────────────────────────────────────╯]
+One
+
+Two
+
+Three
+
+Four

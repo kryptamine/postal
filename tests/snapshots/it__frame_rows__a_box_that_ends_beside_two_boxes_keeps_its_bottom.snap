@@ -1,0 +1,13 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-box-that-ends-beside-two-boxes-keeps-its-bottom\")"
+---
+fits
+[border|┌─────────────────────┐  ┌──────────┐]
+[border|│]Header               [border|│  │]Tall      [border|│]
+[border|└─────────────────────┘  │          │]
+[border|┌─────────────────────┐  └──────────┘]
+[border|│]Body                 [border|│]
+[border|└─────────────────────┘]
+
+Below

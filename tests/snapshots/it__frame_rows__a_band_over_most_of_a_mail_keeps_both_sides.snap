@@ -1,0 +1,13 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-band-over-most-of-a-mail-keeps-both-sides\")"
+---
+fits
+[border|┌────────────────────────────────────────────────────────────────────────┐]
+[border|│]Title                                                                   [border|│]
+[border|├────────────────────────────────────────────────────────────────────────┤]
+[border|│]Body                                                                    [border|│]
+[border|│]more                                                                    [border|│]
+[border|└────────────────────────────────────────────────────────────────────────┘]
+
+ Two

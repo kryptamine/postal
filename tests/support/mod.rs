@@ -21,6 +21,7 @@ pub mod fake_releases;
 pub mod fake_smtp;
 pub mod highlight;
 pub mod home;
+pub mod layout;
 pub mod notifier;
 pub mod pager;
 pub mod picker;

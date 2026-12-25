@@ -1,0 +1,18 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-card-between-two-rules-at-the-end-gets-no-frame\")"
+---
+fits
+Above
+
+One
+
+Two
+
+Three
+
+Four
+
+[border|────────────────────────────────────────────]
+
+  Between rules

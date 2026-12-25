@@ -32,6 +32,7 @@ mod editor_view;
 mod folder_sync;
 mod folders;
 mod forward;
+mod frame_rows;
 mod help;
 mod highlight;
 mod highlight_wraps;

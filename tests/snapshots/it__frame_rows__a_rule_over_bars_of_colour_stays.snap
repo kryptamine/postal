@@ -1,0 +1,11 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-rule-over-bars-of-colour-stays\")"
+---
+fits
+[fill|                              ]
+[fill|          ]
+
+[border|──────────────────────────────────────────────────────────────────────────]
+
+Chart over

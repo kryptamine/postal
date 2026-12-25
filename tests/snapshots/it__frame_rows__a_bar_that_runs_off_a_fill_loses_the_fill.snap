@@ -1,0 +1,9 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-bar-that-runs-off-a-fill-loses-the-fill\")"
+---
+fits
+ [border|│]
+ [border|│ ]日本
+ [border|│]
+ [border|┴───────]

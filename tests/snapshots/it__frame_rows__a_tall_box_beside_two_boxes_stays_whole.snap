@@ -1,0 +1,12 @@
+---
+source: tests/frame_rows.rs
+expression: "drawn(\"a-tall-box-beside-two-boxes-stays-whole\")"
+---
+fits
+[border|┌─────────────────────┐  ┌──────────┐]
+[border|│]Header               [border|│  │]Tall      [border|│]
+[border|├─────────────────────┤  │          │]
+[border|│]Body                 [border|│  │          │]
+[border|└─────────────────────┘  └──────────┘]
+
+Below
