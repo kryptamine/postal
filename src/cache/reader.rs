@@ -190,15 +190,13 @@ const KEPT: &str = "(?5 OR mailbox NOT IN (SELECT name FROM mailbox
 
 /// A row of the body key, then `THREAD_ROW`, as its Message without a body.
 fn thread_message(row: &rusqlite::Row<'_>) -> rusqlite::Result<ThreadMessage> {
-    let mut attachments = Attachments::default();
-    attachments.stored_mut().push_str(row.get_ref(6)?.as_str()?);
     Ok(ThreadMessage {
         body_key: row.get(0)?,
         received: received(row, 1)?,
         from: row.get(3)?,
         to: row.get(4)?,
         subject: row.get(5)?,
-        attachments,
+        attachments: row.get(6)?,
         raw: None,
     })
 }

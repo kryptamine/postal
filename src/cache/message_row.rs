@@ -1,16 +1,17 @@
 use chrono::{DateTime, FixedOffset};
 use rusqlite::{OptionalExtension, params};
 
-use super::{Error, Reader, received::received};
+use super::{Error, OnServer, Reader, received::received};
 use crate::{
     domain::attachment::Attachments, domain::body_key::BodyKey, domain::folder::Role,
-    domain::root_id::RootId, domain::thread_id::ThreadId,
+    domain::folder_name::FolderName, domain::message_ref::MessageRef, domain::root_id::RootId,
+    domain::thread_id::ThreadId,
 };
 
 /// One Message as the Cache holds it, with its body when cached.
 pub struct MessageRow {
     /// `None` for one only All Mail held when its Thread was last read.
-    pub folder: Option<String>,
+    pub on_server: Option<OnServer>,
     pub thread: Option<ThreadId>,
     pub root: Option<RootId>,
     /// As `Message::from` and `Message::to` hold them.
@@ -29,13 +30,14 @@ impl Reader {
         let found = self
             .connection
             .query_row(
-                "SELECT * FROM (
-                     SELECT mailbox, thread, root, received, received_offset, from_line,
-                            to_line, subject, attachments
+                "SELECT *, (SELECT uid_validity FROM mailbox WHERE account = ?1 AND name = mailbox)
+                 FROM (
+                     SELECT thread, root, received, received_offset, from_line, to_line,
+                            subject, attachments, mailbox, uid
                      FROM message WHERE account = ?1 AND body_key = ?2
                      UNION ALL
-                     SELECT NULL, thread, NULL, received, received_offset, from_line,
-                            to_line, subject, attachments
+                     SELECT thread, NULL, received, received_offset, from_line, to_line,
+                            subject, attachments, NULL, NULL
                      FROM thread_message WHERE account = ?1 AND key = ?2)
                  ORDER BY mailbox IS NULL,
                           mailbox IN (SELECT name FROM mailbox
@@ -43,17 +45,27 @@ impl Reader {
                  LIMIT 1",
                 params![account, key, Role::Trash.label(), Role::Spam.label()],
                 |row| {
-                    let mut attachments = Attachments::default();
-                    attachments.stored_mut().push_str(row.get_ref(8)?.as_str()?);
+                    let place: Option<FolderName> = row.get(8)?;
+                    let on_server = match place {
+                        Some(folder) => Some(OnServer {
+                            message: MessageRef {
+                                folder,
+                                uid: row.get(9)?,
+                            },
+                            uid_validity: row.get(10)?,
+                        }),
+                        None => None,
+                    };
+
                     Ok(MessageRow {
-                        folder: row.get(0)?,
-                        thread: row.get(1)?,
-                        root: row.get(2)?,
-                        received: received(row, 3)?,
-                        from: row.get(5)?,
-                        to: row.get(6)?,
-                        subject: row.get(7)?,
-                        attachments,
+                        on_server,
+                        thread: row.get(0)?,
+                        root: row.get(1)?,
+                        received: received(row, 2)?,
+                        from: row.get(4)?,
+                        to: row.get(5)?,
+                        subject: row.get(6)?,
+                        attachments: row.get(7)?,
                         raw: None,
                     })
                 },

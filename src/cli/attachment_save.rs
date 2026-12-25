@@ -11,11 +11,11 @@ use crate::{
     account::sign_in::SignIn,
     account::xdg,
     cache::{OnServer, Reader},
+    cli::accounts,
     cli::answer::{Answer, Answers},
     cli::args::AttachmentSave,
     cli::ids,
-    cli::patience::patience,
-    domain::address::Address,
+    cli::patience::{patience, timed_out},
     mail::lone_attachment,
 };
 
@@ -38,24 +38,26 @@ struct Row<'a> {
 /// own, beside a TUI or not, and written to a file (ADR 0047).
 impl Answers for AttachmentSave {
     fn answer(&self) -> Result<Answer, Box<dyn Error>> {
-        let configs = Config::load(&xdg::config_dir()?.join("config.toml"))?;
-        let emails: Vec<_> = configs.iter().map(|c| c.email.clone()).collect();
+        let emails = accounts::emails()?;
         let (account, key) = ids::parse_message(&self.id, &emails)?;
-        let held = Reader::open(&xdg::cache_dir()?)?
-            .on_server(account, key)?
-            .ok_or_else(|| format!("no Folder in the Cache holds {}", self.id))?;
-        let (index, attachment) = (held.attachments.iter().enumerate())
+        let kept = Reader::open(&xdg::cache_dir()?)?
+            .message(account, key)?
+            .ok_or_else(|| format!("the Cache holds no Message {}", self.id))?;
+        let (index, attachment) = (kept.attachments.iter().enumerate())
             .find(|(index, _)| index + 1 == self.number)
             .ok_or_else(|| format!("{} has no attachment {}", self.id, self.number))?;
+        let held = (kept.on_server.as_ref()).ok_or_else(|| {
+            format!(
+                "{} is known only from its Thread: an open Postal has yet to fetch its Folder",
+                self.id
+            )
+        })?;
         let dir = match &self.dir {
             Some(dir) => path::absolute(dir)?,
             None => xdg::download_dir()?,
         };
 
-        let config = (configs.iter())
-            .find(|config| config.email.is(account))
-            .ok_or_else(|| format!("no Account {account} is set up"))?;
-        let bytes = fetch(config, &held, index)?;
+        let bytes = fetch(&accounts::config(account)?, held, index)?;
         let path = named_file::write_new(&dir, attachment.name, &bytes, MODE)?;
         let text = format!("{}\n", path.display());
         let row = Row {
@@ -71,9 +73,8 @@ impl Answers for AttachmentSave {
 }
 
 fn fetch(config: &Config, held: &OnServer, index: usize) -> Result<Vec<u8>, Box<dyn Error>> {
-    let signed_out = |email: &Address| format!("{email}: signed out; open Postal to sign in");
-    let sign_in =
-        SignIn::stored(config, &xdg::config_dir()?)?.ok_or_else(|| signed_out(&config.email))?;
+    let signed_out = || accounts::signed_out(config.email.as_str());
+    let sign_in = SignIn::stored(config, &xdg::config_dir()?)?.ok_or_else(signed_out)?;
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()
         .build()?;
@@ -85,8 +86,8 @@ fn fetch(config: &Config, held: &OnServer, index: usize) -> Result<Vec<u8>, Box<
 
     match fetched {
         Ok(Ok(bytes)) => Ok(bytes?),
-        Ok(Err(error)) if error.signed_out() => Err(signed_out(&config.email).into()),
+        Ok(Err(error)) if error.signed_out() => Err(signed_out().into()),
         Ok(Err(error)) => Err(error.into()),
-        Err(_) => Err(format!("timed out after {} s", patience.as_secs()).into()),
+        Err(_) => Err(timed_out(patience).into()),
     }
 }

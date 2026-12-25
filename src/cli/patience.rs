@@ -11,3 +11,7 @@ pub fn patience() -> Duration {
         .and_then(|secs| secs.parse().ok())
         .map_or(PATIENCE, Duration::from_secs)
 }
+
+pub fn timed_out(patience: Duration) -> String {
+    format!("timed out after {} s", patience.as_secs())
+}

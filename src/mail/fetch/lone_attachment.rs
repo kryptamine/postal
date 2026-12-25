@@ -22,7 +22,10 @@ pub async fn fetch(
         return Ok(Err(Unreached::Gone.reason()));
     };
 
-    if !open.uids_hold(held.uid_validity) {
+    if !held
+        .uid_validity
+        .is_some_and(|cached| open.uids_hold(cached))
+    {
         return Ok(Err(Unreached::Renumbered.reason()));
     }
 
