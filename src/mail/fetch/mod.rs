@@ -4,6 +4,7 @@ pub mod backfill;
 pub mod body_fetch;
 pub mod fetch_requests;
 pub mod inline_fetch;
+pub mod lone_attachment;
 pub mod one_by_one;
 pub mod oneshot_attempt;
 mod part_fetch;

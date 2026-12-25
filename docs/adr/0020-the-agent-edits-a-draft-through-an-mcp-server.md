@@ -1,5 +1,8 @@
 # The agent reads and writes a Draft through an MCP server of the plugin's own
 
+Extended by ADR 0047: over a Draft and a Message the agent also gets
+`fetch_attachment`.
+
 ADR 0018 had the agent edit the Draft through the client's
 `fs/read_text_file` and `fs/write_text_file`. `claude-agent-acp` never
 calls them, in 0.23 or in 0.109: Claude's Read, Edit and Write go straight

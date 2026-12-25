@@ -10,7 +10,7 @@ mod ui;
 
 use std::{error::Error, path::Path, process::ExitCode};
 
-use crate::cli::args::{Command, Correspondent, Folder, Message, Thread};
+use crate::cli::args::{Attachment, Command, Correspondent, Folder, Message, Thread};
 
 fn main() -> ExitCode {
     if let Some(code) = render::render_process::serve() {
@@ -42,6 +42,9 @@ fn main() -> ExitCode {
             Message::Show(show) => printed(&show, args.json),
             Message::Search(search) => printed(&search, args.json),
         },
+        Some(Command::Attachment {
+            verb: Attachment::Save(save),
+        }) => printed(&save, args.json),
         Some(Command::Mcp) => answered(cli::mcp::run()),
         Some(Command::Update) => answered(cli::update::run()),
         Some(Command::SetupMailto { remove }) => answered(cli::setup_mailto::run(remove)),

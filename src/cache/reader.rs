@@ -5,8 +5,8 @@ use rusqlite::{Connection, OpenFlags, OptionalExtension, params};
 
 use super::{Cache, Error, received::received, schema};
 use crate::{
-    domain::answering::Answering, domain::body_key::BodyKey, domain::folder::Role,
-    domain::message_ref::MessageRef, domain::thread::Key,
+    domain::answering::Answering, domain::attachment::Attachments, domain::body_key::BodyKey,
+    domain::folder::Role, domain::message_ref::MessageRef, domain::thread::Key,
 };
 
 /// The Cache for reading alone, beside a TUI that may be writing it: it
@@ -27,7 +27,7 @@ pub struct Seen {
 
 /// The columns `thread_message` reads after the body key, named alike in
 /// the `message` and `thread_message` tables.
-const THREAD_ROW: &str = "received, received_offset, from_line, to_line, subject";
+const THREAD_ROW: &str = "received, received_offset, from_line, to_line, subject, attachments";
 
 /// One Message of a Thread as the Cache holds it.
 pub struct ThreadMessage {
@@ -37,6 +37,7 @@ pub struct ThreadMessage {
     pub to: String,
     pub subject: String,
     pub received: DateTime<FixedOffset>,
+    pub attachments: Attachments,
     /// `None` when its body is not cached.
     pub raw: Option<Vec<u8>>,
 }
@@ -189,12 +190,15 @@ const KEPT: &str = "(?5 OR mailbox NOT IN (SELECT name FROM mailbox
 
 /// A row of the body key, then `THREAD_ROW`, as its Message without a body.
 fn thread_message(row: &rusqlite::Row<'_>) -> rusqlite::Result<ThreadMessage> {
+    let mut attachments = Attachments::default();
+    attachments.stored_mut().push_str(row.get_ref(6)?.as_str()?);
     Ok(ThreadMessage {
         body_key: row.get(0)?,
         received: received(row, 1)?,
         from: row.get(3)?,
         to: row.get(4)?,
         subject: row.get(5)?,
+        attachments,
         raw: None,
     })
 }

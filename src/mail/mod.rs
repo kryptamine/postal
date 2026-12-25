@@ -21,7 +21,8 @@ mod watch;
 
 pub use connection::{outage, refresh, serve};
 pub use fetch::{
-    attachment_fetch, awaited_parts, backfill, body_fetch, fetch_requests, inline_fetch, unfetched,
+    attachment_fetch, awaited_parts, backfill, body_fetch, fetch_requests, inline_fetch,
+    lone_attachment, unfetched,
 };
 pub use outbox::outbox_flush;
 pub use takeover::{handover, held, sync_lock};

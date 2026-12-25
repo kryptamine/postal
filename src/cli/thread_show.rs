@@ -8,6 +8,7 @@ use crate::{
     cli::accounts,
     cli::answer::{Answer, Answers},
     cli::args::ThreadShow,
+    cli::attachment_rows::{self, AttachmentRow},
     cli::ids,
     cli::plain_body::{self, MISSING},
     compose::notes::Notes,
@@ -28,6 +29,7 @@ struct Row<'a> {
     subject: &'a str,
     /// RFC 3339.
     date: String,
+    attachments: Vec<AttachmentRow<'a>>,
     /// `null` for a body not in the Cache.
     body: Option<String>,
 }
@@ -69,6 +71,7 @@ impl Answers for ThreadShow {
                 recipients: &kept.to,
                 subject: &kept.subject,
                 date: kept.received.to_rfc3339(),
+                attachments: attachment_rows::rows(&kept.attachments),
                 body: kept.raw.as_deref().map(plain_body::plain),
             })
             .collect();
@@ -136,10 +139,11 @@ fn text(thread: &[ThreadMessage], rows: &[Row<'_>]) -> String {
         .zip(rows)
         .map(|(kept, row)| {
             format!(
-                "From: {}\nRecipients: {}\nDate: {}\n\n{}\n",
+                "From: {}\nRecipients: {}\nDate: {}\n{}\n{}\n",
                 row.from,
                 row.recipients,
                 header_date::date(&kept.received).as_str(),
+                attachment_rows::text(&row.message, &row.attachments),
                 row.body.as_deref().unwrap_or(MISSING)
             )
         })

@@ -8,6 +8,7 @@ use crate::{
     cli::accounts,
     cli::answer::{Answer, Answers},
     cli::args::MessageShow,
+    cli::attachment_rows::{self, AttachmentRow},
     cli::ids,
     cli::plain_body::{self, MISSING},
     domain::modified_utf7,
@@ -29,16 +30,9 @@ struct Row<'a> {
     subject: &'a str,
     /// RFC 3339.
     date: String,
-    attachments: Vec<Attachment<'a>>,
+    attachments: Vec<AttachmentRow<'a>>,
     /// `null` for a body not in the Cache.
     body: Option<String>,
-}
-
-#[derive(Serialize)]
-struct Attachment<'a> {
-    name: &'a str,
-    /// In octets once decoded, as far as the size sent tells.
-    size: u64,
 }
 
 impl Answers for MessageShow {
@@ -59,12 +53,7 @@ impl Answers for MessageShow {
             recipients: &kept.to,
             subject: &kept.subject,
             date: kept.received.to_rfc3339(),
-            attachments: (kept.attachments.iter())
-                .map(|a| Attachment {
-                    name: a.name,
-                    size: a.size,
-                })
-                .collect(),
+            attachments: attachment_rows::rows(&kept.attachments),
             body: kept.raw.as_deref().map(plain_body::plain),
         };
 
@@ -76,15 +65,7 @@ impl Answers for MessageShow {
             row.subject,
             row.thread
         );
-        for attachment in &row.attachments {
-            writeln!(
-                text,
-                "Attachment: {} ({} bytes)",
-                attachment.name, attachment.size
-            )
-            .ok();
-        }
-
+        text.push_str(&attachment_rows::text(&self.id, &row.attachments));
         writeln!(text, "\n{}", row.body.as_deref().unwrap_or(MISSING)).ok();
         Ok(Answer::new(&[&row], text)?)
     }

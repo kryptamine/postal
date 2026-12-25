@@ -11,6 +11,7 @@ use crate::{
     cli::answer::{Answer, Answers},
     cli::args::FolderSync,
     cli::named_folder::named,
+    cli::patience::patience,
     compose::outbox::Outbox,
     compose::outgoing::Outgoing,
     domain::address::Address,
@@ -23,10 +24,6 @@ use crate::{
     mail::outbox_flush::Sender,
     mail::sync_lock::{Kind, SyncLock},
 };
-
-/// How long one Account's sync may take before it counts as failed: no
-/// IMAP command times out on its own, and a TUI waits on the lock meanwhile.
-const PATIENCE: Duration = Duration::from_mins(5);
 
 enum Outcome {
     Synced {
@@ -216,14 +213,6 @@ impl Syncing<'_> {
             None => Outcome::Failed(format!("timed out after {} s", patience.as_secs())),
         }
     }
-}
-
-/// Tests set `POSTAL_SYNC_PATIENCE` in seconds, to wait less than `PATIENCE`.
-fn patience() -> Duration {
-    std::env::var("POSTAL_SYNC_PATIENCE")
-        .ok()
-        .and_then(|secs| secs.parse().ok())
-        .map_or(PATIENCE, Duration::from_secs)
 }
 
 /// What `work` ends with, or `None` once it took `patience`. A Send under
