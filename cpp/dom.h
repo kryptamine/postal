@@ -30,6 +30,11 @@ bool shown(const litehtml::css_border& b);
 bool shown(const litehtml::border& b);
 // The nearest link around `el`, not `el` itself; null outside one.
 litehtml::element::ptr link_of(const litehtml::element::ptr& el);
+// Laid out in the line of the words around it. A float is not: litehtml
+// computes its `display` as a block's.
+bool in_line(const litehtml::element::ptr& el);
+// The box whose lines `el` stands in: the nearest around it not inline.
+litehtml::element::ptr block_of(const litehtml::element::ptr& el);
 // The `td` and `th` of `row`, shown or not.
 std::vector<litehtml::element::ptr> cells_of(const litehtml::element::ptr& row);
 bool worded(const litehtml::element::ptr& el);
