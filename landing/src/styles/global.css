@@ -11,6 +11,19 @@ html {
   scroll-padding-top: var(--space-4);
 }
 
+/* The header stays on screen from this width up. */
+@media (min-width: 48rem) {
+  html {
+    scroll-padding-top: var(--space-8);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+
 body {
   margin: 0;
   background: var(--color-bg);
@@ -110,7 +123,7 @@ kbd {
 }
 
 .wrap {
-  max-width: 70rem;
+  max-width: 76rem;
   margin-inline: auto;
   padding-left: max(var(--space-2), env(safe-area-inset-left, 0px));
   padding-right: max(var(--space-2), env(safe-area-inset-right, 0px));
@@ -120,6 +133,28 @@ kbd {
   .wrap {
     padding-left: max(var(--space-4), env(safe-area-inset-left, 0px));
     padding-right: max(var(--space-4), env(safe-area-inset-right, 0px));
+  }
+}
+
+/* A rule above a section, as wide as its text rather than its padding. */
+.ruled {
+  position: relative;
+}
+
+.ruled::before {
+  position: absolute;
+  top: 0;
+  right: var(--space-2);
+  left: var(--space-2);
+  height: 1px;
+  background: var(--color-rule);
+  content: '';
+}
+
+@media (min-width: 48rem) {
+  .ruled::before {
+    right: var(--space-4);
+    left: var(--space-4);
   }
 }
 

@@ -3,27 +3,42 @@ import { site } from '@app/site';
 import Logo from '@app/components/Logo.astro';
 ---
 
-<header class="wrap">
-  <a class="home" href="/" aria-label="Postal, home">
-    <Logo height={30} />
-  </a>
-  <nav aria-label="Main">
-    <a href="/#features">Features</a>
-    <a href="/#questions">FAQ</a>
-    <a href="/#install">Install</a>
-    <a href="/privacy/">Privacy</a>
-    <a href={site.repo}>GitHub</a>
-  </nav>
+<header>
+  <div class="wrap inner">
+    <a class="home" href="/" aria-label="Postal, home">
+      <Logo height={30} />
+    </a>
+    <nav aria-label="Main">
+      <a href="/#features">Features</a>
+      <a href="/#questions">FAQ</a>
+      <a href="/privacy/">Privacy</a>
+      <a href={site.repo}>GitHub</a>
+      <a class="install" href="/#install">
+        Install
+      </a>
+    </nav>
+  </div>
 </header>
 
 <style>
-  header {
+  .inner {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-2) var(--space-4);
-    padding-block: var(--space-3);
+    padding-block: var(--space-1);
+  }
+
+  /* On a phone the header is two rows, too tall to hold on to. */
+  @media (min-width: 48rem) {
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 5;
+      border-bottom: 1px solid var(--color-rule);
+      background: var(--color-bg);
+    }
   }
 
   .home {
@@ -34,6 +49,7 @@ import Logo from '@app/components/Logo.astro';
   nav {
     display: flex;
     flex-wrap: wrap;
+    align-items: center;
     gap: var(--space-half) var(--space-3);
     font-size: var(--text-caption);
   }
@@ -51,20 +67,40 @@ import Logo from '@app/components/Logo.astro';
     text-decoration: underline;
   }
 
+  nav .install {
+    padding-inline: var(--space-2);
+    border-radius: var(--button-radius);
+    background: var(--button-primary-bg);
+    color: var(--button-primary-fg);
+    font-weight: var(--button-weight);
+  }
+
+  nav .install:hover {
+    background: var(--button-primary-bg-hover);
+    color: var(--button-primary-fg);
+    text-decoration: none;
+  }
+
   /* On a phone the nav wraps under the logo: keep both rows tight. */
   @media (max-width: 47.99rem) {
-    header {
+    .inner {
       row-gap: 0;
       padding-block: var(--space-2) 0;
     }
 
     nav {
-      column-gap: var(--space-2);
+      column-gap: var(--space-1);
+      width: calc(100% + var(--space-half));
       margin-left: calc(var(--space-half) * -1);
     }
 
     nav a {
       padding-inline: var(--space-half);
+    }
+
+    nav .install {
+      margin-left: auto;
+      padding-inline: calc(var(--cell) * 1.5);
     }
   }
 </style>
