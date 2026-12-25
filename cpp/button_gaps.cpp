@@ -46,7 +46,6 @@ std::string href_of(const element::ptr& link)
     return href ? href : "";
 }
 
-// The nearest box round `el` with a fill has this one.
 bool on_fill(const element::ptr& el, uint32_t fill)
 {
     for(auto box = el; box; box = box->parent())
