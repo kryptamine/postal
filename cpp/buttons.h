@@ -12,13 +12,22 @@
 
 namespace cg
 {
+struct Button
+{
+    litehtml::element::ptr el;
+    // The outermost box in the fill its label lies on that shows nothing
+    // else. Inside `el` where that is a band round a button in white.
+    litehtml::element::ptr shell;
+};
+
 // Every button under `root` loses its padding, height and borders: its
 // label is its one row. One drawn as a border alone gets a fill in the
 // border's colour, so every button has one shape. Returns the buttons.
-std::vector<litehtml::element::ptr> flatten_buttons(const litehtml::element::ptr& root, const Contents& contents);
+std::vector<Button> flatten_buttons(const litehtml::element::ptr& root, const Contents& contents);
 // After the draw: each of `buttons` is its label in bold with two cells of
-// its fill at each side, whatever width and padding the mail gave it.
-void shape_buttons(const std::vector<litehtml::element::ptr>& buttons, Grid& grid);
+// its fill at each side, whatever width and padding the mail gave it, on
+// the label's rows alone, however high its row stretched it.
+void shape_buttons(const std::vector<Button>& buttons, Grid& grid);
 } // namespace cg
 
 #endif
