@@ -3,9 +3,9 @@ export const site = {
   name: 'Postal',
   tagline: 'Mail at terminal speed.',
   // The home page's <title>: what people search for, ahead of the tagline.
-  title: 'Postal: a terminal mail client for Gmail, Outlook, iCloud and IMAP',
+  title: 'Postal: terminal email client for Gmail, Outlook and IMAP',
   description:
-    'A mail client for the terminal. Works with Gmail, Outlook, iCloud and any IMAP server, shows HTML mail with its layout, and keeps everything on your computer.',
+    'A terminal email client for macOS and Linux. Works with Gmail, Outlook, iCloud and any IMAP server, shows HTML mail with its layout, and searches offline.',
   url: 'https://postalmail.dev',
   contact: 'privacy@postalmail.dev',
   repo: 'https://github.com/kryptamine/postal',
