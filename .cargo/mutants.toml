@@ -34,6 +34,9 @@ exclude_re = [
     # An Account wanting no Thread then reads its empty lists, which find
     # nothing: the check saves two queries.
     'cache/search\.rs:.*replace > with >= in lists',
+    # The same with no Trash or Spam: neither its listing nor its count then
+    # finds a Thread.
+    'cache/scope\.rs:.*replace Scope::is_empty -> bool with false',
     # Equivalent: a time left of whole seconds to the nanosecond never comes.
     'mail/status\.rs:.*replace > with >= in whole_seconds',
     # Equivalent: only the largest cut, by a millisecond, tells them apart.
@@ -68,6 +71,7 @@ exclude_re = [
     # with one of 1, `2 * (1 + PADDING)` and `2 + (1 + PADDING)` are too.
     'onboarding/page\.rs:\d+:53: replace \* with \+ in <impl Widget for Page',
     'drafts/draft_pane\.rs:\d+:33: replace \* with \+ in text_width',
+    'frame/layout\.rs:\d+:44: replace \* with \+ in text_area',
     # Equivalent: HTML laid out while the plain text shows is never drawn.
     'drafts/draft_preview\.rs:\d+:37: replace \|\| with && in DraftPreview::wanted',
     # Skipped: a spinner turning too fast still turns, and a test of its rate
@@ -76,6 +80,9 @@ exclude_re = [
     # Skipped: reading Local Drafts again on every key, the selection kept,
     # only shows a Draft another Postal wrote before the next timed look.
     'ui/run\.rs:.*replace && with \|\| in Model<.*>::input',
+    # Skipped: once away, the loop looks at a waiting Release without a rest,
+    # and a test of how often would race the clock.
+    'ui/run\.rs:.*replace \+ with - in Model<.*>::next_change',
     # Built only with the `alloc-count` feature, which the suite leaves off;
     # tests/frame_allocations.rs runs it by hand.
     'ui/alloc_count\.rs:',
@@ -98,6 +105,11 @@ exclude_re = [
     'list/inbox_view\.rs:.*replace InboxView::selected_unread -> bool with true',
     # Skipped: a Backfill starts one row nearer the end.
     'list/inbox_view\.rs:.*replace < with <= in InboxView::older_page',
+    # Skipped: a Search with no count under way looks for one every 20 ms, and
+    # finds none.
+    'list/inbox_view\.rs:.*replace InboxView::counting -> bool with true',
+    # Equivalent: the first body row shows under the header only at the top.
+    'highlight/start\.rs:.*replace < with <= in Start::on',
     # Equivalent: Accounts tied at the edge are paged one after the other; the
     # tie picks only which goes first.
     'list/all_inboxes\.rs:.*replace > with >= in read',
