@@ -137,10 +137,10 @@ fn the_body_of_a_message_the_fetch_connection_was_not_told_of_comes_at_once() {
     assert_eq!(times, 1, "{commands:#?}");
 }
 
-// A body the server answers nothing for is not on its way: left as
-// loading, the Preview would wait for it forever.
+// Opened, a Message gone from the server unheard of leaves the list: its
+// error would otherwise stay there for good.
 #[test]
-fn a_body_the_server_no_longer_has_says_so() {
+fn a_message_whose_body_the_server_no_longer_has_leaves_the_list() {
     let server = FakeImap::start(six());
     // Polled, not idled on: the expunge is not heard of before the body is asked.
     server.without_idle();
@@ -151,14 +151,12 @@ fn a_body_the_server_no_longer_has_says_so() {
 
     server.expunge(FIRST_UID);
     t.send(Key::Char('G')).unwrap();
-    let gone = "Couldn't load: the server no longer has it";
-    t.wait_until(|s| s.contains(" 6/6 ") && s.contains(gone))
+    t.wait_until(|s| s.contains("/5 ") && !s.contains("Subject 1"))
         .unwrap();
     // Its neighbours, asked for after it, still come.
     wait_for(|| home.cached_bodies() == 5);
     quit(t);
 
-    // Told of no new Message, the server is not asked for it again.
     let asked = format!("UID FETCH {FIRST_UID} (UID BODYSTRUCTURE)");
     let commands = server.commands();
     let times = commands.iter().filter(|c| **c == asked).count();
@@ -404,6 +402,21 @@ fn a_body_whose_folder_is_gone_says_so() {
     search(&mut t, "plans", "Old plans");
     t.wait_until(|s| s.contains("Couldn't load: its Folder is gone"))
         .unwrap();
+    quit(t);
+}
+
+// A Search shows Messages of Folders not on screen: a resync of the shown one
+// would leave the row there.
+#[test]
+fn a_match_in_another_folder_gone_from_the_server_leaves_the_search() {
+    let server = FakeImap::start(numbered(1));
+    let home = Home::for_server(&server);
+    with_old_plans(&server, &home);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    server.take("Projects", FIRST_UID);
+    search(&mut t, "plans", "Old plans");
+    t.wait_until(|s| !s.contains("Old plans")).unwrap();
     quit(t);
 }
 

@@ -69,7 +69,8 @@ impl Fetched {
 
 /// Fetches `uids` and says how it went. A `NO` names no UID: they are asked
 /// again one by one, so a single refused body does not take its batch with it.
-/// A UID the server answers nothing for is refused as no longer held.
+/// A UID the server answers nothing for is refused as no longer held, and its
+/// row dropped.
 pub async fn fetch_each(
     open: &mut OpenFolder<'_>,
     cache: &Cache,
@@ -93,15 +94,36 @@ pub async fn fetch_each(
     }
 
     if !unanswered.is_empty() {
-        let gone = Fetched::Refused {
-            uids: unanswered,
+        let refused = Fetched::Refused {
+            uids: unanswered.clone(),
             reason: part_fetch::NOT_HELD.to_owned(),
         };
 
-        send(Update::Bodies(folder.clone(), gone));
+        send(Update::Bodies(folder.clone(), refused));
+        if drop_gone(open, cache, folder, unanswered).await? == Written::Done {
+            send(Update::Inbox);
+        }
     }
 
     Ok(())
+}
+
+/// Asked by `SEARCH` first: a server may leave a Message it still has out of
+/// a `FETCH`, and the next resync would bring its row back.
+async fn drop_gone(
+    open: &mut OpenFolder<'_>,
+    cache: &Cache,
+    folder: &FolderName,
+    mut uids: Vec<Uid>,
+) -> Result<Written, Error> {
+    let (Some(&first), Some(&last)) = (uids.iter().min(), uids.iter().max()) else {
+        return Ok(Written::Done);
+    };
+
+    let held = open.uids(first, last).await?;
+    uids.retain(|uid| !held.contains(uid));
+    tracing::info!("{folder} no longer has {uids:?}: dropping their rows");
+    Ok(cache.drop_gone(folder, open.state.uid_validity, &uids)?)
 }
 
 async fn fetch(

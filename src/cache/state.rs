@@ -100,6 +100,19 @@ impl Cache {
         })
     }
 
+    /// Drops the rows of `uids`, gone from the server's `folder`. The counts
+    /// it last reported stay.
+    pub fn drop_gone(
+        &self,
+        folder: &FolderName,
+        uid_validity: u32,
+        uids: &[Uid],
+    ) -> Result<Written, Error> {
+        self.write_under(folder, uid_validity, |transaction| {
+            expunge(transaction, self.key(folder), uids)
+        })
+    }
+
     /// Writes `newest` and what the server `reported` in place of every
     /// cached row of `folder`, noting a new UIDVALIDITY for `take_refetched`.
     pub fn replace(
@@ -158,14 +171,7 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
     insert(connection, key, &changes.new)?;
     insert(connection, key, &changes.missed)?;
     moves::settle(connection, key)?;
-    // A row an Undo put back stays: the expunge is its move's.
-    let mut delete = connection.prepare_cached(
-        "DELETE FROM message WHERE account = ?3 AND mailbox = ?1 AND uid = ?2
-           AND NOT EXISTS (SELECT 1 FROM undone WHERE account = ?3 AND mailbox = ?1 AND uid = ?2)",
-    )?;
-    for uid in &changes.expunged {
-        delete.execute(params![folder, uid, account])?;
-    }
+    expunge(connection, key, &changes.expunged)?;
 
     // The server's flag is older than a change still queued for it.
     let flag = |column: &str| {
@@ -194,6 +200,20 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
     }
 
     write_state(connection, key, &changes.reported)
+}
+
+/// A row an Undo put back stays: the expunge is its move's.
+fn expunge(connection: &Connection, key: FolderKey<'_>, uids: &[Uid]) -> rusqlite::Result<()> {
+    let FolderKey { account, folder } = key;
+    let mut delete = connection.prepare_cached(
+        "DELETE FROM message WHERE account = ?3 AND mailbox = ?1 AND uid = ?2
+           AND NOT EXISTS (SELECT 1 FROM undone WHERE account = ?3 AND mailbox = ?1 AND uid = ?2)",
+    )?;
+    for uid in uids {
+        delete.execute(params![folder, uid, account])?;
+    }
+
+    Ok(())
 }
 
 fn write_state(
