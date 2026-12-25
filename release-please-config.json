@@ -8,6 +8,7 @@
       "bump-minor-pre-major": true,
       "draft": true,
       "force-tag-creation": true,
+      "exclude-paths": [".claude", ".github", "demo", "docs", "landing"],
       "extra-files": [
         {
           "type": "generic",

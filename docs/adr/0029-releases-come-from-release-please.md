@@ -17,6 +17,14 @@ manifest starts at `0.0.0`, below `Cargo.toml`'s `0.1.0`, so the first
 `feat` releases `0.1.0`; `bootstrap-sha` starts the changelog at the commit
 before release-please, not at the first commit of the repository.
 
+**What releases.** The site deploys on its own from `landing.yml`, so a
+commit to it releases no Postal. `exclude-paths` skips a commit whose files
+all lie in `landing/`, `demo/`, `docs/`, `.github/` or `.claude/`, none of
+which ships; one file outside them and the commit counts. `assets/brand/`
+is not listed, since the binary embeds its lockup. A fix to the release
+workflow alone opens no release PR either: a manual run finishes a draft,
+and new binaries for a published version need `release-as` in the config.
+
 **Token.** A PR opened with `GITHUB_TOKEN` starts no workflow, so the `ci`
 check the ruleset requires would never run on the release PR. The workflow
 requires `RELEASE_PLEASE_TOKEN`, a fine-grained token with contents and
