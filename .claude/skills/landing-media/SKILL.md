@@ -24,7 +24,7 @@ of working that produced them, and the traps on the way.
 5. `make landing`, then look at the page: `pnpm preview` in `landing/` and
    a headless Chrome `--screenshot` of it.
 6. Commit per layer (mailbox, tapes and videos, stills, landing wiring);
-   ask before pushing: the push publishes the media.
+   ask before merging: the merge to `main` publishes the media.
 
 ## Traps
 
