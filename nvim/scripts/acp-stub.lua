@@ -72,6 +72,7 @@ function mcp.start(server)
 			mcp.pending = mcp.pending:match("([^\n]*)$")
 		end,
 	})
+	record({ mcp_pid = mcp.job.pid })
 end
 
 function mcp.call(method, params)
@@ -102,6 +103,10 @@ local function read_message(session, prompt)
 	local written = mcp.call("tools/call", { name = "write_draft", arguments = { body = "gone" } })
 	local text = mcp.call("tools/call", { name = "read_message", arguments = vim.empty_dict() }).content[1].text
 	local subject = text:match("\nSubject: ([^\n]*)") or "none"
+	if prompt[#prompt].text == "fetch for ever" then
+		mcp.call("tools/call", { name = "fetch_attachment", arguments = { message = "m1", number = 3 } })
+	end
+
 	-- The Thread names no real attachment, so only the stub `postal` has one.
 	if prompt[#prompt].text == "what is attached?" then
 		local fetch = { toolCallId = "fetch", title = "mcp__postal__fetch_attachment", kind = "other" }
