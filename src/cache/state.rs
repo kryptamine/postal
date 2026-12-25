@@ -156,6 +156,7 @@ fn clear(connection: &Connection, key: FolderKey<'_>, uid_validity: u32) -> rusq
 fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     insert(connection, key, &changes.new)?;
+    insert(connection, key, &changes.missed)?;
     moves::settle(connection, key)?;
     // A row an Undo put back stays: the expunge is its move's.
     let mut delete = connection.prepare_cached(

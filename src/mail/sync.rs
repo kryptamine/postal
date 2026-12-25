@@ -7,6 +7,7 @@ use crate::{
     mail::connection::outage::Outage,
     mail::edge_pager,
     mail::imap::{self, ImapSession, Mode, OpenFolder},
+    mail::sequence_numbers::SequenceNumbers,
     mail::status::Status,
 };
 
@@ -17,6 +18,10 @@ const WINDOW: u32 = 500;
 /// Messages per page of that first fetch: the Message List shows the first
 /// page while the rest comes, and a dropped connection keeps those written.
 const PAGE: u32 = 50;
+
+/// Messages the Cache lacks asked for at once: a server may limit how long
+/// a command naming them is.
+const MISSED: usize = 500;
 
 /// How a resync opens its Folder, and how many of the newest Messages its
 /// first fetch takes, `page` at a time.
@@ -93,9 +98,7 @@ pub struct Resynced<'a> {
     /// Whether `new` took the place of every cached row: a first fetch, or
     /// one after a UIDVALIDITY change.
     pub replaced: bool,
-    /// The oldest cached Message with its sequence number, as the open
-    /// numbered it; `None` with none cached.
-    pub oldest: Option<(Uid, u32)>,
+    pub sequence: SequenceNumbers,
 }
 
 /// Brings the Cache up to the server's `folder`; `None` when the server no
@@ -109,29 +112,33 @@ pub async fn resync<'a>(
     progress: Progress<'_>,
 ) -> Result<Option<Resynced<'a>>, Error> {
     (progress.report)(Status::Updating);
-    let (brought, opening) = loop {
-        let Some(open) = server.reopen(folder, mode.open).await? else {
+    let brought = loop {
+        let Some(mut open) = server.reopen(folder, mode.open).await? else {
             return Ok(None);
         };
 
-        let opening = open.opening.clone();
-        // None written: the other connection refetched the Folder meanwhile,
-        // under a UIDVALIDITY this open may not have.
-        if let Some(brought) = bring(open, cache, folder, mode, progress).await? {
-            break (brought, opening);
+        if let Some(brought) = bring(&mut open, cache, folder, mode, progress).await? {
+            break brought;
         }
+
+        tracing::info!("{folder} changed under its resync: starting over");
     };
 
     (progress.report)(Status::Live);
+    let Brought {
+        new,
+        replaced,
+        sequence,
+    } = brought;
     // Borrowed again past the loop; `None` here would read as a Folder gone.
     let open = server
-        .resume(&opening)
+        .resume(sequence.opening())
         .ok_or_else(|| Error::Reopened(folder.clone()))?;
     Ok(Some(Resynced {
         open,
-        new: brought.new,
-        replaced: brought.replaced,
-        oldest: brought.oldest,
+        new,
+        replaced,
+        sequence,
     }))
 }
 
@@ -139,13 +146,13 @@ pub async fn resync<'a>(
 struct Brought {
     new: Vec<NewMessage>,
     replaced: bool,
-    oldest: Option<(Uid, u32)>,
+    sequence: SequenceNumbers,
 }
 
-/// Writes what the server's `folder` has over the Cache; `None` when the
-/// write was refused.
+/// Writes what the server's `folder` has over the Cache; `None`, with
+/// nothing written, when it takes a fresh open.
 async fn bring(
-    mut open: OpenFolder<'_>,
+    open: &mut OpenFolder<'_>,
     cache: &Cache,
     folder: &FolderName,
     mode: ResyncMode,
@@ -158,22 +165,7 @@ async fn bring(
     if let Some(known) = known.filter(|known| open.uids_hold(known.uid_validity))
         && !cached.is_empty()
     {
-        let (changes, sequence) = update(&mut open, known, &cached, reported).await?;
-        if cache.apply(folder, &changes)? == Written::Renumbered {
-            return Ok(None);
-        }
-
-        let oldest = match sequence {
-            Some(sequence) => Some((cached[0], sequence)),
-            // Gone: no command says where the rest stand as the open saw them.
-            None => oldest(&open, cache, folder)?,
-        };
-
-        return Ok(Some(Brought {
-            new: changes.new,
-            replaced: false,
-            oldest,
-        }));
+        return update(open, cache, folder, (known, reported), &cached).await;
     }
 
     if let Some(known) = known.filter(|known| !open.uids_hold(known.uid_validity)) {
@@ -184,93 +176,124 @@ async fn bring(
         );
     }
 
+    // The first fetch counts from the open's `EXISTS`.
+    if open.told_expunge() {
+        return Ok(None);
+    }
+
     let first = edge_pager::First {
         folder,
         mode,
         progress,
     };
 
-    let new = first.fetch(&mut open, cache, reported).await?;
-    // It takes the newest of the open's count, by sequence number.
-    let sequence = open.exists.saturating_sub(mode.window) + 1;
-    let oldest = new.iter().map(|new| new.row.uid).min();
+    let new = first.fetch(open, cache, reported).await?;
+    let mut uids: Vec<_> = new.iter().map(|new| new.row.uid).collect();
+    uids.sort_unstable();
+    let sequence = SequenceNumbers::new(
+        open.opening.clone(),
+        open.state.uid_validity,
+        uids.first().copied().unwrap_or(Uid::new(1)),
+        // It takes the newest of the open's count, by sequence number.
+        open.exists.saturating_sub(mode.window),
+        uids,
+    );
+
     Ok(Some(Brought {
         new,
         replaced: true,
-        oldest: oldest.map(|uid| (uid, sequence)),
+        sequence,
     }))
 }
 
-/// The oldest cached Message with the sequence number the open gave it,
-/// counted down from the newest the open saw: those below its UIDNEXT.
-fn oldest(
-    open: &OpenFolder<'_>,
-    cache: &Cache,
-    folder: &FolderName,
-) -> Result<Option<(Uid, u32)>, Error> {
-    let uids = cache.uids(folder)?;
-    let next = open.state.uid_next;
-    let counted = uids
-        .iter()
-        .filter(|&&uid| next.is_none_or(|next| uid < next))
-        .count();
-    let counted = u32::try_from(counted).unwrap_or(u32::MAX);
-    Ok(uids
-        .first()
-        .map(|&oldest| (oldest, open.exists.saturating_sub(counted) + 1)))
-}
-
-/// New mail by UID range, expunges over the cached range, then flags, with
-/// the sequence number of the oldest cached Message, `None` when it is gone.
-/// `cached` is ascending and not empty.
+/// The server's UIDs from the oldest cached one on tell what is gone, missed
+/// and new, and number the Folder. `cached` is ascending and not empty. `None`,
+/// with nothing written, when it takes a fresh open.
 async fn update(
     open: &mut OpenFolder<'_>,
-    known: SyncState,
+    cache: &Cache,
+    folder: &FolderName,
+    (known, reported): (SyncState, Reported),
     cached: &[Uid],
-    reported: Reported,
-) -> Result<(Changes, Option<u32>), Error> {
+) -> Result<Option<Brought>, Error> {
     let (first, last) = (cached[0], cached[cached.len() - 1]);
-    let oldest = open.sequence_number(first).await?;
-    // The server's Messages from `first` on; `None` when `first` is gone.
-    let held = oldest
-        .map(|sequence| open.exists.saturating_sub(sequence - 1))
-        .map(|held| usize::try_from(held).unwrap_or(usize::MAX));
-    // Gmail only predicts UIDNEXT, which may lag a delivery: more Messages
-    // from `first` on than the Cache holds are new mail all the same.
-    let grown = held.is_some_and(|held| held > cached.len());
-    let moved = open.state.uid_next.is_none() || open.state.uid_next != known.uid_next;
-    let new = if moved || grown {
+    let mut held = open.uids_from(first).await?;
+    let older = match held.first() {
+        Some(&uid) => match open.sequence_number(uid).await? {
+            Some(sequence) => sequence - 1,
+            // Expunged since the search.
+            None => return Ok(None),
+        },
+        None => open.exists,
+    };
+
+    let new = if held.last().is_some_and(|&newest| newest > last) {
         open.since_uid(last.next()).await?
     } else {
         Vec::new()
     };
 
-    // No UID is ever assigned inside the cached range, so when the server
-    // holds as many Messages there as the Cache does, none is gone.
-    let intact = held.is_some_and(|held| held.saturating_sub(new.len()) == cached.len());
-    let expunged = if intact {
-        Vec::new()
-    } else {
-        expunged(open, cached).await?
-    };
-
+    let within = held.partition_point(|&uid| uid <= last);
+    let missed = missed(open, &lacking(&held[..within], cached)).await?;
     let flags = match (known.highest_modseq, open.state.highest_modseq) {
         (Some(before), Some(now)) if before == now => Vec::new(),
         (Some(before), Some(_)) => open.flags(first, last, Some(before)).await?,
         _ => open.flags(first, last, None).await?,
     };
 
-    Ok((Changes::update(reported, new, expunged, flags), oldest))
+    let changes = Changes {
+        reported,
+        new,
+        missed,
+        expunged: lacking(cached, &held),
+        flags,
+    };
+
+    // Before the write: `held` and the open may number the Folder apart.
+    if open.told_expunge() || cache.apply(folder, &changes)? == Written::Renumbered {
+        return Ok(None);
+    }
+
+    tracing::info!(
+        "{} Messages expunged, {} missed",
+        changes.expunged.len(),
+        changes.missed.len()
+    );
+    // One delivered after the search is in `new` alone.
+    held.extend(changes.new.iter().map(|new| new.row.uid));
+    held.sort_unstable();
+    held.dedup();
+    Ok(Some(Brought {
+        new: changes.new,
+        replaced: false,
+        sequence: SequenceNumbers::new(
+            open.opening.clone(),
+            open.state.uid_validity,
+            first,
+            older,
+            held,
+        ),
+    }))
 }
 
-/// The cached UIDs gone from the server.
-async fn expunged(open: &mut OpenFolder<'_>, cached: &[Uid]) -> Result<Vec<Uid>, Error> {
-    let present = open.uids(cached[0], cached[cached.len() - 1]).await?;
-    let gone: Vec<_> = cached
-        .iter()
+/// The `uids` that `others`, ascending, leaves out.
+fn lacking(uids: &[Uid], others: &[Uid]) -> Vec<Uid> {
+    uids.iter()
         .copied()
-        .filter(|uid| !present.contains(uid))
-        .collect();
-    tracing::info!("{} Messages expunged", gone.len());
-    Ok(gone)
+        .filter(|uid| others.binary_search(uid).is_err())
+        .collect()
+}
+
+/// The Messages `uids` name, but for those flagged `\Deleted`: moved away
+/// without UIDPLUS, a Message stays behind that way.
+async fn missed(open: &mut OpenFolder<'_>, uids: &[Uid]) -> Result<Vec<NewMessage>, Error> {
+    let mut missed = Vec::new();
+    for uids in uids.chunks(MISSED) {
+        let kept = open.undeleted(uids).await?;
+        if !kept.is_empty() {
+            missed.extend(open.by_uid(&kept).await?);
+        }
+    }
+
+    Ok(missed)
 }

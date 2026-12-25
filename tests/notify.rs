@@ -9,7 +9,7 @@ use std::fs;
 use support::{
     ahead, escape,
     fake_body::FakeBody,
-    fake_imap::{EMAIL, FakeImap, FakeMessage},
+    fake_imap::{EMAIL, FakeImap, FakeMessage, Outage},
     home::Home,
     notifier::Notifier,
     picker::picked,
@@ -253,6 +253,27 @@ fn the_first_sync_and_a_backfill_notify_of_nothing() {
         .unwrap();
     t.send(Key::Char('G')).unwrap();
     t.wait_until(|s| s.contains("Message 1\u{20}")).unwrap();
+    last(&server, &notifier, &[]);
+    quit(t);
+}
+
+// A Folder the server renumbered comes back whole: its old mail, under UIDs
+// never seen, is no news.
+#[test]
+fn an_inbox_cached_anew_notifies_of_nothing() {
+    let server = inbox();
+    let home = home(&server, Some("always"));
+    let notifier = Notifier::new();
+    let mut t = idling(&server, builder(&home, &notifier));
+
+    server.fail(Outage::Offline);
+    server.renumber(vec![
+        message("Bob", "Old but Unread", "2024-01-15T12:00:00Z").unread(),
+    ]);
+    server.clear_commands();
+    server.recover();
+    t.wait_until(|s| s.contains("Old but Unread")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     last(&server, &notifier, &[]);
     quit(t);
 }

@@ -3,7 +3,7 @@ use std::collections::HashSet;
 use async_imap::imap_proto::{AttributeValue, MailboxDatum, Response, SectionPath};
 
 use super::{
-    Error, Moved, attachments, attributes, bodies, body_plan, inline_parts, moved_uids,
+    Error, Moved, Pushed, attachments, attributes, bodies, body_plan, inline_parts, moved_uids,
     new_messages,
     opening::Opening,
     origin::Origin,
@@ -222,12 +222,36 @@ impl<'a> OpenFolder<'a> {
         Ok(found)
     }
 
+    /// Whether an `EXPUNGE` came since the open: the Messages after it are
+    /// no longer numbered as the open saw them.
+    pub fn told_expunge(&mut self) -> bool {
+        Pushed::queued(&self.server.session, &mut self.server.pending);
+        self.server
+            .pending
+            .iter()
+            .any(|pushed| matches!(pushed, Pushed::Expunge(_)))
+    }
+
     /// The UIDs in `first..=last` still in the Folder.
     pub async fn uids(&mut self, first: Uid, last: Uid) -> Result<HashSet<Uid>, Error> {
         // `RETURN (ALL)` is out of reach, as for the Unread count:
         // see docs/adr/0004-unread-count-by-uid-search.md.
         let found = self.search(&format!("UID {first}:{last}")).await?;
         Ok(found.into_iter().collect())
+    }
+
+    /// Every UID in the Folder from `first` on, ascending.
+    pub async fn uids_from(&mut self, first: Uid) -> Result<Vec<Uid>, Error> {
+        let mut found = self.search(&format!("UID {first}:*")).await?;
+        // `first:*` always matches the last Message, even below `first`.
+        found.retain(|&uid| uid >= first);
+        found.sort_unstable();
+        Ok(found)
+    }
+
+    pub async fn undeleted(&mut self, uids: &[Uid]) -> Result<Vec<Uid>, Error> {
+        self.search(&format!("UID {} UNDELETED", uid_set(uids)))
+            .await
     }
 
     /// The flags per UID in `first..=last`; with `changed_since`, only for the

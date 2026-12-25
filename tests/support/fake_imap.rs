@@ -401,6 +401,12 @@ impl FakeImap {
         drop(state);
     }
 
+    /// Flags `uid` `\Deleted` and leaves it there, as a client does on a
+    /// server without `UIDPLUS`.
+    pub fn flag_deleted(&self, uid: u32) {
+        self.inbox.lock().unwrap().inbox().stored(uid).deleted = true;
+    }
+
     pub fn set_seen(&self, uid: u32, seen: bool) {
         let mut state = self.inbox.lock().unwrap();
         let inbox = state.inbox();
@@ -852,8 +858,10 @@ fn answer(
         let status = moves::transfer(server, command, &mut inbox, opened, view);
         server.enqueue_status(status);
     } else {
-        if matches!(command.body, CommandBody::Store { .. })
-            && let Some(folder) = inbox.folder(&opened.folder)
+        if matches!(
+            command.body,
+            CommandBody::Store { .. } | CommandBody::Search { .. }
+        ) && let Some(folder) = inbox.folder(&opened.folder)
         {
             // A UID command may carry what other clients changed (RFC 3501 7.4.1).
             view.announce(server, folder);
