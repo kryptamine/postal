@@ -849,3 +849,34 @@ fn an_address_the_mail_hides_stays_hidden() {
         screen.text()
     );
 }
+
+// No colour is far from a mid tone, so white on it is as plain as ink gets.
+#[test]
+fn white_text_on_a_mid_tone_section_is_ink() {
+    let body = page("white-text-on-a-mid-tone-section-is-ink");
+    let screen = preview(body, &DEFAULT, "Body text");
+    assert!(
+        !dim(&screen, "The year in review"),
+        "{}",
+        screen.with_styles()
+    );
+}
+
+#[test]
+fn a_light_grey_on_a_mid_tone_section_is_muted() {
+    let body = page("a-light-grey-on-a-mid-tone-section-is-muted");
+    let screen = preview(body, &DEFAULT, "Body text");
+    assert!(!dim(&screen, "The year"), "{}", screen.with_styles());
+    assert!(dim(&screen, "Sent on"), "{}", screen.with_styles());
+}
+
+// Text in nearly the colour of its fill is hidden, not a headline.
+#[test]
+fn white_text_on_a_nearly_white_fill_is_no_ink() {
+    let body = html(
+        "<p>Body text of the mail in its ordinary ink.</p>\
+         <div style=\"background:#f5f5f5;color:#ffffff\">Barely there</div>",
+    );
+    let screen = preview(body, &DEFAULT, "Barely there");
+    assert!(dim(&screen, "Barely there"), "{}", screen.with_styles());
+}
