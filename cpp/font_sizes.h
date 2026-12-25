@@ -16,6 +16,9 @@ namespace cg
 float body_size(const litehtml::element::ptr& root);
 // CG_SMALL, CG_TITLE or none for text `size` px in a mail set in `body`.
 uint32_t size_flags(float size, float body);
+// After the draw: CG_TITLE on one or two rows of words well larger than the
+// words right under them, whatever size the mail's body is taken to be.
+void mark_headings(const litehtml::element::ptr& root, Grid& grid);
 // After the links are marked: CG_SMALL stays only on the small print, the
 // blocks under the last row of the body's words that are no link. Above
 // it, small text is a caption or a card's copy and reads as the body.
