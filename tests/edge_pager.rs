@@ -4,6 +4,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Stall},
     home::Home,
+    log_says,
     picker::show,
     postal, quit, wait_for,
 };
@@ -132,11 +133,19 @@ fn a_folder_gone_before_its_page_keeps_its_rows() {
     show(&mut t, "archive");
     t.wait_until(|s| s.contains("Message 600")).unwrap();
     wait_for(|| idles_after(&server, &format!("FETCH 101:150 {ITEMS}")));
+    // The background passes open Folders too, until nothing is left to read.
+    wait_for(|| log_says(&home, "read every envelope of [Gmail]/All Mail"));
+    wait_for(|| cached(&home, "Archive", "sum(bodied = 0)") == 0);
 
     server.remove_folder("Archive");
     server.clear_commands();
     t.send(Key::Char('G')).unwrap();
-    wait_for(|| sent(&server, "EXAMINE \"Archive\""));
+    let examined = || {
+        let commands = server.commands();
+        let archive = commands.iter().filter(|c| *c == "EXAMINE \"Archive\"");
+        archive.count()
+    };
+    wait_for(|| examined() > 0);
     std::thread::sleep(std::time::Duration::from_millis(300));
     quit(t);
     assert!(
@@ -144,11 +153,9 @@ fn a_folder_gone_before_its_page_keeps_its_rows() {
         "{:#?}",
         server.commands()
     );
-    let examined = server.commands();
-    let examined = examined
-        .iter()
-        .filter(|c| c.starts_with("EXAMINE \"Archive\""));
-    assert_eq!(examined.count(), 1, "{:#?}", server.commands());
+    // One for the page, and one each for the selected body and its
+    // neighbours', unless the Folder was still open. Asking on takes dozens.
+    assert!(examined() <= 3, "{:#?}", server.commands());
     assert_eq!(cached(&home, "Archive", "count(*)"), 500);
 }
 

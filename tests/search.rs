@@ -341,6 +341,8 @@ fn reading_a_match_fetches_the_cursor_s_body_from_its_folder() {
     // The first ends the Query, the second reads.
     t.send(Key::Enter).unwrap();
     t.send(Key::Enter).unwrap();
+    // The body index may hold the connection the body is asked on.
+    server.release();
     t.wait_until(|s| {
         s.contains(" 1/2 ") && s.contains("Shall we go?") && s.contains("Count me in")
     })
