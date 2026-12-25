@@ -7,7 +7,8 @@
     "types": ["astro/client"],
     "paths": {
       "@app/*": ["src/*"],
-      "@brand/*": ["../assets/brand/*"]
+      "@brand/*": ["../assets/brand/*"],
+      "@root/*": ["../*"]
     }
   }
 }

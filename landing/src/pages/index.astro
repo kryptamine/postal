@@ -1,5 +1,6 @@
 ---
 import { site } from '@app/site';
+import { release } from '@app/release';
 import { posterOf } from '@app/posters';
 import Base from '@app/layouts/Base.astro';
 import Copy from '@app/components/Copy.astro';
@@ -73,6 +74,7 @@ const app = {
   url: `${site.url}/`,
   applicationCategory: 'CommunicationApplication',
   operatingSystem: 'macOS, Linux',
+  softwareVersion: release.version,
   license: 'https://opensource.org/license/mit',
   downloadUrl: `${site.url}/install.sh`,
   sameAs: [site.repo],
@@ -147,6 +149,15 @@ const providers = [
         Free and MIT-licensed. macOS&nbsp;13+ and Linux, arm64&nbsp;and&nbsp;x86_64.
         <a class="nowrap" href={site.repo}>
           Read the source
+        </a>
+      </p>
+      <p class="release small">
+        <span class="version">v{release.version}</span>
+        <span class="muted">
+          released <time datetime={release.date}>{release.day}</time>
+        </span>
+        <a class="nowrap" href={`${site.repo}/releases/latest`}>
+          What's new
         </a>
       </p>
     </div>
@@ -490,6 +501,21 @@ const providers = [
   .hero h1 .accent {
     display: block;
     color: var(--color-primary);
+  }
+
+  .release {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-half) var(--space-1);
+  }
+
+  .release .version {
+    padding: 0.1em 0.6em;
+    border: 1px solid var(--color-primary);
+    border-radius: var(--radius-pill);
+    color: var(--color-primary);
+    font-weight: var(--weight-ui-strong);
   }
 
   .speed {

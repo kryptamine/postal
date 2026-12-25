@@ -27,8 +27,8 @@ file no rule is type-aware: an imported component has no type to read.
 
 ## Imports
 
-`@app/*` is `src/*` and `@brand/*` is `../assets/brand/*` (`tsconfig.json`);
-no relative imports.
+`@app/*` is `src/*`, `@brand/*` is `../assets/brand/*` and `@root/*` is the
+repository's root (`tsconfig.json`); no relative imports.
 
 ## Brand
 
@@ -36,6 +36,12 @@ The site reads the brand straight from `../assets/brand/`, as `@brand/*`: `token
 the logo, the favicons. Change the brand there (`make brand`), never here.
 Pages use the semantic and component tokens (`--color-primary`,
 `--space-3`, `--button-primary-bg`), not raw values.
+
+## Version
+
+The version and date on the home page are the newest heading of
+`../CHANGELOG.md`, read at build time by `src/release.ts`: the page itself
+asks GitHub for nothing. Publishing a release deploys the site again.
 
 ## Domain and placeholders
 
