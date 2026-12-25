@@ -14,6 +14,7 @@ use support::{
     fake_imap::{APP_PASSWORD, EMAIL, FakeImap, FakeMessage},
     fake_smtp::FakeSmtp,
     home::Home,
+    log_says,
     picker::{picked, picker},
     quit,
     two_accounts::{self, OTHER},
@@ -74,10 +75,6 @@ fn from(name: &'static str, address: &'static str, subject: &str, date: &str) ->
         from_address: address,
         ..FakeMessage::new(name, subject, date)
     }
-}
-
-fn log_says(home: &Home, text: &str) -> bool {
-    fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
 }
 
 /// Every address `postal correspondent list` answers, best first.

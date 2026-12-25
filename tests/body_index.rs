@@ -10,6 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
+    log_says,
     picker::{picked, picker, show, show_until, wait_picked},
     postal,
     screen::{hint_line, list},
@@ -54,10 +55,6 @@ fn found(home: &Home, query: &str) -> Vec<String> {
     rows.iter()
         .map(|row| row["subject"].as_str().unwrap().to_owned())
         .collect()
-}
-
-fn log_says(home: &Home, text: &str) -> bool {
-    std::fs::read_to_string(home.log_path()).is_ok_and(|log| log.contains(text))
 }
 
 fn idling(server: &FakeImap) -> bool {

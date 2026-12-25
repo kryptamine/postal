@@ -22,6 +22,7 @@ pub mod fake_smtp;
 pub mod highlight;
 pub mod home;
 pub mod layout;
+mod log;
 pub mod notifier;
 pub mod pager;
 pub mod picker;
@@ -39,6 +40,7 @@ mod wait;
 
 pub use ahead::ahead;
 pub use escape::escape;
+pub use log::log_says;
 pub use postal::postal;
 pub use quit::quit;
 pub use raw_header::raw_header;
