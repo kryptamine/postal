@@ -27,7 +27,4 @@ const newest = (): Release => {
   };
 };
 
-/**
-The newest release in the changelog, as of the build.
-*/
 export const release = newest();
