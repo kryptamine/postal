@@ -102,8 +102,8 @@
   --media-bg: var(--color-surface);
   --media-radius: var(--radius-card);
   --media-perforation: 7px;
-  --airmail-red: var(--color-primary);
-  --airmail-blue: var(--color-secondary);
+  --airmail-stripe-red: var(--color-primary);
+  --airmail-stripe-blue: var(--color-secondary);
   --airmail-band: 10px;
   --postmark-fg: var(--color-primary);
 }
