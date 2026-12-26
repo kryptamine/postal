@@ -115,6 +115,9 @@ enum Left {
 fn restart(binary: &Path) -> std::io::Error {
     tracing::info!("restarting on {}", binary.display());
     ui::logging::flush();
+    // Left to `exec`, the lock may outlive it, and the new process would ask
+    // to move Postal here from its own terminal.
+    held::release();
     let args = env::args_os().skip(1);
     let args = args.filter(|arg| !arg.to_string_lossy().starts_with("mailto:"));
     Command::new(binary).args(args).exec()
