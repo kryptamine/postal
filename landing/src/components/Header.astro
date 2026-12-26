@@ -14,6 +14,9 @@ import Logo from '@app/components/Logo.astro';
       <a href="/privacy/">Privacy</a>
       <a href={site.repo}>GitHub</a>
       <a class="install" href="/#install">
+        <span class="prompt" aria-hidden="true">
+          $
+        </span>
         Install
       </a>
     </nav>
@@ -68,17 +71,36 @@ import Logo from '@app/components/Logo.astro';
   }
 
   nav .install {
-    padding-inline: var(--space-2);
-    border-radius: var(--button-radius);
-    background: var(--button-primary-bg);
-    color: var(--button-primary-fg);
+    position: relative;
+    isolation: isolate;
+    gap: var(--space-1);
+    padding-inline: calc(var(--cell) * 1.5);
     font-weight: var(--button-weight);
   }
 
   nav .install:hover {
-    background: var(--button-primary-bg-hover);
-    color: var(--button-primary-fg);
+    color: var(--button-secondary-fg);
     text-decoration: none;
+  }
+
+  /* The visible box is shorter than the link, which keeps a 44px touch target. */
+  nav .install::before {
+    content: '';
+    position: absolute;
+    inset: 6px 0;
+    z-index: -1;
+    border: 1px solid var(--button-secondary-border);
+    border-radius: var(--button-radius);
+    background: var(--code-bg);
+    transition: border-color var(--motion-fast) var(--motion-ease);
+  }
+
+  nav .install:hover::before {
+    border-color: var(--color-primary);
+  }
+
+  .prompt {
+    color: var(--color-primary);
   }
 
   /* On a phone the nav wraps under the logo: keep both rows tight. */
@@ -104,7 +126,6 @@ import Logo from '@app/components/Logo.astro';
       position: absolute;
       top: var(--space-2);
       right: max(var(--space-2), env(safe-area-inset-right, 0px));
-      padding-inline: var(--space-2);
     }
   }
 </style>
