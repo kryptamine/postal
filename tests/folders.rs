@@ -8,9 +8,12 @@ use support::{
     escape,
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Refusal},
+    fake_smtp::FakeSmtp,
     home::Home,
-    picker::{picked, picker, show, wait_picked},
-    postal, quit, wait_for,
+    picker::{picked, picker, reversed, show, wait_picked},
+    postal, quit,
+    two_accounts::{self, OTHER},
+    wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -578,4 +581,52 @@ fn the_picker_draws_its_query_down_to_three_rows() {
         assert!(screen.row_text(rows - 2).contains("└──"), "{screen}");
         quit(t);
     }
+}
+
+// Scrolled up to an Account's first Folder, the picker shows whose it is.
+#[test]
+fn a_scrolled_picker_keeps_the_heading_over_the_selected_folder() {
+    let first = FakeImap::start(vec![message("Alice", "Alpha", "2024-03-02T09:00:00Z")]);
+    let second = FakeImap::start(vec![message("Bob", "Bravo", "2024-03-01T09:00:00Z")]);
+    second.as_icloud();
+    for n in 0..12 {
+        second.add_folder(&format!("Label {n:02}"), &[], vec![]);
+    }
+
+    let smtp = (FakeSmtp::start(), FakeSmtp::start());
+    let home = two_accounts::home([&first, &second], [&smtp.0, &smtp.1], ["", ""]);
+    // Listed in full once, so the next run has every row at once.
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Alpha") && s.contains("Bravo"))
+        .unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("label").unwrap();
+    t.wait_until(|s| picked(s).iter().any(|r| r.starts_with("Label 11")))
+        .unwrap();
+    quit(t);
+
+    let mut t = home
+        .terminal()
+        .size(100, 14)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Alpha")).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| reversed(s, "All Inboxes")).unwrap();
+    for _ in 0..40 {
+        t.send(Key::Down).unwrap();
+    }
+
+    t.wait_until(|s| reversed(s, "Local Drafts")).unwrap();
+    // Its Inbox, five special-use Folders and twelve labels.
+    for _ in 0..18 {
+        t.send(Key::Up).unwrap();
+    }
+
+    let screen = t
+        .snapshot_after(|s| picked(s).first().is_some_and(|r| r == OTHER))
+        .unwrap();
+    assert!(picked(&screen)[1].starts_with("Inbox"), "{screen}");
+    assert!(reversed(&screen, "Inbox"), "{screen}");
+    quit(t);
 }

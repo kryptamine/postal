@@ -3,7 +3,10 @@
 
 use crate::support;
 
-use std::fs;
+use std::{
+    fs,
+    time::{Duration, Instant},
+};
 
 use support::{
     browser::Browser,
@@ -117,6 +120,32 @@ fn the_header_highlights_without_its_labels() {
     let subject = at(&t.screen(), "Codes");
     clicks(&mut t, 3, subject);
     copied(&mut t, "Codes");
+    // A field of several words is one paragraph.
+    let value = at(&t.screen(), &to);
+    clicks(&mut t, 3, value);
+    copied(&mut t, &to);
+    quit(t);
+}
+
+// The blank row under the header has none of the attachments over it.
+#[test]
+fn a_drag_over_the_header_takes_the_attachments_once() {
+    let body = FakeBody::multipart(
+        "mixed",
+        vec![
+            FakeBody::plain("Hello"),
+            FakeBody::file("application", "pdf"),
+        ],
+    );
+    let (mut t, _server, _home, _browser) = open(body, "Hello");
+    drag(&mut t, "Codes", "Hello");
+    t.wait_until(|s| s.clipboard().is_some()).unwrap();
+    let screen = t.screen();
+    let text = screen.clipboard().and_then(|c| c.text()).unwrap();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 4, "{text:?}");
+    assert_eq!((lines[0], lines[2], lines[3]), ("Codes", "", "Hello"));
+    assert!(!lines[1].is_empty(), "{text:?}");
     quit(t);
 }
 
@@ -348,6 +377,26 @@ fn a_drag_past_the_edge_scrolls_the_mail() {
     quit(t);
 }
 
+// A row every 50 ms, whatever else wakes the screen: some 35 rows hidden
+// take no less than this.
+#[test]
+fn a_drag_past_the_edge_scrolls_at_a_pace_to_read_by() {
+    let body = FakeBody::plain(&numbered("Line", 60));
+    let (mut t, _server, _home, _browser) = open(body, "Line 01");
+    let (col, row) = at(&t.screen(), "Line 05");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    let start = Instant::now();
+    t.mouse_move(col + 6, 29).unwrap();
+    t.wait_until(|s| s.contains("Line 60")).unwrap();
+    assert!(
+        start.elapsed() > Duration::from_millis(1500),
+        "{:?}",
+        start.elapsed()
+    );
+    t.mouse_up(MouseButton::Left, col + 6, 29).unwrap();
+    quit(t);
+}
+
 // Its row under the header is the mail's edge while the mail is scrolled.
 #[test]
 fn a_drag_held_on_the_header_scrolls_back_and_on_the_row_under_it_does_not() {
@@ -390,6 +439,9 @@ fn a_highlight_scrolls_with_the_mail() {
     t.mouse_down(MouseButton::Left, col, row).unwrap();
     t.mouse_move(col + 6, row).unwrap();
     t.scroll(col + 6, row, Scroll::Down).unwrap();
+    // Before the pointer moves or lets go.
+    t.wait_until(|s| highlighted(s) == "Line 10|Line 11|Line 12|Line 13")
+        .unwrap();
     t.mouse_up(MouseButton::Left, col + 6, row).unwrap();
     copied(&mut t, "Line 10\nLine 11\nLine 12\nLine 13");
     quit(t);
@@ -417,6 +469,33 @@ fn reading(server: &FakeImap, home: &Home) -> Terminal {
         .unwrap();
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     t
+}
+
+// `new` beside the date is Postal's, as the date is.
+#[test]
+fn in_reading_the_new_mark_is_no_part_of_the_sender() {
+    let server = FakeImap::start(thread_mail());
+    let home = Home::for_server(&server);
+    let mut t = reading(&server, &home);
+    let joins = FakeMessage::new("Eve", "Re: Plans", "2024-11-19T09:00:00Z")
+        .in_thread(0)
+        .unread()
+        .body(FakeBody::plain("Eve has news"));
+    server.deliver(joins);
+    t.wait_until(|s| s.contains(" 1/3 ")).unwrap();
+    for _ in 0..40 {
+        t.scroll(5, 10, Scroll::Down).unwrap();
+    }
+
+    let screen = t.snapshot_after(|s| s.contains("Eve has news")).unwrap();
+    let (col, row) = at(&screen, "From    Eve");
+    let from = screen.row_text(row);
+    assert!(from.contains(" new "), "{screen}");
+    let sender = from.split("From    ").nth(1).unwrap();
+    let sender = sender.split("  ").next().unwrap().to_owned();
+    clicks(&mut t, 3, (col + 8, row));
+    copied(&mut t, &sender);
+    quit(t);
 }
 
 // Held past an edge of the pane, a drag scrolls no further than its Message

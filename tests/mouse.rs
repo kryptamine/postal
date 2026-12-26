@@ -531,6 +531,32 @@ fn the_wheel_does_not_hold_a_list_that_fits() {
     quit(t);
 }
 
+// Once mail deleted elsewhere leaves few enough cards to fit, the list is
+// the selection's again, and new mail above moves it along.
+#[test]
+fn a_scrolled_list_that_comes_to_fit_follows_the_selection() {
+    let (server, home, browser) = start(many(20));
+    let mut t = spawn(&home, &browser);
+    t.wait_until(|s| preview(s, "1/20", 20)).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| preview(s, "20/20", 1) && card(s, 1) && !card(s, 20))
+        .unwrap();
+    scroll_list(&mut t, 20, Scroll::Up);
+    t.wait_until(|s| card(s, 20) && !card(s, 1)).unwrap();
+    server.expunge_range(FIRST_UID + 3..=FIRST_UID + 19);
+    t.wait_until(|s| preview(s, "3/3", 1) && card(s, 1))
+        .unwrap();
+    for n in 4..=20 {
+        let date = format!("2024-11-18T09:{n:02}:00Z");
+        server.deliver(FakeMessage::new("Eve", &format!("Message {n:04}"), &date));
+    }
+
+    t.wait_until(|s| preview(s, "20/20", 1) && card(s, 1))
+        .unwrap();
+    quit(t);
+}
+
 #[test]
 fn the_wheel_scrolls_what_a_search_found() {
     let (_server, home, browser) = start(many(200));

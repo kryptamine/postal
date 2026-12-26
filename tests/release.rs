@@ -104,6 +104,11 @@ fn latest_is_running(releases: &FakeReleases) {
     releases.publish_tag(&format!("v{RUNNING}"));
 }
 
+/// Longer than a plain Toast's three seconds.
+fn outlast_a_toast() {
+    thread::sleep(Duration::from_millis(3500));
+}
+
 // By default the TUI says a Release is out and installs it only on `I`,
 // then restarts on it at once and says so until a key.
 #[test]
@@ -118,12 +123,16 @@ fn i_installs_the_release_a_toast_offers_and_restarts_on_it() {
         .unwrap();
     assert_eq!(installed.version(), format!("postal {RUNNING}\n"));
     latest_is_running(&releases);
+    outlast_a_toast();
+    assert!(t.screen().contains("I install"), "{}", t.screen());
 
     t.send(Key::Char('I')).unwrap();
 
     t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
         .unwrap();
     assert_eq!(installed.version(), "postal 99.0.0\n");
+    outlast_a_toast();
+    assert!(t.screen().contains("installed"), "{}", t.screen());
     t.send(Key::Char('j')).unwrap();
     t.wait_until(|s| !s.contains("installed")).unwrap();
     quit(t);
@@ -164,6 +173,155 @@ fn install_restarts_on_the_release_once_the_user_is_away() {
 fn go_away(t: &mut Terminal) {
     t.focus_out().unwrap();
     thread::sleep(Duration::from_millis(2500));
+}
+
+// A terminal that never reports focus has only the keys to go by: twice
+// `POSTAL_AWAY` without one.
+#[test]
+fn without_focus_reports_a_restart_waits_for_the_keys_to_stop() {
+    let server = inbox();
+    let home = home(&server, Some("install"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let t = installed.terminal(&home, &releases).env("POSTAL_AWAY", "2");
+    let mut t = installed.spawn(t);
+    t.wait_until(|s| s.contains("99.0.0 installed · I restart"))
+        .unwrap();
+    latest_is_running(&releases);
+    let connections = || {
+        let commands = server.commands().into_iter();
+        commands.filter(|c| c.starts_with("AUTHENTICATE")).count()
+    };
+    wait_for(|| connections() == 2);
+    for _ in 0..20 {
+        t.send(Key::Char('j')).unwrap();
+        thread::sleep(Duration::from_millis(250));
+    }
+
+    thread::sleep(Duration::from_millis(2250));
+    assert_eq!(connections(), 2);
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    quit(t);
+}
+
+#[test]
+fn a_restart_waits_for_the_focus_to_be_gone_a_while() {
+    let server = inbox();
+    let home = home(&server, Some("install"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let t = installed.terminal(&home, &releases).env("POSTAL_AWAY", "3");
+    let mut t = installed.spawn(t);
+    t.focus_in().unwrap();
+    t.wait_until(|s| s.contains("99.0.0 installed · I restart"))
+        .unwrap();
+    latest_is_running(&releases);
+    t.focus_out().unwrap();
+    thread::sleep(Duration::from_millis(1500));
+    assert!(t.screen().contains("I restart"), "{}", t.screen());
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    quit(t);
+}
+
+fn answers(t: &mut Terminal) {
+    // Longer than the work is looked at once more.
+    thread::sleep(Duration::from_millis(500));
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| s.contains("┌ Help ")).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(|s| !s.contains("┌ Help ")).unwrap();
+}
+
+// Neither a slow check nor a slow download holds the screen, and `I` while
+// one is under way waits for it rather than starting another.
+#[test]
+fn a_slow_release_holds_nothing_up_and_is_fetched_once() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    releases.stall("/releases/latest");
+    let installed = Installed::new();
+    let mut t = installed.spawn(installed.terminal(&home, &releases));
+    wait_for(|| releases.asked("/releases/latest") == 1);
+    answers(&mut t);
+    let archive = archive_path("v99.0.0");
+    releases.stall(&archive);
+    t.wait_until(|s| s.contains("99.0.0 out · I install"))
+        .unwrap();
+    latest_is_running(&releases);
+
+    choose_in_update(&mut t, &home, Key::Char('j'), true);
+    t.send(Key::Char('q')).unwrap();
+    t.wait_until(|s| !s.contains("Settings")).unwrap();
+    wait_for(|| releases.asked(&archive) == 1);
+    answers(&mut t);
+    t.send(Key::Char('I')).unwrap();
+    thread::sleep(Duration::from_millis(300));
+    releases.release();
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert_eq!(releases.asked(&archive), 1);
+    quit(t);
+}
+
+/// Opens the Update tab, one before the last, and takes the value `key`
+/// goes to.
+fn choose_in_update(t: &mut Terminal, home: &Home, key: Key, installs: bool) {
+    if !t.screen().contains("Settings") {
+        t.send(Key::Char(',')).unwrap();
+        t.send(Key::BackTab).unwrap();
+        t.send(Key::BackTab).unwrap();
+        t.wait_until(|s| s.contains(&format!("Release {RUNNING} ·")))
+            .unwrap();
+    }
+
+    t.send(key).unwrap();
+    t.send(Key::Enter).unwrap();
+    // The default, `notify`, is left out of the file.
+    wait_for(|| {
+        let config = fs::read_to_string(home.config_path()).unwrap();
+        config.contains("update = \"install\"") == installs
+    });
+}
+
+// One in place already waits for the restart alone.
+#[test]
+fn install_chosen_again_fetches_nothing_more() {
+    let server = inbox();
+    let home = home(&server, Some("install"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let mut t = installed.spawn(installed.terminal(&home, &releases));
+    t.wait_until(|s| s.contains("99.0.0 installed · I restart"))
+        .unwrap();
+    choose_in_update(&mut t, &home, Key::Char('k'), false);
+    choose_in_update(&mut t, &home, Key::Char('j'), true);
+    thread::sleep(Duration::from_millis(500));
+    assert_eq!(releases.asked(&archive_path("v99.0.0")), 1);
+    quit(t);
+}
+
+// The Release that runs is no news, and the next check is a day away.
+#[test]
+fn the_latest_release_running_is_asked_for_once_and_offered_never() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish_tag(&format!("v{RUNNING}"));
+    let installed = Installed::new();
+    let t = installed.spawn(installed.terminal(&home, &releases));
+    wait_for(|| releases.asked("/releases/latest") == 1);
+    thread::sleep(Duration::from_millis(1000));
+    assert!(!t.screen().contains("I install"), "{}", t.screen());
+    assert_eq!(releases.asked("/releases/latest"), 1);
+    quit(t);
 }
 
 // A popup left open is what the user comes back to: the restart waits.

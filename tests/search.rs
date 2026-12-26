@@ -4,6 +4,8 @@
 
 use crate::support;
 
+use std::{thread, time::Duration};
+
 use support::{
     escape,
     fake_imap::{EMAIL, FakeImap, Stall},
@@ -654,6 +656,31 @@ fn the_last_row_counts_the_matches_in_trash_and_spam_and_enter_lists_them() {
     assert_eq!(server.subjects("INBOX").len(), messages().len());
 }
 
+// The operators go one blank after the words, whether it was typed or not.
+#[test]
+fn enter_on_the_last_row_keeps_the_blank_the_query_ends_in() {
+    let server = FakeImap::start(messages());
+    binned(&server);
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("digest ").unwrap();
+    t.wait_until(|s| list(s).contains("2 more in Trash and Spam"))
+        .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| s.contains("enter lists them")).unwrap();
+    t.send(Key::Enter).unwrap();
+    let screen = t
+        .snapshot_after(|s| list(s).contains("Old digest"))
+        .unwrap();
+    assert!(
+        hint_line(&screen).contains("/digest in:trash in:spam"),
+        "{screen}"
+    );
+    quit(t);
+}
+
 // Only the Folders holding a match are named.
 #[test]
 fn the_last_row_names_spam_alone_when_trash_holds_no_match() {
@@ -681,12 +708,18 @@ fn matches_only_in_trash_are_listed_at_once_and_marked() {
     let mut t = ready(&server, &home);
 
     t.send(Key::Char('/')).unwrap();
+    // Once counted, the next Query's count takes no longer to come.
+    t.send_str("digest").unwrap();
+    t.wait_until(|s| list(s).contains("2 more in Trash and Spam"))
+        .unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
     t.send_str("refund").unwrap();
     let screen = t
         .snapshot_after(|s| selected_subject(s).as_deref() == Some("Flight refund"))
         .unwrap();
     assert!(list(&screen).contains("Trash"), "{screen}");
-    assert!(!list(&screen).contains("more in"), "{screen}");
+    thread::sleep(Duration::from_secs(1));
+    assert!(!list(&t.screen()).contains("more in"), "{}", t.screen());
     quit(t);
 }
 
@@ -708,6 +741,22 @@ fn a_query_with_in_or_matching_nothing_has_no_last_row() {
         .snapshot_after(|s| hint_line(s).contains("in:inbox") && !list(s).contains("more in"))
         .unwrap();
     assert!(list(&screen).contains("Weekly digest"), "{screen}");
+
+    // Nothing typed leaves nothing out; every row fits, the last too.
+    t.resize(120, 50).unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.wait_until(|s| list(s).contains("Holiday photos") && list(s).contains("Edition 1"))
+        .unwrap();
+    thread::sleep(Duration::from_secs(1));
+    assert!(!list(&t.screen()).contains("more in"), "{}", t.screen());
+
+    // Nothing in Trash and Spam matches, and a count of none is no row.
+    t.send(Key::Ctrl('u')).unwrap();
+    t.send_str("weekly").unwrap();
+    t.wait_until(|s| hint_line(s).contains("/weekly") && list(s).contains("Weekly digest"))
+        .unwrap();
+    thread::sleep(Duration::from_millis(300));
+    assert!(!list(&t.screen()).contains("more in"), "{}", t.screen());
 
     t.send(Key::Ctrl('u')).unwrap();
     t.send_str("zqx").unwrap();
