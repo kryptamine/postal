@@ -750,11 +750,12 @@ const providers = [
   pre {
     margin: 0;
     padding: var(--space-3);
-    overflow-x: auto;
     border: 1px solid var(--code-border);
     border-radius: var(--card-radius);
     background: var(--code-bg);
     line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
   }
 
   pre code {
@@ -763,11 +764,9 @@ const providers = [
     font-size: var(--text-ui);
   }
 
-  /* On a phone a long command wraps at a space rather than hide past the edge. */
   @media (max-width: 47.99rem) {
     pre {
       padding: var(--space-2);
-      white-space: pre-wrap;
     }
 
     pre code {
