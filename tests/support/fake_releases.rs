@@ -8,6 +8,8 @@ use std::{
     fs,
     process::Command,
     sync::{Arc, Mutex},
+    thread,
+    time::Duration,
 };
 
 use aws_lc_rs::digest::{SHA256, digest};
@@ -21,6 +23,8 @@ pub const ARCHIVE: &str = concat!("postal-", env!("POSTAL_TARGET"));
 struct Published {
     latest: Option<String>,
     files: HashMap<String, Vec<u8>>,
+    /// A path answered only once `release` is called.
+    stalled: Option<String>,
 }
 
 pub struct FakeReleases {
@@ -33,6 +37,10 @@ impl FakeReleases {
         let published = Arc::new(Mutex::new(Published::default()));
         let serving = Arc::clone(&published);
         let http = FakeHttp::start(move |path| {
+            while serving.lock().unwrap().stalled.as_deref() == Some(path) {
+                thread::sleep(Duration::from_millis(5));
+            }
+
             let published = serving.lock().unwrap();
             match (path, &published.latest) {
                 ("/releases/latest", Some(tag)) => Reply::Redirect(format!("/releases/tag/{tag}")),
@@ -81,6 +89,19 @@ impl FakeReleases {
         published
             .files
             .insert(checksum_path(tag), wrong.into_bytes());
+    }
+
+    /// Leaves a request for `path` recorded and without an answer.
+    pub fn stall(&self, path: &str) {
+        self.published.lock().unwrap().stalled = Some(path.to_owned());
+    }
+
+    pub fn release(&self) {
+        self.published.lock().unwrap().stalled = None;
+    }
+
+    pub fn asked(&self, path: &str) -> usize {
+        self.paths().iter().filter(|asked| *asked == path).count()
     }
 
     /// The path of each request, in order.

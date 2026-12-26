@@ -386,6 +386,41 @@ fn a_renumbered_folder_previews_each_message_with_its_own_body() {
     quit(t);
 }
 
+// Another Folder cached anew is no reason to ask again for a body of the one
+// shown.
+#[test]
+fn a_refused_body_is_not_asked_for_again_as_another_folder_is_cached_anew() {
+    let server = FakeImap::start(six());
+    let newest = FIRST_UID + 5;
+    server.refuse_body(newest);
+    let home = Home::for_server(&server);
+    with_old_plans(&server, &home);
+
+    server.renumber_folder("Projects", new_plans());
+    server.stall(Stall::Examined);
+    let mut t = postal(&home, 120);
+    let refused = |s: &Screen| s.contains("Couldn't load: Some messages");
+    t.wait_until(refused).unwrap();
+    search(&mut t, "plans", "Old plans");
+    t.wait_until(|s| s.contains("Couldn't load: the server renumbered its Folder"))
+        .unwrap();
+    support::escape(&mut t, refused);
+    let asked = || {
+        let commands = server.commands().into_iter();
+        let uid = newest.to_string();
+        commands
+            .filter(|c| c.contains(BODY) && c.contains(&uid))
+            .count()
+    };
+    let before = asked();
+    server.release();
+    let anew = "SELECT count(*) FROM message WHERE subject = 'New plans'";
+    wait_for(|| rows(&home, anew) > 0);
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert_eq!(asked(), before);
+    quit(t);
+}
+
 #[test]
 fn a_body_whose_folder_is_gone_says_so() {
     let server = FakeImap::start(numbered(1));

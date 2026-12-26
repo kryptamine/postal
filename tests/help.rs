@@ -322,3 +322,26 @@ fn the_help_popup_draws_down_to_one_body_row() {
         quit_from_help(t);
     }
 }
+
+// Where few keys act and all of them fit, the popup is no taller than they
+// are.
+#[test]
+fn a_help_popup_that_fits_ends_under_its_last_key() {
+    let server = FakeImap::start(two_messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, (120, 50));
+    t.wait_until(loaded).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains(" Settings ")).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    let screen = t.snapshot_after(popup_open).unwrap();
+    let footer = (0..screen.rows())
+        .find(|&row| screen.row_text(row).contains("/ filter · j/k scroll"))
+        .unwrap();
+    let last = screen.row_text(footer - 2);
+    assert!(last.contains("  "), "{screen}");
+    let left = screen.row_text(footer).find("/ filter").unwrap();
+    let last: String = last.chars().skip(left - 4).take(40).collect();
+    assert!(last.contains(char::is_alphabetic), "{screen}");
+    quit_from_help(t);
+}

@@ -119,6 +119,8 @@ exclude_re = [
     'state/toast\.rs:\d+:57: replace - with \+ in Toast::ticks_at',
     # A check at compile time: skipped, it only lets a broken table build.
     'keymap/panes\.rs:\d+:\d+: replace < with ==$',
+    'keymap/bound\.rs:.*replace Bound<A>::paired -> bool with true',
+    'keymap/bound\.rs:.*replace && with \|\| in Bound<A>::paired',
     # Equivalent: the layers of one rank, the two hint modes, open only from
     # the panes, so never over each other.
     'popup/over\.rs:.*replace < with <= in Over::open',
@@ -193,6 +195,26 @@ exclude_re = [
     # Equivalent on macOS, which counts the peak in bytes: times 1, over 1
     # and a byte more are alike.
     'render/memory_limit\.rs:.*replace \* with [+/] in peak',
-    # A Toast kept 17 days, not 400: a test cannot wait out either.
-    'state/toast\.rs:11:\d+: replace \* with \+$',
+    # A Toast kept 17 days or 16 hours, not 400 days: a test waits out none.
+    'state/toast\.rs:11:\d+: replace \* with [+/]$',
+    # Skipped: a Search with no count under way looks for one every 20 ms, and
+    # one under way is looked for without a rest.
+    'list/search\.rs:.*replace Search::counting -> bool with true',
+    'react/timed\.rs:.*replace \+ with - in next_change',
+    # Equivalent: a window already at the heading is put where it is.
+    'list/selection\.rs:.*replace > with >= in Selection::settle',
+    # Equivalent: only a press at the very instant tells them apart.
+    'outside/away\.rs:.*replace < with <= in Away::focusing',
+    'react/clicks\.rs:.*replace < with <= in Clicks::press',
+    # Skipped: work under way is looked at without a rest, and a test of how
+    # often would race the clock.
+    'outside/releases\.rs:.*replace \+ with - in Releases::due',
+    # Skipped: with no Release waiting, the loop only wakes once a second more.
+    'outside/releases\.rs:.*replace Releases::waits -> bool with true',
+    # Skipped: a drag scrolls a row early only when another timer wakes it.
+    'react/dragging\.rs:.*replace < with == in Dragging::tick',
+    # Equivalent on macOS, where the constant is true.
+    'popup/settings\.rs:.*replace match guard CHOOSES_TERMINAL with true',
+    # Equivalent: a tab no column wide draws nothing and takes no click.
+    'popup/settings_popup\.rs:.*replace > with >= in tabs',
 ]

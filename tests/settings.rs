@@ -752,3 +752,26 @@ fn settings_draws_down_to_its_least_size() {
         quit(t);
     }
 }
+
+// The blank columns between the tabs count too, or the last is cut short.
+#[test]
+fn narrow_settings_shows_the_chosen_tab_whole() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(51, 22)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains("Settings") && s.contains("Accounts"))
+        .unwrap();
+    for _ in 0..5 {
+        t.send(Key::Tab).unwrap();
+    }
+
+    let screen = t.snapshot_after(|s| s.contains("mailto: link")).unwrap();
+    assert!(screen.row_text(2).contains(" Mailto "), "{screen}");
+    quit(t);
+}

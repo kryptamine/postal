@@ -8,7 +8,7 @@ use std::{fs, thread, time::Duration};
 use support::{
     card::selected_subject,
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FakeImap, FakeMessage, Outage},
     highlight::{clipboard, rest},
     home::Home,
     picker::{mover, picked, picker, show},
@@ -16,7 +16,7 @@ use support::{
     screen::{hint_line, list},
     wait_for,
 };
-use termlens::{Key, Screen, Scroll, Terminal};
+use termlens::{Key, MouseButton, Screen, Scroll, Terminal};
 
 /// A column inside the Message List, off the marks and the avatars.
 const COLUMN: u16 = 15;
@@ -124,6 +124,68 @@ fn a_click_beside_the_cards_selects_nothing() {
         .unwrap();
     t.send(Key::Char('j')).unwrap();
     t.wait_until(|s| selected(s, "Subject 04", "Body 04"))
+        .unwrap();
+    quit(t);
+}
+
+// Only the left button alone clicks, and only where it was pressed.
+#[test]
+fn a_press_that_is_no_click_selects_nothing() {
+    let (_server, _home, mut t) = started(mail(5));
+    t.wait_until(|s| selected(s, "Subject 05", "Body 05"))
+        .unwrap();
+    let [third, fourth] = ["Subject 03", "Subject 04"].map(|n| card(&t.screen(), n));
+    t.click_with(MouseButton::Left.ctrl(), COLUMN, third)
+        .unwrap();
+    // No motion comes between, as when a terminal drops it.
+    t.mouse_down(MouseButton::Left, COLUMN, third).unwrap();
+    t.mouse_up(MouseButton::Left, COLUMN, fourth).unwrap();
+    rest();
+    assert!(
+        selected(&t.screen(), "Subject 05", "Body 05"),
+        "{}",
+        t.screen()
+    );
+
+    // Some terminals report a move within the cell pressed.
+    t.mouse_down(MouseButton::Left, COLUMN, fourth).unwrap();
+    t.mouse_move(COLUMN, fourth).unwrap();
+    t.mouse_up(MouseButton::Left, COLUMN, fourth).unwrap();
+    t.wait_until(|s| selected(s, "Subject 04", "Body 04"))
+        .unwrap();
+    quit(t);
+}
+
+// The wheel put another card under the pointer: the second press is not on
+// what the first selected.
+#[test]
+fn a_click_after_the_wheel_is_no_double_click() {
+    let (_server, _home, mut t) = started(mail(20));
+    t.wait_until(|s| selected(s, "Subject 20", "Body 20"))
+        .unwrap();
+    let row = card(&t.screen(), "Subject 18");
+    t.click(COLUMN, row).unwrap();
+    t.scroll(COLUMN, row, Scroll::Down).unwrap();
+    t.click(COLUMN, row).unwrap();
+    t.wait_until(|s| selected(s, "Subject 17", "Body 17"))
+        .unwrap();
+    quit(t);
+}
+
+// Twenty columns are the least the list is drawn in.
+#[test]
+fn the_narrowest_list_takes_a_click() {
+    let server = FakeImap::start(mail(3));
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(20, 24)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    let screen = t.snapshot_after(|s| s.contains("Body 03")).unwrap();
+    let row = row_with(&screen, "Subject 02");
+    t.click(10, row).unwrap();
+    t.wait_until(|s| selected_subject(s).as_deref() == Some("Subject 02"))
         .unwrap();
     quit(t);
 }
@@ -387,10 +449,11 @@ fn the_folder_picker_is_scrolled_and_clicked() {
     })
     .unwrap();
     // The Query, the rule and the border are no Folders.
-    let (query_col, query_row) = place(&t.screen(), "> ");
+    let (border, query_row) = place(&t.screen(), "│ > ");
+    let query_col = border + 2;
     t.click(query_col, query_row).unwrap();
     t.click(query_col, query_row + 1).unwrap();
-    t.click(query_col - 2, row).unwrap();
+    t.click(border, row).unwrap();
     click_on(&mut t, "Label 13");
     t.wait_until(|s| picker(s).is_empty() && s.contains(" Label 13 ") && s.contains("Held 13"))
         .unwrap();
@@ -436,6 +499,49 @@ fn a_click_on_a_folder_to_move_to_moves_nothing() {
     quit(t);
 }
 
+// A row is highlighted from border to border, and takes a click as far.
+#[test]
+fn a_folder_takes_a_click_from_border_to_border() {
+    let (_server, _home, mut t) = labelled();
+    t.send(Key::Char('m')).unwrap();
+    let screen = t
+        .snapshot_after(|s| mover(s).iter().any(|row| row.starts_with("Label 05")))
+        .unwrap();
+    let (left, top) = place(&screen, "┌ Move to");
+    let title: Vec<char> = screen.row_text(top).chars().collect();
+    let width = title[usize::from(left)..].iter().position(|&c| c == '┐');
+    let right = left + u16::try_from(width.unwrap()).unwrap();
+    for (col, label) in [(left + 1, "Label 04"), (right - 1, "Label 05")] {
+        let (text, row) = place(&t.screen(), label);
+        t.click(col, row).unwrap();
+        t.wait_until(|s| s.cell(row, text).is_some_and(|c| c.style().reverse))
+            .unwrap();
+    }
+
+    quit(t);
+}
+
+// The Folder pressed on is gone by the release: the one selected is not
+// shown in its place.
+#[test]
+fn a_click_on_a_folder_gone_meanwhile_shows_none() {
+    let (server, _home, mut t) = labelled();
+    t.send(Key::Char('f')).unwrap();
+    let labelled = |s: &Screen| picked(s).iter().any(|row| row.starts_with("Label 01"));
+    let screen = t.snapshot_after(labelled).unwrap();
+    let (col, row) = place(&screen, "Label 01");
+    t.mouse_down(MouseButton::Left, col, row).unwrap();
+    server.remove_folder("Label 01");
+    server.fail(Outage::Offline);
+    server.recover();
+    t.wait_until(|s| !picked(s).is_empty() && !labelled(s))
+        .unwrap();
+    t.mouse_up(MouseButton::Left, col, row).unwrap();
+    rest();
+    assert!(!picker(&t.screen()).is_empty(), "{}", t.screen());
+    quit(t);
+}
+
 fn config(home: &Home) -> String {
     fs::read_to_string(home.config_path()).unwrap()
 }
@@ -448,42 +554,70 @@ fn sign_ins(server: &FakeImap) -> usize {
 fn settings(t: &mut Terminal) {
     t.wait_until(|s| s.contains("Body 02")).unwrap();
     t.send(Key::Char(',')).unwrap();
-    t.wait_until(|s| s.contains(" Settings ")).unwrap();
+    // Settled: a click on a frame half drawn finds no tab.
+    t.snapshot_after(|s| s.contains(" Settings ") && s.contains("esc close"))
+        .unwrap();
 }
 
 #[test]
-fn settings_takes_the_tab_and_the_row_clicked() {
-    let (server, home, mut t) = started(mail(2));
+fn settings_shows_the_tab_clicked_and_takes_its_row() {
+    let (_server, home, mut t) = started(mail(2));
     settings(&mut t);
     click_on(&mut t, "Notify");
-    t.wait_until(|s| s.contains("raises a desktop notification"))
+    t.snapshot_after(|s| s.contains("raises a desktop notification"))
         .unwrap();
     // Between two tabs there is none.
     let (col, row) = place(&t.screen(), " Icons ");
     t.click(col + 7, row).unwrap();
     click_on(&mut t, "never");
     wait_for(|| config(&home).contains("notify = \"never\""));
+    quit(t);
+}
 
+// The Accounts read the Name at start, so closing Settings opens them anew.
+#[test]
+fn a_click_edits_a_setting_and_one_outside_closes_settings() {
+    let (server, home, mut t) = started(mail(2));
+    settings(&mut t);
     click_on(&mut t, "Name");
-    t.wait_until(|s| s.contains("in the From line")).unwrap();
+    t.snapshot_after(|s| s.contains("in the From line"))
+        .unwrap();
     click_on(&mut t, "none");
     t.wait_until(|s| s.contains("type the Name")).unwrap();
     t.send_str("Zoe").unwrap();
-    t.wait_until(|s| s.contains(" Zoe ")).unwrap();
+    t.snapshot_after(|s| s.contains(" Zoe ")).unwrap();
     // What is typed stays under a click on its own row.
     rest();
     click_on(&mut t, " Zoe ");
     t.send(Key::Enter).unwrap();
     wait_for(|| config(&home).contains("name = \"Zoe\""));
 
-    // Clicked outside it closes as `q` does: the Accounts, which read the
-    // Name at start, open anew.
     // One for each of the Account's two connections.
     wait_for(|| sign_ins(&server) == 2);
     t.click(1, 1).unwrap();
     t.wait_until(|s| !s.contains(" Settings ") && s.contains("Body 02"))
         .unwrap();
     wait_for(|| sign_ins(&server) > 2);
+    quit(t);
+}
+
+// Two rows of the tab fit, and the wheel shows the third.
+#[test]
+fn the_wheel_scrolls_settings() {
+    let server = FakeImap::start(mail(2));
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(120, 17)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    settings(&mut t);
+    click_on(&mut t, "Notify");
+    let screen = t.snapshot_after(|s| s.contains("always")).unwrap();
+    assert!(!screen.contains("never"), "{screen}");
+    let (col, row) = place(&screen, "always");
+    t.scroll(col, row, Scroll::Down).unwrap();
+    t.wait_until(|s| s.contains("never")).unwrap();
     quit(t);
 }
 

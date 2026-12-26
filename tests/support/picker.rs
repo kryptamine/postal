@@ -74,6 +74,22 @@ fn rows(popup: Vec<String>) -> Vec<String> {
         .collect()
 }
 
+/// Whether the first picker row starting with `text` is drawn in reverse.
+pub fn reversed(screen: &Screen, text: &str) -> bool {
+    let rows = picker(screen);
+    let Some(at) = rows.iter().position(|r| r.starts_with(text)) else {
+        return false;
+    };
+    let top = (0..screen.rows())
+        .find(|&r| screen.row_text(r).contains("┌ Folders"))
+        .unwrap();
+    let row = screen.row_text(top);
+    let left = row.split("┌ Folders").next().unwrap().chars().count();
+    let row = top + 1 + u16::try_from(at).unwrap();
+    let col = u16::try_from(left + 2).unwrap();
+    screen.cell(row, col).unwrap().style().reverse
+}
+
 /// Opens the Folder Picker until its row for a Folder reads `row`, as
 /// `Inbox 2`, then closes it.
 pub fn wait_picked(t: &mut Terminal, row: &str) {

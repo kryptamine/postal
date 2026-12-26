@@ -517,3 +517,29 @@ fn a_draft_preview_wraps_inside_its_padding_and_has_help() {
     escape(&mut t, |s| !s.contains("send the Draft"));
     quit(t);
 }
+
+// `postal <mailto>` writes a Draft beside the TUI: the rows move, and the
+// selection stays on its Draft.
+#[test]
+fn a_draft_written_beside_the_tui_keeps_the_selection() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let home = Home::for_servers(&imap, &smtp);
+    four_drafts(&home);
+    let mut t = postal(&home);
+    t.wait_until(listed).unwrap();
+    open_local(&mut t);
+    t.wait_until(|s| s.row_text(1).contains("Draft 4")).unwrap();
+    t.send(Key::Char('j')).unwrap();
+    t.wait_until(|s| reversed(s, 2, 1)).unwrap();
+    let text = "To: bob5@example.com\nSubject: Draft 5\n\nHi\n";
+    fs::write(home.drafts_dir().join("5.eml"), text).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.row_text(1).contains("Draft 5"))
+        .unwrap();
+    assert!(screen.row_text(3).contains("Draft 3"), "{screen}");
+    assert!(
+        reversed(&screen, 3, 1) && !reversed(&screen, 2, 1),
+        "{screen}"
+    );
+    quit(t);
+}

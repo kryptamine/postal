@@ -683,7 +683,13 @@ fn links_under_a_pinned_header_are_labelled_from_its_rule() {
 // sender: each needs its own width again beside the label.
 #[test]
 fn the_new_mark_and_then_the_date_give_way_as_the_header_narrows() {
-    for (cols, dated, new) in [(80, true, true), (58, true, false), (50, false, false)] {
+    for (cols, dated, new) in [
+        (80, true, true),
+        (61, true, true),
+        (60, true, false),
+        (56, true, false),
+        (55, false, false),
+    ] {
         let server = FakeImap::start(conversation(false));
         let home = Home::for_server(&server);
         let mut t = home
@@ -698,7 +704,7 @@ fn the_new_mark_and_then_the_date_give_way_as_the_header_narrows() {
         let screen = t.snapshot_after(|s| s.contains("Eve has news")).unwrap();
         let from = screen.row_text(row_of(&screen, "From    Eve"));
         assert_eq!(from.contains("Tue, 5 Mar 2024 09:00"), dated, "{screen}");
-        assert_eq!(from.contains(" new "), new, "{screen}");
+        assert_eq!(from.contains("  new  Tue, 5 Mar"), new, "{screen}");
         quit(t);
     }
 }
