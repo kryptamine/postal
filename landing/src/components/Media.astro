@@ -41,6 +41,7 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           loop
           playsinline
           preload="none"
+          loading={props.priority ? undefined : 'lazy'}
           data-thumbnail
         >
           <source src={`/media/${props.video}.webm`} type="video/webm" />
@@ -95,6 +96,7 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           alt={props.shows}
           widths={[1600, 2400, 3200].filter((w) => w <= props.still.width)}
           sizes="max(100vw, 60rem)"
+          loading="lazy"
         />
       ) : (
         <video
@@ -108,6 +110,7 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           loop
           playsinline
           preload="none"
+          loading={props.priority ? undefined : 'lazy'}
         >
           <source src={`/media/${props.video}.webm`} type="video/webm" />
           <source src={`/media/${props.video}.mp4`} type="video/mp4" />
