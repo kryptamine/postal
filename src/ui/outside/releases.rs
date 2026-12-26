@@ -107,12 +107,14 @@ impl Releases {
                 self.work = work;
                 None
             }
-            None if self.checks() && self.next_check <= now => {
-                self.next_check = now + EVERY;
-                self.check();
+            None => {
+                if self.due(now).is_some_and(|due| due <= now) {
+                    self.next_check = now + EVERY;
+                    self.check();
+                }
+
                 None
             }
-            None => None,
         }
     }
 
