@@ -57,8 +57,15 @@ const id = `zoom-${name.split('.', 1)[0]}`;
 
   {'video' in props && (
     <figcaption class="under">
-      <span>{props.shows}</span>
-      <button class="toggle" type="button" data-toggle hidden>
+      <span id={`${id}-caption`}>{props.shows}</span>
+      <button
+        id={`${id}-toggle`}
+        class="toggle"
+        type="button"
+        aria-labelledby={`${id}-toggle ${id}-caption`}
+        data-toggle
+        hidden
+      >
         Pause
       </button>
     </figcaption>
@@ -88,7 +95,6 @@ const id = `zoom-${name.split('.', 1)[0]}`;
           alt={props.shows}
           widths={[1600, 2400, 3200].filter((w) => w <= props.still.width)}
           sizes="max(100vw, 60rem)"
-          loading="lazy"
         />
       ) : (
         <video
