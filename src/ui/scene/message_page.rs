@@ -65,7 +65,7 @@ impl MessagePage<'_> {
 
     pub fn draw(&self, buf: &mut Buffer, area: Rect, row: usize) {
         let header = self.header();
-        if row + 1 < header {
+        if row < header {
             let field = (self.message, row);
             match self.stacked {
                 Some(fresh) => {
