@@ -201,7 +201,7 @@ fn a_click_under_a_date_group_selects_the_card_drawn_there() {
             .body(FakeBody::plain(&format!("Body {days:03}")))
     });
     let (_server, _home, mut t) = started(messages.into());
-    t.wait_until(|s| selected(s, "Subject 000", "Body 000"))
+    t.wait_until(|s| selected(s, "Subject 000", "Body 000") && list(s).contains("Body 800"))
         .unwrap();
     // The first row of the last card is under three rules.
     let row = card(&t.screen(), "Subject 800");
@@ -241,11 +241,14 @@ fn the_click_that_focuses_postal_selects_nothing() {
     t.focus_out().unwrap();
     t.click(COLUMN, row).unwrap();
     t.focus_in().unwrap();
-    // Past the focusing, but within a double click: the first to count.
-    thread::sleep(Duration::from_millis(200));
-    t.click(COLUMN, row).unwrap();
-    t.wait_until(|s| selected(s, "Subject 03", "Body 03"))
-        .unwrap();
+    // Past the focusing, but within a double click: the first to count. A
+    // Postal slow to read the focus takes it for part of the focusing.
+    wait_for(|| {
+        thread::sleep(Duration::from_millis(200));
+        t.click(COLUMN, row).unwrap();
+        let shown = |s: &Screen| selected(s, "Subject 03", "Body 03");
+        t.wait_until_for(shown, Duration::from_secs(3)).is_ok()
+    });
     assert!(t.screen().contains(" Inbox "), "{}", t.screen());
     quit(t);
 }

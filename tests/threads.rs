@@ -212,6 +212,20 @@ fn senders_that_just_fit_are_all_shown() {
     assert!(card(&screen, "A, B, C, Dxxxxxx (4)").is_some(), "{screen}");
 }
 
+fn underlined(screen: &Screen, name: &str) -> bool {
+    let row = (0..screen.rows()).find(|&row| screen.row_text(row).contains("Alice, me, Bob"));
+    let Some(row) = row else {
+        return false;
+    };
+
+    let text = screen.row_text(row);
+    let start = text.split_once(name).unwrap().0.chars().count();
+    (start..start + name.len()).all(|col| {
+        let cell = screen.cell(row, u16::try_from(col).unwrap());
+        cell.unwrap().style().underline
+    })
+}
+
 #[test]
 fn a_search_finds_a_thread_by_a_reply_sender() {
     let server = FakeImap::start(conversation());
@@ -220,29 +234,17 @@ fn a_search_finds_a_thread_by_a_reply_sender() {
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("bob").unwrap();
+    // `b` alone finds the card too, and underlines less of it. Bob matched,
+    // the third among the senders.
     let screen = t
-        .snapshot_after(|s| card(s, "Carol").is_none() && card(s, "Alice, me, Bob").is_some())
+        .snapshot_after(|s| card(s, "Carol").is_none() && underlined(s, "Bob"))
         .unwrap();
     quit(t);
 
     // The card shows the oldest subject, though only Bob's reply matched.
     let [_, subject, _] = card(&screen, "Alice, me, Bob (3)").expect("one card");
     assert_eq!(subject, "Trip plans", "{screen}");
-    // The match is underlined on Bob's name, the third among the senders.
-    let row = (0..screen.rows())
-        .find(|&row| screen.row_text(row).contains("Alice, me, Bob"))
-        .unwrap();
-    let text = screen.row_text(row);
-    let col = text.split_once("Bob").unwrap().0.chars().count();
-    let underlined = |col: usize| {
-        screen
-            .cell(row, u16::try_from(col).unwrap())
-            .unwrap()
-            .style()
-            .underline
-    };
-    assert!((col..col + 3).all(underlined), "{screen}");
-    assert!(!underlined(col - 4), "{screen}");
+    assert!(!underlined(&screen, "me"), "{screen}");
 }
 
 #[test]

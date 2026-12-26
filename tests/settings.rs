@@ -713,7 +713,7 @@ fn narrow_settings_lays_out_each_tab() {
     t.send(Key::Enter).unwrap();
     t.send_str("/usr/local/bin/a-terminal-launcher").unwrap();
     t.send(Key::Enter).unwrap();
-    shot(&mut t, "/usr/local/bin/a");
+    shot(&mut t, "own command /usr/local/bin/a");
     // `?` lists the keys of Settings over it.
     t.send(Key::Char('?')).unwrap();
     t.wait_until(|s| s.contains(" Help ") && s.contains("unlink the Acc"))

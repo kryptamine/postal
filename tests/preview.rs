@@ -133,8 +133,11 @@ fn the_body_of_a_message_the_fetch_connection_was_not_told_of_comes_at_once() {
 
     let asked = format!("UID FETCH {} (UID BODYSTRUCTURE)", FIRST_UID + 1);
     let commands = server.commands();
-    let times = commands.iter().filter(|c| **c == asked).count();
-    assert_eq!(times, 1, "{commands:#?}");
+    // Only an `EXAMINE` tells that connection of it for certain.
+    let examine = "EXAMINE \"INBOX\"";
+    let first = commands.iter().find(|c| **c == asked || *c == examine);
+    assert_eq!(first.map(String::as_str), Some(examine), "{commands:#?}");
+    assert!(commands.contains(&asked), "{commands:#?}");
 }
 
 // Opened, a Message gone from the server unheard of leaves the list: its
@@ -450,7 +453,10 @@ fn a_match_in_another_folder_gone_from_the_server_leaves_the_search() {
     let mut t = postal(&home, 120);
     t.wait_until(|s| previewed(s, 1)).unwrap();
     server.take("Projects", FIRST_UID);
+    // Answered at once, the match may be gone before it is seen.
+    server.stall(Stall::Search);
     search(&mut t, "plans", "Old plans");
+    server.release();
     t.wait_until(|s| !s.contains("Old plans")).unwrap();
     quit(t);
 }

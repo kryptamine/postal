@@ -193,7 +193,6 @@ fn all_inboxes_asks_each_server_for_its_own_bodies_alone() {
     t.send(Key::Char('j')).unwrap();
     t.wait_until(|s| s.contains(" 2/3 ") && s.contains("│ Charlie"))
         .unwrap();
-    quit(t);
 
     // Each body from its own server: the first holds UID 101 alone.
     let bodies = |server: &FakeImap| -> Vec<String> {
@@ -210,6 +209,10 @@ fn all_inboxes_asks_each_server_for_its_own_bodies_alone() {
             })
             .collect()
     };
+    // Bravo's is the neighbour's, asked for after the one shown.
+    wait_for(|| bodies(&two.second).iter().any(|uid| uid == "101"));
+    quit(t);
+
     assert_eq!(bodies(&two.first), ["101"]);
     let mut second = bodies(&two.second);
     second.sort_unstable();

@@ -252,7 +252,7 @@ fn a_tui_that_does_not_answer_is_offered_to_be_forced_out() {
     assert!(alive(&mut stuck));
     second.send(Key::Char('y')).unwrap();
     second.wait_until(listed).unwrap();
-    assert!(!alive(&mut stuck));
+    wait_for(|| !alive(&mut stuck));
     // The terminal named for the holder it killed claims no move later.
     second.signal(Signal::Term).unwrap();
     let text = left(&mut second);
