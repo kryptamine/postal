@@ -597,6 +597,9 @@ fn a_sent_reply_joins_the_stack_it_answers() {
     t.send(Key::Char('r')).unwrap();
     t.wait_until(|s| s.contains("My answer") && !s.contains(" Draft "))
         .unwrap();
+    // The Thread's first read may have shown the answer already.
+    let sent = |start: &str| imap.commands().iter().any(|c| c.starts_with(start));
+    wait_for(|| sent("UID STORE") && sent("UID SEARCH X-GM-THRID"));
     t.send(Key::Ctrl('c')).unwrap();
     assert!(t.wait_exit().unwrap().success());
 

@@ -3,7 +3,7 @@
 
 use crate::support;
 
-use std::fmt::Write;
+use std::{fmt::Write, time::Duration};
 
 use support::{
     browser::Browser,
@@ -11,7 +11,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, Stall},
     home::Home,
-    quit,
+    quit, wait_for,
 };
 use termlens::{Key, Screen, Terminal};
 
@@ -729,8 +729,12 @@ fn a_message_that_joins_below_the_window_is_named_on_the_border() {
     assert!(bottom.contains("new below · G"), "{screen}");
     assert!(screen.contains("Ada 01"), "{screen}");
 
-    t.send(Key::Char('G')).unwrap();
-    let screen = t.snapshot_after(|s| s.contains("Cid 40")).unwrap();
-    assert!(!screen.contains("new below"), "{screen}");
+    // Before Cid's body is in, `G` goes to the end of its header.
+    wait_for(|| {
+        t.send(Key::Char('G')).unwrap();
+        t.wait_until_for(|s| s.contains("Cid 40"), Duration::from_secs(1))
+            .is_ok()
+    });
+    assert!(!t.screen().contains("new below"), "{}", t.screen());
     quit(t);
 }

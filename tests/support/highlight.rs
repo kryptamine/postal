@@ -60,6 +60,8 @@ pub fn at(screen: &Screen, needle: &str) -> (u16, u16) {
 
 /// Presses on the first letter of `from` and releases on the last of `to`.
 pub fn drag(t: &mut Terminal, from: &str, to: &str) {
+    t.wait_until(|s| find(s, from).is_some() && find(s, to).is_some())
+        .unwrap();
     let (col, row) = at(&t.screen(), from);
     let (to_col, to_row) = at(&t.screen(), to);
     let last = to_col + u16::try_from(to.chars().count()).unwrap() - 1;
