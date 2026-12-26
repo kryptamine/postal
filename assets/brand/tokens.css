@@ -62,6 +62,7 @@
   --tracking-heading: -0.02em;
   --tracking-label: 0.08em;
   --measure: 68ch;
+  --measure-prose: 56ch;
   --space-half: calc(var(--cell) / 2);
   --space-1: var(--cell);
   --space-2: calc(var(--cell) * 2);

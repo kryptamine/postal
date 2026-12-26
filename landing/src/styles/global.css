@@ -170,6 +170,7 @@ kbd {
 }
 
 .prose-font {
+  max-width: var(--measure-prose);
   font-family: var(--font-prose);
   font-size: var(--text-prose);
 }

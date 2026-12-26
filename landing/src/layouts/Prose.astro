@@ -45,7 +45,7 @@ const date = new Date(`${updated}T00:00:00Z`).toLocaleDateString('en-GB', {
   .prose {
     display: grid;
     gap: var(--space-2);
-    max-width: var(--measure);
+    max-width: var(--measure-prose);
     font-family: var(--font-prose);
     font-size: var(--text-prose);
   }
@@ -63,7 +63,7 @@ const date = new Date(`${updated}T00:00:00Z`).toLocaleDateString('en-GB', {
   }
 
   .prose :global(li) {
-    max-width: var(--measure);
+    max-width: var(--measure-prose);
   }
 
   .prose :global(code) {
