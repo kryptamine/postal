@@ -36,7 +36,8 @@ times the first-run fetch).
   but must be released. The rendered View's engine runs in a process of its
   own, so its memory is the system's again once the layout is back (ADR 0006).
 - Cold start includes asking the terminal for its background: one round trip,
-  or 100 ms where a terminal answers neither query.
+  or 2 s where a terminal answers neither query. Every terminal in use answers
+  one of them; given up on sooner, a slow answer would be read as keys.
 - IDLE latency is measured from the client receiving `EXISTS`; Gmail's own
   delay is not ours to control.
 

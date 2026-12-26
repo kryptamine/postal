@@ -6,8 +6,9 @@ use std::{
 use crate::render::rgb::Rgb;
 
 /// The longest a terminal may take to answer, paid only by one that
-/// answers neither query.
-const WAIT: Duration = Duration::from_millis(100);
+/// answers neither query. An answer later than this is read as keys: its
+/// `r` replies and its `/` searches.
+const WAIT: Duration = Duration::from_secs(2);
 
 /// The terminal's background colour, asked with OSC 11 once raw mode is on.
 /// DA1 goes after it: every terminal answers DA1, and answers in order, so

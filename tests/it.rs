@@ -89,6 +89,7 @@ mod snippets;
 mod spare_process;
 mod sync_model;
 mod takeover;
+mod terminal_background;
 mod thread_elsewhere;
 mod thread_show;
 mod threads;
