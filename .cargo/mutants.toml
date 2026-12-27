@@ -181,6 +181,9 @@ exclude_re = [
     'render/frame_glyphs\.rs:.*replace \| with \^',
     'render/drawing\.rs:.*replace \| with \^ in Drawing::edges',
     'render/drawing\.rs:.*replace \| with \^ in Drawing::side',
+    # Equivalent: a run without a level piece is one cell, or a side alone, and
+    # no caller changes anything for either.
+    'render/drawing\.rs:\d+:21: replace & with \| in Drawing::runs',
     # Equivalent: a grid given no rows is laid out again alike, and no mail
     # lacks a row before each of its own, a frame being three high.
     'render/room\.rs:.*replace > with (==|>=) in Room::made',

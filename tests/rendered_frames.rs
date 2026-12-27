@@ -627,3 +627,42 @@ fn an_empty_cell_keeps_its_tables_rules() {
     assert_eq!(table.iter().filter(ruled).count(), 2, "{rows:#?}");
     assert!(!table[1..table.len() - 1].iter().any(corners), "{rows:#?}");
 }
+
+// The row put in for the frame's top edge parts the bar from the box over it.
+#[test]
+fn a_bar_that_starts_under_a_box_is_not_drawn_up_to_it() {
+    let body = page("a-bar-that-starts-under-a-box-is-not-drawn-up-to-it");
+    let screen = preview(body, &DEFAULT, "Below");
+    let rows = pane(&screen);
+    let first = rows.iter().position(|row| row.contains("Beside")).unwrap();
+    assert_eq!(rows[first].matches('│').count(), 3, "{rows:#?}");
+    let edge = rows[first - 1].trim();
+    assert!(edge.starts_with('┌') && edge.ends_with('┐'), "{rows:#?}");
+}
+
+// Without the fill, the rows put in for the inner frame would cut the outer
+// section in three, too low for a frame each.
+#[test]
+fn a_row_put_into_a_section_goes_on_in_its_fill() {
+    let body = page("a-row-put-into-a-section-goes-on-in-its-fill");
+    let screen = preview(body, &DEFAULT, "Below");
+    assert_eq!(frames(&screen), 2, "{}", screen.text());
+}
+
+#[test]
+fn a_side_moved_out_leaves_the_fill_under_it() {
+    let body = page("a-side-moved-out-leaves-the-fill-under-it");
+    let screen = preview(body, &DEFAULT, "Below");
+    let (row, col) = at(&screen, "│ One");
+    assert_eq!(bg(&screen, row, col), Color::Default, "{}", screen.text());
+    assert!(matches!(bg(&screen, row, col + 1), Color::Rgb(..)));
+}
+
+// Rounded with the corner under it, it would be the end of a frame.
+#[test]
+fn a_corner_with_no_edge_stays_square() {
+    let body = page("a-corner-with-no-edge-stays-square");
+    let screen = preview(body, &DEFAULT, "Below");
+    let rows = pane(&screen).join("\n");
+    assert!(rows.contains('┌') && rows.contains('╰'), "{rows}");
+}

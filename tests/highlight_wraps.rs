@@ -204,6 +204,28 @@ fn a_long_link_of_an_invitation_copies_whole() {
     quit(t);
 }
 
+#[test]
+fn a_link_of_an_invitation_starts_a_line_of_its_own() {
+    let event = EVENT.replace(
+        "SUMMARY:",
+        "DESCRIPTION:https://meet.google.com/abc-defg-hij\r\nSUMMARY:",
+    );
+    let body = FakeBody::multipart(
+        "alternative",
+        vec![
+            FakeBody::plain("Last"),
+            FakeBody::text("calendar", "7bit", event),
+        ],
+    );
+    let (mut t, _server, _home, _browser) = open(body, "Last");
+    drag(&mut t, "stood", "hij");
+    copied(
+        &mut t,
+        "stood\nJoin       https://meet.google.com/abc-defg-hij",
+    );
+    quit(t);
+}
+
 // The edges of a box are rows of the pane, not of the mail.
 #[test]
 fn a_copy_over_a_box_has_no_rows_for_its_edges() {
