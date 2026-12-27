@@ -72,6 +72,9 @@ exclude_re = [
     'onboarding/page\.rs:\d+:53: replace \* with \+ in <impl Widget for Page',
     'drafts/draft_pane\.rs:\d+:33: replace \* with \+ in text_width',
     'frame/layout\.rs:\d+:44: replace \* with \+ in text_area',
+    # Equivalent: the list is at the screen's left edge, where a card's text
+    # starts in column 2, and `2 + MARKS` and `2 * MARKS` are both 4.
+    'list/card_layout\.rs:\d+:34: replace \+ with \* in CardLayout::of',
     # Equivalent: HTML laid out while the plain text shows is never drawn.
     'drafts/draft_preview\.rs:\d+:37: replace \|\| with && in DraftPreview::wanted',
     # Skipped: a spinner turning too fast still turns, and a test of its rate
@@ -184,6 +187,9 @@ exclude_re = [
     # Equivalent: a run without a level piece is one cell, or a side alone, and
     # no caller changes anything for either.
     'render/drawing\.rs:\d+:21: replace & with \| in Drawing::runs',
+    # Equivalent: the cell beside a level run has no arm towards it, or it
+    # would be of the run.
+    'render/rules\.rs:.*replace \| with \^ in join',
     # Equivalent: a grid given no rows is laid out again alike, and no mail
     # lacks a row before each of its own, a frame being three high.
     'render/room\.rs:.*replace > with (==|>=) in Room::made',
