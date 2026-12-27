@@ -48,7 +48,7 @@ pub async fn listen(
     let mut sequence = shown(&mut server, cache, steering, tell).await?;
     // What came during the resync and the Snippets goes first.
     let mut pushed = server.pushed();
-    let mut poll = InboxPoll::new();
+    let (mut poll, mut held) = (InboxPoll::new(), None);
     loop {
         // Another Folder opened since: what the server announces is its own.
         asked.switched |= server.resume(sequence.opening()).is_none();
@@ -61,6 +61,8 @@ pub async fn listen(
         }
 
         if std::mem::take(&mut asked.send) {
+            // Read before the flush: a hold may run out before IDLE begins.
+            held = sender.outbox.next_hold();
             // A resync of the shown Folder shows a Message accepted in Sent.
             asked.switched |= send_outbox(&mut server, cache, sender, tell.send).await?;
             pushed.extend(server.pushed());
@@ -90,7 +92,6 @@ pub async fn listen(
         }
 
         if pushed.is_empty() {
-            let held = sender.outbox.next_hold();
             let wait = poll.wait(&steering.folder, idle_for(held));
             (server, pushed) = idle(server, cache, steering, wait, tell).await?;
             let Some(more) = steering.take() else {
