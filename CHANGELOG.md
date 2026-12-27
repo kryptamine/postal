@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.26.1](https://github.com/kryptamine/postal/compare/v0.26.0...v0.26.1) (2026-12-27)
+
+
+### Bug Fixes
+
+* **release:** let the lock go before Postal restarts ([dc2454f](https://github.com/kryptamine/postal/commit/dc2454f6f42d0f08ae187135ab0dad3b4642d582)), closes [#473](https://github.com/kryptamine/postal/issues/473)
+* **smtp:** send a Message whose hold runs out while the sync is busy ([d9b5683](https://github.com/kryptamine/postal/commit/d9b5683f36e14fe78bdf5ff909075954d30881e5))
+* **ui:** wait longer for the terminal's background colour ([92b2113](https://github.com/kryptamine/postal/commit/92b21134e47a0e12614d04d8d7f833378b217c14)), closes [#473](https://github.com/kryptamine/postal/issues/473)
+
 ## [0.26.0](https://github.com/kryptamine/postal/compare/v0.25.2...v0.26.0) (2026-12-25)
 
 
