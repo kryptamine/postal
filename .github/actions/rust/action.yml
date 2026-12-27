@@ -5,6 +5,9 @@ inputs:
   components:
     description: Extra rustup components, e.g. "rustfmt, clippy"
     default: ""
+  shared-key:
+    description: Name of a Rust cache that jobs with the same dependencies share; empty keeps one per job
+    default: ""
 
 runs:
   using: composite
@@ -24,4 +27,5 @@ runs:
     # Only main saves: a pull request restores its cache rather than evicting it.
     - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       with:
+        shared-key: ${{ inputs.shared-key }}
         save-if: ${{ github.ref == 'refs/heads/main' }}
