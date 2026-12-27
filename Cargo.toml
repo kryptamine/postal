@@ -23,7 +23,7 @@ html2text = { version = "0.17.4", features = ["css"] }
 html5ever = "0.40.1"
 icalendar = { version = "0.17.18", default-features = false, features = ["parser"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
-keyring = "4.2.0"
+keyring-core = "1.1.0"
 lettre = { version = "0.11.26", default-features = false, features = ["builder", "smtp-transport", "tokio1-rustls", "webpki-roots", "aws-lc-rs"] }
 libc = "0.2.192"
 mail-parser = { version = "1.0.6", features = ["full_encoding"] }
@@ -53,10 +53,14 @@ rmcp = { version = "3.17.0", default-features = false, features = ["server", "tr
 schemars = "1.2.3"
 
 [target.'cfg(target_os = "macos")'.dependencies]
+apple-native-keyring-store = { version = "1.0.3", features = ["keychain"] }
 block2 = { version = "0.6.2", default-features = false, features = ["std"] }
 objc2 = "0.6.5"
 objc2-contacts = { version = "0.3.2", default-features = false, features = ["std", "block2", "CNContact", "CNContactFetchRequest", "CNContactStore", "CNFetchRequest", "CNLabeledValue"] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSArray", "NSError", "NSString"] }
+
+[target.'cfg(not(target_os = "macos"))'.dependencies]
+zbus-secret-service-keyring-store = { version = "2.0.0", features = ["crypto-rust"] }
 
 # The crate name `postal` is taken on crates.io; the command stays `postal`.
 [[bin]]
