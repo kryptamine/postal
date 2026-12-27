@@ -641,7 +641,7 @@ fn a_bar_that_starts_under_a_box_is_not_drawn_up_to_it() {
 }
 
 // Without the fill, the rows put in for the inner frame would cut the outer
-// section in three, too low for a frame each.
+// section in three, and its frame would go.
 #[test]
 fn a_row_put_into_a_section_goes_on_in_its_fill() {
     let body = page("a-row-put-into-a-section-goes-on-in-its-fill");

@@ -169,6 +169,30 @@ fn install_restarts_on_the_release_once_the_user_is_away() {
     quit(t);
 }
 
+// The terminal need not report its focus again to the new process, which
+// would notify a user who is looking at it.
+#[test]
+fn a_restart_in_a_terminal_with_focus_raises_no_notification() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let mut t = installed.spawn(installed.terminal(&home, &releases));
+    t.focus_in().unwrap();
+    t.wait_until(|s| s.contains("99.0.0 out · I install"))
+        .unwrap();
+    latest_is_running(&releases);
+
+    t.send(Key::Char('I')).unwrap();
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    // The notification is raised by a process of its own.
+    thread::sleep(Duration::from_millis(1000));
+    quit(t);
+    assert_eq!(installed.notifier.notified(), [""; 0]);
+}
+
 /// Away from a terminal without focus, told by the time this returns.
 fn go_away(t: &mut Terminal) {
     t.focus_out().unwrap();
