@@ -239,7 +239,8 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
 }
 
 fn quit_from_help(mut t: Terminal) {
-    escape(&mut t, |s| !popup_open(s));
+    // Not `popup_open`: a popup too small to draw its keys has no `esc close`.
+    escape(&mut t, |s| !s.contains(" Help "));
     quit(t);
 }
 
