@@ -1,5 +1,12 @@
 use std::path::{Path, PathBuf};
 
+#[cfg(target_os = "macos")]
+use apple_native_keyring_store::keychain::Store;
+use keyring_core::Entry;
+use keyring_core::api::CredentialStoreApi as _;
+#[cfg(not(target_os = "macos"))]
+use zbus_secret_service_keyring_store::Store;
+
 use crate::account::credential::Credential;
 
 const SERVICE: &str = "postal";
@@ -13,7 +20,7 @@ pub enum Error {
         .config.display()
     )]
     Unavailable {
-        source: keyring::Error,
+        source: keyring_core::Error,
         config: PathBuf,
     },
 }
@@ -22,13 +29,10 @@ pub enum Error {
 /// entry. It never falls back to the file store; `config` is named in the
 /// hint to switch to it.
 pub fn read(account: &str, config: &Path) -> Result<Option<Credential>, Error> {
-    let secret = forced_failure().map_or_else(
-        || keyring::Entry::new(SERVICE, account)?.get_password(),
-        Err,
-    );
+    let secret = forced_failure().map_or_else(|| entry(account)?.get_password(), Err);
     match secret {
         Ok(secret) => Ok(Some(Credential::new(secret))),
-        Err(keyring::Error::NoEntry) => Ok(None),
+        Err(keyring_core::Error::NoEntry) => Ok(None),
         Err(source) => Err(Error::Unavailable {
             source,
             config: config.to_owned(),
@@ -38,10 +42,7 @@ pub fn read(account: &str, config: &Path) -> Result<Option<Credential>, Error> {
 
 pub fn write(account: &str, secret: &Credential, config: &Path) -> Result<(), Error> {
     forced_failure()
-        .map_or_else(
-            || keyring::Entry::new(SERVICE, account)?.set_password(secret.expose()),
-            Err,
-        )
+        .map_or_else(|| entry(account)?.set_password(secret.expose()), Err)
         .map_err(|source| Error::Unavailable {
             source,
             config: config.to_owned(),
@@ -50,12 +51,9 @@ pub fn write(account: &str, secret: &Credential, config: &Path) -> Result<(), Er
 
 /// Removes the credential of `account`; there being none is no error.
 pub fn delete(account: &str, config: &Path) -> Result<(), Error> {
-    let deleted = forced_failure().map_or_else(
-        || keyring::Entry::new(SERVICE, account)?.delete_credential(),
-        Err,
-    );
+    let deleted = forced_failure().map_or_else(|| entry(account)?.delete_credential(), Err);
     match deleted {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+        Ok(()) | Err(keyring_core::Error::NoEntry) => Ok(()),
         Err(source) => Err(Error::Unavailable {
             source,
             config: config.to_owned(),
@@ -63,9 +61,13 @@ pub fn delete(account: &str, config: &Path) -> Result<(), Error> {
     }
 }
 
+fn entry(account: &str) -> Result<Entry, keyring_core::Error> {
+    Store::new()?.build(SERVICE, account, None)
+}
+
 /// Test seam: a test cannot lock the real keychain, so `POSTAL_KEYCHAIN_FAIL`
 /// makes it refuse access, with the variable's value as the reason.
-fn forced_failure() -> Option<keyring::Error> {
+fn forced_failure() -> Option<keyring_core::Error> {
     let reason = std::env::var("POSTAL_KEYCHAIN_FAIL").ok()?;
-    Some(keyring::Error::NoStorageAccess(reason.into()))
+    Some(keyring_core::Error::NoStorageAccess(reason.into()))
 }
