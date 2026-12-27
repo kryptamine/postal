@@ -611,7 +611,9 @@ fn a_jump_down_brings_a_short_message_up_to_the_bottom_row() {
     t.wait_until(|s| s.contains(" 1/3 ") && s.contains("Ada 01"))
         .unwrap();
     t.send(Key::Char('n')).unwrap();
-    let screen = t.snapshot_after(|s| s.contains(" 2/3 ")).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.contains(" 2/3 ") && !s.contains("Loading…"))
+        .unwrap();
     assert!(screen.row_text(13).contains("Dee settles it"), "{screen}");
     assert!(screen.row_text(10).contains("From    Dee"), "{screen}");
     quit(t);

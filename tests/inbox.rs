@@ -77,7 +77,9 @@ fn shows_the_newest_messages_first_and_moves_the_selection() {
     let home = Home::for_server(&server);
     let mut t = postal(&home);
 
-    let screen = t.snapshot_after(loaded).unwrap();
+    let screen = t
+        .snapshot_after(|s| loaded(s) && !s.contains("Loading…"))
+        .unwrap();
     insta::assert_snapshot!(screen);
     assert_eq!(selected_subject(&screen).as_deref(), Some("Newest"));
 
