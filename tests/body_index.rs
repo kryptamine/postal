@@ -505,7 +505,10 @@ fn the_hint_line_shows_how_far_the_index_is_while_a_search_is_open() {
     t.send_str("zeppelin").unwrap();
     // The 100 past the newest page count before they are cached.
     let screen = t
-        .snapshot_after(|s| hint_line(s).contains(" of 601)"))
+        .snapshot_after(|s| {
+            let hint = hint_line(s);
+            hint.contains("/zeppelin") && hint.contains(" of 601)")
+        })
         .unwrap();
     let hint = hint_line(&screen);
     let (percent, indexed) = hint

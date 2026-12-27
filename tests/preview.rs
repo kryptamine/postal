@@ -366,9 +366,14 @@ fn with_old_plans(server: &FakeImap, home: &Home) {
 }
 
 fn rows(home: &Home, count: &str) -> i64 {
-    rusqlite::Connection::open(home.cache_path())
-        .and_then(|cache| cache.query_row(count, [], |row| row.get(0)))
-        .unwrap_or(0)
+    // Read only: opened first, it would make an empty Cache, which Postal
+    // takes for an old one and puts another in place of.
+    rusqlite::Connection::open_with_flags(
+        home.cache_path(),
+        rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY,
+    )
+    .and_then(|cache| cache.query_row(count, [], |row| row.get(0)))
+    .unwrap_or(0)
 }
 
 /// Enough Messages that `FIRST_UID` names the newest once they are numbered
