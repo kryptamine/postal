@@ -222,6 +222,18 @@ struct Inbox {
 }
 
 impl Inbox {
+    fn deliver(&mut self, folder: &str, message: FakeMessage) -> u32 {
+        let msgid = self.next_msgid;
+        self.next_msgid += 1;
+        if !self.folder_mut(folder).apart() {
+            for all in self.folders.iter_mut().filter(|f| f.mirrors) {
+                all.push(msgid, message.clone());
+            }
+        }
+
+        self.folder_mut(folder).push(msgid, message)
+    }
+
     fn folder(&self, name: &str) -> Option<&Folder> {
         self.folders.iter().find(|f| f.name == name)
     }
@@ -330,18 +342,7 @@ impl FakeImap {
     /// As `deliver`, to the Folder named `folder`, and a copy to All Mail if
     /// listed, unless `folder` is Trash or Spam.
     pub fn deliver_to(&self, folder: &str, message: FakeMessage) -> u32 {
-        let mut inbox = self.inbox.lock().unwrap();
-        let msgid = inbox.next_msgid;
-        inbox.next_msgid += 1;
-        if !inbox.folder_mut(folder).apart() {
-            for all in inbox.folders.iter_mut().filter(|f| f.mirrors) {
-                all.push(msgid, message.clone());
-            }
-        }
-
-        let uid = inbox.folder_mut(folder).push(msgid, message);
-        drop(inbox);
-        uid
+        self.inbox.lock().unwrap().deliver(folder, message)
     }
 
     /// Lists a new Folder after the others, holding `messages` in sequence
@@ -583,17 +584,15 @@ impl FakeImap {
 
     /// As `renumber`, for the Folder named `folder`.
     pub fn renumber_folder(&self, folder: &str, messages: Vec<FakeMessage>) {
-        {
-            let mut state = self.inbox.lock().unwrap();
-            let renumbered = state.folder_mut(folder);
-            renumbered.uid_validity += 1;
-            renumbered.uid_next = 1;
-            renumbered.messages.clear();
-            drop(state);
-        }
-
+        // Under one lock: an IDLE amid the deliveries would announce the
+        // Folder emptied, and Postal ask for other UIDs than the test awaits.
+        let mut state = self.inbox.lock().unwrap();
+        let renumbered = state.folder_mut(folder);
+        renumbered.uid_validity += 1;
+        renumbered.uid_next = 1;
+        renumbered.messages.clear();
         for message in messages {
-            self.deliver_to(folder, message);
+            state.deliver(folder, message);
         }
     }
 
