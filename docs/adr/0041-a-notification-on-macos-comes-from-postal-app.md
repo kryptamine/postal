@@ -15,7 +15,7 @@ relaunches the app, which runs the command through no shell. The app knows
 no terminal and no herdr: Postal hands it `postal bring-forward` with what
 the TUI's environment says, and the logic stays in Rust, where a test
 reaches it. The app carries `AppIcon.icns`, which `make launcher` draws
-from `assets/brand/postal-app-icon-macos-1024.png`.
+from `macos/app-icon.png`.
 
 **Registered before it notifies.** Notification Center keeps the icon it
 first finds for a bundle identifier, and never looks again: a new version

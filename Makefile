@@ -60,7 +60,7 @@ dist: $(if $(LAUNCHER),launcher) ## pack the release archive of postal for TARGE
 	cd dist && shasum -a 256 $(DIST).tar.gz > $(DIST).tar.gz.sha256
 
 launcher: ## build the macOS mailto: launcher postal carries
-	@SIGN=$(SIGN) scripts/launcher.sh $(TARGET) $(LAUNCHER)
+	@SIGN=$(SIGN) macos/launcher.sh $(TARGET) $(LAUNCHER)
 
 fmt: ## format the Rust, the C++ and the Lua
 	cargo fmt
