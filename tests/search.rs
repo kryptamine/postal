@@ -878,7 +878,12 @@ fn a_count_that_comes_late_adds_no_row_to_a_cleared_query() {
     t.wait_until(|s| list(s).contains("Quarterly report"))
         .unwrap();
     thread::sleep(Duration::from_secs(2));
-    let screen = t.screen();
+    assert!(!list(&t.screen()).contains("more in"), "{}", t.screen());
+    // Whatever wakes Postal next finds the count waiting.
+    t.resize(120, 38).unwrap();
+    let screen = t
+        .snapshot_after(|s| s.rows() == 38 && hint_line(s).contains('/'))
+        .unwrap();
     assert!(!list(&screen).contains("more in"), "{screen}");
     quit(t);
 }
