@@ -17,13 +17,18 @@ manifest starts at `0.0.0`, below `Cargo.toml`'s `0.1.0`, so the first
 `feat` releases `0.1.0`; `bootstrap-sha` starts the changelog at the commit
 before release-please, not at the first commit of the repository.
 
-**What releases.** The site deploys on its own from `landing.yml`, so a
-commit to it releases no Postal. `exclude-paths` skips a commit whose files
-all lie in `landing/`, `demo/`, `docs/`, `.github/` or `.claude/`, none of
-which ships; one file outside them and the commit counts. `assets/brand/`
-is not listed, since the binary embeds its lockup. A fix to the release
-workflow alone opens no release PR either: a manual run finishes a draft,
-and new binaries for a published version need `release-as` in the config.
+**What releases.** The site deploys on its own from `landing.yml`, so a commit
+to it releases no Postal. `exclude-paths` skips a commit whose files all lie
+in `landing/`, `assets/`, `scripts/`, `demo/`, `docs/`, `.github/` or
+`.claude/`, none of which ships; one file outside them and the commit counts.
+What the binary embeds therefore lives elsewhere: the lockup in `src/cli/`,
+the script and the icon of `Postal.app` in `macos/`. The last commit of a
+rebased pull request can count with the files of the whole pull request:
+release-please takes the two for one when the other commits fall on another
+page of the history. So keep a change to the site out of a pull request that
+changes Postal. A fix to the release workflow or to `scripts/sign-macos.sh`
+alone opens no release PR either: a manual run finishes a draft, and new
+binaries for a published version need `release-as` in the config.
 
 **Token.** A PR opened with `GITHUB_TOKEN` starts no workflow, so the `ci`
 check the ruleset requires would never run on the release PR. The workflow
