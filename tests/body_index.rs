@@ -746,6 +746,43 @@ fn every_refused_refetch_comes_on_the_next_connection() {
     quit(t);
 }
 
+// Opened meanwhile, the Folder is cached anew already: the next connection
+// has nothing left to fetch of it.
+#[test]
+fn a_refused_refetch_another_connection_made_is_not_made_again() {
+    let mail = |subject: &str, word: &str| {
+        FakeMessage::new("Ada", subject, "2024-05-01T09:00:00Z")
+            .body(FakeBody::plain(&past_the_snippet(word)))
+    };
+    let server = FakeImap::start(messages(1));
+    server.without_gmail();
+    server.add_folder("Projects", &[], vec![mail("Plans", "oldword")]);
+    let home = Home::for_server(&server);
+    let t = started(&server, &home);
+    wait_for(|| found(&home, "oldword") == ["Plans"]);
+    quit(t);
+
+    server.renumber_folder("Projects", vec![mail("Stranger", "newword")]);
+    server.refuse(Refusal::FetchIn("Projects"));
+    let mut t = started(&server, &home);
+    wait_for(|| log_says(&home, "refetching Projects was refused"));
+    server.accept();
+    show_until(&mut t, "projects", "Projects", "Stranger");
+    wait_for(|| found(&home, "newword") == ["Stranger"]);
+    show_until(&mut t, "inbox", "Inbox", "Subject 0");
+
+    server.fail(Outage::Offline);
+    server.clear_commands();
+    server.recover();
+    // The idle fetch connection finds itself cut only once it has work.
+    server.deliver(mail("Later", "laterword"));
+    wait_for(|| found(&home, "laterword") == ["Later"]);
+    quit(t);
+    let commands = server.commands();
+    let examined = commands.iter().any(|c| c == "EXAMINE \"Projects\"");
+    assert!(!examined, "{commands:#?}");
+}
+
 // The body pass itself may find the Folder renumbered: passed over then, it
 // is indexed once cached anew, with no reconnect between.
 #[test]

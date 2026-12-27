@@ -253,6 +253,16 @@ fn a_paragraph_that_starts_like_a_wrapped_cell_copies_as_one_line() {
 /// The columns of text in the pane of `open`.
 const PANE: usize = 74;
 
+// The row is full to its last column, so the break takes both spaces.
+#[test]
+fn both_spaces_a_full_row_breaks_at_are_copied() {
+    let line = format!("{} full  there", "a".repeat(PANE - 5));
+    let (mut t, _server, _home, _browser) = open(FakeBody::plain(&line), "there");
+    copy_from(&mut t, "aaa");
+    copied(&mut t, &line);
+    quit(t);
+}
+
 // The blank a line ends in takes no row of its own, quoted or not.
 #[test]
 fn a_blank_past_the_edge_makes_no_line() {

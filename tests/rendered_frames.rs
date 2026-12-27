@@ -666,3 +666,23 @@ fn a_corner_with_no_edge_stays_square() {
     let rows = pane(&screen).join("\n");
     assert!(rows.contains('┌') && rows.contains('╰'), "{rows}");
 }
+
+// The edges of the two boxes meet in the last row, past which there is no
+// blank one to drop.
+#[test]
+fn a_box_cut_off_at_the_end_of_the_mail_still_shows() {
+    let body = page("a-box-cut-off-at-the-end-of-the-mail-still-shows");
+    let screen = preview(body, &DEFAULT, "One");
+    let rows = pane(&screen);
+    let one = rows.iter().position(|row| row.contains("One")).unwrap();
+    assert!(rows[one - 1].trim().starts_with('┌'), "{rows:#?}");
+}
+
+// Words in the row of a rule keep it, and the bar it ends in hides none.
+#[test]
+fn a_rule_that_ends_in_a_bar_stays_beside_words() {
+    let body = page("a-rule-that-ends-in-a-bar-stays-beside-words");
+    let screen = preview(body, &DEFAULT, "Below");
+    let rows = pane(&screen);
+    assert!(rows.iter().any(|row| row.contains("─┤Beside")), "{rows:#?}");
+}

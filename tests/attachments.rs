@@ -114,6 +114,21 @@ fn a_message_with_attachments_is_marked_and_lists_them_under_the_header() {
     quit(t);
 }
 
+#[test]
+fn without_an_avatar_the_marker_stands_left_of_the_subject() {
+    let server = FakeImap::start(vec![message("Ada", "Contract", 18, contract())]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 100);
+    let screen = t.snapshot_after(|s| shown(s, "report.pdf")).unwrap();
+    quit(t);
+    let row = support::card::row_of(&screen, "Ada").unwrap();
+    assert_eq!(
+        screen.cell(row + 1, 2).unwrap().contents(),
+        MARKER,
+        "{screen}"
+    );
+}
+
 // A Thread is marked for a file any of its Messages carries, one in
 // another Folder too.
 // A size of 1024 KB once rounded reads as megabytes, and megabytes round

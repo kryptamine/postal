@@ -419,6 +419,30 @@ fn a_restart_does_not_compose_the_link_it_was_started_on_again() {
     assert_eq!(fs::read_to_string(edited).unwrap(), "once\n");
 }
 
+// A download may take longer than any other Toast lasts.
+#[test]
+fn installing_is_said_until_the_release_is_in() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    releases.stall(&archive_path("v99.0.0"));
+    let installed = Installed::new();
+    let mut t = installed.spawn(installed.terminal(&home, &releases));
+    t.wait_until(|s| s.contains("99.0.0 out · I install"))
+        .unwrap();
+    latest_is_running(&releases);
+
+    t.send(Key::Char('I')).unwrap();
+    t.wait_until(|s| s.contains("installing 99.0.0…")).unwrap();
+    outlast_a_toast();
+    assert!(t.screen().contains("installing 99.0.0…"), "{}", t.screen());
+    releases.release();
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    quit(t);
+}
+
 // An archive that fails its sha256 is said once and never fetched again,
 // by this TUI or the next.
 #[test]
