@@ -140,6 +140,28 @@ fn the_body_of_a_message_the_fetch_connection_was_not_told_of_comes_at_once() {
     assert!(commands.contains(&asked), "{commands:#?}");
 }
 
+// Examined again for each body, a Folder costs a round trip more every time.
+#[test]
+fn a_body_the_open_folder_covers_is_asked_for_with_no_other_examine() {
+    let server = FakeImap::start(numbered(20));
+    server.without_gmail();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, 120);
+    t.wait_until(|s| previewed(s, 20)).unwrap();
+    wait_for(|| home.cached_bodies() == 3 && idling(&server));
+    server.clear_commands();
+
+    t.send(Key::Char('G')).unwrap();
+    t.wait_until(|s| previewed(s, 1)).unwrap();
+    quit(t);
+
+    let commands = server.commands();
+    let asked = format!("UID FETCH {FIRST_UID} (UID BODYSTRUCTURE)");
+    assert!(commands.contains(&asked), "{commands:#?}");
+    let examined = commands.iter().any(|c| c.starts_with("EXAMINE"));
+    assert!(!examined, "{commands:#?}");
+}
+
 // Opened, a Message gone from the server unheard of leaves the list: its
 // error would otherwise stay there for good.
 #[test]
