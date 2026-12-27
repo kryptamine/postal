@@ -129,6 +129,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust
+        with:
+          shared-key: test
       # tests/nvim.rs runs the plugin's smoke check with the real binary. For
       # `stable` the action runs Homebrew, which hangs on an Intel runner; for a
       # version it downloads Neovim's own archive.
@@ -160,6 +162,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: ./.github/actions/rust
+        with:
+          shared-key: test
       - run: cargo test --features alloc-count --test frame_allocations
 
   deny:
