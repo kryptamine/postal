@@ -381,11 +381,7 @@ pub fn hit(area: Rect, settings: &Settings, at: Position) -> Option<Hit> {
 }
 
 const fn line(inner: Rect, y: u16) -> Rect {
-    Rect {
-        y,
-        height: 1,
-        ..inner
-    }
+    Rect::new(inner.x, y, inner.width, 1)
 }
 
 /// Tall enough for the longest tab, so switching never resizes it.

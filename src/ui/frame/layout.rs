@@ -40,11 +40,7 @@ pub fn split(area: Rect, mode: Mode) -> Panes {
         ..area
     };
 
-    let hint = Rect {
-        y: body.bottom(),
-        height: area.height.min(1),
-        ..area
-    };
+    let hint = Rect::new(area.x, body.bottom(), area.width, area.height.min(1));
 
     let (list, preview) = match mode {
         Mode::List | Mode::Query | Mode::Menu => {
