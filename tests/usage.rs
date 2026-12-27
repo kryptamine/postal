@@ -2,7 +2,7 @@ use crate::support;
 
 use support::home::Home;
 
-const LOCKUP: &str = include_str!("../assets/brand/postal-lockup.txt");
+const LOCKUP: &str = include_str!("../src/cli/lockup.txt");
 
 fn help(args: &[&str]) -> String {
     let home = Home::new("");

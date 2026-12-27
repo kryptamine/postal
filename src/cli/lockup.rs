@@ -1,6 +1,6 @@
 use clap::builder::{StyledStr, styling::AnsiColor};
 
-const LOCKUP: &str = include_str!("../../assets/brand/postal-lockup.txt");
+const LOCKUP: &str = include_str!("lockup.txt");
 // The columns the stamp fills on each line, as `scripts/brand.py` draws it.
 const STAMP: usize = 19;
 

@@ -247,8 +247,9 @@ Used sparingly: one motif per section at most.
 
 ### Files
 
-All in `assets/brand/`, drawn by `scripts/brand.py` (`make brand`):
-edit the script, not the files. Each colour comes as its own file:
+In `assets/brand/` unless the table names a folder, drawn by
+`scripts/brand.py` (`make brand`): edit the script, not the files. Each
+colour comes as its own file:
 Postbox Red (no suffix), `-night` for graphite, `-ink` and `-paper` for
 one colour.
 
@@ -260,9 +261,10 @@ one colour.
 | Wordmark | postal-wordmark.svg | Where the mark is already shown |
 | Favicon | favicon.svg (follows the tab's theme), favicon-16/32.png | Browser tabs |
 | App icon | postal-app-icon.svg, -512.png, apple-touch-icon.png | Graphite tile, night-red stamp |
+| App icon, macOS | macos/app-icon.png | `Postal.app` |
 | Social preview | social-preview.svg/.png (1280 × 640) | GitHub, link cards |
 | Terminal | postal-mark.txt | Onboarding, `--version` |
-| Terminal lockup | postal-lockup.txt | Above `postal --help` |
+| Terminal lockup | src/cli/lockup.txt | Above `postal --help` |
 
 Clear space round the mark is one perforation pitch (8 units).
 

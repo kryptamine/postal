@@ -2,7 +2,7 @@
 # requires-python = ">=3.11"
 # dependencies = ["fonttools==4.68.0", "skia-pathops==0.9.2", "resvg-py==0.5.0"]
 # ///
-"""Draws the logo files in assets/brand/ from code; see docs/brand-guidelines.md.
+"""Draws the logo files from code; see docs/brand-guidelines.md.
 
 Every SVG is pure paths, with no fonts or masks, so all renderers agree.
 """
@@ -137,8 +137,8 @@ def write(name, text):
     (OUT / name).write_text(text)
 
 
-def png(name, text, width, height):
-    (OUT / name).write_bytes(bytes(resvg_py.svg_to_bytes(svg_string=text, width=width, height=height)))
+def png(path, text, width, height):
+    path.write_bytes(bytes(resvg_py.svg_to_bytes(svg_string=text, width=width, height=height)))
 
 
 def main():
@@ -194,22 +194,22 @@ def main():
 
     write("postal-mark.txt", "┌┄┄┄┄┄┐\n┆ ›_  ┆\n└┄┄┄┄┄┘\n")
     # The stamp fills the first 19 columns of each line, which the CLI colours.
-    write("postal-lockup.txt",
-          "▄█▄█▄█▄█▄█▄█▄█▄█▄█▄\n"
-          "▄████▄ ▀██████████▄                         ██          ██\n"
-          "▄██████▄ ▀████████▄   ██▀▀█▄ ▄█▀▀█▄ ▄█▀▀▀▀ ▀██▀▀  ▀▀▀█▄ ██\n"
-          "▄██████▀ ▄████████▄   ██  ██ ██  ██  ▀▀▀█▄  ██   ▄█▀▀██ ██\n"
-          "▄████▀ ▄███    ███▄   ██▀▀▀  ▀█▄▄█▀ ▄▄▄▄█▀  ▀█▄▄ ▀█▄▄██ ██\n"
-          " █▀█▀█▀█▀█▀█▀█▀█▀█    ██")
+    (ROOT / "src" / "cli" / "lockup.txt").write_text(
+        "▄█▄█▄█▄█▄█▄█▄█▄█▄█▄\n"
+        "▄████▄ ▀██████████▄                         ██          ██\n"
+        "▄██████▄ ▀████████▄   ██▀▀█▄ ▄█▀▀█▄ ▄█▀▀▀▀ ▀██▀▀  ▀▀▀█▄ ██\n"
+        "▄██████▀ ▄████████▄   ██  ██ ██  ██  ▀▀▀█▄  ██   ▄█▀▀██ ██\n"
+        "▄████▀ ▄███    ███▄   ██▀▀▀  ▀█▄▄█▀ ▄▄▄▄█▀  ▀█▄▄ ▀█▄▄██ ██\n"
+        " █▀█▀█▀█▀█▀█▀█▀█▀█    ██")
 
     small_red = svg(small_view, f'<path fill="{RED}" d="{small}"/>')
-    png("favicon-16.png", small_red, 16, 16)
-    png("favicon-32.png", small_red, 32, 32)
-    png("apple-touch-icon.png", app, 180, 180)
-    png("postal-app-icon-512.png", app, 512, 512)
-    png("postal-app-icon-macos-1024.png", mac_app, 1024, 1024)
-    png("social-preview.png", social, 1280, 640)
-    png("postal-logo-1024.png", svg(lock_view, f'<path fill="{RED}" d="{full}"/><path fill="{INK}" d="{word_d}"/>'),
+    png(OUT / "favicon-16.png", small_red, 16, 16)
+    png(OUT / "favicon-32.png", small_red, 32, 32)
+    png(OUT / "apple-touch-icon.png", app, 180, 180)
+    png(OUT / "postal-app-icon-512.png", app, 512, 512)
+    png(ROOT / "macos" / "app-icon.png", mac_app, 1024, 1024)
+    png(OUT / "social-preview.png", social, 1280, 640)
+    png(OUT / "postal-logo-1024.png", svg(lock_view, f'<path fill="{RED}" d="{full}"/><path fill="{INK}" d="{word_d}"/>'),
         1024, round(1024 * lock_view[3] / lock_view[2]))
 
 

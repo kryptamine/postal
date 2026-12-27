@@ -13,7 +13,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out=$(dirname "$zip")
 app=$out/Postal.app
 iconset=$out/AppIcon.iconset
-icon=$root/assets/brand/postal-app-icon-macos-1024.png
+icon=$root/macos/app-icon.png
 arch=${target%%-*}
 swift_target=${arch/aarch64/arm64}-apple-macos13.0
 
