@@ -35,6 +35,15 @@ pub fn unread(screen: &Screen, row: u16) -> bool {
     })
 }
 
+/// Whether the card whose senders are on `row` shows the Star: on that row
+/// beside an avatar, else on its last.
+pub fn starred(screen: &Screen, row: u16) -> bool {
+    let row = if avatars(screen) { row } else { row + 2 };
+    screen
+        .cell(row, 2)
+        .is_some_and(|cell| cell.contents() == "★")
+}
+
 pub fn row_of(screen: &Screen, text: &str) -> Option<u16> {
     (0..screen.rows()).find(|&row| screen.row_text(row).contains(text))
 }

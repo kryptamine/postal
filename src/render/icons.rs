@@ -1,5 +1,8 @@
 use crate::{account::config::IconChoice, domain::folder::Role, domain::shown::Shown};
 
+/// A starred Message, in either look.
+pub const STAR: &str = "★";
+
 /// Nerd Font glyphs (v3 code points), or the plain look that any font draws.
 #[derive(Clone, Copy)]
 pub enum Icons {

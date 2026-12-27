@@ -24,7 +24,7 @@ pub async fn send(server: &mut ImapSession, cache: &Cache) -> Result<(), Error> 
             continue;
         };
 
-        for flag in [Flag::Seen, Flag::Answered] {
+        for flag in Flag::ALL {
             for added in [true, false] {
                 let uids: Vec<Uid> = changes
                     .iter()

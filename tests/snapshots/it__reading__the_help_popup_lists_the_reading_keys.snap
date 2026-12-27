@@ -20,8 +20,8 @@ size: 80x24  cursor: hidden
 │ Line 1│ E                         open the Message in $EDITOR       │        │
 │ Line 1│ B                         open the Message in the browser   │        │
 │ Line 1│ U                         mark the Message Unread           │        │
+│ Line 1│ *                         star, or take the star off        │        │
 │ Line 1│ Backspace                 delete; in Trash, forever         │        │
-│ Line 1│ e                         archive                           │        │
 │ Line 1│                                                             │        │
 │ Line 1│ / filter · j/k scroll · esc close                           │        │
 │ Line 1│                                                             │        │

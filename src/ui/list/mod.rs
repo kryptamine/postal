@@ -23,4 +23,5 @@ pub mod picks;
 pub mod search;
 pub mod selection;
 mod senders;
+pub mod starring;
 mod words_pattern;

@@ -98,7 +98,7 @@ fn uid_and_flags(seq: u32, stored: &Stored) -> Data<'static> {
     let message = &stored.message;
     let items = vec![
         MessageDataItem::Uid(NonZeroU32::new(stored.uid).unwrap()),
-        MessageDataItem::Flags(flags(message.seen, message.answered)),
+        MessageDataItem::Flags(flags(message)),
     ];
     Data::Fetch {
         seq: NonZeroU32::new(seq).unwrap(),
@@ -361,7 +361,7 @@ pub(super) fn fetch(seq: u32, stored: &Stored, asked: &Asked) -> Data<'static> {
     let received = chrono::DateTime::parse_from_rfc3339(&message.internal_date).unwrap();
     let mut items = vec![
         MessageDataItem::Uid(NonZeroU32::new(stored.uid).unwrap()),
-        MessageDataItem::Flags(flags(message.seen, message.answered)),
+        MessageDataItem::Flags(flags(message)),
         MessageDataItem::InternalDate(DateTime::try_from(received).unwrap()),
         MessageDataItem::Envelope(envelope),
         MessageDataItem::ModSeq(NonZeroU64::new(stored.modseq).unwrap()),

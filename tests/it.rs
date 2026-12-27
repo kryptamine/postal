@@ -87,6 +87,7 @@ mod sign_in;
 mod signature;
 mod snippets;
 mod spare_process;
+mod star;
 mod sync_model;
 mod takeover;
 mod terminal_background;

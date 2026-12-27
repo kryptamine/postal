@@ -59,6 +59,7 @@ pub enum Steer {
     /// this Account: its Messages in other Folders are asked for.
     Read(Option<(AccountId, ThreadId)>),
     MarkUnread,
+    Star,
     Delete,
     Archive,
     /// The Folder Picker opened to move Messages to the Folder picked.

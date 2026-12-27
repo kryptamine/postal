@@ -463,6 +463,27 @@ impl FakeImap {
             .seen
     }
 
+    /// As another client stars it, or takes the star off.
+    pub fn set_starred(&self, uid: u32, starred: bool) {
+        let mut state = self.inbox.lock().unwrap();
+        let inbox = state.inbox();
+        let modseq = inbox.bump();
+        let stored = inbox.stored(uid);
+        stored.modseq = modseq;
+        stored.message.starred = starred;
+        drop(state);
+    }
+
+    pub fn starred(&self, folder: &str, uid: u32) -> bool {
+        self.inbox
+            .lock()
+            .unwrap()
+            .folder_mut(folder)
+            .stored(uid)
+            .message
+            .starred
+    }
+
     pub fn answered(&self, folder: &str, uid: u32) -> bool {
         self.inbox
             .lock()
@@ -936,12 +957,16 @@ fn tick(
     true
 }
 
-fn flags(seen: bool, answered: bool) -> Vec<FlagFetch<'static>> {
-    [(seen, Flag::Seen), (answered, Flag::Answered)]
-        .into_iter()
-        .filter(|&(set, _)| set)
-        .map(|(_, flag)| FlagFetch::Flag(flag))
-        .collect()
+fn flags(message: &FakeMessage) -> Vec<FlagFetch<'static>> {
+    [
+        (message.seen, Flag::Seen),
+        (message.answered, Flag::Answered),
+        (message.starred, Flag::Flagged),
+    ]
+    .into_iter()
+    .filter(|&(set, _)| set)
+    .map(|(_, flag)| FlagFetch::Flag(flag))
+    .collect()
 }
 
 /// A response code imap-types has no variant for, such as Gmail's.

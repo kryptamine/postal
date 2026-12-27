@@ -84,6 +84,7 @@ fn message(attributes: &[AttributeValue<'_>], origin: Origin<'_>) -> Option<NewM
         received,
         unread: flags.unread,
         answered: flags.answered,
+        starred: flags.starred,
         sender: envelope
             .and_then(sender)
             .unwrap_or_else(|| raw_from(header)),

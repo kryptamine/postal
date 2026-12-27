@@ -15,15 +15,20 @@ pub struct FolderFlags {
 }
 
 impl Cache {
-    /// Sets Unread on each `(folder, uid)` and on Gmail's copies of it in
-    /// other Folders, adjusting their Unread counts, and queues the change
-    /// for the server. Returns whether any row changed.
-    pub fn mark(&self, messages: &[MessageRef], unread: bool) -> Result<bool, Error> {
+    /// Sets `flag`, or takes it off, on each `(folder, uid)` and on Gmail's
+    /// copies of it in other Folders, and queues the change for the server.
+    /// Returns whether any row changed.
+    pub fn set_flag(
+        &self,
+        messages: &[MessageRef],
+        flag: Flag,
+        added: bool,
+    ) -> Result<bool, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let mut changed = false;
             for MessageRef { folder, uid } in messages {
-                changed |= mark(&transaction, self.key(folder), *uid, unread)?;
+                changed |= set(&transaction, self.key(folder), *uid, (flag, added))?;
             }
 
             transaction.commit()?;
@@ -31,33 +36,14 @@ impl Cache {
         })
     }
 
-    /// Sets `\Answered` on `uid` of `folder` and on Gmail's copies of it,
-    /// and queues it for the server.
+    /// Sets `\Answered` on `uid` of `folder`, as `set_flag` does, and queues
+    /// it for the server though the Message is not cached.
     pub fn answer(&self, folder: &FolderName, uid: Uid) -> Result<(), Error> {
-        let account = self.email().as_str();
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            let key: Option<BodyKey> = transaction
-                .prepare_cached(
-                    "SELECT body_key FROM message WHERE account = ?3 AND mailbox = ?1 AND uid = ?2",
-                )?
-                .query_row(params![folder, uid, account], |row| row.get(0))
-                .optional()?;
-            if let Some(key) = key {
-                transaction
-                    .prepare_cached(
-                        "UPDATE message SET answered = 1 WHERE account = ?4
-                           AND ((mailbox = ?1 AND uid = ?2) OR (body_key = ?3 AND thread IS NOT NULL))",
-                    )?
-                    .execute(params![folder, uid, key, account])?;
-                transaction
-                    .prepare_cached(
-                        "UPDATE thread_message SET answered = 1 WHERE account = ?2 AND key = ?1",
-                    )?
-                    .execute(params![key, account])?;
-            }
-
-            queue(&transaction, FolderKey { account, folder: folder.as_str() }, uid, Flag::Answered, true)?;
+            let (key, answered) = (self.key(folder), (Flag::Answered, true));
+            set(&transaction, key, uid, answered)?;
+            queue(&transaction, key, uid, answered)?;
             transaction.commit()
         })
     }
@@ -125,62 +111,62 @@ impl Cache {
     }
 }
 
-/// One Message of `Cache::mark`; false when it is not cached or already so.
-fn mark(
+/// The column that keeps `flag`, and what it holds with the flag set or not.
+pub(super) const fn stored(flag: Flag, set: bool) -> (&'static str, bool) {
+    match flag {
+        Flag::Seen => ("unread", !set),
+        Flag::Answered => ("answered", set),
+        Flag::Starred => ("starred", set),
+    }
+}
+
+/// One Message of `Cache::set_flag`; false when it is not cached or already so.
+fn set(
     connection: &Connection,
     key: FolderKey<'_>,
     uid: Uid,
-    unread: bool,
+    (flag, added): (Flag, bool),
 ) -> rusqlite::Result<bool> {
     let FolderKey { account, folder } = key;
-    let key: Option<BodyKey> = connection
-        .prepare_cached(
-            "SELECT body_key FROM message WHERE account = ?4 AND mailbox = ?1 AND uid = ?2
-               AND unread != ?3",
-        )?
-        .query_row(params![folder, uid, unread, account], |row| row.get(0))
+    let (column, value) = stored(flag, added);
+    let body: Option<BodyKey> = connection
+        .prepare_cached(&format!(
+            "SELECT body_key FROM message WHERE account = ?1 AND mailbox = ?2 AND uid = ?3
+               AND {column} != ?4"
+        ))?
+        .query_row(params![account, folder, uid, value], |row| row.get(0))
         .optional()?;
-    let Some(key) = key else {
+    let Some(body) = body else {
         return Ok(false);
     };
 
     // Only Gmail's body key names one Message in every Folder, and its
-    // `\Seen` is shared by them all.
-    let copies = |account: &str| {
-        format!(
-            "account = {account} AND ((mailbox = ?1 AND uid = ?2) OR (body_key = ?3 AND thread IS NOT NULL))"
-        )
-    };
+    // flags are shared by them all.
+    let changing = format!(
+        "account = ?1 AND ((mailbox = ?2 AND uid = ?3) OR (body_key = ?5 AND thread IS NOT NULL))
+           AND {column} != ?4"
+    );
+    let row = params![account, folder, uid, value, body];
+    if flag == Flag::Seen {
+        connection
+            .prepare_cached(&format!(
+                "UPDATE mailbox SET unread = max(unread + iif(?4, 1, -1), 0) WHERE account = ?1
+                   AND name IN (SELECT mailbox FROM message WHERE {changing})"
+            ))?
+            .execute(row)?;
+    }
+
     connection
         .prepare_cached(&format!(
-            "UPDATE mailbox SET unread = max(unread + ?4, 0) WHERE account = ?6
-               AND name IN (SELECT mailbox FROM message WHERE ({}) AND unread != ?5)",
-            copies("?6")
+            "UPDATE message SET {column} = ?4 WHERE {changing}"
         ))?
-        .execute(params![
-            folder,
-            uid,
-            key,
-            if unread { 1 } else { -1 },
-            unread,
-            account
-        ])?;
+        .execute(row)?;
     connection
         .prepare_cached(&format!(
-            "UPDATE message SET unread = ?4 WHERE ({}) AND unread != ?4",
-            copies("?5")
+            "UPDATE thread_message SET {column} = ?3 WHERE account = ?1 AND key = ?2"
         ))?
-        .execute(params![folder, uid, key, unread, account])?;
-    connection
-        .prepare_cached("UPDATE thread_message SET unread = ?2 WHERE account = ?3 AND key = ?1")?
-        .execute(params![key, unread, account])?;
-    queue(
-        connection,
-        FolderKey { account, folder },
-        uid,
-        Flag::Seen,
-        !unread,
-    )?;
+        .execute(params![account, body, value])?;
+    queue(connection, key, uid, (flag, added))?;
     Ok(true)
 }
 
@@ -190,8 +176,7 @@ fn queue(
     connection: &Connection,
     key: FolderKey<'_>,
     uid: Uid,
-    flag: Flag,
-    added: bool,
+    (flag, added): (Flag, bool),
 ) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     connection

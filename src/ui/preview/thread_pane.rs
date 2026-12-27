@@ -11,6 +11,7 @@ use crate::{
     domain::message::Message,
     domain::thread,
     render::body::Body,
+    render::icons::STAR,
     render::stack_str::StackStr,
     ui::frame::layout,
     ui::frame::theme::Theme,
@@ -195,7 +196,8 @@ impl ThreadPane<'_> {
         }
     }
 
-    /// The one line of a folded Message: its sender, its Snippet, its date.
+    /// The one line of a folded Message: its sender, its Snippet, its Star and
+    /// its date.
     fn folded(&self, buf: &mut Buffer, row: Rect, placed: &Placed<'_>) {
         let message = placed.message;
         let label = DateLabel::new(&message.received, &self.view.now());
@@ -209,6 +211,14 @@ impl ThreadPane<'_> {
             usize::from(date_width),
             self.theme.date,
         );
+
+        let star = date_x.checked_sub(message_header::STAR_WIDTH);
+        let star = star.filter(|&x| message.starred && x >= row.x);
+        if let Some(x) = star {
+            buf.set_string(x, row.y, STAR, self.theme.marker);
+        }
+
+        let date_x = star.unwrap_or(date_x);
 
         let sender = thread::sender(message);
         let style = self.theme.sender_of(message);

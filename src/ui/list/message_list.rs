@@ -15,6 +15,7 @@ use crate::{
     domain::left_out::LeftOut,
     domain::message::Message,
     domain::thread::{self, Thread},
+    render::icons::STAR,
     render::stack_str::StackStr,
     ui::frame::layout::MIN_LIST_WIDTH,
     ui::frame::theme::Theme,
@@ -386,8 +387,9 @@ impl Cards<'_> {
         }
     }
 
-    /// The Unread or answered mark and the attachment mark where `layout`
-    /// puts them; `styles` are the Unread mark's and the others'.
+    /// The Unread or answered mark, the attachment mark and the Star where
+    /// `layout` puts them; `styles` are the Unread mark's and the Star's, and
+    /// the others'.
     fn marks(&self, layout: &CardLayout, thread: &Thread, styles: [Style; 2], buf: &mut Buffer) {
         let [marker, muted] = styles;
         let status = if thread.unread {
@@ -403,6 +405,10 @@ impl Cards<'_> {
 
         if let Some(at) = layout.attachment.filter(|_| thread.attachments) {
             buf.set_string(at.x, at.y, self.theme.icons.attachment(), muted);
+        }
+
+        if let Some(at) = layout.star.filter(|_| thread.starred) {
+            buf.set_string(at.x, at.y, STAR, marker);
         }
     }
 

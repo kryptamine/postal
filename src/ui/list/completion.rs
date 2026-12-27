@@ -114,7 +114,11 @@ impl Completion {
                 self.offer(&value, emails);
             }
             Head::Operator(Operator::Is) => {
-                let values = [("unread", "not yet read"), ("read", "read already")];
+                let values = [
+                    ("unread", "not yet read"),
+                    ("read", "read already"),
+                    ("starred", "with a star"),
+                ];
                 self.offer(&value, values.map(|(v, d)| (v.to_owned(), d)));
             }
             Head::Operator(Operator::Has) => {
@@ -248,7 +252,7 @@ const fn detail(operator: Operator) -> &'static str {
         Operator::To => "recipient in To or Cc",
         Operator::Cc => "recipient, as to:",
         Operator::Subject => "word of the subject",
-        Operator::Is => "unread or read",
+        Operator::Is => "unread, read or starred",
         Operator::Has => "attachment",
         Operator::In => "one Folder, Trash and Spam too",
         Operator::Account => "one Account",

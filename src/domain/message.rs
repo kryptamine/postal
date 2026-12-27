@@ -7,6 +7,7 @@ use crate::{
 };
 
 #[derive(Clone)]
+#[expect(clippy::struct_excessive_bools, reason = "each is a fact of its own")]
 pub struct Message<A = AccountId> {
     pub uid: Uid,
     pub body_key: BodyKey,
@@ -14,6 +15,7 @@ pub struct Message<A = AccountId> {
     pub received: DateTime<FixedOffset>,
     pub unread: bool,
     pub answered: bool,
+    pub starred: bool,
     pub sender: String,
     /// The first `From` address as a header shows it, `Name <address>`.
     pub from: String,
@@ -59,6 +61,7 @@ impl Message {
             received: DateTime::default(),
             unread: false,
             answered: false,
+            starred: false,
             sender: String::new(),
             from: String::new(),
             to: String::new(),

@@ -17,6 +17,19 @@ A change to a Message in another Folder, as from a Search match, is sent by
 selecting that Folder, storing, and selecting the shown Folder again, as
 Reading already does for All Mail.
 
+## Stars
+
+A Star (issue #496) is `\Flagged`, and takes the same queue. The Cache did
+not keep the flag before schema 37, and CONDSTORE reports only what changed
+since the last resync, so stars set earlier would never show. The migration
+therefore clears each Folder's `highest_modseq`, and its next resync reads
+the flags of every cached Message once. A Folder is resynced when it is
+shown, so `is:starred` misses an old star until its Folder has been opened.
+
+A Thread's card shows the Stars of its Messages in the shown Folder alone, as
+it does Unread: `*` in the Message List can take off only those, as a Message
+found only with its Thread has no UID to store a flag on.
+
 ## Considered options
 
 - **`EXAMINE`, with a brief `SELECT` around each `STORE`.** Keeps the session

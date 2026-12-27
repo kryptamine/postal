@@ -135,6 +135,45 @@ fn a_cache_of_schema_35_survives() {
     survives(35);
 }
 
+#[test]
+fn a_cache_of_schema_36_survives() {
+    survives(36);
+}
+
+// CONDSTORE reports only the flags changed since the Cache was written,
+// which leaves out every star set before Postal kept them.
+#[test]
+fn a_star_set_before_the_cache_kept_them_is_shown() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Oldest", "2024-03-01T09:00:00Z").starred(),
+        message("Bob", "Middle", "2024-03-02T09:00:00Z"),
+    ]);
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Middle")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    quit(t);
+
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    cache
+        .execute_batch(
+            "ALTER TABLE message DROP COLUMN starred;
+             ALTER TABLE thread_message DROP COLUMN starred;
+             ALTER TABLE moved DROP COLUMN starred;
+             PRAGMA user_version = 36;",
+        )
+        .unwrap();
+    drop(cache);
+
+    let mut t = postal(&home);
+    let starred = |s: &Screen| {
+        let row = support::card::row_of(s, "Alice")?;
+        Some(support::card::starred(s, row))
+    };
+    t.wait_until(|s| starred(s) == Some(true)).unwrap();
+    quit(t);
+}
+
 // Before schema 35 two Folders under one UIDVALIDITY shared a body key, and
 // the body cached under it was the other Folder's.
 #[test]
@@ -162,6 +201,9 @@ fn a_body_two_folders_shared_is_fetched_for_each() {
             "UPDATE body SET key = 4294967397;
              UPDATE message SET body_key = 4294967397;
              ALTER TABLE moved DROP COLUMN at_uid_validity;
+             ALTER TABLE message DROP COLUMN starred;
+             ALTER TABLE thread_message DROP COLUMN starred;
+             ALTER TABLE moved DROP COLUMN starred;
              PRAGMA user_version = 34;",
         )
         .unwrap();

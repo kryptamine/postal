@@ -35,6 +35,7 @@ pub enum Action {
     /// Mark Unread: the selected Thread's newest Message, or in Reading the
     /// one at the cursor; on the Picks, Read or Unread.
     MarkUnread,
+    Star,
     /// Delete: the selected Thread's Messages in their Folders, or in
     /// Reading the one at the cursor.
     Delete,

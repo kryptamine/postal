@@ -3,8 +3,8 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     domain::attachment::Attachment, domain::message::Message, render::header_date,
-    ui::frame::theme::Theme, ui::preview::attachment_line, ui::preview::hint_keys::HintKeys,
-    ui::widgets::truncate,
+    render::icons::STAR, ui::frame::theme::Theme, ui::preview::attachment_line,
+    ui::preview::hint_keys::HintKeys, ui::widgets::truncate,
 };
 
 /// The labels, padded so the values line up; the Subject last, which a
@@ -20,6 +20,8 @@ const DATE_GAP: u16 = 2;
 /// Left of the date on a Message that joined the open Thread.
 const NEW: &str = "new";
 const NEW_WIDTH: u16 = 3;
+/// The Star left of the date, and the blank after it.
+pub const STAR_WIDTH: u16 = 2;
 
 /// The header rows over a body in the Preview, with the rule under them;
 /// a Message with attachments lists them in one more.
@@ -91,47 +93,54 @@ struct FirstRow {
     field: Rect,
     /// The column of the date; `None` in a row too narrow for it.
     date: Option<u16>,
+    /// The column of the Star, before the date or in its place.
+    star: Option<u16>,
     /// The column of `new`, on a Message that joined the open Thread.
     new: Option<u16>,
 }
 
 impl FirstRow {
-    const fn of(row: Rect, date_width: u16, fresh: bool) -> Self {
-        if row.width < LABEL_WIDTH + DATE_GAP + 2 * date_width {
-            return Self {
-                field: row,
-                date: None,
-                new: None,
-            };
-        }
-
-        let date = row.right() - date_width;
-        let marked = row.width >= LABEL_WIDTH + 2 * (DATE_GAP + date_width) + NEW_WIDTH;
-        let new = if fresh && marked {
-            Some(date - DATE_GAP - NEW_WIDTH)
-        } else {
-            None
+    fn of(row: Rect, message: &Message, date: &str, fresh: bool) -> Self {
+        let date_width = u16::try_from(date.width()).unwrap_or(u16::MAX);
+        let fits = |width: u16| row.width >= LABEL_WIDTH.saturating_add(width);
+        let dated = fits(date_width.saturating_mul(2).saturating_add(DATE_GAP));
+        let starred = message.starred && fits(DATE_GAP);
+        let marked = dated && fits(2 * (DATE_GAP + date_width) + NEW_WIDTH);
+        let mut end = row.right();
+        let mut take = |wanted: bool, width: u16| {
+            wanted.then(|| {
+                end -= width;
+                end
+            })
         };
 
-        let end = if let Some(new) = new { new } else { date };
+        let date = take(dated, date_width);
+        let star = take(starred, if dated { STAR_WIDTH } else { 1 });
+        let new = take(fresh && marked, NEW_WIDTH + DATE_GAP);
+        let gap = if end < row.right() { DATE_GAP } else { 0 };
         Self {
             field: Rect {
-                width: end - row.x - DATE_GAP,
+                width: end - row.x - gap,
                 ..row
             },
-            date: Some(date),
+            date,
+            star,
             new,
         }
     }
 }
 
-/// Draws the date at the right of `row`, `new` before it when `fresh`; the
-/// rest of `row`.
+/// Draws the date at the right of `row`, the Star and, when `fresh`, `new`
+/// before it; the rest of `row`.
 fn dated(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message, fresh: bool) -> Rect {
     let date = header_date::date(&message.received);
-    let first = FirstRow::of(row, columns(date.as_str()), fresh);
+    let first = FirstRow::of(row, message, date.as_str(), fresh);
     if let Some(x) = first.date {
         buf.set_string(x, row.y, date.as_str(), theme.muted);
+    }
+
+    if let Some(x) = first.star {
+        buf.set_string(x, row.y, STAR, theme.marker);
     }
 
     if let Some(x) = first.new {
@@ -149,11 +158,7 @@ pub fn value(row: Rect, (message, field): (&Message, usize), fresh: bool) -> Rec
     }
 
     let date = header_date::date(&message.received);
-    value_area(FirstRow::of(row, columns(date.as_str()), fresh).field)
-}
-
-fn columns(date: &str) -> u16 {
-    u16::try_from(date.width()).unwrap_or(u16::MAX)
+    value_area(FirstRow::of(row, message, date.as_str(), fresh).field)
 }
 
 fn labelled(
