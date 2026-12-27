@@ -524,6 +524,22 @@ fn a_shown_folder_refetched_under_idle_is_selected_again() {
     );
 }
 
+// A delete names the new UIDs, which the Folder still open under IDLE does
+// not have: it is selected again, or the delete would be dropped as stale.
+#[test]
+fn a_delete_reaches_a_folder_refetched_under_idle() {
+    let server = FakeImap::start(four_messages());
+    server.add_folder("[Gmail]/Trash", &["\\Trash"], Vec::new());
+    let home = Home::for_server(&server);
+    let mut t = refetched_under_idle(&server, &home);
+    // The Preview's: the list has it before the rows of the old UIDs go.
+    t.wait_until(|s| s.contains("Subject Stranger 300"))
+        .unwrap();
+    t.send(Key::Backspace).unwrap();
+    wait_for(|| server.subjects("[Gmail]/Trash") == ["Stranger 300"]);
+    quit(t);
+}
+
 // The same, while new mail is on the wire: written by the old UIDs, it would
 // mix with the rows just cached.
 #[test]

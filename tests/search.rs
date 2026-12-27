@@ -824,3 +824,61 @@ fn a_long_snippet_stops_a_blank_before_the_folder_of_its_card() {
     assert!(before.ends_with(' ') && !before.ends_with("  "), "{screen}");
     quit(t);
 }
+
+/// Postal over a Cache whose forty matches of `x` in Trash take long to count,
+/// beside the one of `xe`, so a Query typed next is ahead of the count of the
+/// one before. No sync runs the Search anew: the server never greets.
+fn slow_to_count(server: &FakeImap, home: &Home) -> Terminal {
+    let mut binned: Vec<_> = (10..50)
+        .map(|n| message("List", "Xylem", &format!("2023-08-02T09:{n}:00Z"), "Today"))
+        .collect();
+    binned.push(message("Eve", "Xenon", "2023-08-01T09:00:00Z", "Then"));
+    server.add_folder("Trash", &["\\Trash"], binned);
+    server.deliver(message("Eve", "Xenon", "2023-08-01T09:00:00Z", "Now"));
+    let t = ready(server, home);
+    let trash = "SELECT count(*) FROM message WHERE mailbox = 'Trash' AND bodied";
+    let cache = || rusqlite::Connection::open(home.cache_path()).unwrap();
+    wait_for(|| cache().query_row(trash, [], |row| row.get::<_, i64>(0)) == Ok(41));
+    quit(t);
+
+    let lengthen = "UPDATE message SET subject = hex(zeroblob(1000000)) || ' ' || subject
+                    WHERE subject = 'Xylem'";
+    assert_eq!(cache().execute(lengthen, []), Ok(40));
+    server.stall(Stall::Greeting);
+    let mut t = postal(home);
+    t.resize(120, 40).unwrap();
+    t.wait_until(|s| s.rows() == 40 && list(s).contains("Xenon"))
+        .unwrap();
+    t
+}
+
+// The count under way when the Query changes is of another Query.
+#[test]
+fn a_count_that_comes_late_is_not_shown_for_the_next_query() {
+    let server = FakeImap::start(messages());
+    let home = Home::for_server(&server);
+    let mut t = slow_to_count(&server, &home);
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("xe").unwrap();
+    let screen = t
+        .snapshot_after(|s| hint_line(s).contains("/xe") && list(s).contains("more in"))
+        .unwrap();
+    assert!(list(&screen).contains(" 1 more in Trash"), "{screen}");
+    quit(t);
+}
+
+#[test]
+fn a_count_that_comes_late_adds_no_row_to_a_cleared_query() {
+    let server = FakeImap::start(messages());
+    let home = Home::for_server(&server);
+    let mut t = slow_to_count(&server, &home);
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("x").unwrap();
+    t.send(Key::Ctrl('u')).unwrap();
+    t.wait_until(|s| list(s).contains("Quarterly report"))
+        .unwrap();
+    thread::sleep(Duration::from_secs(2));
+    let screen = t.screen();
+    assert!(!list(&screen).contains("more in"), "{screen}");
+    quit(t);
+}

@@ -388,6 +388,37 @@ fn a_restart_waits_for_a_backfill() {
     quit(t);
 }
 
+// The link's Draft was written before the restart: composed again, it would
+// be there twice.
+#[test]
+fn a_restart_does_not_compose_the_link_it_was_started_on_again() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    let installed = Installed::new();
+    let edited = home.xdg_config_home().join("edited");
+    let t = installed
+        .terminal(&home, &releases)
+        .env(
+            "EDITOR",
+            format!("sh -c 'echo once >> {}'", edited.display()),
+        )
+        .arg("mailto:bob@example.com?subject=Plans");
+    let mut t = installed.spawn(t);
+    t.wait_until(|s| s.contains("99.0.0 out · I install"))
+        .unwrap();
+    latest_is_running(&releases);
+
+    t.send(Key::Char('I')).unwrap();
+
+    t.wait_until(|s| s.contains("Postal 99.0.0 installed"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Weekly notes")).unwrap();
+    quit(t);
+    assert_eq!(fs::read_to_string(edited).unwrap(), "once\n");
+}
+
 // An archive that fails its sha256 is said once and never fetched again,
 // by this TUI or the next.
 #[test]
