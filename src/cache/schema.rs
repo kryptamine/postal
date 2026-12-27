@@ -17,7 +17,7 @@ const OPEN: &str = "cache.open";
 /// The columns of a `message` row but its Folder, UID and `bodied`, which
 /// `moved` keeps too; `open` checks both tables against it in a debug build.
 pub const MOVED_ROW: &str = "account, body_key, received, received_offset, unread, answered,
-    sender, from_line, to_line, subject, thread, root, from_me, snippet, text_section, text_encoding,
+    starred, sender, from_line, to_line, subject, thread, root, from_me, snippet, text_section, text_encoding,
     text_charset, text_html, attachments";
 
 /// Why an existing Cache file cannot be used as it is.

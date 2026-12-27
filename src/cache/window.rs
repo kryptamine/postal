@@ -49,7 +49,7 @@ macro_rules! threads {
 const HERE: &str = concat!(
     "SELECT uid, body_key, ",
     columns!(""),
-    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root
+    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root, starred
      FROM message INDEXED BY message_by_thread
      WHERE account = ?1 AND mailbox = ?2 AND +received >= ?5 AND thread IN (",
     threads!("thread"),
@@ -57,7 +57,7 @@ const HERE: &str = concat!(
      UNION ALL
      SELECT uid, body_key, ",
     columns!(""),
-    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root
+    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root, starred
      FROM message INDEXED BY message_by_root
      WHERE account = ?1 AND mailbox = ?2 AND +received >= ?5 AND thread IS NULL AND root IN (",
     threads!("root"),
@@ -65,7 +65,7 @@ const HERE: &str = concat!(
      UNION ALL
      SELECT uid, body_key, ",
     columns!(""),
-    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root
+    "coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments, root, starred
      FROM message
      WHERE account = ?1 AND mailbox = ?2 AND thread IS NULL AND root IS NULL
        AND received BETWEEN ?3 AND ?4 AND +received >= ?5
@@ -75,7 +75,7 @@ const HERE: &str = concat!(
 const ELSEWHERE: &str = concat!(
     "SELECT 0, t.key, ",
     columns!("t."),
-    "t.snippet, t.thread, t.from_me, t.answered, t.from_line, t.to_line, t.attachments, NULL
+    "t.snippet, t.thread, t.from_me, t.answered, t.from_line, t.to_line, t.attachments, NULL, t.starred
      FROM thread_message t JOIN body ON body.account = t.account AND body.key = t.key
      WHERE t.account = ?1 AND t.thread IN (",
     threads!("thread"),
@@ -163,6 +163,7 @@ pub(super) fn read(row: &Row<'_>, message: &mut Message) -> rusqlite::Result<()>
     text(row, 12, &mut message.to)?;
     text(row, 13, message.attachments.stored_mut())?;
     message.root = row.get(14)?;
+    message.starred = row.get(15)?;
     Ok(())
 }
 

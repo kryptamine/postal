@@ -32,6 +32,7 @@ pub enum Kind {
     },
     /// Unread, or with `false`, read.
     Unread(bool),
+    Starred,
     Attachment,
     /// A Folder, by its path or its role's label.
     Folder(String),
@@ -41,6 +42,21 @@ pub enum Kind {
     Before(i64),
     /// Arrived at this second or after.
     After(i64),
+}
+
+impl Kind {
+    /// Whether it asks for a flag, which may change while a Search is open.
+    pub const fn is_flag(&self) -> bool {
+        match self {
+            Self::Unread(_) | Self::Starred => true,
+            Self::Words { .. }
+            | Self::Attachment
+            | Self::Folder(_)
+            | Self::Account(_)
+            | Self::Before(_)
+            | Self::After(_) => false,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -161,6 +177,7 @@ fn value(operator: Operator, token: &Token<'_>, now: DateTime<Local>) -> Option<
         Operator::Subject => words(Field::Subject, quoted, [value]),
         Operator::Is if value.eq_ignore_ascii_case("unread") => Some(Kind::Unread(true)),
         Operator::Is if value.eq_ignore_ascii_case("read") => Some(Kind::Unread(false)),
+        Operator::Is if value.eq_ignore_ascii_case("starred") => Some(Kind::Starred),
         Operator::Has if value.eq_ignore_ascii_case("attachment") => Some(Kind::Attachment),
         Operator::In if !value.is_empty() => Some(Kind::Folder(value.to_owned())),
         Operator::Account if !value.is_empty() => Some(Kind::Account(value.to_owned())),

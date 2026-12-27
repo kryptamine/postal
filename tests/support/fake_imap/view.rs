@@ -9,15 +9,18 @@ use imap_next::{
 
 use super::{Folder, flags};
 
-/// Each Message's UID and `\Seen` as the connection knows them, in
-/// sequence order.
+/// A Message's `\Seen` and `\Flagged`.
+type Told = (bool, bool);
+
+/// Each Message's UID and flags as the connection knows them, in sequence
+/// order.
 #[derive(Default)]
-pub(super) struct View(Vec<(u32, bool)>);
+pub(super) struct View(Vec<(u32, Told)>);
 
 impl View {
     /// As an `EXAMINE` or a `SELECT` of `folder` leaves it.
     pub(super) fn of(folder: &Folder) -> Self {
-        Self(seen(folder))
+        Self(told(folder))
     }
 
     pub(super) fn told(&self, uid: u32) -> bool {
@@ -30,10 +33,10 @@ impl View {
 
     /// Tells the client what changed in `folder` since, as Gmail does:
     /// expunges lowest first, each renumbering the rest, flags without the
-    /// UID, then the count, after an expunge too. Only `\Seen` is told.
+    /// UID, then the count, after an expunge too. Only a change of `Told` is.
     pub(super) fn announce(&mut self, server: &mut Server, folder: &Folder) {
         let view = &mut self.0;
-        let now = seen(folder);
+        let now = told(folder);
         let current: HashMap<_, _> = now.iter().copied().collect();
         let held = view.len();
         let mut index = 0;
@@ -48,17 +51,14 @@ impl View {
             server.enqueue_data(Data::Expunge(number));
         }
 
-        for (number, (uid, seen)) in (1..).zip(view.iter_mut()) {
+        for (number, (uid, known)) in (1..).zip(view.iter_mut()) {
             let current = current[uid];
-            if current != *seen {
-                *seen = current;
-                let answered = folder
-                    .messages
-                    .iter()
-                    .any(|m| m.uid == *uid && m.message.answered);
+            if current != *known {
+                *known = current;
+                let stored = folder.messages.iter().find(|m| m.uid == *uid).unwrap();
                 server.enqueue_data(Data::Fetch {
                     seq: NonZeroU32::new(number).unwrap(),
-                    items: Vec1::from(MessageDataItem::Flags(flags(current, answered))),
+                    items: Vec1::from(MessageDataItem::Flags(flags(&stored.message))),
                 });
             }
         }
@@ -72,11 +72,11 @@ impl View {
     }
 }
 
-/// Each Message's UID and `\Seen`, in sequence order.
-fn seen(folder: &Folder) -> Vec<(u32, bool)> {
+/// Each Message's UID and flags, in sequence order.
+fn told(folder: &Folder) -> Vec<(u32, Told)> {
     folder
         .messages
         .iter()
-        .map(|m| (m.uid, m.message.seen))
+        .map(|m| (m.uid, (m.message.seen, m.message.starred)))
         .collect()
 }

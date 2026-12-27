@@ -9,6 +9,7 @@ use crate::{
     },
     ui::list::marking::{mark_read, mark_unread},
     ui::list::moving,
+    ui::list::starring::star,
     ui::popup::folder_picker::FolderPicker,
     ui::react::undoing,
     ui::state::ui::Ui,
@@ -47,6 +48,7 @@ pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
             }
         }
         Steer::MarkUnread => mark_unread(ui, world)?,
+        Steer::Star => star(ui, world)?,
         Steer::Delete => moving::delete(ui, world)?,
         Steer::Archive => moving::archive(ui, world)?,
         Steer::Pick => moving::pick(ui, world)?,

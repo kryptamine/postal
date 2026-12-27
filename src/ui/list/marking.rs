@@ -1,4 +1,5 @@
 use crate::{
+    domain::flag::Flag,
     domain::message::Message,
     domain::message_ref::MessageRef,
     domain::per_account::AccountId,
@@ -13,17 +14,13 @@ use crate::{
 
 /// Mark Read on the selected Thread's Messages in their Folders.
 pub fn mark_read(ui: &mut Ui, world: World) -> Result<(), Error> {
-    let unread: Vec<_> = ui
-        .view
-        .stack()
-        .filter(|m| m.unread)
-        .filter_map(Message::on_server)
-        .collect();
     let Some(account) = ui.view.stack().next().map(|m| m.account) else {
         return Ok(());
     };
 
-    mark(ui, world, account, &unread, false).map(drop)
+    let unread = ui.view.stack().filter(|m| m.unread);
+    let unread = unread.filter_map(Message::on_server).collect();
+    set_flag(ui, world, &[(account, unread)], (Flag::Seen, true)).map(drop)
 }
 
 /// Mark Unread on the selected Thread's newest Message, or in Reading on
@@ -40,11 +37,7 @@ pub fn mark_unread(ui: &mut Ui, world: World) -> Result<(), Error> {
             per_account(&listing, each)
         };
 
-        let mut changed = false;
-        for (account, messages) in &marked {
-            changed |= mark(ui, world, *account, messages, unread)?;
-        }
-
+        let changed = set_flag(ui, world, &marked, (Flag::Seen, !unread))?;
         ui.view.unpick();
         if let Some(key) = ui.view.selected_key().filter(|_| unread) {
             ui.screen.dwell.spare(key);
@@ -70,34 +63,40 @@ pub fn mark_unread(ui: &mut Ui, world: World) -> Result<(), Error> {
         return Ok(());
     };
 
-    let (account, marked) = (message.account, [marked]);
+    let marked = [(message.account, vec![marked])];
     if let Some(key) = view.selected_key() {
         screen.dwell.spare(key);
     }
 
-    if mark(ui, world, account, &marked, true)? {
+    if set_flag(ui, world, &marked, (Flag::Seen, false))? {
         ui.screen.toast = Some(Toast::new("marked Unread"));
     }
 
     Ok(())
 }
 
-/// Sets Unread on `messages` of `account` in the Cache and the screen, and
-/// asks its sync connection to tell the server; false when none changed.
-fn mark(
+/// Sets `flag` on `messages`, by Account, or takes it off, in the Cache and
+/// the screen, and asks each sync connection to tell its server; false when
+/// none changed.
+pub fn set_flag(
     ui: &mut Ui,
     world: World,
-    account: AccountId,
-    messages: &[MessageRef],
-    unread: bool,
+    messages: &[(AccountId, Vec<MessageRef>)],
+    (flag, added): (Flag, bool),
 ) -> Result<bool, Error> {
-    if !world.caches[account].mark(messages, unread)? {
-        return Ok(false);
+    let mut any = false;
+    for (account, messages) in messages {
+        if world.caches[*account].set_flag(messages, flag, added)? {
+            // Signed out, the change waits in the Cache.
+            world.asks.send(*account, Ask::Changes);
+            any = true;
+        }
     }
 
-    show(&mut ui.view, world.caches, None)?;
-    relist(ui, world.caches)?;
-    // Signed out, the change waits in the Cache.
-    world.asks.send(account, Ask::Changes);
-    Ok(true)
+    if any {
+        show(&mut ui.view, world.caches, None)?;
+        relist(ui, world.caches)?;
+    }
+
+    Ok(any)
 }

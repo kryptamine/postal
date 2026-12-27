@@ -192,7 +192,7 @@ pub struct AttachmentSave {
 #[derive(clap::Args, Deserialize, JsonSchema)]
 pub struct MessageSearch {
     /// Words each matching the start of a word of the sender, subject,
-    /// Snippet or body, and operators: from:, to:, subject:, is:unread,
+    /// Snippet or body, and operators: from:, to:, subject:, is:unread, is:starred,
     /// has:attachment, in:, account:, before:, after:, older:, newer:, -word
     #[arg(allow_hyphen_values = true)]
     pub query: String,

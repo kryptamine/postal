@@ -45,7 +45,8 @@ fn people() -> Vec<FakeMessage> {
         "Invoice 1042",
         "2023-06-01T09:00:00Z",
         "Pay engine invoice",
-    );
+    )
+    .starred();
     petr.from_address = "p.novak@example.org";
     vec![ada, grace, petr]
 }
@@ -104,6 +105,8 @@ fn each_operator_narrows_the_search_alone_and_with_words() {
         ("engine from:grace", &[draft]),
         ("is:unread", &[notes]),
         ("is:read", &[draft, invoice]),
+        ("is:starred", &[invoice]),
+        ("-is:starred", &[notes, draft]),
         ("has:attachment", &[notes]),
         ("before:2024-01-01", &[invoice]),
         ("after:2024-03-01", &[notes]),
@@ -118,6 +121,7 @@ fn each_operator_narrows_the_search_alone_and_with_words() {
         ("invoice:1042", &[invoice]),
         // A known one whose value means nothing is no term at all.
         ("invoice has:pdf", &[draft, invoice]),
+        ("invoice is:pinned", &[draft, invoice]),
         ("invoice in:", &[draft, invoice]),
         ("invoice -account:", &[draft, invoice]),
         ("invoice account:nobody", &[]),
@@ -408,9 +412,11 @@ fn escape_closes_the_menu_before_it_ends_the_search() {
 
     t.send(Key::Char('/')).unwrap();
     t.send_str("i").unwrap();
-    t.wait_until(|s| s.contains("unread or read")).unwrap();
+    t.wait_until(|s| s.contains("read or starred")).unwrap();
     t.send(Key::Esc).unwrap();
-    let screen = t.snapshot_after(|s| !s.contains("unread or read")).unwrap();
+    let screen = t
+        .snapshot_after(|s| !s.contains("read or starred"))
+        .unwrap();
     assert!(hint_line(&screen).contains("/i"), "{screen}");
 
     // Still typing: the next key goes into the Query.

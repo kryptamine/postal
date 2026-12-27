@@ -46,10 +46,7 @@ impl Select {
             }
         };
 
-        let flagged = query
-            .terms
-            .iter()
-            .any(|t| matches!(t.kind, Kind::Unread(_)));
+        let flagged = query.terms.iter().any(|t| t.kind.is_flag());
         let kept = kept.filter(|_| flagged).map(json);
         let (mut sql, rowid) = if matching.is_empty() {
             // By the primary key the planner sorts every row of the Folders,
@@ -75,8 +72,14 @@ impl Select {
             );
         }
 
+        let let_in = if kept.is_some() {
+            " OR m.rowid IN (SELECT value FROM json_each(:kept))"
+        } else {
+            ""
+        };
+
         for term in &query.terms {
-            clause(&mut sql, rowid, term, kept.is_some());
+            clause(&mut sql, rowid, term, let_in);
         }
 
         write!(sql, " ORDER BY {rowid} DESC").ok();
@@ -150,12 +153,13 @@ fn phrases(query: &Query, negated: bool) -> Vec<String> {
 }
 
 /// Appends the `AND` clause of a term on `message m` that is no words; a
-/// flag's also lets in `:kept` with `keep`. A date is on the rowid, the
+/// flag's also takes `let_in`, the rows it keeps. A date is on the rowid, the
 /// arrival second shifted left 24 bits, so FTS5 reads only that range.
-fn clause(sql: &mut String, rowid: &str, term: &Term, keep: bool) {
+fn clause(sql: &mut String, rowid: &str, term: &Term, let_in: &str) {
     let shifted = |second: i64| second.saturating_mul(1 << 24);
     let condition = match term.kind {
         Kind::Unread(unread) => format!("m.unread = {}", i32::from(unread)),
+        Kind::Starred => "m.starred".to_owned(),
         Kind::Attachment => "m.attachments <> ''".to_owned(),
         Kind::Before(second) => format!("{rowid} < {}", shifted(second)),
         Kind::After(second) => format!("{rowid} >= {}", shifted(second)),
@@ -164,11 +168,7 @@ fn clause(sql: &mut String, rowid: &str, term: &Term, keep: bool) {
     };
 
     let not = if term.negated { "NOT " } else { "" };
-    let kept = if keep && matches!(term.kind, Kind::Unread(_)) {
-        " OR m.rowid IN (SELECT value FROM json_each(:kept))"
-    } else {
-        ""
-    };
+    let kept = if term.kind.is_flag() { let_in } else { "" };
 
     write!(sql, " AND ({not}({condition}){kept})").ok();
 }

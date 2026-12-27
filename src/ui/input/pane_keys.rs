@@ -23,6 +23,7 @@ pub fn act(
             read(action, view, screen)
         }
         Some(Action::MarkUnread) => Step::Steer(Steer::MarkUnread),
+        Some(Action::Star) => Step::Steer(Steer::Star),
         Some(Action::Delete) => Step::Steer(Steer::Delete),
         Some(Action::Archive) => Step::Steer(Steer::Archive),
         Some(Action::MoveTo) => Step::Steer(Steer::Pick),

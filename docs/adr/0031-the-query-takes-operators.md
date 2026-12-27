@@ -15,6 +15,7 @@ what the word being typed can become. Issue #156.
 | `to:x`, `cc:x` | `To` and `Cc` of every Message: the Cache keeps them as one line, so the two are one |
 | `subject:x` | the subject |
 | `is:unread`, `is:read` | the Unread flag |
+| `is:starred` | the Star, `\Flagged` |
 | `has:attachment` | one or more attachments |
 | `in:x` | the Folder whose path or role label is `x`, in any case; Trash and Spam too |
 | `account:x` | the Accounts whose address holds `x` |
@@ -28,7 +29,6 @@ what the word being typed can become. Issue #156.
 - An unknown operator, `invoice:1042`, is searched as words, name and all.
   A known one with no value or one that does not parse yet, `before:2024-1`
   while it is typed, is no term, so the list does not jump to words.
-- `is:flagged` is left out: Postal does not keep `\Flagged`.
 - `in:` and `account:` pick the Folders read; more than one of a kind is
   either. Only an `in:` naming them reads Trash and Spam; without any
   `in:`, their matches are counted on the last row (ADR 0044).

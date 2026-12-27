@@ -286,6 +286,18 @@ pub const PANES: Keys<Action> = Keys::new(&[
             group: "Message",
             modes: BOTH,
             signed_out: false,
+            keys: &[Key::Char("*")],
+            aliases: &[],
+            description: "star, or take the star off",
+            hint: None,
+        },
+        &[Action::Star],
+    ),
+    listed(
+        Binding {
+            group: "Message",
+            modes: BOTH,
+            signed_out: false,
             keys: &[Key::Backspace],
             aliases: &[],
             description: "delete; in Trash, forever",

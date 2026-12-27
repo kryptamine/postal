@@ -59,6 +59,7 @@ pub enum Place {
 }
 
 /// One row of the Message List: the Messages of a Thread in the shown Folder.
+#[expect(clippy::struct_excessive_bools, reason = "each is a fact of its own")]
 pub struct Thread {
     pub key: Key,
     /// Indices into the Folder's Messages, newest first; never empty.
@@ -71,6 +72,9 @@ pub struct Thread {
     pub unread: bool,
     /// Any Message of it has `\\Answered`, here or elsewhere.
     pub answered: bool,
+    /// Any Message of it in the shown Folder has a Star, as only those can
+    /// lose it from the Message List.
+    pub starred: bool,
     /// Any Message of it has an attachment, here or elsewhere.
     pub attachments: bool,
 }
@@ -111,6 +115,7 @@ pub fn group(
         let thread = &mut threads.as_mut_slice()[at];
         thread.messages.push(index);
         thread.unread |= message.unread;
+        thread.starred |= message.starred;
         thread.answered |= message.answered;
         thread.attachments |= !message.attachments.is_empty();
     }
@@ -155,6 +160,7 @@ fn open(threads: &mut Pool<Thread>, key: Key) -> usize {
         senders: Vec::new(),
         unread: false,
         answered: false,
+        starred: false,
         attachments: false,
     });
 
@@ -164,6 +170,7 @@ fn open(threads: &mut Pool<Thread>, key: Key) -> usize {
     thread.senders.clear();
     thread.unread = false;
     thread.answered = false;
+    thread.starred = false;
     thread.attachments = false;
     threads.as_slice().len() - 1
 }

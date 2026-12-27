@@ -31,8 +31,10 @@ impl Cache {
             let mut insert = transaction.prepare_cached(
                 "INSERT OR REPLACE INTO thread_message
                  (key, thread, received, received_offset, unread, sender, subject, from_me,
-                  snippet, answered, account, from_line, to_line, attachments)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14)",
+                  snippet, answered, account, from_line, to_line, attachments,
+                  starred)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14,
+                         ?15)",
             )?;
             for m in messages {
                 insert.execute(params![
@@ -50,6 +52,7 @@ impl Cache {
                     m.from,
                     m.to,
                     m.attachments.stored(),
+                    m.starred,
                 ])?;
             }
 

@@ -7,7 +7,7 @@ use imap_next::imap_types::{
     response::Status,
 };
 
-use super::{Inbox, Opened, Refusal, Stored, fetch::fetched};
+use super::{Inbox, Opened, Refusal, Stored, fetch::fetched, message::FakeMessage};
 
 /// A plain `NO` while `FakeImap::refuse` refuses every `STORE`, else `store`.
 pub(super) fn refused_or_stored(
@@ -22,9 +22,9 @@ pub(super) fn refused_or_stored(
     store(inbox, command, opened)
 }
 
-/// Applies a `UID STORE` of `\Seen` or `\Answered` to the Folder `opened`, and
-/// `\Seen` to each copy of its Messages in other Folders, as Gmail shares it;
-/// refused unless it was `SELECT`ed.
+/// Applies a `UID STORE` of `\Seen`, `\Flagged` or `\Answered` to the Folder
+/// `opened`, and the first two to each copy of its Messages in other Folders,
+/// as Gmail shares them; refused unless it was `SELECT`ed.
 fn store(inbox: &mut Inbox, command: Command<'static>, opened: &Opened) -> Status<'static> {
     let tag = Some(command.tag);
     let CommandBody::Store {
@@ -64,33 +64,42 @@ fn store(inbox: &mut Inbox, command: Command<'static>, opened: &Opened) -> Statu
         return Status::ok(tag, None, "STORE completed").unwrap();
     }
 
-    let has_seen = flags.contains(&Flag::Seen);
-    let seen = match kind {
-        StoreType::Add if has_seen => true,
-        StoreType::Remove if has_seen => false,
-        StoreType::Replace => has_seen,
-        StoreType::Add | StoreType::Remove => {
-            return Status::ok(tag, None, "STORE completed").unwrap();
-        }
+    let shared: fn(&mut FakeMessage) -> &mut bool = if flags.contains(&Flag::Seen) {
+        |message| &mut message.seen
+    } else if flags.contains(&Flag::Flagged) {
+        |message| &mut message.starred
+    } else {
+        return Status::ok(tag, None, "STORE completed").unwrap();
+    };
+    let set = match kind {
+        StoreType::Add => true,
+        StoreType::Remove => false,
+        StoreType::Replace => return Status::bad(tag, None, "not faked").unwrap(),
     };
 
     let msgids: Vec<u64> = fetched(folder, &sequence_set, true, None)
         .map(|(_, stored)| stored.msgid)
         .collect();
+    share(inbox, &msgids, shared, set);
+    Status::ok(tag, None, "STORE completed").unwrap()
+}
+
+/// Sets the flag `of` a Message to `set` on every copy of `msgids`.
+fn share(inbox: &mut Inbox, msgids: &[u64], of: fn(&mut FakeMessage) -> &mut bool, set: bool) {
     for folder in &mut inbox.folders {
         let copies: Vec<u32> = folder
             .messages
-            .iter()
-            .filter(|m| msgids.contains(&m.msgid) && m.message.seen != seen)
-            .map(|m| m.uid)
+            .iter_mut()
+            .filter_map(|m| {
+                let changes = msgids.contains(&m.msgid) && *of(&mut m.message) != set;
+                changes.then_some(m.uid)
+            })
             .collect();
         for uid in copies {
             let modseq = folder.bump();
             let stored = folder.stored(uid);
             stored.modseq = modseq;
-            stored.message.seen = seen;
+            *of(&mut stored.message) = set;
         }
     }
-
-    Status::ok(tag, None, "STORE completed").unwrap()
 }

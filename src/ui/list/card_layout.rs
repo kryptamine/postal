@@ -12,13 +12,14 @@ const AVATAR_MIN_WIDTH: u16 = 34;
 const DATE_ROOM: u16 = 11;
 
 /// Where each part of one card goes. Beside an avatar the status mark sits
-/// level with its letters and the attachment mark ends the subject's row;
-/// without one both stand left of the text.
+/// level with its letters under the Star, and the attachment mark ends the
+/// subject's row; without one all three stand left of the text.
 pub struct CardLayout {
     pub avatar: Option<Rect>,
     /// The Unread or answered mark.
     pub status: Option<Position>,
     pub attachment: Option<Position>,
+    pub star: Option<Position>,
     pub senders: Rect,
     pub subject: Rect,
     pub snippet: Rect,
@@ -41,17 +42,18 @@ impl CardLayout {
         );
         let avatar = (avatars && card.width >= AVATAR_MIN_WIDTH)
             .then(|| Rect::new(x + MARKS, y, avatar::WIDTH, card.height.min(3)));
-        let (indent, status, attachment, clip) = match avatar {
+        let (indent, status, attachment, star, clip) = match avatar {
             Some(_) => {
                 let clip = if attached { MARKS } else { 0 };
                 (
                     BESIDE_AVATAR,
                     (x, y + 1),
                     (right.saturating_sub(1), y + 1),
+                    (x, y),
                     clip,
                 )
             }
-            None => (MARKS, (x, y), (x, y + 1), 0),
+            None => (MARKS, (x, y), (x, y + 1), (x, y + 2), 0),
         };
 
         let inside = |(x, y)| (y < card.bottom()).then_some(Position::new(x, y));
@@ -64,6 +66,7 @@ impl CardLayout {
             avatar,
             status: inside(status),
             attachment: inside(attachment),
+            star: inside(star),
             senders: field(0, if dated { DATE_ROOM } else { 0 }),
             subject: field(1, clip),
             snippet: field(2, if folder > 0 { folder + 1 } else { 0 }),

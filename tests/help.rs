@@ -220,7 +220,7 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
         .unwrap();
     // `^u` empties the filter, as in every field, rather than scrolling.
     t.send(Key::Ctrl('u')).unwrap();
-    t.wait_until(|s| s.contains("move to a Folder") && s.contains("esc clear"))
+    t.wait_until(|s| s.contains("delete; in Trash") && s.contains("esc clear"))
         .unwrap();
 
     escape(&mut t, |s| {

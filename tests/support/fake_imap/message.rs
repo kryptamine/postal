@@ -24,6 +24,7 @@ pub struct FakeMessage {
     /// More header lines of the whole Message, each ending in CRLF.
     pub headers: String,
     pub answered: bool,
+    pub starred: bool,
     /// Each `(name, address)` of its envelope's `To`, then of its `Cc`.
     pub to: Vec<(&'static str, &'static str)>,
     pub cc: Vec<(&'static str, &'static str)>,
@@ -43,6 +44,7 @@ impl FakeMessage {
             thread: None,
             headers: String::new(),
             answered: false,
+            starred: false,
             to: Vec::new(),
             cc: Vec::new(),
             message_id: None,
@@ -97,6 +99,11 @@ impl FakeMessage {
 
     pub const fn unread(mut self) -> Self {
         self.seen = false;
+        self
+    }
+
+    pub const fn starred(mut self) -> Self {
+        self.starred = true;
         self
     }
 

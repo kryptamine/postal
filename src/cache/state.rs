@@ -2,7 +2,7 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
-    Cache, Changes, Error, Reported, Written, correspondence, folder_key::FolderKey, moves,
+    Cache, Changes, Error, Reported, Written, correspondence, flags, folder_key::FolderKey, moves,
 };
 use crate::{
     domain::flag::Flag, domain::folder_name::FolderName, domain::new_message::NewMessage,
@@ -174,29 +174,17 @@ fn apply(connection: &Connection, key: FolderKey<'_>, changes: &Changes) -> rusq
     expunge(connection, key, &changes.expunged)?;
 
     // The server's flag is older than a change still queued for it.
-    let flag = |column: &str| {
-        connection.prepare_cached(&format!(
+    for flag in Flag::ALL {
+        let (column, _) = flags::stored(flag, true);
+        let mut update = connection.prepare_cached(&format!(
             "UPDATE message SET {column} = ?3 WHERE account = ?5 AND mailbox = ?1 AND uid = ?2
                AND NOT EXISTS (SELECT 1 FROM flag_change WHERE account = ?5 AND mailbox = ?1
                                  AND uid = ?2 AND flag = ?4)"
-        ))
-    };
-    let (mut seen, mut answered) = (flag("unread")?, flag("answered")?);
-    for (uid, flags) in &changes.flags {
-        seen.execute(params![
-            folder,
-            uid,
-            flags.unread,
-            Flag::Seen.name(),
-            account
-        ])?;
-        answered.execute(params![
-            folder,
-            uid,
-            flags.answered,
-            Flag::Answered.name(),
-            account
-        ])?;
+        ))?;
+        for (uid, told) in &changes.flags {
+            let (_, value) = flags::stored(flag, told.has(flag));
+            update.execute(params![folder, uid, value, flag.name(), account])?;
+        }
     }
 
     write_state(connection, key, &changes.reported)
@@ -257,9 +245,9 @@ pub(super) fn insert(
         "INSERT OR REPLACE INTO message
          (uid, body_key, received, received_offset, unread, sender, subject, snippet,
           text_section, text_encoding, text_charset, text_html, mailbox, thread, from_me,
-          answered, account, from_line, to_line, attachments, root)
+          answered, account, from_line, to_line, attachments, root, starred)
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
-                ?18, ?19, ?20, ?21
+                ?18, ?19, ?20, ?21, ?22
          WHERE NOT EXISTS (SELECT 1 FROM leaving WHERE account = ?17 AND mailbox = ?13
                              AND uid = ?1)",
     )?;
@@ -287,6 +275,7 @@ pub(super) fn insert(
             m.to,
             m.attachments.stored(),
             m.root,
+            m.starred,
         ])?;
     }
 
