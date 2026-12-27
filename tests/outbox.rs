@@ -16,7 +16,7 @@ use std::{
 use mail_parser::MessageParser;
 use support::{
     editor::SendingEditor,
-    fake_imap::{FakeImap, FakeMessage, Refusal},
+    fake_imap::{FakeImap, FakeMessage, Refusal, Stall},
     fake_smtp::FakeSmtp,
     home::Home,
     quit, wait_for,
@@ -459,6 +459,26 @@ fn u_while_smtp_has_the_message_takes_nothing_back() {
     quit(t);
     assert_eq!(smtp.received().len(), 1);
     assert_eq!(files(&home.drafts_dir()), Vec::<PathBuf>::new());
+}
+
+// IDLE ends for the hold alone: one that ran out before it began would leave
+// the Message there until something else ended it.
+#[test]
+fn a_hold_that_runs_out_as_new_mail_is_fetched_is_sent_after_it() {
+    let (imap, smtp) = (inbox(), FakeSmtp::start());
+    let (home, editor) = (Home::for_servers(&imap, &smtp), SendingEditor::new(WRITTEN));
+    let mut t = send(holding(&home, &editor, "2"));
+    t.wait_until(held).unwrap();
+    imap.stall(Stall::Since);
+    imap.clear_commands();
+    imap.deliver(FakeMessage::new("Bob", "Lunch", "2024-11-19T09:00:00Z"));
+    wait_for(|| imap.commands().iter().any(|c| c.contains(":* ")));
+    std::thread::sleep(Duration::from_secs(2));
+    assert!(smtp.received().is_empty());
+
+    imap.release();
+    wait_for(|| smtp.received().len() == 1);
+    quit(t);
 }
 
 // A Drafts directory that refuses the Message is no Send already gone.
