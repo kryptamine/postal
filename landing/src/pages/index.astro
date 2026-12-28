@@ -93,8 +93,8 @@ const questions = [
     'macOS 13+ and Linux with glibc 2.35+ (Ubuntu 22.04, Debian 12), arm64 or x86_64, in any modern terminal. There is no Windows build.',
   ],
   [
-    'Can I sign in with Google?',
-    '<span id="google-limit">Yes, but places are limited.</span> Google requires mail clients to pass a security assessment called CASA. Until Google approves Postal, only 100 Google accounts can sign in. Microsoft, iCloud and other IMAP servers have no such limit.',
+    'Is it safe to sign in with Google?',
+    'Google has reviewed Postal and approved its access to Gmail. For that, Postal passed CASA AL1, a security assessment by an independent lab, which is repeated every year. You sign in on Google’s own page, and the token stays on your computer.',
   ],
   [
     'Why are there no images in my mail?',
@@ -111,12 +111,8 @@ const questions = [
   ['Is it free?', 'Yes. Postal is free and MIT-licensed, and its source is on GitHub.'],
 ];
 
-// Each description is HTML, for the link the first one holds.
 const providers = [
-  [
-    'Google',
-    'Gmail. You sign in through the browser, so Postal never sees your password. <a href="#google-limit">Limited to 100 accounts for now</a>.',
-  ],
+  ['Google', 'Gmail. You sign in through the browser, so Postal never sees your password.'],
   [
     'Microsoft',
     'Outlook and Microsoft 365. You sign in through the browser, so Postal never sees your password.',
@@ -364,6 +360,11 @@ const providers = [
           <strong>Passwords and tokens</strong> go in your system keychain by default.
         </li>
         <li>
+          <strong>Independently assessed.</strong> Postal passed
+          <a href="https://www.appdefensealliance.org/standards/casa">CASA AL1</a>, the security
+          assessment Google requires of apps that read Gmail.
+        </li>
+        <li>
           <strong>No telemetry</strong>, analytics or crash reports. The log is a file on your disk.
         </li>
         <li>
@@ -385,7 +386,7 @@ const providers = [
       {providers.map(([name, how]) => (
         <li>
           <h3>{name}</h3>
-          <p set:html={how} />
+          <p>{how}</p>
         </li>
       ))}
     </ul>
