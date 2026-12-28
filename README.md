@@ -47,20 +47,15 @@ Windows is not supported.
 
 ### Signing in to Gmail
 
-Google has not verified Postal yet, so signing in to Gmail goes through a
-**"Google hasn't verified this app"** screen: click **Go to Postal (unsafe)**,
-then tick the box that grants access to your mail.
-
-<img src="assets/gmail-unverified.png" alt="Google's warning: Google hasn't verified this app, with the Go to Postal (unsafe) link" width="600">
+On Google's consent screen, tick the box that grants access to your mail.
 
 Postal asks for full mail access because IMAP and SMTP need it; the token
 stays in your system's keychain, and your mail goes only between your
 computer and Google.
 
-Until verification, Google lets at most 100 Gmail accounts ever sign in to
-Postal. Verification needs a paid yearly security assessment; it will
-follow once enough people use Postal. Microsoft, iCloud and other IMAP
-accounts have no such limit.
+Google has verified Postal, which passed
+[CASA](https://www.appdefensealliance.org/standards/casa) AL1, the security
+assessment Google requires of apps with this access, repeated every year.
 
 ## Mouse
 
