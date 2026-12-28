@@ -1,4 +1,4 @@
-# Onboarding signs in through Postal's own unverified OAuth client
+# Onboarding signs in through Postal's own OAuth client
 
 Onboarding should end in one browser click, so `postal login` runs OAuth
 (loopback redirect + PKCE, `AUTHENTICATE XOAUTH2`) with a Google client ID
@@ -65,6 +65,13 @@ that has run out. The address comes from the ID token's `email`, else
 Without a verified publisher, a work or school tenant may refuse its users
 consent to the client; publisher verification is its own piece of work.
 Personal accounts are not held back by it.
+
+## Amendment: Google verified the client
+
+In December 2026 Google approved the client for `https://mail.google.com/`, so
+the "app not verified" screen and the 100-user cap are gone. The approval
+rests on a CASA AL1 security assessment by an authorised lab, renewed every
+year. A new scope or a change to the consent screen needs a new verification.
 
 ## Considered options
 
