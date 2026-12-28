@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.27.0](https://github.com/kryptamine/postal/compare/v0.26.1...v0.27.0) (2026-12-28)
+
+
+### Features
+
+* star a Message with `*` ([ee6a2de](https://github.com/kryptamine/postal/commit/ee6a2dec6febbd79d7a6fdd3c309601aaca0841c)), closes [#496](https://github.com/kryptamine/postal/issues/496)
+
+
+### Bug Fixes
+
+* **deps:** move the Linux keychain to zbus 6 ([55a11b0](https://github.com/kryptamine/postal/commit/55a11b057e1aabd5fc79c09e65278c5b56bbe9c4))
+
 ## [0.26.1](https://github.com/kryptamine/postal/compare/v0.26.0...v0.26.1) (2026-12-27)
 
 
