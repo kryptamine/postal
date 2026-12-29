@@ -26,7 +26,7 @@ const directories = [
 
 <Base
   title="Install"
-  description="Every way to install Postal on macOS and Linux: the script, mise or a release archive. How to pin a version, update and remove it."
+  description="Every way to install Postal on macOS and Linux: the script, Homebrew, mise or a release archive. How to pin a version, update and remove it."
 >
   <article class="wrap">
     <h1>Install Postal</h1>
@@ -50,6 +50,16 @@ const directories = [
     <p>
       To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
       set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
+    </p>
+
+    <h2 id="homebrew">Install with Homebrew</h2>
+    <p>
+      If you already use <a href="https://brew.sh">Homebrew</a>, on macOS or Linux:
+    </p>
+    <Command lines={['brew install kryptamine/tap/postal']} />
+    <p>
+      Update it with <code>brew update && brew upgrade postal</code>. Postal tells you when a new
+      release is out and leaves the update to Homebrew.
     </p>
 
     <h2 id="mise">Install with mise</h2>
@@ -156,8 +166,9 @@ const directories = [
         them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
       </li>
       <li>
-        Delete <code>~/.local/bin/postal</code>, or run{' '}
-        <code>mise unuse -g github:kryptamine/postal</code> if you installed it with mise.
+        Delete <code>~/.local/bin/postal</code>. If you installed it with Homebrew, run{' '}
+        <code>brew uninstall postal</code> instead, and with mise,{' '}
+        <code>mise unuse -g github:kryptamine/postal</code>.
       </li>
       <li>
         Delete Postal's directories:
