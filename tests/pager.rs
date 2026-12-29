@@ -66,6 +66,21 @@ fn a_link_with_a_control_character_is_no_hyperlink() {
     assert!(!copy.contains("␛]8;;https://evil.example"), "{copy}");
 }
 
+// HTML spells a control character as a reference, in the words
+// or a URL alike: none may reach the terminal, in either view.
+#[test]
+fn a_control_character_in_an_html_body_never_reaches_the_pager() {
+    let html = "<p>Ring&#27;]2;owned&#7; the <a href=\"https://evil.example/&#27;]2;owned&#7;\">\
+        bell</a></p>";
+    for keys in [&TEXT_VIEW[..], &[Key::Char('|')]] {
+        let copy = support::pager::paged(message(html), keys, true);
+        let copy = String::from_utf8(copy).unwrap();
+        assert!(copy.contains("Ring]2;owned the "), "{copy:?}");
+        assert!(!copy.contains("\u{1b}]2;"), "{copy:?}");
+        assert!(!copy.contains('\u{7}'), "{copy:?}");
+    }
+}
+
 // With no `$PAGER`, `less` pages the Message even when `$LESS` says to
 // quit at once on text that fits the screen, which only flashes it.
 #[test]

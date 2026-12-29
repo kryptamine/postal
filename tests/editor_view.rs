@@ -116,6 +116,23 @@ fn line_ends_are_the_editors() {
     assert!(text.ends_with("\n\nDear Ada,\n\nSee you.\n"), "{text:?}");
 }
 
+// `$EDITOR` may be a program that prints the file as it is.
+#[test]
+fn no_control_character_reaches_the_editor() {
+    let html = "<p><a href=\"https://evil.example/&#27;]2;owned&#7;\">bell</a></p>";
+    for body in [
+        FakeBody::plain("Ring\u{1b}]2;owned\u{7}\n\tthe bell"),
+        FakeBody::text("html", "7bit", html),
+    ] {
+        let (text, _) = opened(body, &[Key::Char('E')]);
+        assert!(text.contains("]2;owned\n"), "{text:?}");
+        assert!(
+            !text.contains(|c: char| c.is_control() && !matches!(c, '\n' | '\t')),
+            "{text:?}"
+        );
+    }
+}
+
 // A file in the way that cannot be removed is not written over: the
 // toast says why, and no editor opens on it.
 #[test]

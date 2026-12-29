@@ -1,7 +1,9 @@
 use unicode_segmentation::UnicodeSegmentation;
 use unicode_width::UnicodeWidthStr;
 
-use crate::{render::goes_on::GoesOn, render::styled_line::StyledLine};
+use crate::{
+    render::goes_on::GoesOn, render::printable::printable, render::styled_line::StyledLine,
+};
 
 /// `text` in lines at most `width` columns wide, broken at spaces, and
 /// inside a word too long for a line. A line quoted with `>` repeats its
@@ -10,7 +12,7 @@ pub fn wrap(text: &str, width: usize) -> Vec<StyledLine> {
     let mut lines = Vec::new();
     let width = width.max(1);
     for line in text.lines() {
-        let line = printable(line);
+        let line = printable(line).replace('\t', "    ");
         let (prefix, rest) = quote_prefix(&line);
         if prefix.width() < width {
             wrap_line(prefix, rest, width, &mut lines);
@@ -24,20 +26,6 @@ pub fn wrap(text: &str, width: usize) -> Vec<StyledLine> {
     }
 
     lines
-}
-
-/// A tab as four spaces, and no other control character.
-fn printable(line: &str) -> String {
-    let mut out = String::with_capacity(line.len());
-    for c in line.chars() {
-        match c {
-            '\t' => out.push_str("    "),
-            c if c.is_control() => {}
-            c => out.push(c),
-        }
-    }
-
-    out
 }
 
 /// The run of `>` and spaces a quoted line starts with, and the rest.

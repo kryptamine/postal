@@ -32,6 +32,7 @@ pub mod paint;
 mod palette;
 pub mod preview;
 pub mod preview_render;
+pub mod printable;
 mod quoted_html;
 pub mod quoted_text;
 mod recurrence;
