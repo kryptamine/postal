@@ -8,10 +8,10 @@ function s.fail(msg)
 end
 
 local stub = vim.fn.fnamemodify("scripts/postal-stub", ":p")
-s.acp_stub = vim.fn.fnamemodify("scripts/acp-stub.lua", ":p")
+local acp_stub = vim.fn.fnamemodify("scripts/acp-stub.lua", ":p")
 s.agent_log = vim.fn.tempname()
 local function acp(arg)
-	return { cmd = { vim.v.progpath, "--clean", "-l", s.acp_stub, arg } }
+	return { cmd = { vim.v.progpath, "--clean", "-l", acp_stub, arg } }
 end
 
 s.setup = {
@@ -19,10 +19,10 @@ s.setup = {
 	agents = {
 		stub = acp(s.agent_log),
 		locked = acp("locked"),
-		moved = { cmd = acp("broken").cmd, npx = "@new-scope/acp-stub" },
-		foreign = { cmd = acp("broken").cmd, npx = "@new-scope/other-agent" },
+		moved = { cmd = acp("broken").cmd, npm = "@new-scope/acp-stub" },
+		foreign = { cmd = acp("broken").cmd, npm = "@new-scope/other-agent" },
 		absent = { cmd = { "postal-no-such-agent" } },
-		fetched = { cmd = { "postal-no-such-agent" }, npx = "postal-acp-package" },
+		packaged = { cmd = { "postal-no-such-agent" }, npm = "postal-acp-package", url = "https://example.com/acp" },
 	},
 	agent = "stub",
 	keys = { stop = "<C-q>", close = false },

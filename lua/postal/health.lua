@@ -52,11 +52,9 @@ function M.check()
 
 	vim.health.start("postal agents")
 	for name, spec in vim.spairs(config.options.agents) do
-		local start, missing = requirements.agent(name, spec)
-		if not start then
+		local missing = requirements.missing(name, spec)
+		if missing then
 			vim.health.error(missing)
-		elseif start.note then
-			vim.health.warn(start.note)
 		else
 			vim.health.ok(name .. ": `" .. spec.cmd[1] .. "` found")
 		end

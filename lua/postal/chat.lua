@@ -308,18 +308,15 @@ function M.start(mail, name, ended, actions)
 	-- chat is the mail's now.
 	self.pane = ended and ended.pane or pane.new(mail, kind, actions)
 	self.pane:title(name)
-	local how, missing = requirements.agent(name, config.options.agents[name])
-	if not how then
+	local agent = config.options.agents[name]
+	local missing = requirements.missing(name, agent)
+	if missing then
 		self:give_up(missing)
 		return self
 	end
 
-	if how.note then
-		self.pane:notice(how.note)
-	end
-
 	self.workdir = workdir.new()
-	local conn, failure = acp.start(how.cmd, self.workdir.path, {
+	local conn, failure = acp.start(agent.cmd, self.workdir.path, {
 		request = function(method, params, respond)
 			self:request(method, params, respond)
 		end,
