@@ -1,0 +1,231 @@
+---
+import { site } from '@app/site';
+import { release } from '@app/release';
+import Base from '@app/layouts/Base.astro';
+import Command from '@app/components/Command.astro';
+
+const releases = `${site.repo}/releases`;
+const latest = `${releases}/latest/download`;
+const tag = `v${release.version}`;
+const example = 'postal-x86_64-unknown-linux-gnu';
+
+const archives = [
+  ['macOS, Apple silicon', 'postal-aarch64-apple-darwin'],
+  ['macOS, Intel', 'postal-x86_64-apple-darwin'],
+  ['Linux, x86_64', example],
+  ['Linux, arm64', 'postal-aarch64-unknown-linux-gnu'],
+];
+
+const directories = [
+  ['~/.config/postal', 'the settings'],
+  ['~/.local/share/postal', 'your drafts and unsent messages, which are stored nowhere else'],
+  ['~/.cache/postal', 'the mail downloaded from your server'],
+  ['~/.local/state/postal', 'the log'],
+];
+---
+
+<Base
+  title="Install"
+  description="Every way to install Postal on macOS and Linux: the script, mise or a release archive. How to pin a version, update and remove it."
+>
+  <article class="wrap">
+    <h1>Install Postal</h1>
+    <p>
+      Postal is one file, <code>postal</code>. It runs on macOS&nbsp;13+ and on Linux with
+      glibc&nbsp;2.35+ (Ubuntu&nbsp;22.04, Debian&nbsp;12), on arm64 and x86_64. There is no Windows
+      build.
+    </p>
+
+    <h2 id="script">Script</h2>
+    <Command lines={[`curl -fsSL ${site.url}/install.sh | sh`]} />
+    <p>
+      Then run <code>postal</code>, pick your mail provider and sign in. Press <kbd>?</kbd> to see
+      every key.
+    </p>
+    <p>
+      The script downloads the latest release for your system, checks its SHA-256 and puts
+      <code>postal</code> in <code>~/.local/bin</code>. To read it before you run it:
+    </p>
+    <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh', 'sh install.sh']} />
+    <p>
+      To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
+      set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
+    </p>
+
+    <h2 id="mise">Install with mise</h2>
+    <p>
+      If you already use <a href="https://mise.jdx.dev">mise</a>:
+    </p>
+    <Command lines={['mise use -g github:kryptamine/postal']} />
+    <p>
+      Update it with <code>mise upgrade</code>. Set <code>update = "off"</code> in{' '}
+      <code>~/.config/postal/config.toml</code> and don't run <code>postal update</code>, or Postal
+      can replace the copy mise manages. By default mise waits 24 hours before it installs a new
+      release.
+    </p>
+
+    <h2 id="manual">Manual install</h2>
+    <p>
+      Download the archive for your system from the
+      <a href={`${releases}/latest`}>latest release</a>:
+    </p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">System</th>
+          <th scope="col">Archive</th>
+        </tr>
+      </thead>
+      <tbody>
+        {archives.map(([system, name]) => (
+          <tr>
+            <td>{system}</td>
+            <td>
+              <a href={`${latest}/${name}.tar.gz`}>{`${name}.tar.gz`}</a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p>
+      Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
+    </p>
+    <Command
+      lines={[
+        `tar -xzf ${example}.tar.gz`,
+        'mkdir -p ~/.local/bin',
+        `mv ${example}/postal ~/.local/bin/postal`,
+      ]}
+    />
+
+    <h2 id="pin">Pin a version</h2>
+    <p>
+      For Ansible, chezmoi or another tool that manages your files, link to a specific release. For
+      the checksum, add <code>.sha256</code> to the address:
+    </p>
+    <Command lines={[`curl -fLO ${releases}/download/${tag}/${example}.tar.gz`]} />
+    <p>
+      Then set <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>, so Postal
+      doesn't check for newer ones.
+    </p>
+
+    <h2 id="update">Update</h2>
+    <p>
+      Postal tells you when a new release is out, and <kbd>I</kbd> installs it. From a shell, run
+      <code>postal update</code>. To change what Postal does, set <code>update</code> in{' '}
+      <code>config.toml</code>:
+    </p>
+    <ul>
+      <li>
+        <code>"notify"</code>, the default, only tells you.
+      </li>
+      <li>
+        <code>"install"</code> installs a new release at once, and restarts Postal when you are
+        away.
+      </li>
+      <li>
+        <code>"off"</code> doesn't check for releases at all.
+      </li>
+    </ul>
+    <p>
+      Releases also have an <a href={`${releases}.atom`}>Atom feed</a>.
+    </p>
+
+    <h2 id="neovim">Neovim plugin</h2>
+    <p>
+      The plugin is optional and needs Neovim&nbsp;0.10+. It completes addresses and attachments,
+      sends the draft with <code>:PostalSend</code>, and opens a chat with an AI agent. With
+      <a href="https://github.com/folke/lazy.nvim">lazy.nvim</a>:
+    </p>
+    <Command
+      prompt={false}
+      lines={['{ "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
+    />
+    <p>
+      For <code>vim.pack</code>, or no plugin manager, see the
+      <a href={`${site.repo}/tree/main/nvim#installation`}>plugin's README</a>.
+    </p>
+
+    <h2 id="uninstall">Uninstall</h2>
+    <ol>
+      <li>
+        In Postal, press <kbd>,</kbd> and unlink each account with <kbd>d</kbd>. This deletes its
+        password or token.
+      </li>
+      <li>
+        Run <code>postal setup-mailto --remove</code>. Email links go back to the app that opened
+        them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
+      </li>
+      <li>
+        Delete <code>~/.local/bin/postal</code>, or run{' '}
+        <code>mise unuse -g github:kryptamine/postal</code> if you installed it with mise.
+      </li>
+      <li>
+        Delete Postal's directories:
+        <ul>
+          {directories.map(([path, what]) => (
+            <li>
+              <code>{path}</code>: {what}
+            </li>
+          ))}
+        </ul>
+      </li>
+    </ol>
+  </article>
+</Base>
+
+<style>
+  article {
+    display: grid;
+    grid-template-columns: minmax(0, 52rem);
+    gap: var(--space-2);
+    padding-block: var(--space-6) 0;
+  }
+
+  h2 {
+    margin-top: var(--space-4);
+    font-size: var(--text-h3);
+    scroll-margin-top: var(--space-4);
+  }
+
+  p,
+  li {
+    max-width: var(--measure-prose);
+    font-family: var(--font-prose);
+    font-size: var(--text-prose);
+  }
+
+  ul,
+  ol {
+    display: grid;
+    gap: var(--space-1);
+    padding-left: 1.4em;
+  }
+
+  li ul {
+    margin-top: var(--space-1);
+  }
+
+  table {
+    border-collapse: collapse;
+    font-size: var(--text-caption);
+  }
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
+    overflow-wrap: anywhere;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-ui-strong);
+  }
+
+  p code,
+  li code {
+    font-size: 0.86em;
+  }
+</style>

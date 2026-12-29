@@ -1,6 +1,6 @@
 # landing
 
-Postal's landing page, privacy policy and terms: a static
+Postal's landing page, install page, privacy policy and terms: a static
 [Astro](https://astro.build) site. Its two scripts are the install command's
 copy button, hidden where scripts do not run, and the videos: each plays only
 on screen, can be paused, and waits to be started under reduced motion. Without
@@ -39,9 +39,10 @@ Pages use the semantic and component tokens (`--color-primary`,
 
 ## Version
 
-The version and date on the home page are the newest heading of
-`../CHANGELOG.md`, read at build time by `src/release.ts`: the page itself
-asks GitHub for nothing. Publishing a release deploys the site again.
+The version on the home and install pages is the newest heading of
+`../CHANGELOG.md`, read at build time by `src/release.ts`, and so is the
+home page's date: the site itself asks GitHub for nothing.
+Publishing a release deploys the site again.
 
 ## Domain and placeholders
 

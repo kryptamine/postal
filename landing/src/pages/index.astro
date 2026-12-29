@@ -11,7 +11,6 @@ import Airmail from '@app/components/Airmail.astro';
 import Compare from '@app/components/Compare.astro';
 import Feature from '@app/components/Feature.astro';
 import rendered from '@app/assets/media/rendered.png';
-import onboarding from '@app/assets/media/onboarding.png';
 
 // The limits of ADR 0001, each with its length in frames of a 60 Hz screen.
 const limits = [
@@ -143,10 +142,8 @@ const providers = [
         <Copy text={install} />
       </div>
       <p class="muted small">
-        Free and MIT-licensed. macOS&nbsp;13+ and Linux, arm64&nbsp;and&nbsp;x86_64.
-        <a class="nowrap" href={site.repo}>
-          Read the source
-        </a>
+        macOS&nbsp;13+ · Linux · arm64 · x86_64 · MIT —{' '}
+        <a href="/install/">mise and manual install →</a>
       </p>
       <p class="release small">
         <span class="version">v{release.version}</span>
@@ -322,6 +319,9 @@ const providers = [
         Postal does not include an agent. In the chat, yours sees a message only when you ask about
         it.
       </p>
+      <p>
+        <a href="/install/#neovim">Install the plugin</a>
+      </p>
     </Feature>
   </div>
 
@@ -409,37 +409,6 @@ const providers = [
           <p class="prose-font" set:html={answer} />
         </details>
       ))}
-    </div>
-  </section>
-
-  <section id="install" class="install wrap ruled" aria-labelledby="install-title">
-    <div class="intro">
-      <h2 id="install-title">Install</h2>
-      <ol class="how prose-font">
-        <li>
-          The script installs one file, <code>postal</code>, in <code>~/.local/bin</code>.
-        </li>
-        <li>
-          Run <code>postal</code>, pick Google, Microsoft, iCloud or another server, and sign in.
-          The token or password goes in your system keychain.
-        </li>
-        <li>
-          Your inbox loads first. The rest of your mail downloads in the background, and you can
-          read and write meanwhile. Press <kbd>?</kbd> to see every key.
-        </li>
-      </ol>
-      <p class="muted">
-        To update later, run <code>postal update</code>. The
-        <a href={`${site.repo}#neovim`}>Neovim plugin</a> installs through your plugin manager.
-      </p>
-    </div>
-    <div class="steps">
-      <div class="command">
-        <pre><code><span class="p">$</span> {install}
-<span class="p">$</span> postal</code></pre>
-        <Copy text={install} />
-      </div>
-      <Media still={onboarding} shows="The list of mail providers on first run" />
     </div>
   </section>
 </Base>
@@ -719,27 +688,6 @@ const providers = [
     font-size: var(--text-caption);
   }
 
-  .install {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-4);
-    padding-block: var(--space-8) 0;
-  }
-
-  @media (min-width: 60rem) {
-    .install {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      gap: var(--space-8);
-    }
-  }
-
-  .steps {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    gap: var(--space-3);
-    min-width: 0;
-  }
-
   .command {
     position: relative;
   }
@@ -780,10 +728,6 @@ const providers = [
     .command pre {
       padding-right: var(--space-2);
     }
-  }
-
-  .install .intro code {
-    white-space: nowrap;
   }
 
   pre .p {
@@ -850,11 +794,5 @@ const providers = [
   .questions details p {
     padding-bottom: var(--space-2);
     color: var(--color-text-muted);
-  }
-
-  .how {
-    display: grid;
-    gap: var(--space-2);
-    padding-left: var(--space-3);
   }
 </style>

@@ -2,8 +2,8 @@ import type { APIRoute } from 'astro';
 
 import { site } from '@app/site';
 
-// Three pages: a list kept by hand costs less than the sitemap integration.
-const paths = ['/', '/privacy/', '/terms/'];
+// A few pages: a list kept by hand costs less than the sitemap integration.
+const paths = ['/', '/install/', '/privacy/', '/terms/'];
 
 export const GET: APIRoute = () => {
   const urls = paths.map((path) => `  <url><loc>${new URL(path, site.url).href}</loc></url>`);

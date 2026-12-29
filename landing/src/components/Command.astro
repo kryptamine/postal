@@ -1,0 +1,50 @@
+---
+import Copy from '@app/components/Copy.astro';
+
+type Props = {
+  lines: string[];
+  prompt?: boolean;
+};
+
+const { lines, prompt = true } = Astro.props;
+---
+
+<div class="command">
+  <pre><code>{lines.map((line, index) => (<Fragment>{index > 0 && '\n'}{prompt && <span class="p">$ </span>}{line}</Fragment>))}</code></pre>
+  <Copy text={lines.join('\n')} />
+</div>
+
+<style>
+  .command {
+    position: relative;
+  }
+
+  /* Room on the right for the copy button, so the command never runs under it. */
+  pre {
+    margin: 0;
+    padding: var(--space-2) 6rem var(--space-2) var(--space-2);
+    border: 1px solid var(--code-border);
+    border-radius: var(--card-radius);
+    background: var(--code-bg);
+    line-height: 1.8;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  pre code {
+    padding: 0;
+    background: none;
+    font-size: var(--text-caption);
+  }
+
+  .p {
+    color: var(--color-primary);
+    user-select: none;
+  }
+
+  @media (max-width: 29.99rem) {
+    pre {
+      padding-right: var(--space-2);
+    }
+  }
+</style>

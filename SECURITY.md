@@ -5,6 +5,15 @@
 Postal is pre-1.0: a fix lands on `main`, and only the latest commit is
 supported.
 
+## Checking a release
+
+Each release archive has a build attestation, which shows that the release
+workflow built it from this repository:
+
+```sh
+gh attestation verify postal-<target>.tar.gz -R kryptamine/postal
+```
+
 ## Reporting a vulnerability
 
 [Report it privately on GitHub](https://github.com/kryptamine/postal/security/advisories/new),
