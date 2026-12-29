@@ -26,7 +26,7 @@ const directories = [
 
 <Base
   title="Install"
-  description="Every way to install Postal on macOS and Linux: the script, a release tarball or the source. How to pin a version, update and remove it."
+  description="Every way to install Postal on macOS and Linux: the script, mise or a release archive. How to pin a version, update and remove it."
 >
   <article class="wrap">
     <h1>Install Postal</h1>
@@ -99,15 +99,6 @@ const directories = [
       doesn't check for newer ones.
     </p>
 
-    <h2 id="source">From source</h2>
-    <p>You need Rust&nbsp;1.98+ and a C++ compiler.</p>
-    <Command lines={[`git clone ${site.repo}`, 'cd postal', 'make install']} />
-    <p>
-      <code>make install</code> puts <code>postal</code> in <code>~/.cargo/bin</code>. To update it,
-      run
-      <code>git pull</code> and <code>make install</code> again.
-    </p>
-
     <h2 id="update">Update</h2>
     <p>
       Postal tells you when a new release is out, and <kbd>I</kbd> installs it. From a shell, run
@@ -141,8 +132,8 @@ const directories = [
         them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
       </li>
       <li>
-        Delete <code>~/.local/bin/postal</code>, or <code>~/.cargo/bin/postal</code> if you built it
-        from source.
+        Delete <code>~/.local/bin/postal</code>, or run{' '}
+        <code>mise unuse -g github:kryptamine/postal</code> if you installed it with mise.
       </li>
       <li>
         Delete Postal's directories:
