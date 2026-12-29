@@ -151,6 +151,7 @@ cmd             The `postal` to run, such as `target/release/postal`.
 agents          ACP agents by name, added to the default `claude`. When
                 `cmd` is not on `PATH`, the pane says to install the package
                 `npm` or download it from `url`; the plugin fetches nothing.
+                One that has not started within a minute is stopped.
 
                                                         *postal-config-agent*
 agent           The agent |:PostalAgent| starts when it names none.

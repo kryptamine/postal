@@ -93,6 +93,22 @@ end
 
 vim.cmd("bwipeout! " .. absent_buf)
 
+-- An agent that runs but never answers is ended, not waited for
+local chats = require("postal.chat")
+local timeout = chats.START_TIMEOUT
+chats.START_TIMEOUT = 300
+local hung_buf, hung_pane = chat("hung")
+chats.START_TIMEOUT = timeout
+if
+	not vim.wait(10000, function()
+		return said(hung_pane):find("hung did not start in 0.3 seconds", 1, true) ~= nil
+	end)
+then
+	fail("a hung agent was waited for: " .. vim.inspect(said(hung_pane)))
+end
+
+vim.cmd("bwipeout! " .. hung_buf)
+
 -- Off PATH, an agent with a package says how to install it, and npx, though
 -- there, fetches nothing
 local bin = vim.fn.tempname()
