@@ -90,7 +90,13 @@ const directories = [
     <p>
       Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
     </p>
-    <Command lines={[`tar -xzf ${example}.tar.gz`, `mv ${example}/postal ~/.local/bin/postal`]} />
+    <Command
+      lines={[
+        `tar -xzf ${example}.tar.gz`,
+        'mkdir -p ~/.local/bin',
+        `mv ${example}/postal ~/.local/bin/postal`,
+      ]}
+    />
 
     <h2 id="pin">Pin a version</h2>
     <p>
