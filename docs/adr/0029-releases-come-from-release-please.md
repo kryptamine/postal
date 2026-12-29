@@ -82,3 +82,16 @@ writes `SHA256SUMS` of all four and a build provenance attestation over it,
 which ties each archive to this workflow and its commit; `gh attestation
 verify` checks it. The repository has immutable releases on, so once a
 release is published its archives can no longer change.
+
+**Homebrew.** `brew install kryptamine/tap/postal` reads its formula from
+`kryptamine/homebrew-tap`: Homebrew finds a tap by that name, and clones all
+of it, which would be Postal's whole history were the formula kept here. Once
+a release is public, the `tap` job writes the formula with
+`scripts/formula.sh` from the release's `SHA256SUMS` and pushes it to the
+tap's `main`. A failure there leaves Homebrew on the previous version, and
+rerunning the job finishes it. The formula installs the archives and builds
+nothing.
+
+The push uses `HOMEBREW_TAP_KEY`, a deploy key of the tap: it can write there
+and nowhere else, and unlike a fine-grained token it does not expire. The
+tap's ruleset lets deploy keys past its pull request rule.

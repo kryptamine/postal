@@ -159,3 +159,36 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
+
+  # A job of its own: the release is public by now, and rerunning this alone
+  # finishes a push that failed.
+  tap:
+    needs: [release-please, publish]
+    if: ${{ !cancelled() && needs.publish.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      TAG: ${{ needs.release-please.outputs.tag || inputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: kryptamine/homebrew-tap
+          ssh-key: ${{ secrets.HOMEBREW_TAP_KEY }}
+          path: tap
+      - run: |
+          gh release download "$TAG" --pattern SHA256SUMS
+          scripts/formula.sh "$TAG" SHA256SUMS > tap/Formula/postal.rb
+        env:
+          GH_TOKEN: ${{ github.token }}
+      # Other projects push to the tap too, so a rejected push is tried again.
+      - working-directory: tap
+        run: |
+          git add Formula/postal.rb
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "postal ${TAG#v}"
+          git push || { git pull --rebase && git push; }
