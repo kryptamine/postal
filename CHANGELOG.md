@@ -1,5 +1,21 @@
 # Changelog
 
+## [0.28.0](https://github.com/kryptamine/postal/compare/v0.27.0...v0.28.0) (2026-12-29)
+
+
+### ⚠ BREAKING CHANGES
+
+* **nvim:** `:PostalAgent` needs `claude-agent-acp` on PATH. An agent's `npx` option is now `npm`, shown in the hint and never run; to keep npx, set `cmd = { "npx", "-y", "<package>" }`.
+
+### Features
+
+* **nvim:** stop fetching a missing agent through npx ([3357639](https://github.com/kryptamine/postal/commit/335763999328743109189539ec81754cf5751a13))
+
+
+### Bug Fixes
+
+* **nvim:** show the url of an agent that names no package ([da8bf55](https://github.com/kryptamine/postal/commit/da8bf557d8b7c969ae1949c39678eeb18c2cbd9b))
+
 ## [0.27.0](https://github.com/kryptamine/postal/compare/v0.26.1...v0.27.0) (2026-12-28)
 
 
