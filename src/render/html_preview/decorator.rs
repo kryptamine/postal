@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{cell::RefCell, rc::Rc, sync::Arc};
 
 use html2text::render::{TaggedLine, TextDecorator};
 
@@ -17,8 +17,12 @@ pub enum Annotation {
 
 /// Marks text by meaning and adds no markup of its own: an image is its alt
 /// text in brackets, and each footnoted URL is listed as `[n] url`.
-#[derive(Clone, Copy)]
-pub struct Decorator;
+#[derive(Clone, Default)]
+pub struct Decorator {
+    /// The URL of each link so far, shared by the blocks of one mail:
+    /// html2text escapes its own list whole, `?` and `%` too.
+    links: Rc<RefCell<Vec<Arc<str>>>>,
+}
 
 /// The marks of text inside every one of `annotations`.
 pub fn marks(annotations: &[Annotation]) -> Marks {
@@ -51,7 +55,9 @@ impl TextDecorator for Decorator {
     type Annotation = Annotation;
 
     fn decorate_link_start(&mut self, url: &str) -> (String, Annotation) {
-        (String::new(), Annotation::Link(Arc::from(url)))
+        let url: Arc<str> = Arc::from(url);
+        self.links.borrow_mut().push(Arc::clone(&url));
+        (String::new(), Annotation::Link(url))
     }
 
     fn decorate_link_end(&mut self) -> String {
@@ -119,11 +125,15 @@ impl TextDecorator for Decorator {
     }
 
     fn make_subblock_decorator(&self) -> Self {
-        *self
+        self.clone()
     }
 
+    // `urls` is empty when the links are not footnoted.
     fn finalise(&mut self, urls: Vec<String>) -> Vec<TaggedLine<Annotation>> {
-        urls.iter()
+        let links = self.links.take();
+        links
+            .iter()
+            .take(urls.len())
             .enumerate()
             .map(|(i, url)| {
                 TaggedLine::from_string(format!("[{}] {url}", i + 1), &Annotation::Plain)

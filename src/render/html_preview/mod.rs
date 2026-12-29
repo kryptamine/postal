@@ -55,7 +55,7 @@ pub fn render_marked(
 }
 
 fn config(links: Links) -> Config<Decorator> {
-    config::with_decorator(Decorator)
+    config::with_decorator(Decorator::default())
         .use_doc_css()
         .no_table_borders()
         .allow_width_overflow()
