@@ -14,35 +14,21 @@ impl Manager {
     /// `None` for a binary Postal may replace itself. `binary` must have its
     /// links resolved: a manager links to its files from elsewhere.
     pub fn of(binary: &Path) -> Option<Self> {
-        if in_cellar(binary) {
-            return Some(Self::Homebrew);
-        }
-
-        let known = mise_installs()
-            .filter_map(|dir| dir.canonicalize().ok())
-            .any(|dir| binary.starts_with(dir));
-        (known || in_installs(binary)).then_some(Self::Mise)
+        store(binary).map(|(manager, _)| manager)
     }
 
     /// A path to `binary` that its next upgrade keeps, unlike the directory of
     /// a version. `None` where no such link leads to this very binary.
-    pub fn link(self, binary: &Path) -> Option<PathBuf> {
-        let leads_here = |link: &PathBuf| link.canonicalize().is_ok_and(|target| target == binary);
-        match self {
-            Self::Homebrew => binary
-                .ancestors()
-                .find(|dir| dir.file_name().is_some_and(|name| name == "Cellar"))
-                .map(|cellar| cellar.with_file_name("bin").join("postal"))
-                .filter(leads_here),
-            Self::Mise => binary
-                .ancestors()
-                .skip(1)
-                .filter_map(|version| {
-                    let inside = binary.strip_prefix(version).ok()?;
-                    Some(version.with_file_name("latest").join(inside))
-                })
-                .find(leads_here),
-        }
+    pub fn link(binary: &Path) -> Option<PathBuf> {
+        let (manager, store) = store(binary)?;
+        let mut below = binary.strip_prefix(store).ok()?.components();
+        let (tool, _version) = (below.next()?, below.next()?);
+        let current = match manager {
+            Self::Homebrew => store.with_file_name("opt").join(tool),
+            Self::Mise => store.join(tool).join("latest"),
+        };
+        let link = current.join(below.as_path());
+        (link.canonicalize().ok()? == binary).then_some(link)
     }
 
     pub const fn upgrade(self) -> &'static str {
@@ -62,30 +48,31 @@ impl fmt::Display for Manager {
     }
 }
 
-/// Whether `binary` is somewhere under `Cellar/<formula>/<version>/`.
-fn in_cellar(binary: &Path) -> bool {
-    binary
-        .ancestors()
-        .skip(3)
-        .any(|dir| dir.file_name().is_some_and(|name| name == "Cellar"))
+/// The directory whose `<tool>/<version>/` holds `binary`, and whose it is.
+fn store(binary: &Path) -> Option<(Manager, &Path)> {
+    let mut stores = binary.ancestors().skip(3);
+    let cellar = stores.clone().find(|dir| dir.ends_with("Cellar"));
+    if let Some(cellar) = cellar {
+        return Some((Manager::Homebrew, cellar));
+    }
+
+    let known: Vec<_> = mise_installs()
+        .filter_map(|dir| dir.canonicalize().ok())
+        .collect();
+    stores
+        .find(|dir| known.iter().any(|known| known == dir) || installs_postal(dir, binary))
+        .map(|installs| (Manager::Mise, installs))
 }
 
-/// Whether `binary` is under `installs/<tool>/<version>/`, its tool named as
+/// Whether `dir` is an `installs/` and `binary` in it is of a tool named as
 /// mise names Postal: `github-kryptamine-postal`. Started from outside a
 /// shell, Postal may not see the variables that say where mise keeps it.
-fn in_installs(binary: &Path) -> bool {
-    let named = |dir: &Path, test: fn(&str) -> bool| {
-        dir.file_name()
-            .and_then(|name| name.to_str())
-            .is_some_and(test)
-    };
-    binary
-        .ancestors()
-        .skip(2)
-        .zip(binary.ancestors().skip(3))
-        .any(|(tool, dir)| {
-            named(tool, |name| name.ends_with("postal")) && named(dir, |name| name == "installs")
-        })
+fn installs_postal(dir: &Path, binary: &Path) -> bool {
+    let tool = binary
+        .strip_prefix(dir)
+        .ok()
+        .and_then(|below| below.iter().next()?.to_str());
+    dir.ends_with("installs") && tool.is_some_and(|tool| tool.ends_with("postal"))
 }
 
 /// Where mise keeps its tools, by its own variables and by default.

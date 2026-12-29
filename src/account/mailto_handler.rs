@@ -31,8 +31,7 @@ pub fn set_up() -> Result<PathBuf, Box<dyn Error>> {
 /// The link of the package manager that installed `postal`: its upgrade
 /// deletes the file itself.
 fn lasting(postal: &Path) -> Option<PathBuf> {
-    let binary = postal.canonicalize().ok()?;
-    Manager::of(&binary)?.link(&binary)
+    Manager::link(&postal.canonicalize().ok()?)
 }
 
 /// Removes what `set_up` installed, so the system goes back to the

@@ -267,8 +267,8 @@ fn on_linux_the_desktop_entry_outlives_an_upgrade_by_a_package_manager() {
     for (binary, link, target) in [
         (
             "brew/Cellar/postal/0.1.0/bin/postal",
-            "brew/bin/postal",
-            "../Cellar/postal/0.1.0/bin/postal",
+            "brew/opt/postal",
+            "../Cellar/postal/0.1.0",
         ),
         (
             "mise/installs/github-kryptamine-postal/0.1.0/postal",
