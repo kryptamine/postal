@@ -18,15 +18,15 @@ impl Manager {
             return Some(Self::Homebrew);
         }
 
-        mise_installs()
+        let known = mise_installs()
             .filter_map(|dir| dir.canonicalize().ok())
-            .any(|dir| binary.starts_with(dir))
-            .then_some(Self::Mise)
+            .any(|dir| binary.starts_with(dir));
+        (known || in_installs(binary)).then_some(Self::Mise)
     }
 
     pub const fn upgrade(self) -> &'static str {
         match self {
-            Self::Homebrew => "brew upgrade postal",
+            Self::Homebrew => "brew update && brew upgrade postal",
             Self::Mise => "mise upgrade github:kryptamine/postal",
         }
     }
@@ -49,8 +49,25 @@ fn in_cellar(binary: &Path) -> bool {
         .any(|dir| dir.file_name().is_some_and(|name| name == "Cellar"))
 }
 
-/// Every place mise may keep its tools: started from outside a shell,
-/// Postal may not see the variables mise was run with.
+/// Whether `binary` is under `installs/<tool>/<version>/`, its tool named as
+/// mise names Postal: `github-kryptamine-postal`. Started from outside a
+/// shell, Postal may not see the variables that say where mise keeps it.
+fn in_installs(binary: &Path) -> bool {
+    let named = |dir: &Path, test: fn(&str) -> bool| {
+        dir.file_name()
+            .and_then(|name| name.to_str())
+            .is_some_and(test)
+    };
+    binary
+        .ancestors()
+        .skip(2)
+        .zip(binary.ancestors().skip(3))
+        .any(|(tool, dir)| {
+            named(tool, |name| name.ends_with("postal")) && named(dir, |name| name == "installs")
+        })
+}
+
+/// Where mise keeps its tools, by its own variables and by default.
 fn mise_installs() -> impl Iterator<Item = PathBuf> {
     [
         ("MISE_INSTALLS_DIR", ""),

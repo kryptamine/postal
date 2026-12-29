@@ -602,7 +602,12 @@ fn a_managed_binary_is_left_to_the_command_a_toast_names() {
     releases.publish("v99.0.0", &release());
     releases.age(A_DAY);
     for (bin, update, manager, upgrade) in [
-        (CELLAR, None, "Homebrew", "brew upgrade postal"),
+        (
+            CELLAR,
+            None,
+            "Homebrew",
+            "brew update && brew upgrade postal",
+        ),
         (
             MISE,
             Some("install"),

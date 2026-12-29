@@ -302,12 +302,13 @@ fn update_leaves_a_homebrew_install_to_homebrew() {
 
     installed.assert_kept(
         &output,
-        "is Homebrew's; update it with `brew upgrade postal`",
+        "is Homebrew's; update it with `brew update && brew upgrade postal`",
     );
     assert_eq!(releases.paths(), Vec::<String>::new());
 }
 
-// mise keeps its tools in one of four places, by its own variables.
+// mise keeps its tools in one of four places, by its own variables, which
+// Postal may not see.
 #[test]
 fn update_leaves_a_mise_install_to_mise() {
     let releases = FakeReleases::start();
@@ -322,6 +323,7 @@ fn update_leaves_a_mise_install_to_mise() {
             "data/installs/postal/0.1.0",
             Some(("MISE_DATA_DIR", "data")),
         ),
+        ("tools/installs/github-kryptamine-postal/0.1.0", None),
         ("tools/postal/0.1.0", Some(("MISE_INSTALLS_DIR", "tools"))),
     ] {
         let installed = Installed::at(bin);
