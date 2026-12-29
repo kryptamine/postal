@@ -23,6 +23,7 @@ s.setup = {
 		foreign = { cmd = acp("broken").cmd, npm = "@new-scope/other-agent" },
 		absent = { cmd = { "postal-no-such-agent" } },
 		packaged = { cmd = { "postal-no-such-agent" }, npm = "postal-acp-package", url = "https://example.com/acp" },
+		binary = { cmd = { "postal-no-such-agent" }, url = "https://example.com/binary" },
 	},
 	agent = "stub",
 	keys = { stop = "<C-q>", close = false },

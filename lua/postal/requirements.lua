@@ -10,13 +10,17 @@ function M.missing(name, spec)
 		return nil
 	end
 
-	local why = ("%s needs `%s`, which is not on PATH."):format(name, program)
-	if not spec.npm then
-		return ("%s Install it, or point `agents.%s.cmd` in setup() at it."):format(why, name)
+	local lines = { ("%s needs `%s`, which is not on PATH."):format(name, program) }
+	if spec.npm then
+		table.insert(lines, "Install it: npm install -g " .. spec.npm)
 	end
 
-	local install = ("%s\nInstall it: npm install -g %s"):format(why, spec.npm)
-	return spec.url and ("%s\nOr download it: %s"):format(install, spec.url) or install
+	if spec.url then
+		table.insert(lines, "Download it: " .. spec.url)
+	end
+
+	table.insert(lines, ("Installed elsewhere? Point `agents.%s.cmd` in setup() at it."):format(name))
+	return table.concat(lines, "\n")
 end
 
 local function unscoped(name)
