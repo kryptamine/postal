@@ -23,7 +23,7 @@ curl -fsSL https://postalmail.dev/install.sh | sh
 postal
 ```
 
-You can also [install it with mise, by hand or from source](https://postalmail.dev/install/).
+You can also [install it with mise or manually](https://postalmail.dev/install/).
 
 On first run, pick your mail provider and sign in. For Gmail, tick the box on
 Google's consent screen that gives Postal access to your mail.
@@ -56,6 +56,15 @@ anything. In Claude Code:
 
 ```sh
 claude mcp add postal -- postal mcp
+```
+
+## Building from source
+
+You need Rust 1.98+ and a C++ compiler:
+
+```sh
+git clone https://github.com/kryptamine/postal && cd postal
+make install
 ```
 
 ## Contributing
