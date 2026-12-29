@@ -7,7 +7,8 @@ supported.
 
 ## Reporting a vulnerability
 
-Email **satretdinovalexander@gmail.com** with `postal` in the subject. Do not
+[Report it privately on GitHub](https://github.com/kryptamine/postal/security/advisories/new),
+or email **satretdinovalexander@gmail.com** with `postal` in the subject. Do not
 open a public issue for anything exploitable until a fix is out.
 
 Include your Postal commit (`git rev-parse HEAD`), your OS and terminal, what
