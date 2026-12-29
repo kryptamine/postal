@@ -19,6 +19,7 @@ You need Rust 1.98+ and a C++17 compiler; Neovim for the plugin's checks.
 
 ```sh
 make          # list the targets
+make demo     # Postal over a demo mailbox, no account needed
 make check    # lint, cargo deny, tests, the Neovim check
 make install  # a release build where a user has it
 ```
@@ -27,11 +28,11 @@ make install  # a release build where a user has it
 `clang-format`, `clang-tidy`, `stylua` and `nvim` on `PATH`. A change to
 `landing/` also needs `make landing` (Node and pnpm).
 
-`make mutants-diff` (needs `cargo-mutants`), run before a pull request
-that changes `src/`, mutates the lines a branch changed and fails on any
-change no test notices; `make mutants FILE=src/...`
-does the same for a whole file, and `make coverage` (`cargo-llvm-cov`) shows
-the lines no test runs. See
+`make mutants-diff` (needs `cargo-mutants`) mutates the lines a branch changed
+and fails on any change no test notices. It is slow, and optional for an outside
+contributor: the maintainer runs it before merging a change to `src/`.
+`make mutants FILE=src/...` does the same for a whole file, and `make coverage`
+(`cargo-llvm-cov`) shows the lines no test runs. See
 [ADR 0042](docs/adr/0042-no-test-misses-a-mutant.md).
 
 ## The rules
@@ -48,7 +49,17 @@ coding agents alike. The ones a review checks first:
   [`docs/adr/`](docs/adr/).
 - [ARCHITECTURE.md](ARCHITECTURE.md) says which layer a new module belongs in.
 
+## Code written with an AI agent
+
+Agents are welcome here, and `AGENTS.md` is written for them too. You answer for
+the result: read every line, run it, and be able to explain it in review. A pull
+request its author cannot explain is closed.
+
 ## Commits and pull requests
+
+Fork the repository, work on a branch of your fork and open the pull request
+against `main`. On your first one, CI waits for the maintainer to approve the
+run.
 
 Commits follow [Conventional Commits](https://www.conventionalcommits.org):
 `feat(imap): add folder listing`, imperative and lowercase, with a body that
