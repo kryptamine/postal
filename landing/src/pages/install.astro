@@ -18,7 +18,7 @@ const archives = [
 
 const directories = [
   ['~/.config/postal', 'the settings'],
-  ['~/.local/share/postal', 'drafts and messages not sent yet, which exist nowhere else'],
+  ['~/.local/share/postal', 'your drafts and unsent messages, which are stored nowhere else'],
   ['~/.cache/postal', 'the mail downloaded from your server'],
   ['~/.local/state/postal', 'the log'],
 ];
@@ -44,8 +44,8 @@ const directories = [
     </p>
     <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh', 'sh install.sh']} />
     <p>
-      <code>POSTAL_BIN_DIR</code> sets another directory, and <code>POSTAL_VERSION</code> another
-      release, such as <code>{tag}</code>.
+      To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
+      set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
     </p>
 
     <h2 id="mise">Install with mise</h2>
@@ -54,9 +54,10 @@ const directories = [
     </p>
     <Command lines={['mise use -g github:kryptamine/postal']} />
     <p>
-      Update it with <code>mise upgrade</code>, not <code>postal update</code>, and set
-      <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>. By default mise
-      waits 24 hours before it installs a new release.
+      Update it with <code>mise upgrade</code>. Set <code>update = "off"</code> in{' '}
+      <code>~/.config/postal/config.toml</code> and don't run <code>postal update</code>, or Postal
+      can replace the copy mise manages. By default mise waits 24 hours before it installs a new
+      release.
     </p>
 
     <h2 id="download">Download manually</h2>
@@ -89,8 +90,9 @@ const directories = [
 
     <h2 id="verify">Verify</h2>
     <p>
-      Each archive has a <code>.sha256</code> file beside it in the release. The build attestation
-      shows that the release workflow built the archive from Postal's repository. Check it with the
+      Each archive has a <code>.sha256</code> file next to it in the release. It also has a build
+      attestation, which shows that the release workflow built it from Postal's repository. Check
+      the attestation with the
       <a href="https://cli.github.com">GitHub CLI</a>:
     </p>
     <Command lines={[`gh attestation verify ${example}.tar.gz -R kryptamine/postal`]} />
@@ -98,44 +100,44 @@ const directories = [
 
     <h2 id="pin">Pin a version</h2>
     <p>
-      For Ansible, chezmoi or another tool that manages your files, use the address of one release.
-      Its <code>.sha256</code> file is beside it:
+      For Ansible, chezmoi or another tool that manages your files, link to a specific release. For
+      the checksum, add <code>.sha256</code> to the address:
     </p>
     <Command lines={[`curl -fLO ${releases}/download/${tag}/${example}.tar.gz`]} />
     <p>
       Then set <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>, so Postal
-      never looks for a newer release.
+      doesn't check for newer ones.
     </p>
 
     <h2 id="source">From source</h2>
     <p>You need Rust&nbsp;1.98+ and a C++ compiler.</p>
     <Command lines={[`git clone ${site.repo}`, 'cd postal', 'make install']} />
     <p>
-      This puts <code>postal</code> in <code>~/.cargo/bin</code>. To update it, run
+      <code>make install</code> puts <code>postal</code> in <code>~/.cargo/bin</code>. To update it,
+      run
       <code>git pull</code> and <code>make install</code> again.
     </p>
 
     <h2 id="update">Update</h2>
     <p>
       Postal tells you when a new release is out, and <kbd>I</kbd> installs it. From a shell, run
-      <code>postal update</code>. The <code>update</code> setting in <code>config.toml</code>
-      changes this:
+      <code>postal update</code>. To change what Postal does, set <code>update</code> in{' '}
+      <code>config.toml</code>:
     </p>
     <ul>
       <li>
-        <code>"notify"</code>, the default, tells you and installs nothing on its own.
+        <code>"notify"</code>, the default, only tells you.
       </li>
       <li>
         <code>"install"</code> installs a new release at once, and restarts Postal when you are
         away.
       </li>
       <li>
-        <code>"off"</code> never asks GitHub.
+        <code>"off"</code> doesn't check for releases at all.
       </li>
     </ul>
     <p>
-      To follow releases elsewhere, subscribe to the
-      <a href={`${releases}.atom`}>Atom feed</a>.
+      Releases also have an <a href={`${releases}.atom`}>Atom feed</a>.
     </p>
 
     <h2 id="uninstall">Uninstall</h2>
@@ -145,8 +147,8 @@ const directories = [
         password or token.
       </li>
       <li>
-        Run <code>postal setup-mailto --remove</code>. It gives email links back to the app that had
-        them, and on macOS deletes Postal.app from <code>~/Applications</code>.
+        Run <code>postal setup-mailto --remove</code>. Email links go back to the app that opened
+        them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
       </li>
       <li>
         Delete <code>~/.local/bin/postal</code>, or <code>~/.cargo/bin/postal</code> if you built it
