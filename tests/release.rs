@@ -9,7 +9,7 @@ use support::{
     fake_body::FakeBody,
     fake_codesign::FakeCodesign,
     fake_imap::{FakeImap, FakeMessage, Stall},
-    fake_releases::{FakeReleases, archive_path},
+    fake_releases::{FakeReleases, archive_path, checksum_path},
     home::Home,
     notifier::Notifier,
     quit, wait_for,
@@ -35,17 +35,24 @@ fn inbox() -> FakeImap {
     ])
 }
 
-/// A copy of Postal in a directory of its own, which a Release may replace.
+/// A copy of Postal in a directory of its own, `bin` unless a package
+/// manager put it elsewhere.
 struct Installed {
     dir: TempDir,
+    bin: &'static str,
     codesign: FakeCodesign,
     notifier: Notifier,
 }
 
 impl Installed {
     fn new() -> Self {
+        Self::at("bin")
+    }
+
+    fn at(bin: &'static str) -> Self {
         let installed = Self {
             dir: tempfile::tempdir().unwrap(),
+            bin,
             codesign: FakeCodesign::signed(),
             notifier: Notifier::new(),
         };
@@ -56,7 +63,7 @@ impl Installed {
     }
 
     fn binary(&self) -> PathBuf {
-        self.dir.path().join("bin/postal")
+        self.dir.path().join(self.bin).join("postal")
     }
 
     fn version(&self) -> String {
@@ -73,6 +80,7 @@ impl Installed {
             .env("PATH", self.notifier.path())
             .env("POSTAL_RELEASES_URL", releases.url())
             .env("POSTAL_CODESIGN", self.codesign.path())
+            .env("MISE_DATA_DIR", self.dir.path().join("mise"))
     }
 
     fn spawn(&self, t: TerminalBuilder) -> Terminal {
@@ -579,4 +587,83 @@ fn the_update_tab_shows_the_versions_and_installs_when_chosen() {
     t.wait_until(|s| s.contains("99.0.0 installed · I restart"))
         .unwrap();
     quit(t);
+}
+
+const CELLAR: &str = "Cellar/postal/0.1.0/bin";
+const MISE: &str = "mise/installs/github-kryptamine-postal/0.1.0";
+const A_DAY: Duration = Duration::from_hours(24);
+
+// A package manager would lose track of a binary Postal replaced: the Toast
+// names its command, and neither `I` nor `install` fetches a thing.
+#[test]
+fn a_managed_binary_is_left_to_the_command_a_toast_names() {
+    let server = inbox();
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    releases.age(A_DAY);
+    for (bin, update, manager, upgrade) in [
+        (CELLAR, None, "Homebrew", "brew upgrade postal"),
+        (
+            MISE,
+            Some("install"),
+            "mise",
+            "mise upgrade github:kryptamine/postal",
+        ),
+    ] {
+        let home = home(&server, update);
+        let installed = Installed::at(bin);
+        let mut t = installed.spawn(installed.terminal(&home, &releases));
+        t.wait_until(|s| s.contains(&format!("99.0.0 out · {upgrade}")))
+            .unwrap();
+        outlast_a_toast();
+        assert!(t.screen().contains(upgrade), "{}", t.screen());
+
+        t.send(Key::Char('I')).unwrap();
+        t.wait_until(|s| !s.contains(upgrade)).unwrap();
+
+        t.send(Key::Char(',')).unwrap();
+        t.send(Key::BackTab).unwrap();
+        t.send(Key::BackTab).unwrap();
+        t.wait_until(|s| s.contains(&format!("Release {RUNNING} from {manager} · 99.0.0 out")))
+            .unwrap();
+        if update.is_some() {
+            choose_in_update(&mut t, &home, Key::Char('k'), false);
+        }
+
+        choose_in_update(&mut t, &home, Key::Char('j'), true);
+        thread::sleep(Duration::from_millis(500));
+        assert_eq!(releases.asked(&archive_path("v99.0.0")), 0);
+        assert_eq!(installed.version(), format!("postal {RUNNING}\n"));
+        quit(t);
+    }
+}
+
+// The command would find nothing yet, as mise waits a day by default.
+#[test]
+fn a_managed_binary_hears_of_no_release_younger_than_a_day() {
+    let server = inbox();
+    let home = home(&server, None);
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    releases.age(Duration::from_mins(24 * 60 - 5));
+    let installed = Installed::at(MISE);
+    let t = installed.spawn(installed.terminal(&home, &releases));
+    wait_for(|| releases.asked(&checksum_path("v99.0.0")) == 1);
+    thread::sleep(Duration::from_millis(1000));
+    assert!(!t.screen().contains("99.0.0"), "{}", t.screen());
+    quit(t);
+}
+
+#[test]
+fn off_checks_nothing_for_a_managed_binary() {
+    let server = inbox();
+    let home = home(&server, Some("off"));
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", &release());
+    releases.age(A_DAY);
+    let installed = Installed::at(MISE);
+    let t = installed.spawn(installed.terminal(&home, &releases));
+    thread::sleep(Duration::from_millis(500));
+    quit(t);
+    assert_eq!(releases.paths(), Vec::<String>::new());
 }

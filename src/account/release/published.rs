@@ -1,6 +1,7 @@
 use std::{error::Error, fmt::Write, time::Duration};
 
 use aws_lc_rs::digest::{SHA256, digest};
+use chrono::{DateTime, TimeDelta, Utc};
 
 use crate::account::release::{failure::Failure, version::Version};
 
@@ -9,6 +10,10 @@ use crate::account::release::{failure::Failure, version::Version};
 pub const ARCHIVE: &str = concat!("postal-", env!("POSTAL_TARGET"));
 
 const ARCHIVE_LIMIT: u64 = 256 * 1024 * 1024;
+
+/// mise takes no younger release by default, and a Homebrew formula
+/// follows a release only after a while.
+const SETTLED: TimeDelta = TimeDelta::hours(24);
 
 /// The latest release, read from where `latest` redirects: unlike GitHub's
 /// API, the page has no rate limit.
@@ -28,10 +33,25 @@ pub fn latest() -> Result<Version, Box<dyn Error>> {
     Ok(tag.parse()?)
 }
 
+/// Whether a package manager can be expected to have release `version`.
+pub fn settled(version: Version) -> Result<bool, Box<dyn Error>> {
+    let url = format!("{}.sha256", archive_url(version));
+    let response = agent(Duration::from_secs(30), 10)
+        .get(&url)
+        .call()
+        .map_err(|error| unfetched(&url, &error))?;
+    let date = response
+        .headers()
+        .get("last-modified")
+        .and_then(|date| date.to_str().ok())
+        .ok_or_else(|| format!("{url} has no date"))?;
+    Ok(Utc::now().signed_duration_since(DateTime::parse_from_rfc2822(date)?) >= SETTLED)
+}
+
 /// This target's archive of release `version`, checked against its sha256.
 pub fn archive(version: Version) -> Result<Vec<u8>, Failure> {
     let agent = agent(Duration::from_secs(300), 10);
-    let url = format!("{}/download/v{version}/{ARCHIVE}.tar.gz", base());
+    let url = archive_url(version);
     let archive = match agent.get(&url).call() {
         Err(ureq::Error::StatusCode(404)) => {
             return Err(Failure::Missed(format!(
@@ -61,6 +81,10 @@ pub fn archive(version: Version) -> Result<Vec<u8>, Failure> {
     }
 
     Ok(archive)
+}
+
+fn archive_url(version: Version) -> String {
+    format!("{}/download/v{version}/{ARCHIVE}.tar.gz", base())
 }
 
 /// Test seam: `POSTAL_RELEASES_URL` stands in for GitHub's releases page.

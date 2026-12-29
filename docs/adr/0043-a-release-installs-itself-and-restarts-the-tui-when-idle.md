@@ -18,6 +18,23 @@ the `/releases/latest` redirect, which has no rate limit. The CLI and
 put there from a checkout, or in a directory Postal cannot write to, is
 never checked for: the user could not act on what a check found.
 
+## A package manager's binary
+
+Homebrew and mise keep a record of the version they installed, and their
+next upgrade undoes a change made behind them. Postal never replaces a
+binary of theirs, known by its path once its links are resolved:
+
+- Homebrew: under `Cellar/<formula>/<version>/`;
+- mise: under `$MISE_INSTALLS_DIR`, or `installs/` in `$MISE_DATA_DIR`,
+  `$XDG_DATA_HOME/mise` or `~/.local/share/mise`.
+
+`postal update` fails and names the command to run. The TUI checks on
+`notify` and `install` alike, and its Toast names the command in place of
+`I`. It speaks of a Release only once that is 24 hours old: mise takes no
+younger one by default, and a Homebrew formula follows after a while. The age
+is the `Last-Modified` of the Release's `.sha256`, as the API that dates
+Releases has a rate limit.
+
 ## The install
 
 The TUI and `postal update` share one install: download the archive, check

@@ -11,6 +11,7 @@ use std::{
 
 use crate::account::release::{
     failure::Failure,
+    manager::Manager,
     published::{self, ARCHIVE},
     refused,
     version::Version,
@@ -22,6 +23,7 @@ const TEAM_ID: &str = "98Q4XXFTRN";
 #[derive(Clone)]
 pub struct Binary {
     path: PathBuf,
+    manager: Option<Manager>,
 }
 
 impl Binary {
@@ -38,7 +40,12 @@ impl Binary {
             .into());
         }
 
-        Ok(Self { path })
+        let manager = Manager::of(&path);
+        Ok(Self { path, manager })
+    }
+
+    pub const fn manager(&self) -> Option<Manager> {
+        self.manager
     }
 
     /// Where it was when Postal started: on Linux, once replaced, the

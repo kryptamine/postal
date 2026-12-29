@@ -1,4 +1,5 @@
 use std::{
+    error::Error,
     thread::{self, JoinHandle},
     time::Duration,
 };
@@ -8,7 +9,8 @@ use tokio::time::Instant;
 use crate::{
     account::config::UpdateChoice,
     account::release::{
-        self, failure::Failure, install::Binary, refused, restarted::Restarted, version::Version,
+        self, failure::Failure, install::Binary, manager::Manager, refused, restarted::Restarted,
+        version::Version,
     },
     ui::state::toast::Toast,
 };
@@ -26,7 +28,7 @@ enum Work {
 /// The newer Release the TUI finds, installs as `update` asks, and restarts
 /// on (ADR 0043).
 pub struct Releases {
-    /// `None` where no Release may replace it: cargo's, or read-only.
+    /// `None` where the user could act on no Release: cargo's, or read-only.
     binary: Option<Binary>,
     running: Option<Version>,
     choice: UpdateChoice,
@@ -66,6 +68,10 @@ impl Releases {
         self.checks().then_some(self.next_check)
     }
 
+    fn manager(&self) -> Option<Manager> {
+        self.binary.as_ref().and_then(Binary::manager)
+    }
+
     fn checks(&self) -> bool {
         let able = self.binary.is_some() && self.running.is_some();
         able && self.choice != UpdateChoice::Off && self.installed.is_none()
@@ -89,6 +95,12 @@ impl Releases {
             Some(Work::Check(check)) if check.is_finished() => {
                 let found = check.join().ok().flatten()?;
                 self.found = Some(found);
+                if let Some(manager) = self.manager() {
+                    let upgrade = manager.upgrade();
+                    return (self.choice != UpdateChoice::Off)
+                        .then(|| Toast::until_key(format!("{found} out · {upgrade}")));
+                }
+
                 match self.choice {
                     UpdateChoice::Notify => {
                         Some(Toast::offering(format!("{found} out · I install")))
@@ -123,20 +135,17 @@ impl Releases {
             return;
         };
 
+        let managed = self.manager().is_some();
         self.work = Some(Work::Check(thread::spawn(move || {
-            let latest = release::latest().map_err(|error| error.to_string());
-            match latest {
-                Ok(latest) => (latest > running && !refused::is_refused(latest)).then_some(latest),
-                Err(error) => {
-                    tracing::info!("no Release found: {error}");
-                    None
-                }
-            }
+            newer(running, managed).unwrap_or_else(|error| {
+                tracing::info!("no Release found: {error}");
+                None
+            })
         })));
     }
 
     fn install(&mut self, version: Version) -> Option<Toast> {
-        let binary = self.binary.clone()?;
+        let binary = self.binary.clone().filter(|b| b.manager().is_none())?;
         let install = thread::spawn(move || binary.install(version));
         self.work = Some(Work::Install(version, install));
         self.asked
@@ -211,13 +220,26 @@ impl Releases {
 
     /// The Release tab's heading: the running version, and the one found.
     pub fn heading(&self) -> String {
-        let running = self
+        let mut running = self
             .running
             .map_or_else(|| "?".to_owned(), |v| v.to_string());
+        if let Some(manager) = self.manager() {
+            running = format!("{running} from {manager}");
+        }
+
         match (self.installed, self.found) {
             (Some(installed), _) => format!("Release {running} · {installed} installed"),
             (None, Some(found)) => format!("Release {running} · {found} out"),
             (None, None) => format!("Release {running}"),
         }
     }
+}
+
+/// The latest Release, if it is news; to a `managed` binary it is none until
+/// the package manager can be expected to have it.
+fn newer(running: Version, managed: bool) -> Result<Option<Version>, Box<dyn Error>> {
+    let latest = release::latest()?;
+    let news =
+        latest > running && !refused::is_refused(latest) && (!managed || release::settled(latest)?);
+    Ok(news.then_some(latest))
 }

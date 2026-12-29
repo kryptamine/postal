@@ -10,6 +10,8 @@ use std::{
 
 pub enum Reply {
     Body(Vec<u8>),
+    /// A body and its `Last-Modified`.
+    Dated(Vec<u8>, String),
     Redirect(String),
     NotFound,
 }
@@ -58,6 +60,7 @@ fn answer(stream: TcpStream, route: &impl Fn(&str) -> Reply, paths: &Mutex<Vec<S
     paths.lock().unwrap().push(path.clone());
     let (head, body) = match route(&path) {
         Reply::Body(body) => ("200 OK".to_owned(), body),
+        Reply::Dated(body, date) => (format!("200 OK\r\nLast-Modified: {date}"), body),
         Reply::Redirect(location) => (format!("302 Found\r\nLocation: {location}"), Vec::new()),
         Reply::NotFound => ("404 Not Found".to_owned(), Vec::new()),
     };
