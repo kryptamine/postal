@@ -46,6 +46,7 @@ function M.start(cmd, cwd, handlers)
 	}, function(result)
 		vim.schedule(function()
 			self.job = nil
+			self.waiting = {}
 			handlers.exit(result.code, stderr)
 		end)
 	end)
@@ -66,12 +67,27 @@ function Connection:write(message)
 	end
 end
 
---- Sends `method` and calls `callback(error, result)` with its answer,
---- `error` holding the agent's `code` and `message`.
-function Connection:request(method, params, callback)
+--- Sends `method` and calls `callback(error, result)`, `error` the agent's
+--- `code` and `message`, or a `message` alone after `timeout` milliseconds
+--- with no answer. An agent that ended calls nothing back.
+function Connection:request(method, params, callback, timeout)
 	self.next_id = self.next_id + 1
-	self.waiting[self.next_id] = callback
-	self:write({ id = self.next_id, method = method, params = params })
+	local id = self.next_id
+	self.waiting[id] = callback
+	self:write({ id = id, method = method, params = params })
+	if timeout then
+		vim.defer_fn(function()
+			self:answer(id, { message = ("no answer to %s in %g seconds"):format(method, timeout / 1000) })
+		end, timeout)
+	end
+end
+
+function Connection:answer(id, error, result)
+	local callback = self.waiting[id]
+	self.waiting[id] = nil
+	if callback then
+		callback(error, result)
+	end
 end
 
 function Connection:notify(method, params)
@@ -95,11 +111,7 @@ function Connection:receive(line)
 	elseif message.method then
 		self.handlers.notify(message.method, message.params or {})
 	elseif message.id ~= nil then
-		local callback = self.waiting[message.id]
-		self.waiting[message.id] = nil
-		if callback then
-			callback(message.error, message.result)
-		end
+		self:answer(message.id, message.error, message.result)
 	end
 end
 
@@ -107,6 +119,7 @@ end
 function Connection:close()
 	local job = self.job
 	self.job = nil
+	self.waiting = {}
 	if job then
 		-- An agent blocked reading its stdin may never see the signal.
 		pcall(job.write, job, nil)

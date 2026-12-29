@@ -15,6 +15,10 @@ local workdir = require("postal.workdir")
 
 local M = {}
 
+--- Milliseconds an agent has for each step of its start; its answer to a
+--- prompt has no limit.
+M.START_TIMEOUT = 60000
+
 local MCP = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/mcp.lua"
 
 local Chat = {}
@@ -286,8 +290,8 @@ function Chat:begin()
 				self.session = session.sessionId
 				self:next()
 			end
-		end)
-	end)
+		end, M.START_TIMEOUT)
+	end, M.START_TIMEOUT)
 end
 
 --- Starts agent `name` on mail buffer `mail`, taking over the pane and the

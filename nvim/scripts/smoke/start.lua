@@ -93,6 +93,30 @@ end
 
 vim.cmd("bwipeout! " .. absent_buf)
 
+-- An agent that runs but never answers is ended, not waited for
+local chats = require("postal.chat")
+local timeout = chats.START_TIMEOUT
+chats.START_TIMEOUT = 300
+local hung_buf, hung_pane = chat("hung")
+local dead_buf, dead_pane = chat("dead")
+chats.START_TIMEOUT = timeout
+if
+	not vim.wait(10000, function()
+		return said(hung_pane):find("The agent failed to start: no answer to initialize in 0.3 seconds", 1, true) ~= nil
+	end)
+then
+	fail("a hung agent was waited for: " .. vim.inspect(said(hung_pane)))
+end
+
+-- One that ended is told as ended, and not as slow once its time is up
+vim.wait(500)
+if not said(dead_pane):find("dead ended (3)", 1, true) or said(dead_pane):find("no answer", 1, true) then
+	fail("an ended agent was told wrong: " .. vim.inspect(said(dead_pane)))
+end
+
+vim.cmd("bwipeout! " .. hung_buf)
+vim.cmd("bwipeout! " .. dead_buf)
+
 -- Off PATH, an agent with a package says how to install it, and npx, though
 -- there, fetches nothing
 local bin = vim.fn.tempname()

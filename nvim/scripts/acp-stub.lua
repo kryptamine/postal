@@ -1,14 +1,15 @@
 -- An ACP agent for `make smoke`, run by `nvim -l`: each turn streams a
 -- message, asks to run a command, to read the Draft's file and to write
 -- through the client's MCP server, which upper-cases the body it was sent,
--- a line `drop me` dropped. `locked` wants a sign-in. Over a Message, a
--- turn tries to write, then reads it and says its subject.
+-- a line `drop me` dropped. `locked` wants a sign-in, `hung` never answers.
+-- Over a Message, a turn tries to write, then reads it and says its subject.
 local log = arg[1]
 local locked = log == "locked"
 local broken = log == "broken"
+local hung = log == "hung"
 
 local function record(message)
-	if not locked and not broken then
+	if not locked and not broken and not hung then
 		local file = assert(io.open(log, "a"))
 		file:write(vim.json.encode(message), "\n")
 		file:close()
@@ -30,6 +31,10 @@ local function receive()
 	local message = vim.json.decode(line, { luanil = { object = true, array = true } })
 	record(message)
 	return message
+end
+
+while hung do
+	receive()
 end
 
 local next_id = 0
