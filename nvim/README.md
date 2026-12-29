@@ -18,10 +18,29 @@ which you install yourself: `npm install -g
 
 ## Installation
 
-The plugin is the repository itself, its Lua in [`lua/`](../lua/): install
-it with lazy.nvim or `vim.pack` as the [README](../README.md#neovim) shows,
-on the release tag of the `postal` you run. From a clone, point lazy.nvim's
-`dir` at it instead: `{ dir = "~/src/postal", main = "postal", opts = {} }`.
+The plugin is the repository itself, its Lua in [`lua/`](../lua/). Install it
+on the release tag of the `postal` you run.
+
+With [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{ "kryptamine/postal", version = "*", main = "postal", opts = {} }
+```
+
+With `vim.pack`, in Neovim 0.12 or newer:
+
+```lua
+vim.pack.add({
+  { src = "https://github.com/kryptamine/postal", version = vim.version.range("*") },
+})
+require("postal").setup({})
+```
+
+With neither, clone the repository at its latest tag into a `pack/*/start/`
+directory on your `packpath`, then call `require("postal").setup({})`.
+
+From a clone, point lazy.nvim's `dir` at it instead:
+`{ dir = "~/src/postal", main = "postal", opts = {} }`.
 
 ## Reference
 
