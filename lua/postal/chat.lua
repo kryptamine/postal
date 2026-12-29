@@ -15,8 +15,8 @@ local workdir = require("postal.workdir")
 
 local M = {}
 
---- Milliseconds an agent has to open its session; its answer to a prompt
---- has no limit.
+--- Milliseconds an agent has for each step of its start; its answer to a
+--- prompt has no limit.
 M.START_TIMEOUT = 60000
 
 local MCP = vim.fn.fnamemodify(debug.getinfo(1, "S").source:sub(2), ":p:h") .. "/mcp.lua"
@@ -263,19 +263,6 @@ function Chat:fail_to_start(failed, info)
 	self:stop()
 end
 
---- Ends a chat whose agent runs but never opens its session.
-function Chat:watch_start()
-	local timeout = M.START_TIMEOUT
-	vim.defer_fn(function()
-		if self.session or self.closing or self.ended then
-			return
-		end
-
-		self.pane:notice(("%s did not start in %g seconds, so it was stopped."):format(self.name, timeout / 1000))
-		self:stop()
-	end, timeout)
-end
-
 function Chat:begin()
 	local capabilities = { fs = { readTextFile = false, writeTextFile = false }, terminal = false }
 	self.conn:request("initialize", { protocolVersion = 1, clientCapabilities = capabilities }, function(failed, agent)
@@ -303,8 +290,8 @@ function Chat:begin()
 				self.session = session.sessionId
 				self:next()
 			end
-		end)
-	end)
+		end, M.START_TIMEOUT)
+	end, M.START_TIMEOUT)
 end
 
 --- Starts agent `name` on mail buffer `mail`, taking over the pane and the
@@ -367,7 +354,6 @@ function M.start(mail, name, ended, actions)
 		self.thread = false
 	end
 
-	self:watch_start()
 	self:begin()
 	return self
 end

@@ -20,6 +20,7 @@ s.setup = {
 		stub = acp(s.agent_log),
 		locked = acp("locked"),
 		hung = acp("hung"),
+		dead = { cmd = { "sh", "-c", "exit 3" } },
 		moved = { cmd = acp("broken").cmd, npm = "@new-scope/acp-stub" },
 		foreign = { cmd = acp("broken").cmd, npm = "@new-scope/other-agent" },
 		absent = { cmd = { "postal-no-such-agent" } },
