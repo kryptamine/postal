@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Error, folder_key::FolderKey, schema::MOVED_ROW};
+use super::{Cache, Error, copies::COPIES, folder_key::FolderKey, schema::MOVED_ROW};
 use crate::{
     domain::body_key::BodyKey, domain::folder::Role, domain::folder_name::FolderName,
     domain::message_ref::MessageRef, domain::thread_id::ThreadId, domain::uid::Uid,
@@ -482,11 +482,7 @@ fn drop_copies(
     thread: Option<ThreadId>,
 ) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
-    drop_rows(
-        connection,
-        "account = ?4 AND ((mailbox = ?1 AND uid = ?2) OR (body_key = ?3 AND thread IS NOT NULL))",
-        params![folder, uid, body_key, account],
-    )?;
+    drop_rows(connection, COPIES, params![account, folder, uid, body_key])?;
     if thread.is_some() {
         connection
             .prepare_cached("DELETE FROM thread_message WHERE account = ?2 AND key = ?1")?
@@ -564,12 +560,13 @@ fn drop_rows(
     rows: &str,
     params: &[&dyn rusqlite::ToSql],
 ) -> rusqlite::Result<()> {
+    // Without each `+`, SQLite walks the Folder by arrival to find the row.
     connection
         .prepare_cached(&format!(
             "UPDATE mailbox SET messages = max(messages - 1, 0),
                  unread = max(unread - EXISTS (SELECT 1 FROM message m WHERE ({rows})
-                                                 AND m.account = mailbox.account
-                                                 AND m.mailbox = mailbox.name AND m.unread), 0)
+                                                 AND +m.account = mailbox.account
+                                                 AND +m.mailbox = mailbox.name AND m.unread), 0)
                WHERE (account, name) IN (SELECT account, mailbox FROM message WHERE {rows})"
         ))?
         .execute(params)?;

@@ -4,6 +4,7 @@
 mod bodies;
 mod body_index;
 mod changes;
+mod copies;
 mod correspondence;
 mod correspondents;
 mod edge;
