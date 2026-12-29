@@ -9,6 +9,8 @@ use ratatui::{
     style::{Modifier, Style},
 };
 
+use crate::render::printable::printable;
+
 /// SGR codes for the modifiers a cell can carry. Bold comes after dim:
 /// some terminals keep one intensity, where the last wins, as in ratatui.
 const MODIFIERS: [(Modifier, u8); 9] = [
@@ -43,6 +45,7 @@ fn added(out: &mut impl Write, modifier: Modifier) -> io::Result<()> {
 
 /// `text` in `style` over plain text, with every attribute reset after it.
 pub fn styled(out: &mut impl Write, text: &str, style: Style) -> io::Result<()> {
+    let text = printable(text);
     if style == Style::new() {
         return out.write_all(text.as_bytes());
     }
