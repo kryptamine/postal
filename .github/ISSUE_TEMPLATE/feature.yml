@@ -7,6 +7,21 @@ body:
       value: |
         The scope is settled here before anyone writes code, so describe what
         you would see and press rather than which code should change.
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of Postal
+      options:
+        - Reading and the message list
+        - How an HTML mail looks
+        - Writing and sending
+        - Sync, folders or search
+        - Sign-in, settings or install
+        - Neovim plugin
+        - Command line or MCP
+        - Something else
+    validations:
+      required: true
   - type: textarea
     id: problem
     attributes:

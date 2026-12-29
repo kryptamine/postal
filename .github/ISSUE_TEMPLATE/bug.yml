@@ -2,11 +2,28 @@ name: Bug report
 description: Postal does something wrong or crashes.
 labels: [bug, needs-triage]
 body:
+  - type: dropdown
+    id: area
+    attributes:
+      label: Part of Postal
+      options:
+        - Reading and the message list
+        - How an HTML mail looks
+        - Writing and sending
+        - Sync, folders or search
+        - Sign-in, settings or install
+        - Neovim plugin
+        - Command line or MCP
+        - Something else
+    validations:
+      required: true
   - type: textarea
     id: what
     attributes:
       label: What happened
-      description: What you did, what you expected, and what Postal did instead.
+      description: |
+        What you did, what you expected, and what Postal did instead. For a mail
+        that looks wrong, add a screenshot, with private details covered.
     validations:
       required: true
   - type: textarea
@@ -22,7 +39,7 @@ body:
     id: build
     attributes:
       label: Postal version or commit
-      description: The release, or `git rev-parse --short HEAD` of the checkout you built.
+      description: From `postal --version`, or `git rev-parse --short HEAD` of the checkout you built.
     validations:
       required: true
   - type: input
@@ -36,12 +53,14 @@ body:
     id: provider
     attributes:
       label: Mail provider
-      options: [Google, iCloud, Other IMAP server]
+      options: [Google, Microsoft, iCloud, Other IMAP server]
   - type: textarea
     id: log
     attributes:
       label: Log
       description: |
-        The relevant lines of `~/.local/state/postal/postal.log`. Check them for
-        addresses and subjects you would rather not post.
+        The relevant lines of `~/.local/state/postal/postal.log`. Each start
+        begins a new file, so after a crash and a restart look in
+        `postal.log.1`. `postal -v` logs more. Check the lines for addresses
+        and subjects you would rather not post.
       render: text
