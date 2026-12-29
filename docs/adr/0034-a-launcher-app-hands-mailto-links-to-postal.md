@@ -59,6 +59,15 @@ the terminal, so Settings offers none. `--remove` deletes the entry, and
 the desktop falls back to the next handler it knows: `xdg-mime` and GIO skip
 a default whose entry is gone.
 
+## A package manager's binary
+
+An upgrade by Homebrew or mise deletes the directory of the version before
+it, so a handler that names a file there stops working. `setup-mailto`
+registers the link the manager moves to each new version: `bin/postal` of
+Homebrew's prefix, or `latest/` beside mise's version directories. A link
+that leads to another version, as `latest` does beside a pinned older one, is
+not used: the handler then names the running binary itself.
+
 ## Where it lives
 
 The handler is `account::mailto_handler`, beside `xdg`, as it imports only

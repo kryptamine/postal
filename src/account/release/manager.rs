@@ -24,6 +24,27 @@ impl Manager {
         (known || in_installs(binary)).then_some(Self::Mise)
     }
 
+    /// A path to `binary` that its next upgrade keeps, unlike the directory of
+    /// a version. `None` where no such link leads to this very binary.
+    pub fn link(self, binary: &Path) -> Option<PathBuf> {
+        let leads_here = |link: &PathBuf| link.canonicalize().is_ok_and(|target| target == binary);
+        match self {
+            Self::Homebrew => binary
+                .ancestors()
+                .find(|dir| dir.file_name().is_some_and(|name| name == "Cellar"))
+                .map(|cellar| cellar.with_file_name("bin").join("postal"))
+                .filter(leads_here),
+            Self::Mise => binary
+                .ancestors()
+                .skip(1)
+                .filter_map(|version| {
+                    let inside = binary.strip_prefix(version).ok()?;
+                    Some(version.with_file_name("latest").join(inside))
+                })
+                .find(leads_here),
+        }
+    }
+
     pub const fn upgrade(self) -> &'static str {
         match self {
             Self::Homebrew => "brew update && brew upgrade postal",

@@ -258,3 +258,68 @@ fn on_linux_a_desktop_entry_runs_postal_on_the_link_in_a_terminal() {
     ran(postal(&home, scratch.path()).args(["setup-mailto", "--remove"]));
     assert!(!entry.exists());
 }
+
+// An upgrade deletes the directory of the version that wrote the entry, so
+// the entry names the link the package manager moves to the next one.
+#[cfg(target_os = "linux")]
+#[test]
+fn on_linux_the_desktop_entry_outlives_an_upgrade_by_a_package_manager() {
+    for (binary, link, target) in [
+        (
+            "brew/Cellar/postal/0.1.0/bin/postal",
+            "brew/bin/postal",
+            "../Cellar/postal/0.1.0/bin/postal",
+        ),
+        (
+            "mise/installs/github-kryptamine-postal/0.1.0/postal",
+            "mise/installs/github-kryptamine-postal/latest",
+            "./0.1.0",
+        ),
+    ] {
+        let run = entry_of(binary, Some((link, target)));
+
+        assert!(run.starts_with(link), "{}", run.display());
+    }
+}
+
+// mise's `latest` may name a newer version than the one the user pinned.
+#[cfg(target_os = "linux")]
+#[test]
+fn on_linux_the_desktop_entry_names_no_link_to_another_version() {
+    let binary = "mise/installs/github-kryptamine-postal/0.1.0/postal";
+    let latest = "mise/installs/github-kryptamine-postal/latest";
+
+    assert_eq!(
+        entry_of(binary, Some((latest, "./0.2.0"))),
+        Path::new(binary)
+    );
+    assert_eq!(entry_of(binary, None), Path::new(binary));
+}
+
+/// The postal a desktop entry runs once the one at `binary` wrote it, with
+/// `link` a symlink to its target; both under one directory, left out.
+#[cfg(target_os = "linux")]
+fn entry_of(binary: &str, link: Option<(&str, &str)>) -> PathBuf {
+    let scratch = tempfile::tempdir().unwrap();
+    let root = scratch.path().canonicalize().unwrap();
+    recorder(&root, "xdg-mime");
+    let home = home("");
+    let copy = root.join(binary);
+    fs::create_dir_all(copy.parent().unwrap()).unwrap();
+    fs::copy(POSTAL, &copy).unwrap();
+    if let Some((link, target)) = link {
+        let link = root.join(link);
+        fs::create_dir_all(link.parent().unwrap()).unwrap();
+        std::os::unix::fs::symlink(target, link).unwrap();
+    }
+
+    ran(program(&home, &root, &copy).arg("setup-mailto"));
+
+    let entry = home.xdg_data_home().join("applications/postal.desktop");
+    let text = fs::read_to_string(entry).unwrap();
+    let run = text
+        .lines()
+        .find_map(|line| line.strip_prefix("Exec=\"")?.strip_suffix("\" %u"))
+        .unwrap();
+    Path::new(run).strip_prefix(&root).unwrap().to_owned()
+}
