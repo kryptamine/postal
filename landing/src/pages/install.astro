@@ -48,6 +48,17 @@ const directories = [
       release, such as <code>{tag}</code>.
     </p>
 
+    <h2 id="mise">Install with mise</h2>
+    <p>
+      If you already use <a href="https://mise.jdx.dev">mise</a>:
+    </p>
+    <Command lines={['mise use -g github:kryptamine/postal']} />
+    <p>
+      Update it with <code>mise upgrade</code>, not <code>postal update</code>, and set
+      <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>. By default mise
+      waits 24 hours before it installs a new release.
+    </p>
+
     <h2 id="download">Download manually</h2>
     <p>
       Download the archive for your system from the
