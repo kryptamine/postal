@@ -58,10 +58,9 @@ const directories = [
     </p>
     <Command lines={['mise use -g github:kryptamine/postal']} />
     <p>
-      Update it with <code>mise upgrade</code>. Set <code>update = "off"</code> in{' '}
-      <code>~/.config/postal/config.toml</code> and don't run <code>postal update</code>, or Postal
-      can replace the copy mise manages. By default mise waits 24 hours before it installs a new
-      release.
+      Update it with <code>mise upgrade github:kryptamine/postal</code>. Postal tells you when a new
+      release is out and leaves the update to mise. By default mise waits 24 hours before it
+      installs a new release, and so does Postal before it tells you.
     </p>
 
     <h2 id="manual">Manual install</h2>

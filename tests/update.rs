@@ -2,7 +2,8 @@ use crate::support;
 
 use std::{
     fs,
-    path::PathBuf,
+    os::unix::fs::symlink,
+    path::{Path, PathBuf},
     process::{Command, Output},
 };
 
@@ -49,16 +50,21 @@ impl Installed {
     }
 
     fn update_from(&self, url: &str) -> Output {
-        Command::new(self.binary())
+        self.command(&self.binary(), url).output().unwrap()
+    }
+
+    /// `postal update`, started as `binary`.
+    fn command(&self, binary: &Path, url: &str) -> Command {
+        let mut command = Command::new(binary);
+        command
             .arg("update")
             .env_clear()
             .envs(support::home::coverage())
             .env("HOME", self.home.path())
             .env("PATH", std::env::var_os("PATH").unwrap())
             .env("POSTAL_RELEASES_URL", url)
-            .env("POSTAL_CODESIGN", self.codesign.path())
-            .output()
-            .unwrap()
+            .env("POSTAL_CODESIGN", self.codesign.path());
+        command
     }
 
     fn version(&self) -> String {
@@ -280,6 +286,73 @@ fn update_leaves_a_cargo_install_to_cargo() {
 
     installed.assert_kept(&output, "git pull && make install");
     assert_eq!(releases.paths(), Vec::<String>::new());
+}
+
+// Homebrew would go on reporting the version it installed, and undo the
+// change at its next upgrade.
+#[test]
+fn update_leaves_a_homebrew_install_to_homebrew() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    let installed = Installed::at("homebrew/Cellar/postal/0.1.0/bin");
+    let link = installed.home.path().join("postal");
+    symlink(installed.binary(), &link).unwrap();
+
+    let output = installed.command(&link, &releases.url()).output().unwrap();
+
+    installed.assert_kept(
+        &output,
+        "is Homebrew's; update it with `brew upgrade postal`",
+    );
+    assert_eq!(releases.paths(), Vec::<String>::new());
+}
+
+// mise keeps its tools in one of four places, by its own variables.
+#[test]
+fn update_leaves_a_mise_install_to_mise() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    for (bin, variable) in [
+        (".local/share/mise/installs/postal/0.1.0", None),
+        (
+            "xdg/mise/installs/postal/0.1.0",
+            Some(("XDG_DATA_HOME", "xdg")),
+        ),
+        (
+            "data/installs/postal/0.1.0",
+            Some(("MISE_DATA_DIR", "data")),
+        ),
+        ("tools/postal/0.1.0", Some(("MISE_INSTALLS_DIR", "tools"))),
+    ] {
+        let installed = Installed::at(bin);
+        let mut command = installed.command(&installed.binary(), &releases.url());
+        if let Some((name, dir)) = variable {
+            command.env(name, installed.home.path().join(dir));
+        }
+
+        let output = command.output().unwrap();
+
+        installed.assert_kept(
+            &output,
+            "is mise's; update it with `mise upgrade github:kryptamine/postal`",
+        );
+    }
+
+    assert_eq!(releases.paths(), Vec::<String>::new());
+}
+
+// The install script's default place lies beside mise's, and is not mise's.
+#[test]
+fn update_replaces_a_script_install_where_mise_is_used_too() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    let installed = Installed::at(".local/bin");
+    fs::create_dir_all(installed.home.path().join(".local/share/mise/installs")).unwrap();
+
+    let output = installed.update(&releases);
+
+    assert!(output.status.success(), "{output:?}");
+    assert_eq!(installed.version(), "postal 99.0.0\n");
 }
 
 // Offline, the error names what Postal could not fetch, not a bare socket error.

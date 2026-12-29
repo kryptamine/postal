@@ -7,6 +7,15 @@ use crate::{
 
 pub fn run() -> Result<(), Box<dyn Error>> {
     let binary = Binary::running()?;
+    if let Some(manager) = binary.manager() {
+        return Err(format!(
+            "{} is {manager}'s; update it with `{}`",
+            binary.path().display(),
+            manager.upgrade()
+        )
+        .into());
+    }
+
     let running = Version::running()?;
     let latest = release::latest()?;
     if latest <= running {

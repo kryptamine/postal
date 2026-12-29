@@ -23,6 +23,8 @@ pub const ARCHIVE: &str = concat!("postal-", env!("POSTAL_TARGET"));
 struct Published {
     latest: Option<String>,
     files: HashMap<String, Vec<u8>>,
+    /// How long ago the files were put there.
+    age: Duration,
     /// A path answered only once `release` is called.
     stalled: Option<String>,
 }
@@ -44,10 +46,11 @@ impl FakeReleases {
             let published = serving.lock().unwrap();
             match (path, &published.latest) {
                 ("/releases/latest", Some(tag)) => Reply::Redirect(format!("/releases/tag/{tag}")),
-                _ => published
-                    .files
-                    .get(path)
-                    .map_or(Reply::NotFound, |file| Reply::Body(file.clone())),
+                _ => published.files.get(path).map_or(Reply::NotFound, |file| {
+                    let date = chrono::Utc::now() - published.age;
+                    let date = date.format("%a, %d %b %Y %H:%M:%S GMT").to_string();
+                    Reply::Dated(file.clone(), date)
+                }),
             }
         });
 
@@ -80,6 +83,10 @@ impl FakeReleases {
             format!("{sha}  {ARCHIVE}.tar.gz\n").into_bytes(),
         );
         published.files.insert(archive_path(tag), archive);
+    }
+
+    pub fn age(&self, age: Duration) {
+        self.published.lock().unwrap().age = age;
     }
 
     /// Makes the sha256 of release `tag` name some other archive.
