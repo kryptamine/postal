@@ -11,6 +11,11 @@ review hunk by hunk.
 Needs Neovim 0.10 or newer and `postal` on `PATH`. Recipients come from what
 Postal has synced: run `postal` once before.
 
+`:PostalAgent` starts Claude through
+[`claude-agent-acp`](https://github.com/agentclientprotocol/claude-agent-acp),
+which you install yourself: `npm install -g
+@agentclientprotocol/claude-agent-acp`, or a binary from its releases.
+
 ## Installation
 
 The plugin is the repository itself, its Lua in [`lua/`](../lua/): install

@@ -115,8 +115,12 @@ another take, and the next edit replaces the review.
     `<leader>A`   accept every hunk
     `<leader>R`   reject every hunk
 
-`claude` is set up by default. The agent signs in through its own CLI
-(`claude /login`).
+`claude` is set up by default and needs `claude-agent-acp` on `PATH`: >sh
+    npm install -g @agentclientprotocol/claude-agent-acp
+<
+or a binary from
+https://github.com/agentclientprotocol/claude-agent-acp/releases. The agent
+signs in through its own CLI (`claude /login`).
 
 ==============================================================================
 6. CONFIGURATION                                   *postal-config* *postal.setup*
@@ -125,7 +129,11 @@ another take, and the next edit replaces the review.
     require("postal").setup({
       cmd = "postal",
       agents = {
-        claude = { cmd = { "claude-agent-acp" }, npx = "@agentclientprotocol/claude-agent-acp" },
+        claude = {
+          cmd = { "claude-agent-acp" },
+          npm = "@agentclientprotocol/claude-agent-acp",
+          url = "https://github.com/agentclientprotocol/claude-agent-acp/releases",
+        },
         gemini = { cmd = { "gemini", "--experimental-acp" } },
       },
       agent = "claude",
@@ -140,8 +148,9 @@ another take, and the next edit replaces the review.
 cmd             The `postal` to run, such as `target/release/postal`.
 
                                                        *postal-config-agents*
-agents          ACP agents by name, added to the default `claude`. `npx` runs
-                the package when `cmd` is not on `PATH`.
+agents          ACP agents by name, added to the default `claude`. When
+                `cmd` is not on `PATH`, the pane says to install the package
+                `npm` or download it from `url`; the plugin fetches nothing.
 
                                                         *postal-config-agent*
 agent           The agent |:PostalAgent| starts when it names none.

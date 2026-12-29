@@ -7,7 +7,11 @@ local function defaults()
 	return {
 		cmd = "postal",
 		agents = {
-			claude = { cmd = { "claude-agent-acp" }, npx = "@agentclientprotocol/claude-agent-acp" },
+			claude = {
+				cmd = { "claude-agent-acp" },
+				npm = "@agentclientprotocol/claude-agent-acp",
+				url = "https://github.com/agentclientprotocol/claude-agent-acp/releases",
+			},
 		},
 		agent = "claude",
 		nerd_font = vim.g.have_nerd_font == true,

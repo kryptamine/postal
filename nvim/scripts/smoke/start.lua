@@ -3,7 +3,6 @@ local s = ...
 local fail = s.fail
 local drafts = s.drafts
 local setup = s.setup
-local acp_stub = s.acp_stub
 local said = s.said
 local home = s.home
 
@@ -94,25 +93,27 @@ end
 
 vim.cmd("bwipeout! " .. absent_buf)
 
--- Off PATH, an agent with an npx package runs through npx
+-- Off PATH, an agent with a package says how to install it, and npx, though
+-- there, fetches nothing
 local bin = vim.fn.tempname()
+local ran = bin .. "/ran"
 vim.fn.mkdir(bin, "p")
-vim.fn.writefile({
-	"#!/bin/sh",
-	'[ "$1 $2" = "-y postal-acp-package" ] || exit 3',
-	("exec '%s' --clean -l '%s' locked"):format(vim.v.progpath, acp_stub),
-}, bin .. "/npx")
+vim.fn.writefile({ "#!/bin/sh", ("touch '%s'"):format(ran) }, bin .. "/npx")
 vim.fn.setfperm(bin .. "/npx", "rwxr-xr-x")
 vim.env.PATH = bin .. ":" .. vim.env.PATH
-local fetched_buf, fetched_pane = chat("fetched")
-if
-	not vim.wait(10000, function()
-		return said(fetched_pane):find("Run `acp-stub login`.", 1, true) ~= nil
-	end) or not said(fetched_pane):find("npx fetches postal-acp-package", 1, true)
-then
-	fail("npx did not stand in: " .. vim.inspect(said(fetched_pane)))
+local packaged_buf, packaged_pane = chat("packaged")
+for _, want in ipairs({ "npm install -g postal-acp-package", "https://example.com/acp" }) do
+	if not said(packaged_pane):find(want, 1, true) then
+		fail("no way to install a missing agent: " .. vim.inspect(said(packaged_pane)))
+	end
 end
 
-vim.cmd("bwipeout! " .. fetched_buf)
+if vim.wait(500, function()
+	return vim.uv.fs_stat(ran) ~= nil
+end) then
+	fail("npx ran for a missing agent")
+end
+
+vim.cmd("bwipeout! " .. packaged_buf)
 
 s.hint = hint
