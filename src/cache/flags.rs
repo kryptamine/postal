@@ -1,6 +1,6 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Error, folder_key::FolderKey};
+use super::{Cache, Error, copies::COPIES, folder_key::FolderKey};
 use crate::{
     domain::body_key::BodyKey, domain::flag::Flag, domain::flag_change::FlagChange,
     domain::folder_name::FolderName, domain::message_ref::MessageRef, domain::uid::Uid,
@@ -140,17 +140,12 @@ fn set(
         return Ok(false);
     };
 
-    // Only Gmail's body key names one Message in every Folder, and its
-    // flags are shared by them all.
-    let changing = format!(
-        "account = ?1 AND ((mailbox = ?2 AND uid = ?3) OR (body_key = ?5 AND thread IS NOT NULL))
-           AND {column} != ?4"
-    );
-    let row = params![account, folder, uid, value, body];
+    let changing = format!("{COPIES} AND {column} != ?5");
+    let row = params![account, folder, uid, body, value];
     if flag == Flag::Seen {
         connection
             .prepare_cached(&format!(
-                "UPDATE mailbox SET unread = max(unread + iif(?4, 1, -1), 0) WHERE account = ?1
+                "UPDATE mailbox SET unread = max(unread + iif(?5, 1, -1), 0) WHERE account = ?1
                    AND name IN (SELECT mailbox FROM message WHERE {changing})"
             ))?
             .execute(row)?;
@@ -158,7 +153,7 @@ fn set(
 
     connection
         .prepare_cached(&format!(
-            "UPDATE message SET {column} = ?4 WHERE {changing}"
+            "UPDATE message SET {column} = ?5 WHERE {changing}"
         ))?
         .execute(row)?;
     connection
