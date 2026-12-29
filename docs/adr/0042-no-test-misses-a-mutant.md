@@ -9,11 +9,12 @@ each one the suite still passes: a missed mutant.
 
 The bar is zero missed mutants, held three ways:
 
-- **`make mutants-diff` runs by hand before a pull request** that changes
-  `src/`. It mutates only the lines the branch changed against
-  `origin/main`, uncommitted ones included, so new code arrives with no
-  missed mutant. It writes to `target/mutants.out` and leaves `mutants.out/`
-  to a layer run.
+- **`make mutants-diff` runs by hand before a release**, on the maintainer's
+  machine. It mutates only the lines changed since the last release tag,
+  uncommitted ones included, so new code ships with no missed mutant. A gap
+  it finds is closed in a pull request of its own before the release pull
+  request merges. `SINCE=origin/main` narrows it to one branch. It writes to
+  `target/mutants.out` and leaves `mutants.out/` to a layer run.
 - **The code already there is swept a layer at a time**, about two hours of
   `cargo mutants` each, one issue per sweep. A whole run is some 6,900
   mutants, more than a day on one machine.
@@ -55,5 +56,9 @@ run again with `--jobs 1`.
   the whole suite: 19 mutants took five minutes, a feature's branch tens of
   minutes on every check. Periodic full runs, as rust-bitcoin holds its
   bar weekly, catch the same gaps a little later.
-- **Mutate only in review, by hand.** What the repository did until now:
+- **`make mutants-diff` before every pull request.** What the repository did
+  at first: a feature's branch could wait over an hour to merge. One run
+  before a release holds the same bar for what users get; the price is that
+  `main` can carry a missed mutant between releases.
+- **Mutate only in review, by hand.** What the repository did before this ADR:
   `make mutants` ran on a file now and then, and nothing held the result.
