@@ -26,7 +26,9 @@ binary of theirs, known by its path once its links are resolved:
 
 - Homebrew: under `Cellar/<formula>/<version>/`;
 - mise: under `$MISE_INSTALLS_DIR`, or `installs/` in `$MISE_DATA_DIR`,
-  `$XDG_DATA_HOME/mise` or `~/.local/share/mise`.
+  `$XDG_DATA_HOME/mise` or `~/.local/share/mise`; or under any
+  `installs/<tool>/<version>/` whose tool is Postal's, as Postal may not see
+  the variables mise was run with.
 
 `postal update` fails and names the command to run. The TUI checks on
 `notify` and `install` alike, and its Toast names the command in place of
