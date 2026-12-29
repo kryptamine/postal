@@ -48,35 +48,38 @@ const directories = [
       release, such as <code>{tag}</code>.
     </p>
 
-    <h2 id="tarball">Tarball</h2>
-    <p>Each link downloads the latest release.</p>
-    <ul>
-      {archives.map(([system, name]) => (
-        <li>
-          {system}: <a href={`${latest}/${name}.tar.gz`}>{`${name}.tar.gz`}</a>
-        </li>
-      ))}
-    </ul>
-    <p>On Linux x86_64, for example:</p>
-    <Command
-      lines={[
-        `curl -fLO ${latest}/${example}.tar.gz`,
-        `curl -fLO ${latest}/${example}.tar.gz.sha256`,
-        `sha256sum -c ${example}.tar.gz.sha256`,
-        `tar -xzf ${example}.tar.gz`,
-        'mkdir -p ~/.local/bin',
-        `mv ${example}/postal ~/.local/bin/`,
-      ]}
-    />
+    <h2 id="download">Download manually</h2>
     <p>
-      On macOS, check the sum with <code>shasum -a 256 -c</code>. If your shell does not find
-      <code>postal</code>, add <code>~/.local/bin</code> to your <code>PATH</code>.
+      Download the archive for your system from the
+      <a href={`${releases}/latest`}>latest release</a>:
     </p>
+    <table>
+      <thead>
+        <tr>
+          <th scope="col">System</th>
+          <th scope="col">Archive</th>
+        </tr>
+      </thead>
+      <tbody>
+        {archives.map(([system, name]) => (
+          <tr>
+            <td>{system}</td>
+            <td>
+              <a href={`${latest}/${name}.tar.gz`}>{`${name}.tar.gz`}</a>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+    <p>
+      Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
+    </p>
+    <Command lines={[`tar -xzf ${example}.tar.gz`, `mv ${example}/postal ~/.local/bin/postal`]} />
 
     <h2 id="verify">Verify</h2>
     <p>
-      The SHA-256 shows that the download is intact. The build attestation shows that the release
-      workflow built the archive from Postal's repository. Check it with the
+      Each archive has a <code>.sha256</code> file beside it in the release. The build attestation
+      shows that the release workflow built the archive from Postal's repository. Check it with the
       <a href="https://cli.github.com">GitHub CLI</a>:
     </p>
     <Command lines={[`gh attestation verify ${example}.tar.gz -R kryptamine/postal`]} />
@@ -184,8 +187,22 @@ const directories = [
     margin-top: var(--space-1);
   }
 
-  li a {
+  table {
+    border-collapse: collapse;
+    font-size: var(--text-caption);
+  }
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    border-bottom: 1px solid var(--color-rule);
+    text-align: left;
     overflow-wrap: anywhere;
+  }
+
+  th {
+    color: var(--color-text-muted);
+    font-weight: var(--weight-ui-strong);
   }
 
   p code,
