@@ -131,6 +131,21 @@ const directories = [
       Releases also have an <a href={`${releases}.atom`}>Atom feed</a>.
     </p>
 
+    <h2 id="neovim">Neovim plugin</h2>
+    <p>
+      The plugin is optional and needs Neovim&nbsp;0.10+. It completes addresses and attachments,
+      sends the draft with <code>:PostalSend</code>, and opens a chat with an AI agent. With
+      <a href="https://github.com/folke/lazy.nvim">lazy.nvim</a>:
+    </p>
+    <Command
+      prompt={false}
+      lines={['{ "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
+    />
+    <p>
+      For <code>vim.pack</code>, or no plugin manager, see the
+      <a href={`${site.repo}/tree/main/nvim#installation`}>plugin's README</a>.
+    </p>
+
     <h2 id="uninstall">Uninstall</h2>
     <ol>
       <li>

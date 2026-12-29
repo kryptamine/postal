@@ -3,13 +3,14 @@ import Copy from '@app/components/Copy.astro';
 
 type Props = {
   lines: string[];
+  prompt?: boolean;
 };
 
-const { lines } = Astro.props;
+const { lines, prompt = true } = Astro.props;
 ---
 
 <div class="command">
-  <pre><code>{lines.map((line, index) => (<Fragment>{index > 0 && '\n'}<span class="p">$</span> {line}</Fragment>))}</code></pre>
+  <pre><code>{lines.map((line, index) => (<Fragment>{index > 0 && '\n'}{prompt && <span class="p">$ </span>}{line}</Fragment>))}</code></pre>
   <Copy text={lines.join('\n')} />
 </div>
 
