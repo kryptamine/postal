@@ -81,6 +81,20 @@ fn a_control_character_in_an_html_body_never_reaches_the_pager() {
     }
 }
 
+// html2text escapes every URL it lists: one with a query, or with escapes
+// of its own, has to come out as the mail wrote it to open at all.
+#[test]
+fn a_footnoted_link_is_listed_as_the_mail_wrote_it() {
+    let url = "https://example.com/a%20b?x=1&y=%D0%B0+c#día";
+    let html = format!(
+        "<table><tr><td><a href=\"https://example.com/?n=1\">one</a></td>\
+         <td><a href=\"{url}\">two</a></td></tr></table>"
+    );
+    let copy = paged(&html, &TEXT_VIEW, true);
+    let listed = format!("[1] https://example.com/?n=1\n[2] {url}\n");
+    assert!(copy.contains(&listed), "{copy}");
+}
+
 // With no `$PAGER`, `less` pages the Message even when `$LESS` says to
 // quit at once on text that fits the screen, which only flashes it.
 #[test]

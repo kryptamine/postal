@@ -19,7 +19,7 @@ comrak = { version = "1.4.0", default-features = false }
 # `use-dev-tty`: the default reader drops a key that comes with a resize.
 crossterm = { version = "0.29", features = ["event-stream", "use-dev-tty"] }
 futures = "0.3.34"
-html2text = { version = "0.17.4", features = ["css"] }
+html2text = { version = "0.17.5", features = ["css"] }
 html5ever = "0.40.1"
 icalendar = { version = "0.17.18", default-features = false, features = ["parser"] }
 jiff = { version = "1.1.1", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo"] }
