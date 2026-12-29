@@ -29,6 +29,7 @@ jobs:
       cpp: ${{ steps.parts.outputs.cpp }}
       deny: ${{ steps.parts.outputs.deny }}
       nvim: ${{ steps.parts.outputs.nvim }}
+      shell: ${{ steps.parts.outputs.shell }}
       landing: ${{ steps.parts.outputs.landing }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -77,6 +78,11 @@ jobs:
               - 'doc/**'
               - 'nvim/**'
               - .stylua.toml
+              - .github/workflows/ci.yml
+            shell:
+              - '**/*.sh'
+              - nvim/scripts/postal-stub
+              - Makefile
               - .github/workflows/ci.yml
             landing:
               - 'landing/**'
@@ -175,6 +181,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2.1.5
 
+  shell:
+    needs: changes
+    if: needs.changes.outputs.all == 'true' || needs.changes.outputs.shell == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner ships shellcheck.
+      - run: make lint-sh
+
   nvim-lint:
     needs: changes
     if: needs.changes.outputs.all == 'true' || needs.changes.outputs.nvim == 'true'
@@ -235,7 +251,7 @@ jobs:
   # would skip it, and a skipped check passes; a job skipped by path passes.
   ci:
     if: always()
-    needs: [changes, lint, cpp, test, alloc, deny, nvim-lint, nvim-smoke, landing]
+    needs: [changes, lint, cpp, test, alloc, deny, shell, nvim-lint, nvim-smoke, landing]
     runs-on: ubuntu-latest
     steps:
       - run: test "${{ needs.changes.result == 'success' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') }}" = true

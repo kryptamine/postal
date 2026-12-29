@@ -25,7 +25,7 @@ make install  # a release build where a user has it
 ```
 
 `make check` needs `cargo-nextest`, `cargo-deny`,
-`clang-format`, `clang-tidy`, `stylua` and `nvim` on `PATH`. A change to
+`clang-format`, `clang-tidy`, `shellcheck`, `stylua` and `nvim` on `PATH`. A change to
 `landing/` also needs `make landing` (Node and pnpm).
 
 `make mutants-diff` (needs `cargo-mutants`) mutates the lines changed since the

@@ -73,7 +73,7 @@ AGENTS.md:
    body listing the counts per class and `Refs #N` for each Excuse issue.
 
 Before the commit run only the linter of each language touched: `make lint`
-for Rust and C++, `make -C nvim lint` for Lua, `make landing` for the site.
+for Rust, C++ and shell, `make -C nvim lint` for Lua, `make landing` for the site.
 Never run the tests or `make check` for this pass: a comment changes no
 behaviour. With the branch as scope, skip the linters too when `make check`
 is still to come, as the order in AGENTS.md has it.
