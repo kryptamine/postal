@@ -5,11 +5,11 @@ conversation first saves both of us work.
 
 ## Before you write code
 
-Propose a feature in
-[Feature requests](https://github.com/kryptamine/postal/discussions/categories/feature-requests);
-one agreed on becomes an issue, where the scope is settled. Anything beyond a
-typo or an obvious bug needs that issue first: a pull request without one may
-be closed and turned into one.
+Propose a feature with the
+[feature request form](https://github.com/kryptamine/postal/issues/new?template=feature.yml);
+the scope is settled on that issue. Anything beyond a typo or an obvious bug
+needs an issue first: a pull request without one may be closed and turned into
+one. Wait for the maintainer to agree on the scope before you start.
 
 Security problems go to [SECURITY.md](SECURITY.md), never to a public issue.
 

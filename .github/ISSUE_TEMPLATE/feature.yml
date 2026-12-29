@@ -1,0 +1,34 @@
+name: Feature request
+description: Something Postal should do, or do differently.
+labels: [enhancement, needs-triage]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        The scope is settled here before anyone writes code, so describe what
+        you would see and press rather than which code should change.
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What you are trying to do, and what Postal does today.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What it should do instead
+      description: The keys, the command, the config or the screen, as you would use it.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: What you tried
+      description: A setting, a workaround or another approach, and why it falls short.
+  - type: checkboxes
+    id: contribute
+    attributes:
+      label: Contributing
+      options:
+        - label: I would like to work on this myself.
