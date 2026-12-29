@@ -60,6 +60,8 @@ later ones check, so keep the order:
    - `landing/`, `assets/brand/`: `make landing`;
    - `lua/`, `nvim/`, `doc/`: `make nvim` and `cargo nextest run nvim::`;
    - `docs/`, `.claude/`, root `*.md`: nothing.
+
+   A changed shell script adds `make lint-sh` to any of these.
 6. After a feature or a bug fix, run `make install`, so the user can try it in
    their own Postal. Then push and open the pull request with the `pr` skill.
 
@@ -116,6 +118,9 @@ imports of each layer (`docs/adr/0038-a-test-reads-the-imports-of-each-layer.md`
   only checks. `vendor/` keeps upstream's style.
 - **`clang-tidy cpp/*.cpp` passes** with `bugprone`, `performance` and
   `modernize` as errors (`.clang-tidy`, flags in `compile_flags.txt`).
+- **`make lint-sh` passes after a change to a shell script**, wherever it
+  lives: `shellcheck` over every `*.sh` outside `vendor/`. A script without
+  that extension is named in the target. `make lint` runs it too.
 - **`make -C nvim check` passes after a change to `lua/`, `nvim/` or `doc/`**:
   `stylua` checks the Lua (`.stylua.toml`), and `make smoke` runs
   `nvim/scripts/smoke.lua` in a bare headless Neovim against a stub `postal`

@@ -7,7 +7,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 out=$root/target/sanitize
 lite=$root/vendor/litehtml
 gumbo=$lite/src/gumbo/src
-flags=(-fsanitize=address,undefined -fno-omit-frame-pointer -g -O1 -w)
+flags=("-fsanitize=address,undefined" -fno-omit-frame-pointer -g -O1 -w)
 
 rm -rf "$out"
 mkdir -p "$out/obj" "$out/corpus"

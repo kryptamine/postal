@@ -1,6 +1,6 @@
 .DEFAULT_GOAL := help
 
-.PHONY: help launcher build run demo-build demo media stills install dist fmt lint lint-cpp deny test coverage mutants mutants-diff nvim sanitize rendered-diff brand landing landing-dev check
+.PHONY: help launcher build run demo-build demo media stills install dist fmt lint lint-cpp lint-sh deny test coverage mutants mutants-diff nvim sanitize rendered-diff brand landing landing-dev check
 
 # Homebrew's llvm is keg-only: its clang tools are not on PATH by default.
 LLVM := /opt/homebrew/opt/llvm/bin
@@ -67,13 +67,16 @@ fmt: ## format the Rust, the C++ and the Lua
 	$(CLANG_FORMAT) -i cpp/*
 	$(MAKE) -C nvim fmt
 
-lint: lint-cpp ## fail on unformatted code, a clippy lint or a clang-tidy check
+lint: lint-cpp lint-sh ## fail on unformatted code or a clippy, clang-tidy or shellcheck finding
 	cargo fmt --check
 	cargo clippy --all-targets -- -D warnings
 
 lint-cpp: ## fail on unformatted C++ or a clang-tidy check
 	$(CLANG_FORMAT) --dry-run --Werror cpp/*
 	$(CLANG_TIDY) --quiet cpp/*.cpp
+
+lint-sh: ## fail on a shellcheck finding in any shell script
+	shellcheck $$(git ls-files '*.sh' ':!vendor') nvim/scripts/postal-stub
 
 deny: ## check the dependencies' advisories, licenses and sources
 	cargo deny check
