@@ -180,7 +180,6 @@ jobs:
           path: tap
       - run: |
           gh release download "$TAG" --pattern SHA256SUMS
-          mkdir -p tap/Formula
           scripts/formula.sh "$TAG" SHA256SUMS > tap/Formula/postal.rb
         env:
           GH_TOKEN: ${{ github.token }}

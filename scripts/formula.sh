@@ -2,26 +2,21 @@
 # Prints the Homebrew formula of a release: formula.sh v0.28.0 SHA256SUMS
 set -euo pipefail
 
-tag=$1
+archives=https://github.com/kryptamine/postal/releases/download/$1
 sums=$2
 
-archive() {
-	local name=postal-$1.tar.gz sha
-	sha=$(awk -v name="$name" '$2 == name { print $1 }' "$sums")
-	if ! [[ $sha =~ ^[0-9a-f]{64}$ ]]; then
-		echo "formula.sh: no checksum of $name in $sums" >&2
-		return 1
-	fi
-
-	printf '      url "https://github.com/kryptamine/postal/releases/download/%s/%s"\n' "$tag" "$name"
-	printf '      sha256 "%s"' "$sha"
+sha() {
+	awk -v name="postal-$1.tar.gz" '
+		$2 == name { print $1; found = 1 }
+		END { if (!found) { print "no checksum of " name > "/dev/stderr"; exit 1 } }
+	' "$sums"
 }
 
 # Assigned one by one: set -e does not see a failure inside the heredoc.
-mac_arm=$(archive aarch64-apple-darwin)
-mac_intel=$(archive x86_64-apple-darwin)
-linux_arm=$(archive aarch64-unknown-linux-gnu)
-linux_intel=$(archive x86_64-unknown-linux-gnu)
+mac_arm=$(sha aarch64-apple-darwin)
+mac_intel=$(sha x86_64-apple-darwin)
+linux_arm=$(sha aarch64-unknown-linux-gnu)
+linux_intel=$(sha x86_64-unknown-linux-gnu)
 
 cat <<EOF
 # Written by the release workflow of kryptamine/postal from scripts/formula.sh.
@@ -32,19 +27,23 @@ class Postal < Formula
 
   on_macos do
     on_arm do
-$mac_arm
+      url "$archives/postal-aarch64-apple-darwin.tar.gz"
+      sha256 "$mac_arm"
     end
     on_intel do
-$mac_intel
+      url "$archives/postal-x86_64-apple-darwin.tar.gz"
+      sha256 "$mac_intel"
     end
   end
 
   on_linux do
     on_arm do
-$linux_arm
+      url "$archives/postal-aarch64-unknown-linux-gnu.tar.gz"
+      sha256 "$linux_arm"
     end
     on_intel do
-$linux_intel
+      url "$archives/postal-x86_64-unknown-linux-gnu.tar.gz"
+      sha256 "$linux_intel"
     end
   end
 
