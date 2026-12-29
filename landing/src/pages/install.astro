@@ -26,7 +26,7 @@ const directories = [
 
 <Base
   title="Install"
-  description="Every way to install Postal on macOS and Linux: the script, a release tarball or the source. How to verify, pin, update and remove it."
+  description="Every way to install Postal on macOS and Linux: the script, a release tarball or the source. How to pin a version, update and remove it."
 >
   <article class="wrap">
     <h1>Install Postal</h1>
@@ -87,16 +87,6 @@ const directories = [
       Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
     </p>
     <Command lines={[`tar -xzf ${example}.tar.gz`, `mv ${example}/postal ~/.local/bin/postal`]} />
-
-    <h2 id="verify">Verify</h2>
-    <p>
-      Each archive has a <code>.sha256</code> file next to it in the release. It also has a build
-      attestation, which shows that the release workflow built it from Postal's repository. Check
-      the attestation with the
-      <a href="https://cli.github.com">GitHub CLI</a>:
-    </p>
-    <Command lines={[`gh attestation verify ${example}.tar.gz -R kryptamine/postal`]} />
-    <p>The macOS binaries are also signed and notarized.</p>
 
     <h2 id="pin">Pin a version</h2>
     <p>
