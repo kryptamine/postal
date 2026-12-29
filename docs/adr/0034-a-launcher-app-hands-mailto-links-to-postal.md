@@ -63,8 +63,8 @@ a default whose entry is gone.
 
 An upgrade by Homebrew or mise deletes the directory of the version before
 it, so a handler that names a file there stops working. `setup-mailto`
-registers the link the manager moves to each new version: `bin/postal` of
-Homebrew's prefix, or `latest/` beside mise's version directories. A link
+goes through the link the manager moves to each new version: `opt/<formula>`
+of Homebrew's prefix, or `latest` beside mise's version directories. A link
 that leads to another version, as `latest` does beside a pinned older one, is
 not used: the handler then names the running binary itself.
 
