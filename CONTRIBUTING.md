@@ -28,9 +28,9 @@ make install  # a release build where a user has it
 `clang-format`, `clang-tidy`, `stylua` and `nvim` on `PATH`. A change to
 `landing/` also needs `make landing` (Node and pnpm).
 
-`make mutants-diff` (needs `cargo-mutants`) mutates the lines a branch changed
-and fails on any change no test notices. It is slow, and optional for an outside
-contributor: the maintainer runs it before merging a change to `src/`.
+`make mutants-diff` (needs `cargo-mutants`) mutates the lines changed since the
+last release and fails on any change no test notices. It is slow, so no pull
+request waits for it: the maintainer runs it before a release.
 `make mutants FILE=src/...` does the same for a whole file, and `make coverage`
 (`cargo-llvm-cov`) shows the lines no test runs. See
 [ADR 0042](docs/adr/0042-no-test-misses-a-mutant.md).

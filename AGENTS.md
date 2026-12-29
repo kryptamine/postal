@@ -53,8 +53,7 @@ later ones check, so keep the order:
    test file you touch: `cargo nextest run inbox::`.
 2. Review the code, if a review is due, and commit its fixes.
 3. Run what the change calls for: `make rendered-diff` for the rendered View,
-   `scripts/sanitize.sh` for `cpp/` and `vendor/`, `make mutants-diff`
-   (ADR 0042) for `src/`.
+   `scripts/sanitize.sh` for `cpp/` and `vendor/`.
 4. Run the `delete-comment` skill with the branch as its scope.
 5. Run the gate: `make check`, and `make landing` when `landing/` or
    `assets/brand/` changed. A branch that touches only one of these runs less:
@@ -64,6 +63,10 @@ later ones check, so keep the order:
 6. After a feature or a bug fix, run `make install`, so the user can try it in
    their own Postal. Then push and open the pull request with the `pr` skill.
 
+- **Mutation tests never hold up a pull request.** The maintainer runs
+  `make mutants-diff` locally before merging the release pull request, over
+  everything since the last release (ADR 0042). Do not run it for a branch
+  unless asked.
 - When a target of the gate fails, fix it and rerun that target, plus
   `make lint` if the fix changed code; the rest stays green.
 - After a green gate, an edit to comments alone reruns only the linter of its

@@ -92,12 +92,13 @@ mutants: ## list the changes to FILE no test notices (needs cargo-mutants)
 	@test -n "$(FILE)" || { echo "usage: make mutants FILE=src/mail/connection/backoff.rs"; exit 1; }
 	cargo mutants --file $(FILE)
 
-# Run by hand before a pull request, not in check: each mutant rebuilds and
-# runs the suite (ADR 0042). Writes to target/ to keep a layer's mutants.out/.
+# Run by hand before a release, not for a pull request: each mutant rebuilds
+# and runs the suite (ADR 0042). Writes to target/ to keep a layer's mutants.out/.
 # cargo-mutants needs a/ and b/, which a config such as mnemonicPrefix renames.
-mutants-diff: ## list the changes in this branch no test notices (needs cargo-mutants)
+mutants-diff: SINCE ?= $(shell git describe --tags --abbrev=0 --match 'v*' origin/main)
+mutants-diff: ## list the changes since the last release no test notices (needs cargo-mutants)
 	@mkdir -p target
-	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base origin/main HEAD) > target/mutants.diff
+	git diff --src-prefix=a/ --dst-prefix=b/ $$(git merge-base $(SINCE) HEAD) > target/mutants.diff
 	NEXTEST_TEST_THREADS=num-cpus cargo mutants --in-diff target/mutants.diff --output target --jobs 3
 
 nvim: ## lint and smoke-test the Neovim plugin
