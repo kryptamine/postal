@@ -23,7 +23,7 @@ curl -fsSL https://postalmail.dev/install.sh | sh
 postal
 ```
 
-You can also [install it with mise or manually](https://postalmail.dev/install/).
+You can also [install it with Homebrew, mise or manually](https://postalmail.dev/install/).
 
 On first run, pick your mail provider and sign in. For Gmail, tick the box on
 Google's consent screen that gives Postal access to your mail.
