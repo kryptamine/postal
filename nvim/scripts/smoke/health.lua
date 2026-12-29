@@ -15,7 +15,14 @@ end
 local health = said(0)
 -- A postal of another release than the plugin's is told
 local release = os.getenv("POSTAL_BIN") and ", as the plugin" or "is 0.0.1 and the plugin "
-for _, want in ipairs({ "runs `postal thread show`", hint, "npm install -g postal-acp-package", release }) do
+local wanted = {
+	"runs `postal thread show`",
+	hint,
+	"npm install -g postal-acp-package",
+	"https://example.com/binary",
+	release,
+}
+for _, want in ipairs(wanted) do
 	if not health:find(want, 1, true) then
 		fail("checkhealth lacks " .. vim.inspect(want) .. " in " .. vim.inspect(health))
 	end
