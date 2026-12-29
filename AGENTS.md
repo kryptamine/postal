@@ -60,6 +60,8 @@ later ones check, so keep the order:
    - `landing/`, `assets/brand/`: `make landing`;
    - `lua/`, `nvim/`, `doc/`: `make nvim` and `cargo nextest run nvim::`;
    - `docs/`, `.claude/`, root `*.md`: nothing.
+
+   A changed shell script adds `make lint-sh` to any of these.
 6. After a feature or a bug fix, run `make install`, so the user can try it in
    their own Postal. Then push and open the pull request with the `pr` skill.
 
