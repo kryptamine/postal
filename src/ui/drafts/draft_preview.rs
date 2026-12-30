@@ -120,7 +120,7 @@ impl DraftPreview {
         self.asked = Some(width);
         let html = self
             .html
-            .get_or_insert_with(|| markdown::html(&draft.body).into());
+            .get_or_insert_with(|| markdown::html(&draft.body, &[]).into());
         Some(HtmlJob {
             html: Arc::clone(html),
             width,

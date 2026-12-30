@@ -6,10 +6,9 @@ use lettre::{
 use crate::{
     account::config::ComposeFormat,
     compose::attach::{self, Attach},
-    compose::markdown,
+    compose::markdown::{self, Inline},
     domain::answering::Answering,
 };
-
 /// A Draft's file as read: `From`, `To`, `Cc`, `Subject` and `Attach`
 /// lines, a blank line, then the body. Postal adds every other header itself.
 pub struct Draft {
@@ -38,7 +37,7 @@ impl Draft {
                 "subject" => &mut subject,
                 "attach" => {
                     if !value.is_empty() {
-                        attached.push(Attach { written: value });
+                        attached.push(Attach::line(value));
                     }
 
                     continue;
@@ -78,10 +77,16 @@ impl Draft {
     /// Fails unless every file attached opens, within Gmail's limit
     /// together.
     pub fn attachable(&self) -> Result<(), String> {
-        let mut total = 0;
-        for attach in &self.attached {
-            total += attach.size()?;
-        }
+        self.within_limit(&[])
+    }
+
+    fn within_limit(&self, inlines: &[Inline]) -> Result<(), String> {
+        let total = self
+            .attached
+            .iter()
+            .map(Attach::size)
+            .chain(inlines.iter().map(|inline| inline.attach.size()))
+            .sum::<Result<u64, String>>()?;
 
         if total > attach::LIMIT {
             let mb = attach::LIMIT / 1024 / 1024;
@@ -122,37 +127,69 @@ impl Draft {
             message = message.cc(cc.clone());
         }
 
-        let alternative = (format == ComposeFormat::Markdown).then(|| {
-            MultiPart::alternative_plain_html(self.body.clone(), markdown::html(&self.body))
-        });
+        let inlines = (format == ComposeFormat::Markdown)
+            .then(|| markdown::inlines(&self.body))
+            .transpose()?
+            .unwrap_or_default();
+        self.within_limit(&inlines)?;
 
-        let built = match (alternative, self.attached.is_empty()) {
-            (None, true) => message
+        let text = || {
+            SinglePart::builder()
                 .header(ContentType::TEXT_PLAIN)
-                .body(self.body.clone()),
-            (Some(alternative), true) => message.multipart(alternative),
-            (alternative, false) => {
-                self.attachable()?;
-                let text = || {
-                    SinglePart::builder()
-                        .header(ContentType::TEXT_PLAIN)
-                        .body(self.body.clone())
-                };
+                .body(self.body.clone())
+        };
 
-                let mut mixed = alternative.map_or_else(
-                    || MultiPart::mixed().singlepart(text()),
-                    |alternative| MultiPart::mixed().multipart(alternative),
-                );
-
-                for attach in &self.attached {
-                    mixed = mixed.singlepart(attach.part()?);
-                }
-
-                message.multipart(mixed)
+        let built = if format == ComposeFormat::Markdown && inlines.is_empty() {
+            let alternative = MultiPart::alternative_plain_html(
+                self.body.clone(),
+                markdown::html(&self.body, &inlines),
+            );
+            if self.attached.is_empty() {
+                message.multipart(alternative)
+            } else {
+                message.multipart(self.attached(MultiPart::mixed().multipart(alternative))?)
+            }
+        } else if inlines.is_empty() {
+            if self.attached.is_empty() {
+                message
+                    .header(ContentType::TEXT_PLAIN)
+                    .body(self.body.clone())
+            } else {
+                message.multipart(self.attached(MultiPart::mixed().singlepart(text()))?)
+            }
+        } else {
+            let related = self.related(&inlines)?;
+            if self.attached.is_empty() {
+                message.multipart(related)
+            } else {
+                message.multipart(self.attached(MultiPart::mixed().multipart(related))?)
             }
         };
 
         built.map_err(|error| error.to_string())
+    }
+
+    /// The body's alternative and each image of `inlines`, in a
+    /// `multipart/related`.
+    fn related(&self, inlines: &[Inline]) -> Result<MultiPart, String> {
+        let html = markdown::html(&self.body, inlines);
+        let mut related = MultiPart::related()
+            .multipart(MultiPart::alternative_plain_html(self.body.clone(), html));
+        for inline in inlines {
+            related = related.singlepart(inline.attach.inline(&inline.cid)?);
+        }
+
+        Ok(related)
+    }
+
+    /// `mixed` with each file attached as a part of its own.
+    fn attached(&self, mixed: MultiPart) -> Result<MultiPart, String> {
+        let mut mixed = mixed;
+        for attach in &self.attached {
+            mixed = mixed.singlepart(attach.part()?);
+        }
+
+        Ok(mixed)
     }
 }
 
