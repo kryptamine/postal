@@ -68,7 +68,8 @@ later ones check, so keep the order:
 - **Mutation tests never hold up a pull request.** The maintainer runs
   `make mutants-diff` locally before merging the release pull request, over
   everything since the last release (ADR 0042). Do not run it for a branch
-  unless asked.
+  unless asked. The pull request that closes the gaps it found takes the
+  `mutants` label.
 - When a target of the gate fails, fix it and rerun that target, plus
   `make lint` if the fix changed code; the rest stays green.
 - After a green gate, an edit to comments alone reruns only the linter of its
