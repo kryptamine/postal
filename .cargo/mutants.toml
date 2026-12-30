@@ -136,6 +136,10 @@ exclude_re = [
     'account/handler_desktop\.rs:',
     'account/contacts\.rs:.*replace source -> Box<dyn Source>',
     'account/contacts\.rs:.*replace <impl Source for Nobody>::people',
+    # The path the handler is given, which a macOS test build without
+    # Postal.app never reaches; tests/setup_mailto.rs checks it on Linux.
+    'account/mailto_handler\.rs:.*replace lasting ->',
+    'release/manager\.rs:.*Manager::link',
     # The system's Contacts: the boundary a test fakes (contacts_fake.rs).
     'account/address_book\.rs:',
     # A directory's sync shows only after a power loss.
