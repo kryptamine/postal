@@ -1,5 +1,22 @@
 # Changelog
 
+## [0.28.1](https://github.com/kryptamine/postal/compare/v0.28.0...v0.28.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* **cli:** keep mailto: links working after a package manager's upgrade ([99406a2](https://github.com/kryptamine/postal/commit/99406a22a8e7574d443cf32f8be76d06e6a623c0)), closes [#509](https://github.com/kryptamine/postal/issues/509)
+* **cli:** know a mise binary without mise's variables ([0c390a6](https://github.com/kryptamine/postal/commit/0c390a63a2bdf85087e401666146d35c142ef2dc)), closes [#508](https://github.com/kryptamine/postal/issues/508)
+* **cli:** leave a Homebrew or mise binary to its manager ([915ca62](https://github.com/kryptamine/postal/commit/915ca624d410019c37fccc85c0ff85c33535df85)), closes [#508](https://github.com/kryptamine/postal/issues/508)
+* **nvim:** stop an agent that never starts ([#503](https://github.com/kryptamine/postal/issues/503)) ([464bcbf](https://github.com/kryptamine/postal/commit/464bcbffbace8ebc198c10606259f0f340e82e91))
+* **render:** keep the control characters of a mail off the terminal ([926c75e](https://github.com/kryptamine/postal/commit/926c75efab3c8975ebefb1ff7b7daa13b26fdd61))
+
+
+### Performance Improvements
+
+* **cache:** find a Message's copies without reading its Account ([ca5b077](https://github.com/kryptamine/postal/commit/ca5b077a85945ed19e057f1cab4a795a954498a7))
+* **cache:** weigh the cached bodies by their index alone ([a52ef53](https://github.com/kryptamine/postal/commit/a52ef531afae369dc13b897232708f0f3631a4cb))
+
 ## [0.28.0](https://github.com/kryptamine/postal/compare/v0.27.0...v0.28.0) (2026-12-29)
 
 
