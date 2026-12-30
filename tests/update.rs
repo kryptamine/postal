@@ -357,6 +357,22 @@ fn update_replaces_a_script_install_where_mise_is_used_too() {
     assert_eq!(installed.version(), "postal 99.0.0\n");
 }
 
+// Half of mise's `installs/<tool named postal>/` is no sign of mise: such a
+// binary taken for mise's would never be updated.
+#[test]
+fn update_replaces_an_install_that_only_resembles_mises() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    for bin in ["installs/mail/0.1.0", "opt/postal/0.1.0/bin"] {
+        let installed = Installed::at(bin);
+
+        let output = installed.update(&releases);
+
+        assert!(output.status.success(), "{bin}: {output:?}");
+        assert_eq!(installed.version(), "postal 99.0.0\n", "{bin}");
+    }
+}
+
 // Offline, the error names what Postal could not fetch, not a bare socket error.
 #[test]
 fn update_without_the_network_says_what_it_could_not_fetch() {
