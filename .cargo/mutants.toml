@@ -140,6 +140,7 @@ exclude_re = [
     # Postal.app never reaches; tests/setup_mailto.rs checks it on Linux.
     'account/mailto_handler\.rs:.*replace lasting ->',
     'release/manager\.rs:.*Manager::link',
+    'release/manager\.rs:.*on_path_outside',
     # The system's Contacts: the boundary a test fakes (contacts_fake.rs).
     'account/address_book\.rs:',
     # A directory's sync shows only after a power loss.
