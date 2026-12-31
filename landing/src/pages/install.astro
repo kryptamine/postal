@@ -10,10 +10,6 @@ const tag = `v${release.version}`;
 const example = 'postal-x86_64-unknown-linux-gnu';
 
 const homeManager = [
-  '# flake.nix',
-  'inputs.postal.url = "github:kryptamine/postal";',
-  '',
-  '# home.nix',
   'imports = [ inputs.postal.homeModules.postal ];',
   'programs.postal.enable = true;',
 ];
@@ -68,7 +64,10 @@ const directories = [
       The script downloads the latest release for your system, checks its SHA-256 and puts
       <code>postal</code> in <code>~/.local/bin</code>. To read it before you run it:
     </p>
-    <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh', 'sh install.sh']} />
+    <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh']} />
+    <p>
+      Then run it with <code>sh install.sh</code>.
+    </p>
     <p>
       To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
       set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
@@ -121,7 +120,12 @@ const directories = [
 
     <h3 id="home-manager">Home Manager</h3>
     <p>Add Postal to your flake's inputs and import its module:</p>
-    <Command prompt={false} lines={homeManager} />
+    <Command
+      file="flake.nix"
+      lang="nix"
+      lines={['inputs.postal.url = "github:kryptamine/postal";']}
+    />
+    <Command file="home.nix" lang="nix" lines={homeManager} />
     <p>
       Update it with <code>nix flake update postal</code>, then switch.
     </p>
@@ -130,7 +134,7 @@ const directories = [
       and <code>secretFiles</code> gives an account its app password or token from a file, such as a
       sops-nix or agenix secret:
     </p>
-    <Command prompt={false} lines={homeManagerSettings} />
+    <Command file="home.nix" lang="nix" lines={homeManagerSettings} />
     <p>
       Every switch then writes the file again. An account you added with <code>postal login</code>,
       or a setting you changed in Postal, is lost unless it is in <code>settings</code> too. To keep
@@ -220,8 +224,9 @@ const directories = [
       <a href="https://github.com/folke/lazy.nvim">lazy.nvim</a>:
     </p>
     <Command
-      prompt={false}
-      lines={['{ "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
+      file="lua/plugins/postal.lua"
+      lang="lua"
+      lines={['return { "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
     />
     <p>
       For <code>vim.pack</code>, or no plugin manager, see the
