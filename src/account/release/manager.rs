@@ -35,12 +35,12 @@ impl Manager {
             .find(|link| link.canonicalize().is_ok_and(|found| found == binary))
     }
 
-    /// The commands that upgrade Postal, one for each way it may be installed.
-    pub const fn upgrades(self) -> &'static [&'static str] {
+    /// How to upgrade Postal, short enough for a Toast.
+    pub const fn upgrade(self) -> &'static str {
         match self {
-            Self::Homebrew => &["brew update && brew upgrade postal"],
-            Self::Mise => &["mise upgrade github:kryptamine/postal"],
-            Self::Nix => &["nix profile upgrade postal", "nix flake update postal"],
+            Self::Homebrew => "brew update && brew upgrade postal",
+            Self::Mise => "mise upgrade github:kryptamine/postal",
+            Self::Nix => "nix profile upgrade postal, or update its flake input and rebuild",
         }
     }
 }

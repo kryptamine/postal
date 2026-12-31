@@ -28,7 +28,8 @@ enum Work {
 /// The newer Release the TUI finds, installs as `update` asks, and restarts
 /// on (ADR 0043).
 pub struct Releases {
-    /// `None` where the user could act on no Release: cargo's, or read-only.
+    /// `None` where the user could act on no Release: cargo's, or read-only
+    /// with no package manager to upgrade it.
     binary: Option<Binary>,
     running: Option<Version>,
     choice: UpdateChoice,
@@ -45,7 +46,9 @@ pub struct Releases {
 impl Releases {
     /// Checks nothing until `update` is chosen.
     pub fn new() -> Self {
-        let binary = Binary::running().ok().filter(Binary::writable);
+        let binary = Binary::running()
+            .ok()
+            .filter(|binary| binary.manager().is_some() || binary.writable());
         Self {
             binary,
             running: Version::running().ok(),
@@ -96,7 +99,7 @@ impl Releases {
                 let found = check.join().ok().flatten()?;
                 self.found = Some(found);
                 if let Some(manager) = self.manager() {
-                    let upgrade = manager.upgrades().join(" or ");
+                    let upgrade = manager.upgrade();
                     return (self.choice != UpdateChoice::Off)
                         .then(|| Toast::until_key(format!("{found} out · {upgrade}")));
                 }

@@ -9,9 +9,9 @@ pub fn run() -> Result<(), Box<dyn Error>> {
     let binary = Binary::running()?;
     if let Some(manager) = binary.manager() {
         return Err(format!(
-            "{} is {manager}'s; update it with `{}`",
+            "{} is {manager}'s; update it with: {}",
             binary.path().display(),
-            manager.upgrades().join("` or `")
+            manager.upgrade()
         )
         .into());
     }

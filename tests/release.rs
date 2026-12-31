@@ -66,6 +66,12 @@ impl Installed {
         self.dir.path().join(self.bin).join("postal")
     }
 
+    fn set_writable(&self, writable: bool) {
+        let mode = if writable { 0o755 } else { 0o555 };
+        let dir = self.dir.path().join(self.bin);
+        fs::set_permissions(dir, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
     fn version(&self) -> String {
         let output = std::process::Command::new(self.binary())
             .arg("--version")
@@ -591,10 +597,12 @@ fn the_update_tab_shows_the_versions_and_installs_when_chosen() {
 
 const CELLAR: &str = "Cellar/postal/0.1.0/bin";
 const MISE: &str = "mise/installs/github-kryptamine-postal/0.1.0";
+const NIX: &str = "nix/store/0c1x-postal-0.1.0/bin";
 const A_DAY: Duration = Duration::from_hours(24);
 
 // A package manager would lose track of a binary Postal replaced: the Toast
-// names its command, and neither `I` nor `install` fetches a thing.
+// names its command, and neither `I` nor `install` fetches a thing. Nix's store
+// is read-only, which must not silence the check.
 #[test]
 fn a_managed_binary_is_left_to_the_command_a_toast_names() {
     let server = inbox();
@@ -614,9 +622,16 @@ fn a_managed_binary_is_left_to_the_command_a_toast_names() {
             "mise",
             "mise upgrade github:kryptamine/postal",
         ),
+        (
+            NIX,
+            None,
+            "Nix",
+            "nix profile upgrade postal, or update its flake input and rebuild",
+        ),
     ] {
         let home = home(&server, update);
         let installed = Installed::at(bin);
+        installed.set_writable(bin != NIX);
         let mut t = installed.spawn(installed.terminal(&home, &releases));
         t.wait_until(|s| s.contains(&format!("99.0.0 out · {upgrade}")))
             .unwrap();
@@ -640,6 +655,7 @@ fn a_managed_binary_is_left_to_the_command_a_toast_names() {
         assert_eq!(releases.asked(&archive_path("v99.0.0")), 0);
         assert_eq!(installed.version(), format!("postal {RUNNING}\n"));
         quit(t);
+        installed.set_writable(true);
     }
 }
 

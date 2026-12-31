@@ -302,7 +302,7 @@ fn update_leaves_a_homebrew_install_to_homebrew() {
 
     installed.assert_kept(
         &output,
-        "is Homebrew's; update it with `brew update && brew upgrade postal`",
+        "is Homebrew's; update it with: brew update && brew upgrade postal",
     );
     assert_eq!(releases.paths(), Vec::<String>::new());
 }
@@ -319,7 +319,7 @@ fn update_leaves_a_nix_install_to_nix() {
 
     installed.assert_kept(
         &output,
-        "is Nix's; update it with `nix profile upgrade postal` or `nix flake update postal`",
+        "is Nix's; update it with: nix profile upgrade postal, or update its flake input and rebuild",
     );
     assert_eq!(releases.paths(), Vec::<String>::new());
 }
@@ -353,7 +353,7 @@ fn update_leaves_a_mise_install_to_mise() {
 
         installed.assert_kept(
             &output,
-            "is mise's; update it with `mise upgrade github:kryptamine/postal`",
+            "is mise's; update it with: mise upgrade github:kryptamine/postal",
         );
     }
 
