@@ -1,50 +1,138 @@
 ---
+import { Code } from 'astro:components';
+
 import Copy from '@app/components/Copy.astro';
 
-type Props = {
+type ShellProps = {
   lines: string[];
-  prompt?: boolean;
+  lang?: 'shellscript';
+  file?: never;
 };
 
-const { lines, prompt = true } = Astro.props;
+type FileProps = {
+  lines: string[];
+  lang: 'lua' | 'nix';
+  file: string;
+};
+
+type Props = FileProps | ShellProps;
+
+const { lines, lang = 'shellscript', file } = Astro.props;
+
+const code = lines.join('\n');
+const shell = lang === 'shellscript';
+
+// The Nix grammar sees keys only inside a set, so a fragment is read as if in one.
+const inSet = {
+  preprocess: (fragment: string) => `{\n${fragment}`,
+  tokens: <Line,>(tokens: Line[]) => tokens.slice(1),
+};
 ---
 
-<div class="command">
-  <pre><code>{lines.map((line, index) => (<Fragment>{index > 0 && '\n'}{prompt && <span class="p">$ </span>}{line}</Fragment>))}</code></pre>
-  <Copy text={lines.join('\n')} />
+<div class:list={['command', shell ? 'shell' : 'file']}>
+  <div class="bar">
+    <span class="label">{file ?? 'Shell'}</span>
+    <Copy text={code} />
+  </div>
+  <Code
+    code={code}
+    lang={lang}
+    theme="css-variables"
+    wrap={shell}
+    tabindex={shell ? undefined : 0}
+    transformers={lang === 'nix' ? [inSet] : []}
+  />
 </div>
 
 <style>
   .command {
-    position: relative;
-  }
+    --astro-code-foreground: var(--color-text);
+    --astro-code-background: transparent;
+    --astro-code-token-string: var(--color-text);
+    --astro-code-token-string-expression: var(--color-success);
+    --astro-code-token-comment: var(--color-text-muted);
+    --astro-code-token-constant: var(--color-primary);
+    --astro-code-token-keyword: var(--color-text-muted);
+    --astro-code-token-punctuation: var(--color-text-muted);
+    --astro-code-token-parameter: var(--color-text);
+    --astro-code-token-function: var(--color-secondary);
+    --astro-code-token-link: var(--color-text);
 
-  /* Room on the right for the copy button, so the command never runs under it. */
-  pre {
-    margin: 0;
-    padding: var(--space-2) 6rem var(--space-2) var(--space-2);
     border: 1px solid var(--code-border);
     border-radius: var(--card-radius);
     background: var(--code-bg);
+  }
+
+  .command :global(pre) {
+    margin: 0;
+    padding: var(--space-2);
+    font-size: var(--text-caption);
     line-height: 1.8;
-    white-space: pre-wrap;
+  }
+
+  .command :global(pre code) {
+    padding: 0;
+    background: none;
+    font-size: inherit;
+  }
+
+  .shell :global(pre) {
     overflow-wrap: anywhere;
   }
 
-  pre code {
-    padding: 0;
-    background: none;
+  /* Generated, so selecting the command by hand leaves the prompt out. */
+  .shell :global(.line)::before {
+    color: var(--color-primary);
+    content: '$ ';
+  }
+
+  .bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--code-border);
+  }
+
+  .label {
+    padding-left: var(--space-2);
+    color: var(--color-text-muted);
     font-size: var(--text-caption);
   }
 
-  .p {
-    color: var(--color-primary);
-    user-select: none;
+  .command :global(.copy) {
+    position: static;
+    translate: none;
+    width: auto;
+    margin: 0;
+    border-color: transparent;
+    background: none;
   }
 
-  @media (max-width: 29.99rem) {
-    pre {
-      padding-right: var(--space-2);
+  .command :global(.copy:hover) {
+    color: var(--link-fg);
+  }
+
+  /* With room beside the command, the button goes there and the bar says nothing. */
+  @media (min-width: 30rem) {
+    .shell {
+      display: flex;
+      flex-direction: row-reverse;
+      align-items: start;
+      justify-content: space-between;
+    }
+
+    .shell :global(pre) {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .shell .bar {
+      min-height: calc(var(--space-4) + 1.8 * var(--text-caption));
+      border: 0;
+    }
+
+    .shell .label {
+      display: none;
     }
   }
 </style>
