@@ -16,12 +16,9 @@ let
   toml = pkgs.formats.toml { };
   dir = "${config.xdg.configHome}/postal";
 
-  # Postal keeps comments when it rewrites config.toml, so this line still
-  # tells a switch that the file is the module's and needs no backup.
-  marker = "# Written by programs.postal in Home Manager";
   configFile = pkgs.runCommand "postal-config.toml" { } ''
     {
-      echo '${marker}. Postal may change it;'
+      echo '# Written by programs.postal in Home Manager. Postal may change it;'
       echo '# the next home-manager switch puts this back.'
       cat ${toml.generate "postal-settings.toml" cfg.settings}
     } > "$out"
@@ -31,6 +28,10 @@ let
   store = (cfg.settings.secrets or { }).store or "keychain";
 
   configPath = "${dir}/config.toml";
+  # Beside config.toml, not in it: postal drops a key set back to its default
+  # with the comments above it. Home Manager removes the link once settings
+  # are empty, so a file written by hand after that is not taken for ours.
+  markerPath = "${dir}/.home-manager";
 in
 {
   options.programs.postal = {
@@ -115,12 +116,14 @@ in
       }
 
       (lib.mkIf writesConfig {
+        home.file.${markerPath}.text = "config.toml is written by programs.postal in Home Manager.\n";
+
         # Copied, not linked: postal writes through a link, and a store link is
-        # read-only. A file without the marker is backed up as home-manager
-        # backs up a file in a link's way; the next entry reads postalForeign.
+        # read-only. Without the marker the file is backed up as home-manager
+        # backs up a file in a link's way; postalBackup reads postalForeign.
         home.activation.postalCheck = lib.hm.dag.entryBefore [ "writeBoundary" ] ''
           postalForeign=
-          if [[ -e "${configPath}" ]] && ! grep -qF '${marker}' "${configPath}"; then
+          if [[ -e "${configPath}" ]] && [[ ! -e "${markerPath}" ]]; then
             postalForeign=1
           fi
           if [[ -n $postalForeign && -z ''${HOME_MANAGER_BACKUP_COMMAND:-} ]]; then
@@ -134,15 +137,20 @@ in
           fi
         '';
 
+        # linkGeneration links the marker, so the backup goes before it and the
+        # writes after: a switch that stops anywhere can be run again.
+        home.activation.postalBackup = lib.hm.dag.entryBetween [ "linkGeneration" ] [ "writeBoundary" ] ''
+          if [[ -n $postalForeign ]]; then
+            if [[ -n ''${HOME_MANAGER_BACKUP_COMMAND:-} ]]; then
+              run $HOME_MANAGER_BACKUP_COMMAND "${configPath}"
+            else
+              run mv -f "${configPath}" "${configPath}.$HOME_MANAGER_BACKUP_EXT"
+            fi
+          fi
+        '';
+
         home.activation.postal = lib.hm.dag.entryAfter [ "linkGeneration" ] (
           ''
-            if [[ -n $postalForeign ]]; then
-              if [[ -n ''${HOME_MANAGER_BACKUP_COMMAND:-} ]]; then
-                run $HOME_MANAGER_BACKUP_COMMAND "${configPath}"
-              else
-                run mv -f "${configPath}" "${configPath}.$HOME_MANAGER_BACKUP_EXT"
-              fi
-            fi
             run install -Dm644 ${configFile} "${configPath}"
           ''
           + lib.optionalString (cfg.secretFiles != { }) ''
