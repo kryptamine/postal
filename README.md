@@ -48,8 +48,8 @@ programs.postal = {
 
 `settings` is `config.toml`, with the same keys. Each switch writes it again,
 so an account added with `postal login` or a change made in the settings is
-gone afterwards; leave `settings` and `secretFiles` empty to keep
-`config.toml` yours.
+gone afterwards. So is a file put in its place by hand, with no backup. Leave
+`settings` and `secretFiles` empty to keep `config.toml` yours.
 `secretFiles` copies a secret file per address, such as a sops-nix secret,
 where postal reads it. The mailto: handler is set with `xdg.mimeApps.enable`.
 
