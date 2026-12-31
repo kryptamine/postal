@@ -27,6 +27,7 @@ const homeManagerSettings = [
   '      { email = "jane@example.com"; provider = "google"; }',
   '    ];',
   '  };',
+  '  secretFiles."jane@example.com" = config.sops.secrets.postal-jane.path;',
   '};',
 ];
 
@@ -101,13 +102,21 @@ const directories = [
     </p>
     <Command lines={['nix profile install github:kryptamine/postal']} />
     <p>
+      To try it without installing, run <code>nix run github:kryptamine/postal</code>.
+    </p>
+    <p>
       Update it with <code>nix profile upgrade postal</code>. Postal tells you when a new release is
       out and leaves the update to Nix.
     </p>
     <p>
-      Nix builds Postal from source, from the newest commit. To stay on one release, add its tag, as
-      in <code>github:kryptamine/postal/{tag}</code>. The upgrade command doesn't move a tagged
-      install.
+      Nix builds the newest commit from source. To stay on one release, add its tag, as in
+      <code>github:kryptamine/postal/{tag}</code>; <code>nix profile upgrade</code> won't move it.
+    </p>
+    <p>
+      In your own flake, add <code>github:kryptamine/postal</code> as the input <code>postal</code>{' '}
+      and put
+      <code>{'inputs.postal.packages.${system}.postal'}</code> in your packages, such as
+      <code>environment.systemPackages</code> on NixOS.
     </p>
 
     <h3 id="home-manager">Home Manager</h3>
@@ -117,7 +126,9 @@ const directories = [
       Update it with <code>nix flake update postal</code>, then switch.
     </p>
     <p>
-      The module can also write <code>config.toml</code>. <code>settings</code> takes the same keys:
+      The module can also write <code>config.toml</code>. <code>settings</code> takes the same keys,
+      and <code>secretFiles</code> gives an account its app password or token from a file, such as a
+      sops-nix or agenix secret:
     </p>
     <Command prompt={false} lines={homeManagerSettings} />
     <p>
@@ -126,17 +137,6 @@ const directories = [
       <code>config.toml</code> in your own hands, leave out <code>settings</code> and
       <code>secretFiles</code>.
     </p>
-    <p>
-      <code>secretFiles</code> gives an account its app password or token from a file, such as a
-      sops-nix or agenix secret:
-    </p>
-    <Command
-      prompt={false}
-      lines={[
-        'programs.postal.secretFiles."jane@example.com" =',
-        '  config.sops.secrets.postal-jane.path;',
-      ]}
-    />
     <p>
       On Linux, the module opens email links in Postal if you also set
       <code>xdg.mimeApps.enable</code>.
