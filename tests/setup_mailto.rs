@@ -323,7 +323,15 @@ fn entry_of(binary: &str, link: Option<(&str, &str)>) -> PathBuf {
         std::os::unix::fs::symlink(target, link).unwrap();
     }
 
-    ran(program(&home, &root, &copy).arg("setup-mailto"));
+    // `nix shell` puts the binary's own directory ahead of a profile's.
+    let path = format!(
+        "{}:{}",
+        copy.parent().unwrap().display(),
+        ahead(&root).display()
+    );
+    ran(program(&home, &root, &copy)
+        .env("PATH", path)
+        .arg("setup-mailto"));
 
     let entry = home.xdg_data_home().join("applications/postal.desktop");
     let text = fs::read_to_string(entry).unwrap();
