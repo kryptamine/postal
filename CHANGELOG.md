@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.29.0](https://github.com/kryptamine/postal/compare/v0.28.1...v0.29.0) (2026-12-31)
+
+
+### Features
+
+* **nix:** flake building the postal package and its checks ([ab2ccfb](https://github.com/kryptamine/postal/commit/ab2ccfb3332fab6265adb7bcf2bbb4fae2d33564)), closes [#523](https://github.com/kryptamine/postal/issues/523)
+* **nix:** leave updates of a Nix install to Nix ([50baf94](https://github.com/kryptamine/postal/commit/50baf9492e83bb84bf772af56bfbe91a524268cb))
+* **nix:** tell a Nix install of a newer Release ([574cd9f](https://github.com/kryptamine/postal/commit/574cd9f5c70ec6929e61c19143e00427a568110f))
+
+
+### Bug Fixes
+
+* **nix:** keep the module's marker outside config.toml ([3f36d8b](https://github.com/kryptamine/postal/commit/3f36d8b4fb55109dea7b7ff16185615d23cd019e)), closes [#523](https://github.com/kryptamine/postal/issues/523)
+* **nix:** pass over the store's own directory on PATH ([a6124a9](https://github.com/kryptamine/postal/commit/a6124a9d436d51e535a474aa90773f18682ba043))
+
 ## [0.28.1](https://github.com/kryptamine/postal/compare/v0.28.0...v0.28.1) (2026-12-30)
 
 
