@@ -3,11 +3,64 @@ import { site } from '@app/site';
 import { release } from '@app/release';
 import Base from '@app/layouts/Base.astro';
 import Command from '@app/components/Command.astro';
+import Heading from '@app/components/Heading.astro';
+import Contents from '@app/components/Contents.astro';
 
 const releases = `${site.repo}/releases`;
 const latest = `${releases}/latest/download`;
 const tag = `v${release.version}`;
 const example = 'postal-x86_64-unknown-linux-gnu';
+
+const groups = [
+  {
+    id: 'install',
+    title: 'Ways to install',
+    sections: [
+      {
+        id: 'script',
+        title: 'Script',
+      },
+      {
+        id: 'homebrew',
+        title: 'Homebrew',
+      },
+      {
+        id: 'mise',
+        title: 'mise',
+      },
+      {
+        id: 'nix',
+        title: 'Nix',
+      },
+      {
+        id: 'manual',
+        title: 'Manual',
+      },
+    ],
+  },
+  {
+    id: 'after',
+    title: 'After you install',
+    sections: [
+      {
+        id: 'pin',
+        title: 'Pin a version',
+      },
+      {
+        id: 'update',
+        title: 'Update',
+      },
+      {
+        id: 'neovim',
+        title: 'Neovim plugin',
+      },
+      {
+        id: 'uninstall',
+        title: 'Uninstall',
+      },
+    ],
+  },
+];
 
 const homeManager = [
   'imports = [ inputs.postal.homeModules.postal ];',
@@ -47,219 +100,253 @@ const directories = [
   description="Every way to install Postal on macOS and Linux: the script, Homebrew, mise, Nix or a release archive. How to pin a version, update and remove it."
 >
   <article class="wrap">
-    <h1>Install Postal</h1>
-    <p>
-      Postal is one file, <code>postal</code>. It runs on macOS&nbsp;13+ and on Linux with
-      glibc&nbsp;2.35+ (Ubuntu&nbsp;22.04, Debian&nbsp;12), on arm64 and x86_64. There is no Windows
-      build.
-    </p>
+    <div class="intro">
+      <h1>Install Postal</h1>
+      <p>
+        Postal is one file, <code>postal</code>. It runs on macOS&nbsp;13+ and on Linux with
+        glibc&nbsp;2.35+ (Ubuntu&nbsp;22.04, Debian&nbsp;12), on arm64 and x86_64. There is no
+        Windows build.
+      </p>
+    </div>
+    <div class="contents">
+      <Contents groups={groups} />
+    </div>
+    <div class="body">
+      <Heading id="install" level={2}>
+        Ways to install
+      </Heading>
 
-    <h2 id="script">Script</h2>
-    <Command lines={[`curl -fsSL ${site.url}/install.sh | sh`]} />
-    <p>
-      Then run <code>postal</code>, pick your mail provider and sign in. Press <kbd>?</kbd> to see
-      every key.
-    </p>
-    <p>
-      The script downloads the latest release for your system, checks its SHA-256 and puts
-      <code>postal</code> in <code>~/.local/bin</code>. To read it before you run it:
-    </p>
-    <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh']} />
-    <p>
-      Then run it with <code>sh install.sh</code>.
-    </p>
-    <p>
-      To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
-      set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
-    </p>
+      <Heading id="script" level={3}>
+        Script
+      </Heading>
+      <Command lines={[`curl -fsSL ${site.url}/install.sh | sh`]} />
+      <p>
+        Then run <code>postal</code>, pick your mail provider and sign in. Press <kbd>?</kbd> to see
+        every key.
+      </p>
+      <p>
+        The script downloads the latest release for your system, checks its SHA-256 and puts
+        <code>postal</code> in <code>~/.local/bin</code>. To read it before you run it:
+      </p>
+      <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh']} />
+      <p>
+        Then run it with <code>sh install.sh</code>.
+      </p>
+      <p>
+        To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
+        set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
+      </p>
 
-    <h2 id="homebrew">Install with Homebrew</h2>
-    <p>
-      If you already use <a href="https://brew.sh">Homebrew</a>, on macOS or Linux:
-    </p>
-    <Command lines={['brew install kryptamine/tap/postal']} />
-    <p>
-      Update it with <code>brew update && brew upgrade postal</code>. Postal tells you when a new
-      release is out and leaves the update to Homebrew.
-    </p>
+      <Heading id="homebrew" level={3}>
+        Homebrew
+      </Heading>
+      <p>
+        If you already use <a href="https://brew.sh">Homebrew</a>, on macOS or Linux:
+      </p>
+      <Command lines={['brew install kryptamine/tap/postal']} />
+      <p>
+        Update it with <code>brew update && brew upgrade postal</code>. Postal tells you when a new
+        release is out and leaves the update to Homebrew.
+      </p>
 
-    <h2 id="mise">Install with mise</h2>
-    <p>
-      If you already use <a href="https://mise.jdx.dev">mise</a>:
-    </p>
-    <Command lines={['mise use -g github:kryptamine/postal']} />
-    <p>
-      Update it with <code>mise upgrade github:kryptamine/postal</code>. Postal tells you when a new
-      release is out and leaves the update to mise. By default mise waits 24 hours before it
-      installs a new release, and so does Postal before it tells you.
-    </p>
+      <Heading id="mise" level={3}>
+        mise
+      </Heading>
+      <p>
+        If you already use <a href="https://mise.jdx.dev">mise</a>:
+      </p>
+      <Command lines={['mise use -g github:kryptamine/postal']} />
+      <p>
+        Update it with <code>mise upgrade github:kryptamine/postal</code>. Postal tells you when a
+        new release is out and leaves the update to mise. By default mise waits 24 hours before it
+        installs a new release, and so does Postal before it tells you.
+      </p>
 
-    <h2 id="nix">Install with Nix</h2>
-    <p>
-      If you already use <a href="https://nixos.org">Nix</a> with flakes, on Linux or a Mac with
-      Apple silicon:
-    </p>
-    <Command lines={['nix profile install github:kryptamine/postal']} />
-    <p>
-      To try it without installing, run <code>nix run github:kryptamine/postal</code>.
-    </p>
-    <p>
-      Update it with <code>nix profile upgrade postal</code>. Postal tells you when a new release is
-      out and leaves the update to Nix.
-    </p>
-    <p>
-      Nix builds the newest commit from source. To stay on one release, add its tag, as in
-      <code>github:kryptamine/postal/{tag}</code>; <code>nix profile upgrade</code> won't move it.
-    </p>
-    <p>
-      In your own flake, add <code>github:kryptamine/postal</code> as the input <code>postal</code>{' '}
-      and put
-      <code>{'inputs.postal.packages.${system}.postal'}</code> in your packages, such as
-      <code>environment.systemPackages</code> on NixOS.
-    </p>
+      <Heading id="nix" level={3}>
+        Nix
+      </Heading>
+      <p>
+        If you already use <a href="https://nixos.org">Nix</a> with flakes, on Linux or a Mac with
+        Apple silicon:
+      </p>
+      <Command lines={['nix profile install github:kryptamine/postal']} />
+      <p>
+        To try it without installing, run <code>nix run github:kryptamine/postal</code>.
+      </p>
+      <p>
+        Update it with <code>nix profile upgrade postal</code>. Postal tells you when a new release
+        is out and leaves the update to Nix.
+      </p>
+      <p>
+        Nix builds the newest commit from source. To stay on one release, add its tag, as in
+        <code>github:kryptamine/postal/{tag}</code>; <code>nix profile upgrade</code> won't move it.
+      </p>
+      <p>
+        In your own flake, add <code>github:kryptamine/postal</code> as the input{' '}
+        <code>postal</code> and put
+        <code>{'inputs.postal.packages.${system}.postal'}</code> in your packages, such as
+        <code>environment.systemPackages</code> on NixOS.
+      </p>
 
-    <h3 id="home-manager">Home Manager</h3>
-    <p>Add Postal to your flake's inputs and import its module:</p>
-    <Command
-      file="flake.nix"
-      lang="nix"
-      lines={['inputs.postal.url = "github:kryptamine/postal";']}
-    />
-    <Command file="home.nix" lang="nix" lines={homeManager} />
-    <p>
-      Update it with <code>nix flake update postal</code>, then switch.
-    </p>
-    <p>
-      The module can also write <code>config.toml</code>. <code>settings</code> takes the same keys,
-      and <code>secretFiles</code> gives an account its app password or token from a file, such as a
-      sops-nix or agenix secret:
-    </p>
-    <Command file="home.nix" lang="nix" lines={homeManagerSettings} />
-    <p>
-      Every switch then writes the file again. An account you added with <code>postal login</code>,
-      or a setting you changed in Postal, is lost unless it is in <code>settings</code> too. To keep
-      <code>config.toml</code> in your own hands, leave out <code>settings</code> and
-      <code>secretFiles</code>.
-    </p>
-    <p>
-      On Linux, the module opens email links in Postal if you also set
-      <code>xdg.mimeApps.enable</code>.
-    </p>
+      <Heading id="home-manager" level={4}>
+        Home Manager
+      </Heading>
+      <p>Add Postal to your flake's inputs and import its module:</p>
+      <Command
+        file="flake.nix"
+        lang="nix"
+        lines={['inputs.postal.url = "github:kryptamine/postal";']}
+      />
+      <Command file="home.nix" lang="nix" lines={homeManager} />
+      <p>
+        Update it with <code>nix flake update postal</code>, then switch.
+      </p>
+      <p>
+        The module can also write <code>config.toml</code>. <code>settings</code> takes the same
+        keys, and <code>secretFiles</code> gives an account its app password or token from a file,
+        such as a sops-nix or agenix secret:
+      </p>
+      <Command file="home.nix" lang="nix" lines={homeManagerSettings} />
+      <p>
+        Every switch then writes the file again. An account added with <code>postal login</code>, or
+        a setting you changed in Postal, is lost unless it is in <code>settings</code> too. To keep
+        <code>config.toml</code> in your own hands, leave out <code>settings</code> and
+        <code>secretFiles</code>.
+      </p>
+      <p>
+        On Linux, the module opens email links in Postal if you also set
+        <code>xdg.mimeApps.enable</code>.
+      </p>
 
-    <h2 id="manual">Manual install</h2>
-    <p>
-      Download the archive for your system from the
-      <a href={`${releases}/latest`}>latest release</a>:
-    </p>
-    <table>
-      <thead>
-        <tr>
-          <th scope="col">System</th>
-          <th scope="col">Archive</th>
-        </tr>
-      </thead>
-      <tbody>
-        {archives.map(([system, name]) => (
+      <Heading id="manual" level={3}>
+        Manual
+      </Heading>
+      <p>
+        Download the archive for your system from the
+        <a href={`${releases}/latest`}>latest release</a>:
+      </p>
+      <table>
+        <thead>
           <tr>
-            <td>{system}</td>
-            <td>
-              <a href={`${latest}/${name}.tar.gz`}>{`${name}.tar.gz`}</a>
-            </td>
+            <th scope="col">System</th>
+            <th scope="col">Archive</th>
           </tr>
-        ))}
-      </tbody>
-    </table>
-    <p>
-      Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
-    </p>
-    <Command
-      lines={[
-        `tar -xzf ${example}.tar.gz`,
-        'mkdir -p ~/.local/bin',
-        `mv ${example}/postal ~/.local/bin/postal`,
-      ]}
-    />
-
-    <h2 id="pin">Pin a version</h2>
-    <p>
-      For Ansible, chezmoi or another tool that manages your files, link to a specific release. For
-      the checksum, add <code>.sha256</code> to the address:
-    </p>
-    <Command lines={[`curl -fLO ${releases}/download/${tag}/${example}.tar.gz`]} />
-    <p>
-      Then set <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>, so Postal
-      doesn't check for newer ones.
-    </p>
-
-    <h2 id="update">Update</h2>
-    <p>
-      Postal tells you when a new release is out, and <kbd>I</kbd> installs it. From a shell, run
-      <code>postal update</code>. To change what Postal does, set <code>update</code> in{' '}
-      <code>config.toml</code>:
-    </p>
-    <ul>
-      <li>
-        <code>"notify"</code>, the default, only tells you.
-      </li>
-      <li>
-        <code>"install"</code> installs a new release at once, and restarts Postal when you are
-        away.
-      </li>
-      <li>
-        <code>"off"</code> doesn't check for releases at all.
-      </li>
-    </ul>
-    <p>
-      If you installed Postal with Homebrew, mise or Nix, update it there instead:{' '}
-      <code>postal update</code> and <kbd>I</kbd> leave it alone.
-    </p>
-    <p>
-      Releases also have an <a href={`${releases}.atom`}>Atom feed</a>.
-    </p>
-
-    <h2 id="neovim">Neovim plugin</h2>
-    <p>
-      The plugin is optional and needs Neovim&nbsp;0.10+. It completes addresses and attachments,
-      sends the draft with <code>:PostalSend</code>, and opens a chat with an AI agent. With
-      <a href="https://github.com/folke/lazy.nvim">lazy.nvim</a>:
-    </p>
-    <Command
-      file="lua/plugins/postal.lua"
-      lang="lua"
-      lines={['return { "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
-    />
-    <p>
-      For <code>vim.pack</code>, or no plugin manager, see the
-      <a href={`${site.repo}/tree/main/nvim#installation`}>plugin's README</a>.
-    </p>
-
-    <h2 id="uninstall">Uninstall</h2>
-    <ol>
-      <li>
-        In Postal, press <kbd>,</kbd> and unlink each account with <kbd>d</kbd>. This deletes its
-        password or token.
-      </li>
-      <li>
-        Run <code>postal setup-mailto --remove</code>. Email links go back to the app that opened
-        them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
-      </li>
-      <li>
-        Delete <code>~/.local/bin/postal</code>. If you installed it with Homebrew, run{' '}
-        <code>brew uninstall postal</code> instead, and with mise,{' '}
-        <code>mise unuse -g github:kryptamine/postal</code>. With Nix, run{' '}
-        <code>nix profile remove postal</code>, or take the module out of your configuration.
-      </li>
-      <li>
-        Delete Postal's directories:
-        <ul>
-          {directories.map(([path, what]) => (
-            <li>
-              <code>{path}</code>: {what}
-            </li>
+        </thead>
+        <tbody>
+          {archives.map(([system, name]) => (
+            <tr>
+              <td>{system}</td>
+              <td>
+                <a href={`${latest}/${name}.tar.gz`}>{`${name}.tar.gz`}</a>
+              </td>
+            </tr>
           ))}
-        </ul>
-      </li>
-    </ol>
+        </tbody>
+      </table>
+      <p>
+        Unpack it and move <code>postal</code> to a directory on your <code>PATH</code>:
+      </p>
+      <Command
+        lines={[
+          `tar -xzf ${example}.tar.gz`,
+          'mkdir -p ~/.local/bin',
+          `mv ${example}/postal ~/.local/bin/postal`,
+        ]}
+      />
+
+      <Heading id="after" level={2}>
+        After you install
+      </Heading>
+
+      <Heading id="pin" level={3}>
+        Pin a version
+      </Heading>
+      <p>
+        For Ansible, chezmoi or another tool that manages your files, link to a specific release.
+        For the checksum, add <code>.sha256</code> to the address:
+      </p>
+      <Command lines={[`curl -fLO ${releases}/download/${tag}/${example}.tar.gz`]} />
+      <p>
+        Then set <code>update = "off"</code> in <code>~/.config/postal/config.toml</code>, so Postal
+        doesn't check for newer ones.
+      </p>
+
+      <Heading id="update" level={3}>
+        Update
+      </Heading>
+      <p>
+        Postal tells you when a new release is out, and <kbd>I</kbd> installs it. From a shell, run
+        <code>postal update</code>. To change what Postal does, set <code>update</code> in{' '}
+        <code>config.toml</code>:
+      </p>
+      <ul>
+        <li>
+          <code>"notify"</code>, the default, only tells you.
+        </li>
+        <li>
+          <code>"install"</code> installs a new release at once, and restarts Postal when you are
+          away.
+        </li>
+        <li>
+          <code>"off"</code> doesn't check for releases at all.
+        </li>
+      </ul>
+      <p>
+        If you installed Postal with Homebrew, mise or Nix, update it there instead:{' '}
+        <code>postal update</code> and <kbd>I</kbd> leave it alone.
+      </p>
+      <p>
+        Releases also have an <a href={`${releases}.atom`}>Atom feed</a>.
+      </p>
+
+      <Heading id="neovim" level={3}>
+        Neovim plugin
+      </Heading>
+      <p>
+        The plugin is optional and needs Neovim&nbsp;0.10+. It completes addresses and attachments,
+        sends the draft with <code>:PostalSend</code>, and opens a chat with an AI agent. With
+        <a href="https://github.com/folke/lazy.nvim">lazy.nvim</a>:
+      </p>
+      <Command
+        file="lua/plugins/postal.lua"
+        lang="lua"
+        lines={['return { "kryptamine/postal", version = "*", main = "postal", opts = {} }']}
+      />
+      <p>
+        For <code>vim.pack</code>, or no plugin manager, see the
+        <a href={`${site.repo}/tree/main/nvim#installation`}>plugin's README</a>.
+      </p>
+
+      <Heading id="uninstall" level={3}>
+        Uninstall
+      </Heading>
+      <ol>
+        <li>
+          In Postal, press <kbd>,</kbd> and unlink each account with <kbd>d</kbd>. This deletes its
+          password or token.
+        </li>
+        <li>
+          Run <code>postal setup-mailto --remove</code>. Email links go back to the app that opened
+          them before, and on macOS this also deletes Postal.app from <code>~/Applications</code>.
+        </li>
+        <li>
+          Delete <code>~/.local/bin/postal</code>. If you installed it with Homebrew, run{' '}
+          <code>brew uninstall postal</code> instead, and with mise,{' '}
+          <code>mise unuse -g github:kryptamine/postal</code>. With Nix, run{' '}
+          <code>nix profile remove postal</code>, or take the module out of your configuration.
+        </li>
+        <li>
+          Delete Postal's directories:
+          <ul>
+            {directories.map(([path, what]) => (
+              <li>
+                <code>{path}</code>: {what}
+              </li>
+            ))}
+          </ul>
+        </li>
+      </ol>
+    </div>
   </article>
 </Base>
 
@@ -267,20 +354,51 @@ const directories = [
   article {
     display: grid;
     grid-template-columns: minmax(0, 52rem);
-    gap: var(--space-2);
+    gap: var(--space-3) var(--space-6);
     padding-block: var(--space-6) 0;
   }
 
-  h2 {
-    margin-top: var(--space-4);
-    font-size: var(--text-h3);
-    scroll-margin-top: var(--space-4);
+  .intro,
+  .body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-2);
   }
 
-  h3 {
-    margin-top: var(--space-2);
-    font-size: var(--text-prose);
-    scroll-margin-top: var(--space-4);
+  @media (min-width: 64rem) {
+    article {
+      grid-template-columns: minmax(0, 52rem) 12rem;
+      justify-content: space-between;
+    }
+
+    .contents {
+      grid-row: 1 / span 2;
+      grid-column: 2;
+    }
+
+    .contents > :global(nav) {
+      position: sticky;
+      top: var(--space-12);
+    }
+  }
+
+  .body :global(:is(h2, h3, h4)) {
+    scroll-margin-top: var(--space-3);
+  }
+
+  .body :global(h2) {
+    margin-top: var(--space-4);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--color-rule);
+  }
+
+  .body :global(h3) {
+    margin-top: var(--space-3);
+  }
+
+  .body :global(h4) {
+    margin: var(--space-2) 0 0;
+    font: var(--weight-subheading) var(--text-prose) / var(--leading-heading) var(--font-heading);
   }
 
   p,
