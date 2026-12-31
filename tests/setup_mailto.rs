@@ -275,6 +275,12 @@ fn on_linux_the_desktop_entry_outlives_an_upgrade_by_a_package_manager() {
             "mise/installs/github-kryptamine-postal/latest",
             "./0.1.0",
         ),
+        // A profile on `PATH`, which is the scratch directory itself.
+        (
+            "nix/store/0c1x-postal-0.1.0/bin/postal",
+            "postal",
+            "nix/store/0c1x-postal-0.1.0/bin/postal",
+        ),
     ] {
         let run = entry_of(binary, Some((link, target)));
 
@@ -294,6 +300,10 @@ fn on_linux_the_desktop_entry_names_no_link_to_another_version() {
         Path::new(binary)
     );
     assert_eq!(entry_of(binary, None), Path::new(binary));
+
+    let binary = "nix/store/0c1x-postal-0.1.0/bin/postal";
+    let other = "nix/store/9f2k-postal-0.2.0/bin/postal";
+    assert_eq!(entry_of(binary, Some(("postal", other))), Path::new(binary));
 }
 
 /// The postal a desktop entry runs once the one at `binary` wrote it, with

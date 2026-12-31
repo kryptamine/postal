@@ -11,7 +11,7 @@ pub fn run() -> Result<(), Box<dyn Error>> {
         return Err(format!(
             "{} is {manager}'s; update it with `{}`",
             binary.path().display(),
-            manager.upgrade()
+            manager.upgrades().join("` or `")
         )
         .into());
     }

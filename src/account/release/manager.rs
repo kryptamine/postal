@@ -8,6 +8,7 @@ use std::{
 pub enum Manager {
     Homebrew,
     Mise,
+    Nix,
 }
 
 impl Manager {
@@ -26,15 +27,18 @@ impl Manager {
         let current = match manager {
             Self::Homebrew => store.with_file_name("opt").join(tool),
             Self::Mise => store.join(tool).join("latest"),
+            Self::Nix => return on_path(binary),
         };
         let link = current.join(below.as_path());
         (link.canonicalize().ok()? == binary).then_some(link)
     }
 
-    pub const fn upgrade(self) -> &'static str {
+    /// The commands that upgrade Postal, one for each way it may be installed.
+    pub const fn upgrades(self) -> &'static [&'static str] {
         match self {
-            Self::Homebrew => "brew update && brew upgrade postal",
-            Self::Mise => "mise upgrade github:kryptamine/postal",
+            Self::Homebrew => &["brew update && brew upgrade postal"],
+            Self::Mise => &["mise upgrade github:kryptamine/postal"],
+            Self::Nix => &["nix profile upgrade postal", "nix flake update postal"],
         }
     }
 }
@@ -44,6 +48,7 @@ impl fmt::Display for Manager {
         f.write_str(match self {
             Self::Homebrew => "Homebrew",
             Self::Mise => "mise",
+            Self::Nix => "Nix",
         })
     }
 }
@@ -56,12 +61,26 @@ fn store(binary: &Path) -> Option<(Manager, &Path)> {
         return Some((Manager::Homebrew, cellar));
     }
 
+    let nix = stores.clone().find(|dir| dir.ends_with("nix/store"));
+    if let Some(nix) = nix {
+        return Some((Manager::Nix, nix));
+    }
+
     let known: Vec<_> = mise_installs()
         .filter_map(|dir| dir.canonicalize().ok())
         .collect();
     stores
         .find(|dir| known.iter().any(|known| known == dir) || installs_postal(dir, binary))
         .map(|installs| (Manager::Mise, installs))
+}
+
+/// The `postal` on `PATH` that leads to `binary`. Nix has a place for a
+/// profile for each way to install, and `PATH` holds the one in use.
+fn on_path(binary: &Path) -> Option<PathBuf> {
+    env::split_paths(&env::var_os("PATH")?)
+        .filter(|dir| dir.is_absolute())
+        .map(|dir| dir.join("postal"))
+        .find(|link| link.canonicalize().is_ok_and(|found| found == binary))
 }
 
 /// Whether `dir` is an `installs/` and `binary` in it is of a tool named as

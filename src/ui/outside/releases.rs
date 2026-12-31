@@ -96,7 +96,7 @@ impl Releases {
                 let found = check.join().ok().flatten()?;
                 self.found = Some(found);
                 if let Some(manager) = self.manager() {
-                    let upgrade = manager.upgrade();
+                    let upgrade = manager.upgrades().join(" or ");
                     return (self.choice != UpdateChoice::Off)
                         .then(|| Toast::until_key(format!("{found} out · {upgrade}")));
                 }
