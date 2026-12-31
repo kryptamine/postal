@@ -18,10 +18,14 @@ account is an `[[account]]`, because postal lends the top-level `[imap]`,
 
 Activation copies `config.toml` in as a regular file instead of linking
 it: postal writes the file through a link, and a link into the store is
-read-only. Each switch replaces what postal wrote. A file without the
-module's header comment is not the module's, so it stops the switch as a
-file in the way of a link does, and `-b` moves it aside. Empty `settings`
-and `secretFiles` leave `config.toml` alone.
+read-only. Each switch replaces what postal wrote. A link beside it,
+`postal/.home-manager`, says the file is the module's: a comment inside
+would go when postal removes the key below it. Without the link, the
+file stops the switch as a file in the way of a link does, and `-b`
+moves it aside. The backup comes before the link and the writes after
+it, so a switch that stops halfway can be run again. Empty `settings`
+and `secretFiles` leave `config.toml` alone, and Home Manager removes
+the link.
 
 Secrets never pass through the store, which anyone can read.
 `secretFiles` names a file per address, such as a sops-nix secret, and

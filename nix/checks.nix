@@ -51,15 +51,24 @@ let
     };
   };
 
-  # The module's activation entries alone, with the helpers home-manager's
-  # activate script defines; that script needs a Nix profile the sandbox
+  # The module's entries in the order home-manager runs them, linkGeneration
+  # cut down to the marker: the whole script needs a Nix profile the sandbox
   # lacks. The check points the home at a scratch directory when it runs.
+  steps = lib.concatMapStrings (
+    entry:
+    if entry.name == "linkGeneration" then
+      ''
+        ln -sfn ${declared.home-files}/.config/postal/.home-manager "${home}/.config/postal/"
+      ''
+    else
+      lib.optionalString (lib.hasPrefix "postal" entry.name) entry.data
+  ) (home-manager.lib.hm.dag.topoSort declared.home.activation).result;
+
   activation = pkgs.writeText "postal-activation" ''
     run() { "$@"; }
     errorEcho() { echo "$*" >&2; }
     warnEcho() { echo "$*" >&2; }
-    ${declared.home.activation.postalCheck.data}
-    ${declared.home.activation.postal.data}
+    ${steps}
   '';
 
   expect = condition: message: if condition then true else throw "nix/checks.nix: ${message}";
@@ -75,6 +84,9 @@ let
 
   modulesAgree =
     expect (!(homeWith { }).home.activation ? postal) "empty settings must leave config.toml alone"
+    && expect (
+      !(homeWith { }).home.file ? "${home}/.config/postal/.home-manager"
+    ) "empty settings must not claim config.toml"
     && expect (evaluates "file") "secretFiles with the file store must evaluate"
     && expect (!evaluates "keychain") "secretFiles with the keychain store must fail an assertion";
 in
@@ -104,7 +116,24 @@ in
       fi
       grep -q 'would be clobbered' refused.err
       cmp handwritten "$config"
-      HOME_MANAGER_BACKUP_EXT=backup activate
+
+      # A backup that fails leaves the file foreign, so it is still refused.
+      if HOME_MANAGER_BACKUP_COMMAND=false activate; then
+        echo "a failed backup did not stop the switch" >&2; exit 1
+      fi
+      if activate 2> refused.err; then
+        echo "a failed backup made config.toml the module's" >&2; exit 1
+      fi
+      cmp handwritten "$config"
+
+      # A switch that stops on a secret has backed the file up already: the
+      # next one passes without -b.
+      chmod 000 "$HOME/me"
+      if HOME_MANAGER_BACKUP_EXT=backup activate; then
+        echo "an unreadable secret did not stop the switch" >&2; exit 1
+      fi
+      chmod 600 "$HOME/me"
+      activate
       cmp handwritten "$config.backup"
       test ! -L "$config"
       test "$(stat -c %a "$config")" = 644
@@ -134,6 +163,12 @@ in
       fi
       grep -q 'is not there yet' again.err
       echo me-token | cmp - "$secrets/me@example.com"
+
+      # Postal drops a key set back to its default, and the comments above it
+      # go too: the file is still the module's.
+      sed -i '1,/^notify/d' "$config"
+      activate
+      grep -q '^notify = "always"$' "$config"
 
       # A dangling link holds nothing to back up, so it is simply replaced.
       rm "$config"
