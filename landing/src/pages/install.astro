@@ -9,6 +9,27 @@ const latest = `${releases}/latest/download`;
 const tag = `v${release.version}`;
 const example = 'postal-x86_64-unknown-linux-gnu';
 
+const homeManager = [
+  '# flake.nix',
+  'inputs.postal.url = "github:kryptamine/postal";',
+  '',
+  '# home.nix',
+  'imports = [ inputs.postal.homeModules.postal ];',
+  'programs.postal.enable = true;',
+];
+
+const homeManagerSettings = [
+  'programs.postal = {',
+  '  enable = true;',
+  '  settings = {',
+  '    notify = "always";',
+  '    account = [',
+  '      { email = "jane@example.com"; provider = "google"; }',
+  '    ];',
+  '  };',
+  '};',
+];
+
 const archives = [
   ['macOS, Apple silicon', 'postal-aarch64-apple-darwin'],
   ['macOS, Intel', 'postal-x86_64-apple-darwin'],
@@ -26,7 +47,7 @@ const directories = [
 
 <Base
   title="Install"
-  description="Every way to install Postal on macOS and Linux: the script, Homebrew, mise or a release archive. How to pin a version, update and remove it."
+  description="Every way to install Postal on macOS and Linux: the script, Homebrew, mise, Nix or a release archive. How to pin a version, update and remove it."
 >
   <article class="wrap">
     <h1>Install Postal</h1>
@@ -71,6 +92,54 @@ const directories = [
       Update it with <code>mise upgrade github:kryptamine/postal</code>. Postal tells you when a new
       release is out and leaves the update to mise. By default mise waits 24 hours before it
       installs a new release, and so does Postal before it tells you.
+    </p>
+
+    <h2 id="nix">Install with Nix</h2>
+    <p>
+      If you already use <a href="https://nixos.org">Nix</a> with flakes, on Linux or a Mac with
+      Apple silicon:
+    </p>
+    <Command lines={['nix profile install github:kryptamine/postal']} />
+    <p>
+      Update it with <code>nix profile upgrade postal</code>. Postal tells you when a new release is
+      out and leaves the update to Nix.
+    </p>
+    <p>
+      Nix builds Postal from source, from the newest commit. To stay on one release, add its tag, as
+      in <code>github:kryptamine/postal/{tag}</code>. The upgrade command doesn't move a tagged
+      install.
+    </p>
+
+    <h3 id="home-manager">Home Manager</h3>
+    <p>Add Postal to your flake's inputs and import its module:</p>
+    <Command prompt={false} lines={homeManager} />
+    <p>
+      Update it with <code>nix flake update postal</code>, then switch.
+    </p>
+    <p>
+      The module can also write <code>config.toml</code>. <code>settings</code> takes the same keys:
+    </p>
+    <Command prompt={false} lines={homeManagerSettings} />
+    <p>
+      Every switch then writes the file again. An account you added with <code>postal login</code>,
+      or a setting you changed in Postal, is lost unless it is in <code>settings</code> too. To keep
+      <code>config.toml</code> in your own hands, leave out <code>settings</code> and
+      <code>secretFiles</code>.
+    </p>
+    <p>
+      <code>secretFiles</code> gives an account its app password or token from a file, such as a
+      sops-nix or agenix secret:
+    </p>
+    <Command
+      prompt={false}
+      lines={[
+        'programs.postal.secretFiles."jane@example.com" =',
+        '  config.sops.secrets.postal-jane.path;',
+      ]}
+    />
+    <p>
+      On Linux, the module opens email links in Postal if you also set
+      <code>xdg.mimeApps.enable</code>.
     </p>
 
     <h2 id="manual">Manual install</h2>
@@ -168,7 +237,8 @@ const directories = [
       <li>
         Delete <code>~/.local/bin/postal</code>. If you installed it with Homebrew, run{' '}
         <code>brew uninstall postal</code> instead, and with mise,{' '}
-        <code>mise unuse -g github:kryptamine/postal</code>.
+        <code>mise unuse -g github:kryptamine/postal</code>. With Nix, run{' '}
+        <code>nix profile remove postal</code>, or take the module out of your configuration.
       </li>
       <li>
         Delete Postal's directories:
@@ -195,6 +265,12 @@ const directories = [
   h2 {
     margin-top: var(--space-4);
     font-size: var(--text-h3);
+    scroll-margin-top: var(--space-4);
+  }
+
+  h3 {
+    margin-top: var(--space-2);
+    font-size: var(--text-prose);
     scroll-margin-top: var(--space-4);
   }
 
