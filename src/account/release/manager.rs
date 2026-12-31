@@ -24,13 +24,15 @@ impl Manager {
         let (manager, store) = store(binary)?;
         let mut below = binary.strip_prefix(store).ok()?.components();
         let (tool, _version) = (below.next()?, below.next()?);
-        let current = match manager {
-            Self::Homebrew => store.with_file_name("opt").join(tool),
-            Self::Mise => store.join(tool).join("latest"),
-            Self::Nix => return on_path(binary),
+        let links = match manager {
+            Self::Homebrew => vec![store.with_file_name("opt").join(tool).join(below)],
+            Self::Mise => vec![store.join(tool).join("latest").join(below)],
+            Self::Nix => on_path_outside(store),
         };
-        let link = current.join(below.as_path());
-        (link.canonicalize().ok()? == binary).then_some(link)
+
+        links
+            .into_iter()
+            .find(|link| link.canonicalize().is_ok_and(|found| found == binary))
     }
 
     /// The commands that upgrade Postal, one for each way it may be installed.
@@ -53,7 +55,7 @@ impl fmt::Display for Manager {
     }
 }
 
-/// The directory whose `<tool>/<version>/` holds `binary`, and whose it is.
+/// The directory a manager keeps its tools in, `binary` among them.
 fn store(binary: &Path) -> Option<(Manager, &Path)> {
     let mut stores = binary.ancestors().skip(3);
     let cellar = stores.clone().find(|dir| dir.ends_with("Cellar"));
@@ -74,13 +76,13 @@ fn store(binary: &Path) -> Option<(Manager, &Path)> {
         .map(|installs| (Manager::Mise, installs))
 }
 
-/// The `postal` on `PATH` that leads to `binary`. Nix has a place for a
-/// profile for each way to install, and `PATH` holds the one in use.
-fn on_path(binary: &Path) -> Option<PathBuf> {
-    env::split_paths(&env::var_os("PATH")?)
-        .filter(|dir| dir.is_absolute())
+/// Where `PATH` may hold a Nix profile's `postal`. `nix shell` puts the
+/// store's own directory there, which garbage collection deletes.
+fn on_path_outside(store: &Path) -> Vec<PathBuf> {
+    env::split_paths(&env::var_os("PATH").unwrap_or_default())
+        .filter(|dir| dir.is_absolute() && !dir.starts_with(store))
         .map(|dir| dir.join("postal"))
-        .find(|link| link.canonicalize().is_ok_and(|found| found == binary))
+        .collect()
 }
 
 /// Whether `dir` is an `installs/` and `binary` in it is of a tool named as

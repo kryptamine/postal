@@ -62,12 +62,17 @@ a default whose entry is gone.
 ## A package manager's binary
 
 An upgrade by Homebrew or mise deletes the directory of the version before
-it, and Nix's garbage collection does later, so a handler that names a file there stops working. `setup-mailto`
-goes through the link the manager moves to each new version: `opt/<formula>`
-of Homebrew's prefix, or `latest` beside mise's version directories, or
-for Nix the `postal` on `PATH`, which is a profile's. A link
-that leads to another version, as `latest` does beside a pinned older one, is
-not used: the handler then names the running binary itself.
+it, and Nix's garbage collection does so later. A handler that names a file
+there stops working, so `setup-mailto` goes through the link the manager moves
+to each new version:
+
+- Homebrew: `opt/<formula>` of its prefix;
+- mise: `latest` beside its version directories;
+- Nix: the `postal` a profile puts on `PATH`. A directory of the store itself,
+  which `nix shell` puts there, is passed over.
+
+A link that leads to another version, as `latest` does beside a pinned older
+one, is not used: the handler then names the running binary itself.
 
 ## Where it lives
 
