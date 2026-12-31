@@ -1,0 +1,92 @@
+---
+type Props = {
+  groups: {
+    id: string;
+    title: string;
+    sections: {
+      id: string;
+      title: string;
+    }[];
+  }[];
+};
+
+const { groups } = Astro.props;
+---
+
+<nav aria-label="On this page">
+  {groups.map(({ id, title, sections }) => (
+    <div>
+      <a class="group" href={`#${id}`}>
+        {title}
+      </a>
+      <ul>
+        {sections.map((section) => (
+          <li>
+            <a href={`#${section.id}`}>{section.title}</a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</nav>
+
+<style>
+  nav {
+    display: grid;
+    gap: var(--space-1);
+    font-size: var(--text-caption);
+    scroll-target-group: auto;
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--space-2);
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--color-text-muted);
+    text-decoration: none;
+  }
+
+  a:hover {
+    color: var(--link-fg);
+    text-decoration: underline;
+  }
+
+  .group {
+    min-height: 0;
+    color: var(--color-text);
+    font-weight: var(--weight-ui-strong);
+  }
+
+  @media (min-width: 64rem) {
+    nav {
+      gap: var(--space-3);
+    }
+
+    ul {
+      display: grid;
+      margin-top: var(--space-1);
+      border-left: 1px solid var(--color-rule);
+    }
+
+    li a {
+      display: flex;
+      min-height: var(--space-4);
+      margin-left: -1px;
+      padding-left: var(--space-2);
+      border-left: 1px solid transparent;
+    }
+
+    li a:target-current {
+      border-color: var(--color-primary);
+      color: var(--color-text);
+    }
+  }
+</style>
