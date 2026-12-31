@@ -25,6 +25,34 @@ postal
 
 You can also [install it with Homebrew, mise or manually](https://postalmail.dev/install/).
 
+Or with Nix, from this repository as a flake input:
+
+```nix
+{
+  inputs.postal.url = "github:kryptamine/postal";
+}
+```
+
+`nix profile install` or `nix run` the flake's `packages.<system>.postal`. In Home
+Manager, import `inputs.postal.homeModules.postal`:
+
+```nix
+programs.postal = {
+  enable = true;
+  settings = {
+    notify = "always";
+    account = [ { email = "jane@example.com"; provider = "google"; } ];
+  };
+};
+```
+
+`settings` is `config.toml`, with the same keys. Each switch writes it again,
+so an account added with `postal login` or a change made in the settings is
+gone afterwards; leave `settings` and `secretFiles` empty to keep
+`config.toml` yours.
+`secretFiles` copies a secret file per address, such as a sops-nix secret,
+where postal reads it. The mailto: handler is set with `xdg.mimeApps.enable`.
+
 On first run, pick your mail provider and sign in. For Gmail, tick the box on
 Google's consent screen that gives Postal access to your mail.
 
@@ -66,6 +94,8 @@ You need Rust 1.98+ and a C++ compiler:
 git clone https://github.com/kryptamine/postal && cd postal
 make install
 ```
+
+or `nix develop`, which provides the toolchain and the check tools.
 
 ## Contributing
 
