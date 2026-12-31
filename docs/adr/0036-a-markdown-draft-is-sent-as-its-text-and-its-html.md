@@ -85,3 +85,15 @@ marks, with `conceallevel=2`.
   and tables drawn by hand: much Lua for what render-markdown already does.
 - **A `:PostalPreview` of the HTML.** The TUI's preview shows it after the
   editor already; while writing, the Markdown itself is what is edited.
+
+## Inline images
+
+An image the body shows, `![](file)`, is a part of the Message, not a
+resource it points at: `file` resolves as an `Attach:` line does, its
+bytes go out base64 with a `Content-ID`, and the HTML's `<img>` shows it
+by that ID. The alternative is the first part of a `multipart/related`,
+its images the rest, and files attached still wrap them in a
+`multipart/mixed`. An image that names a URL, a `data:` or a `cid:` stays
+as written, and `plain` sends the body as text and shows no images.
+Images count to the 25 MB limit with the files attached, and one that
+does not open refuses the Send with its Markdown named.
