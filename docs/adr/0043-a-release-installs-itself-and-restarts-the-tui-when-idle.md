@@ -15,8 +15,9 @@ the running version and the one found.
 Only the TUI checks: at start, then every 24 hours while it runs, through
 the `/releases/latest` redirect, which has no rate limit. The CLI and
 `postal mcp` never check. A binary under cargo's bin, which `make install`
-put there from a checkout, or in a directory Postal cannot write to, is
-never checked for: the user could not act on what a check found.
+put there from a checkout, or in a directory Postal cannot write to and no
+package manager keeps, is never checked for: the user could not act on what a
+check found.
 
 ## A package manager's binary
 
@@ -31,14 +32,14 @@ binary of theirs, known by its path once its links are resolved:
   the variables mise was run with;
 - Nix: under `nix/store/<hash>-<name>/`.
 
-`postal update` fails and names the command to run, or both of Nix's: its
-store does not say whether a profile or a flake holds Postal. The store is
-read-only, so the TUI does not check there. Elsewhere it checks on
-`notify` and `install` alike, and its Toast names the command in place of
-`I`. It speaks of a Release only once that is 24 hours old: mise takes no
-younger one by default, and a Homebrew formula follows after a while. The age
-is the `Last-Modified` of the Release's `.sha256`, as the API that dates
-Releases has a rate limit.
+`postal update` fails and names the command to run. For Nix it names both ways,
+a profile and a flake input, as the store does not say which one holds Postal.
+The TUI checks on `notify` and `install` alike, even where the binary is
+read-only, as in Nix's store: the manager replaces it, not Postal. Its Toast
+names the command in place of `I`. It speaks of a Release only once that is
+24 hours old: mise takes no younger one by default, and a Homebrew formula
+follows after a while. The age is the `Last-Modified` of the Release's
+`.sha256`, as the API that dates Releases has a rate limit.
 
 ## The install
 
