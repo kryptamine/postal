@@ -307,6 +307,23 @@ fn update_leaves_a_homebrew_install_to_homebrew() {
     assert_eq!(releases.paths(), Vec::<String>::new());
 }
 
+// The store is read-only: an update would download the release only to fail
+// to write it.
+#[test]
+fn update_leaves_a_nix_install_to_nix() {
+    let releases = FakeReleases::start();
+    releases.publish("v99.0.0", NEW);
+    let installed = Installed::at("nix/store/0c1x-postal-0.1.0/bin");
+
+    let output = installed.update(&releases);
+
+    installed.assert_kept(
+        &output,
+        "is Nix's; update it with `nix profile upgrade postal` or `nix flake update postal`",
+    );
+    assert_eq!(releases.paths(), Vec::<String>::new());
+}
+
 // mise keeps its tools in one of four places, by its own variables, which
 // Postal may not see.
 #[test]

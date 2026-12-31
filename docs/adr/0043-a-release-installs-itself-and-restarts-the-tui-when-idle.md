@@ -20,17 +20,20 @@ never checked for: the user could not act on what a check found.
 
 ## A package manager's binary
 
-Homebrew and mise keep a record of the version they installed, and their
-next upgrade undoes a change made behind them. Postal never replaces a
+Homebrew, mise and Nix keep a record of the version they installed, and
+their next upgrade undoes a change made behind them. Postal never replaces a
 binary of theirs, known by its path once its links are resolved:
 
 - Homebrew: under `Cellar/<formula>/<version>/`;
 - mise: under `$MISE_INSTALLS_DIR`, or `installs/` in `$MISE_DATA_DIR`,
   `$XDG_DATA_HOME/mise` or `~/.local/share/mise`; or under any
   `installs/<tool>/<version>/` whose tool is Postal's, as Postal may not see
-  the variables mise was run with.
+  the variables mise was run with;
+- Nix: under `nix/store/<hash>-<name>/`.
 
-`postal update` fails and names the command to run. The TUI checks on
+`postal update` fails and names the command to run, or both of Nix's: its
+store does not say whether a profile or a flake holds Postal. The store is
+read-only, so the TUI does not check there. Elsewhere it checks on
 `notify` and `install` alike, and its Toast names the command in place of
 `I`. It speaks of a Release only once that is 24 hours old: mise takes no
 younger one by default, and a Homebrew formula follows after a while. The age
