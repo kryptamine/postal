@@ -134,9 +134,9 @@ fn settings_hides_the_avatars_at_once_and_in_the_next_run() {
         t.send(Key::Char('j')).unwrap();
     }
 
-    t.wait_until(|s| s.contains("↵ hide")).unwrap();
+    t.wait_until(|s| s.contains("enter hide")).unwrap();
     t.send(Key::Enter).unwrap();
-    t.wait_until(|s| s.contains("↵ show")).unwrap();
+    t.wait_until(|s| s.contains("enter show")).unwrap();
     let config = fs::read_to_string(home.config_path()).unwrap();
     assert!(config.contains("avatars = \"hide\""), "{config}");
     escape(&mut t, |s| !s.contains("Settings") && !card::avatars(s));

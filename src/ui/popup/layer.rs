@@ -11,7 +11,7 @@ use crate::{
     ui::drafts::local_drafts::LocalDrafts,
     ui::drafts::local_drafts_layer,
     ui::frame::theme::Theme,
-    ui::input::keymap::{Binding, Hint, PANES},
+    ui::input::keymap::{Binding, PANES},
     ui::input::step::Step,
     ui::input::travel::Travel,
     ui::popup::folder_picker::FolderPicker,
@@ -143,18 +143,10 @@ impl Layer {
         }
     }
 
-    /// The hint line's keys while this layer takes them, in place of its
-    /// mode's.
-    pub const fn hints(&self) -> Option<&'static [Hint]> {
-        match self {
-            Self::Picker(_) => Some(picker_layer::HINTS),
-            // Its popup says what its keys do, which its ticks change.
-            Self::Labels(_) => Some(&[]),
-            Self::Settings(settings) => settings_layer::hints(settings),
-            Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
-                None
-            }
-        }
+    /// Whether it is a box over what was on screen, which names its own keys.
+    pub fn is_popup(&self) -> bool {
+        // Where the box would be does not matter, only that there is one.
+        self.popup(Rect::ZERO).is_some()
     }
 
     /// False for one laid out at the old width, which a resize closes.

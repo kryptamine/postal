@@ -13,6 +13,7 @@ use crate::{
     ui::frame::{theme::Theme, titled_box::titled_box},
     ui::input::keymap::{Binding, Key},
     ui::popup::help::Help,
+    ui::popup::key_row::{self, KeyHint},
     ui::popup::layer,
     ui::state::mode::Mode,
     ui::widgets::{
@@ -29,8 +30,16 @@ const BAR: u16 = 1;
 /// The filter line and the footer, each with a blank row on the body's side.
 const CHROME: u16 = 4;
 const PLACEHOLDER: &str = " to filter by key or description";
-const KEYS: &str = "/ filter · j/k scroll · esc close";
-const FILTERING: &str = "type to filter · ↑/↓ scroll · enter keep · esc clear";
+const KEYS: &[KeyHint] = &[
+    ("/", Some("filter")),
+    ("j/k", Some("scroll")),
+    ("esc", Some("close")),
+];
+const FILTERING: &[KeyHint] = &[
+    ("enter", Some("keep")),
+    ("↑/↓", Some("scroll")),
+    ("esc", Some("clear")),
+];
 
 /// The keymap of `mode`, grouped as `layer::bindings` lists it, centred over
 /// `area`: a filter line, a heading per group then key, aliases and
@@ -59,7 +68,7 @@ impl StatefulWidget for HelpPopup<'_> {
         });
 
         let descriptions = column(rows.clone(), |row| row.description.width());
-        let footer = u16::try_from(FILTERING.width()).unwrap_or(u16::MAX);
+        let footer = key_row::width(KEYS).max(key_row::width(FILTERING));
         let width = (keys + GAP + aliases + GAP + descriptions).max(footer) + FRAME + BAR;
         // The whole keymap's height, so that filtering never resizes it.
         let all = u16::try_from(lines(rows.clone(), "").count()).unwrap_or(u16::MAX);
@@ -83,12 +92,8 @@ impl StatefulWidget for HelpPopup<'_> {
         self.filter_line(buf, inner, help);
         let footer = if help.filtering { FILTERING } else { KEYS };
         let bottom = inner.bottom() - 1;
-        truncate::draw(
-            buf,
-            Rect::new(inner.x, bottom, inner.width, 1),
-            footer,
-            self.theme.muted,
-        );
+        let row = Rect::new(inner.x, bottom, inner.width, 1);
+        key_row::draw(buf, row, self.theme, footer);
         let body = Rect {
             y: inner.y + 2,
             height: inner.height - CHROME,

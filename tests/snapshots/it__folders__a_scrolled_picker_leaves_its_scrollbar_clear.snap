@@ -7,21 +7,21 @@ size: 30x10  cursor: 1,4
 │ >                          │
 ├────────────────────────────┤
 │ 󰚇 Inbox             1 / 1 ▐│
-│ 󰌢 Local Drafts            ▐│
-│ 󰆴 Trash                 1 ▐│
-│ 󰉋 A folder whose n… 1 / 1 ▐│
-│ 󰉋 alpha                 0  │
+│ 󰌢 Local Drafts             │
+│ 󰆴 Trash                 1  │
+│                            │
+│ enter open · esc close     │
 └────────────────────────────┘
- ↑↓ ^n/^p select  enter open
+ j/k move  ?: help
 
 styles:
 0: 0 dim; 1-9 fg=4 bold; 10-29 dim
 1: 0 dim; 2-3 fg=3 bold; 29 dim
 2: 0-29 dim
 3: 0 dim; 1-27 fg=3 bold reverse; 28-29 dim
-4: 0 dim; 28-29 dim
-5: 0 dim; 26 dim; 28-29 dim
-6: 0 dim; 28-29 dim
-7: 0 dim; 26 dim; 29 dim
+4: 0 dim; 29 dim
+5: 0 dim; 26 dim; 29 dim
+6: 0 dim; 29 dim
+7: 0 dim; 2-6 fg=3 bold; 7-14 dim; 15-17 fg=3 bold; 18-23 dim; 29 dim
 8: 0-29 dim
-9: 1-8 fg=3 bold; 9-15 dim; 18-22 fg=3 bold; 23-27 dim
+9: 1-17 dim

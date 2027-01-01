@@ -121,10 +121,23 @@ impl Screen {
     /// What the keys act on, below the `?` popup: the top layer over the
     /// panes, else the panes.
     pub fn keys(&self) -> Mode {
-        self.over
-            .top()
+        self.mode_of(self.over.top())
+    }
+
+    /// As `keys`, were no popup open: what the hint line is about.
+    pub fn keys_under_popups(&self) -> Mode {
+        self.mode_of(self.over.under_popups())
+    }
+
+    fn mode_of(&self, layer: Option<&Layer>) -> Mode {
+        layer
             .and_then(Layer::mode)
             .unwrap_or_else(|| self.showing.mode())
+    }
+
+    /// Whether a popup, `?` too, takes the keys.
+    pub fn in_popup(&self) -> bool {
+        self.help.is_some() || self.over.top().is_some_and(Layer::is_popup)
     }
 
     pub const fn statuses(&self) -> &PerAccount<Status> {

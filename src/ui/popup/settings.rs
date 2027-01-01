@@ -325,11 +325,11 @@ impl Settings {
             }
             Row::Add => return Act::Step(Step::Exit(Exit::AddAccount)),
             Row::Name => {
-                self.mode = Mode::Typing(Field::Name, self.name.clone().unwrap_or_default());
+                self.type_in(Field::Name, self.name.clone().unwrap_or_default());
             }
             Row::SendDelay => {
                 let seconds = self.send_delay.as_secs().to_string();
-                self.mode = Mode::Typing(Field::SendDelay, seconds);
+                self.type_in(Field::SendDelay, seconds);
             }
             Row::TerminalCommand => {
                 let command = match &self.terminal {
@@ -337,7 +337,7 @@ impl Settings {
                     Terminal::App(_) => String::new(),
                 };
 
-                self.mode = Mode::Typing(Field::TerminalCommand, command);
+                self.type_in(Field::TerminalCommand, command);
             }
             Row::Handler => return self.apply(Self::switch_handler),
             Row::Avatars => return self.apply(Self::switch_avatars),
@@ -346,6 +346,11 @@ impl Settings {
         }
 
         Act::Stay
+    }
+
+    fn type_in(&mut self, field: Field, text: String) {
+        self.failure = None;
+        self.mode = Mode::Typing(field, text);
     }
 
     /// Puts `value` in effect, unless it is already.

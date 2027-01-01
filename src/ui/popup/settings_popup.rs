@@ -10,6 +10,7 @@ use crate::{
     account::config::{AvatarChoice, Terminal, TerminalApp},
     ui::frame::{theme::Theme, titled_box::titled_box},
     ui::popup::hit::Hit,
+    ui::popup::key_row::{self, KeyHint},
     ui::popup::settings::{Row, Settings},
     ui::popup::settings_mode::{Field, Mode},
     ui::popup::settings_section::Section,
@@ -25,8 +26,8 @@ const FRAME: u16 = 4;
 /// The tabs and the rule, then the tab's heading and description, each
 /// pair with a blank row after it.
 const HEADER: u16 = 6;
-/// A blank row, the question or failure, the keys, the buttons.
-const FOOTER: u16 = 4;
+/// A blank row, the message, the keys.
+const FOOTER: u16 = 3;
 /// The fewest rows a tab's list takes, so a short one keeps the box: the
 /// Mailto tab's where it chooses a terminal, so the box is one height on
 /// every system. A switch, the terminals, then a command of one's own.
@@ -38,12 +39,9 @@ const MARKER: &str = "▸";
 const CURRENT: &str = "✓";
 const AVATARS: &str = "an avatar beside each card";
 const MOUSE: &str = "Postal takes the mouse";
-const ESC: &str = "esc";
-const CLOSE: &str = "close";
-const CANCEL: &str = "cancel";
 
-/// Settings centred over `area`, a tab per Section: its heading, rows, footer
-/// and buttons. Its state is where the terminal's cursor goes: after the
+/// Settings centred over `area`, a tab per Section: its heading, rows, message
+/// and keys. Its state is where the terminal's cursor goes: after the
 /// setting being typed.
 pub struct SettingsPopup<'a> {
     pub theme: &'a Theme,
@@ -209,54 +207,32 @@ impl SettingsPopup<'_> {
         }
     }
 
-    /// The question or the failure, the keys, then the buttons centred.
+    /// What the mode asks for or the last failure, then the keys.
     fn footer(&self, buf: &mut Buffer, inner: Rect) {
         let settings = self.settings;
         let bottom = inner.bottom();
-        let message = line(inner, bottom - 3);
-        let typing = match settings.mode() {
-            Mode::Typing(field, _) => Some(*field),
-            Mode::Browsing | Mode::Unlinking(_) => None,
-        };
-
-        if let Mode::Unlinking(email) = settings.mode() {
-            let question = format!("Unlink {email} and delete its Cache? y/n");
-            truncate::draw(buf, message, &question, self.theme.warning);
-        } else if let Some(failure) = &settings.failure {
-            let first = failure.lines().next().unwrap_or_default();
-            truncate::draw(buf, message, first, self.theme.error);
-        }
-
-        let keys = match (typing, settings.section()) {
-            (Some(Field::Name), _) => "type the Name",
-            (Some(Field::SendDelay), _) => "type whole seconds; 0 sends at once",
-            (Some(Field::TerminalCommand), _) => {
-                "type a program; it is given postal's path and the link"
+        let message = line(inner, bottom - 2);
+        match settings.mode() {
+            Mode::Unlinking(email) => {
+                let question = format!("Unlink {email} and delete its Cache?");
+                truncate::draw(buf, message, &question, self.theme.warning);
             }
-            (None, Section::Accounts) => "↑↓ select  tab section  L sign in  d unlink",
-            (None, _) => "↑↓ select  tab section",
-        };
-        truncate::draw(buf, line(inner, bottom - 2), keys, self.theme.muted);
-
-        let close = if typing.is_some() { CANCEL } else { CLOSE };
-        let primary = primary(settings);
-        let width = |text: &str| u16::try_from(text.width()).unwrap_or(u16::MAX);
-        let total = primary.map_or(0, |p| width(p) + GAP) + width(ESC) + 1 + width(close);
-        let mut x = inner.x + inner.width.saturating_sub(total) / 2;
-        let y = bottom - 1;
-        let mut put = |text: &str, style: Style| {
-            let room = usize::from(inner.right().saturating_sub(x));
-            (x, _) = buf.set_stringn(x, y, text, room, style);
-        };
-        if let Some(primary) = primary {
-            put(primary, self.theme.chosen);
-            put("  ", Style::new());
+            Mode::Typing(field, _) => {
+                truncate::draw(buf, message, wanted(*field), self.theme.muted);
+            }
+            Mode::Browsing => {
+                let failure = settings.failure.as_deref().unwrap_or_default();
+                let first = failure.lines().next().unwrap_or_default();
+                truncate::draw(buf, message, first, self.theme.error);
+            }
         }
 
-        // Plain beside the filled primary: a reversed dim one runs together.
-        put(ESC, self.theme.key);
-        put(" ", Style::new());
-        put(close, Style::new());
+        let row = line(inner, bottom - 1);
+        match settings.mode() {
+            Mode::Browsing => key_row::draw(buf, row, self.theme, &browsing(settings)),
+            Mode::Typing(..) => key_row::draw(buf, row, self.theme, TYPING),
+            Mode::Unlinking(_) => key_row::draw(buf, row, self.theme, UNLINKING),
+        }
     }
 }
 
@@ -331,25 +307,46 @@ fn draw_labelled(
     truncate::draw(buf, detail_area, detail, detail_style);
 }
 
-/// What `Enter` does on the selected row, as its button reads; none on
-/// an Account's own row.
-fn primary(settings: &Settings) -> Option<&'static str> {
+const TYPING: &[KeyHint] = &[("enter", Some("save")), ("esc", Some("cancel"))];
+const UNLINKING: &[KeyHint] = &[("y", Some("unlink")), ("esc", Some("cancel"))];
+
+/// The keys on the selected row; those less easily guessed come first, as
+/// a narrow box leaves out the last.
+fn browsing(settings: &Settings) -> [KeyHint<'static>; 7] {
+    let account = matches!(settings.selected(), Row::Account(_));
+    [
+        ("enter", enter(settings)),
+        ("tab", Some("section")),
+        ("L", account.then_some("sign in")),
+        ("d", account.then_some("unlink")),
+        ("↑↓", Some("select")),
+        ("?", Some("help")),
+        ("esc", Some("close")),
+    ]
+}
+
+/// What `Enter` does on the selected row; `None` on an Account's own row and
+/// on the value in effect.
+fn enter(settings: &Settings) -> Option<&'static str> {
     match settings.selected() {
         Row::Account(_) => None,
-        Row::Name | Row::SendDelay | Row::TerminalCommand
-            if matches!(settings.mode(), Mode::Typing(..)) =>
-        {
-            Some(" ↵ save ")
-        }
-        Row::Signature(_) | Row::Name | Row::SendDelay | Row::TerminalCommand => Some(" ↵ edit "),
-        Row::Handler if settings.handler => Some(" ↵ remove "),
-        Row::Handler => Some(" ↵ set up "),
-        Row::Avatars if settings.avatars == AvatarChoice::Show => Some(" ↵ hide "),
-        Row::Avatars => Some(" ↵ show "),
-        Row::Mouse if settings.mouse => Some(" ↵ give back "),
-        Row::Mouse => Some(" ↵ take "),
-        Row::Add => Some(" ↵ add "),
-        Row::Choice(_) => Some(" ↵ apply "),
+        Row::Signature(_) | Row::Name | Row::SendDelay | Row::TerminalCommand => Some("edit"),
+        Row::Handler if settings.handler => Some("remove"),
+        Row::Handler => Some("set up"),
+        Row::Avatars if settings.avatars == AvatarChoice::Show => Some("hide"),
+        Row::Avatars => Some("show"),
+        Row::Mouse if settings.mouse => Some("turn off"),
+        Row::Mouse => Some("turn on"),
+        Row::Add => Some("add"),
+        Row::Choice(value) => (!settings.in_effect(value)).then_some("use this"),
+    }
+}
+
+const fn wanted(field: Field) -> &'static str {
+    match field {
+        Field::Name => "type the Name",
+        Field::SendDelay => "type whole seconds; 0 sends at once",
+        Field::TerminalCommand => "type a program; it is given postal's path and the link",
     }
 }
 

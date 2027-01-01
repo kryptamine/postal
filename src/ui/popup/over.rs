@@ -30,6 +30,11 @@ impl Over {
         self.0.last()
     }
 
+    /// The top layer that is no popup.
+    pub fn under_popups(&self) -> Option<&Layer> {
+        self.0.iter().rfind(|layer| !layer.is_popup())
+    }
+
     pub fn top_mut(&mut self) -> Option<&mut Layer> {
         self.0.last_mut()
     }

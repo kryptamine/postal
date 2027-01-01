@@ -611,7 +611,7 @@ fn the_wheel_scrolls_settings() {
     let home = Home::for_server(&server);
     let mut t = home
         .terminal()
-        .size(120, 17)
+        .size(120, 16)
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap();
     settings(&mut t);

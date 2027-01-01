@@ -96,6 +96,44 @@ fn hint_keys_are_bold_and_descriptions_dim() {
     }
 }
 
+// The hint line is of the panes: under a popup, which names its own keys, it
+// neither changes nor goes, only its keys lose their colour.
+#[test]
+fn a_popup_mutes_the_hint_line_and_leaves_it_in_place() {
+    let server = FakeImap::start(two_messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, (100, 30));
+    t.wait_until(|s| loaded(s) && settled(s)).unwrap();
+    let hints = |screen: &Screen| {
+        let line = hint_line(screen);
+        line.split_once("?: help").map(|(keys, _)| keys.to_owned())
+    };
+    let bright = |screen: &Screen| {
+        let cell = screen.cell(screen.rows() - 1, 1).unwrap();
+        cell.style().bold
+    };
+
+    let before = hints(&t.screen());
+    assert!(before.is_some() && bright(&t.screen()), "{}", t.screen());
+    for (key, keys) in [
+        ('f', "enter open · esc close"),
+        (
+            ',',
+            "tab section · L sign in · d unlink · ↑↓ select · ? help · esc close",
+        ),
+        ('?', "/ filter · j/k scroll · esc close"),
+    ] {
+        t.send(Key::Char(key)).unwrap();
+        let screen = t.snapshot_after(|s| s.contains(keys)).unwrap();
+        assert_eq!(hints(&screen), before, "{screen}");
+        assert!(!bright(&screen), "{screen}");
+        escape(&mut t, |s| !s.contains(keys));
+        t.wait_until(bright).unwrap();
+    }
+
+    quit(t);
+}
+
 #[test]
 fn the_help_popup_lists_the_keymap_by_group() {
     let server = FakeImap::start(two_messages());

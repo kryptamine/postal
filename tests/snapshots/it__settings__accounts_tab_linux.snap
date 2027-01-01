@@ -24,12 +24,12 @@ size: 100x30  cursor: hidden
 │  │                                                                                           │   │
 │  │                                                                                           │   │
 │  │                                                                                           │   │
-│  │ ↑↓ select  tab section  L sign in  d unlink                                               │   │
-│  │                                         esc close                                         │   │
+│  │ tab section · L sign in · d unlink · ↑↓ select · ? help · esc close                       │   │
 │  │                                                                                           │   │
 │  └───────────────────────────────────────────────────────────────────────────────────────────┘   │
 │                                 ││                                                               │
 │                                 ││                                                               │
 │                                 ││                                                               │
+│                                 ││                                                               │
 └─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘
- j/k move  tab section  Enter change  q back  ?: help
+ j/k move  ^d/^u scroll  enter read  t label  F forward  o links  q quit  / search  ?: help

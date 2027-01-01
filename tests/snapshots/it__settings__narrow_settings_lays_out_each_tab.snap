@@ -17,9 +17,9 @@ expression: "shots.join(\"\\n\\n\")"
 │                                         │
 │                                         │
 │                                         │
+│                                         │
 │ Unlink me@example.com and delete its C… │
-│ ↑↓ select  tab section  L sign in  d u… │
-│                esc close                │
+│ y unlink · esc cancel                   │
 │                                         │
 └─────────────────────────────────────────┘
 
@@ -39,8 +39,8 @@ expression: "shots.join(\"\\n\\n\")"
 │                                         │
 │                                         │
 │                                         │
-│ ↑↓ select  tab section                  │
-│           ↵ apply   esc close           │
+│                                         │
+│ tab section · ↑↓ select · esc close     │
 │                                         │
 └─────────────────────────────────────────┘
 
@@ -58,10 +58,10 @@ expression: "shots.join(\"\\n\\n\")"
 │    kitty       in kitty                 │
 │    wezterm     in WezTerm               │
 │    iterm2      in iTerm2                │
+│    own command                    none  │
 │                                         │
 │                                         │
-│ ↑↓ select  tab section                  │
-│           ↵ remove   esc close          │
+│ enter remove · tab section · esc close  │
 │                                         │
 └─────────────────────────────────────────┘
 
@@ -73,6 +73,7 @@ expression: "shots.join(\"\\n\\n\")"
 │ Mailto                                  │
 │ whether a mailto: link in another app … │
 │                                         │
+│    Postal opens mailto: links       on  │
 │    terminal ✓  a link opens Postal in…  │
 │    ghostty     in Ghostty               │
 │    kitty       in kitty                 │
@@ -81,8 +82,7 @@ expression: "shots.join(\"\\n\\n\")"
 │  ▸ own command                    none  │
 │                                         │
 │                                         │
-│ ↑↓ select  tab section                  │
-│            ↵ edit   esc close           │
+│ enter edit · tab section · esc close    │
 │                                         │
 └─────────────────────────────────────────┘
 
@@ -94,6 +94,7 @@ expression: "shots.join(\"\\n\\n\")"
 │ Mailto                                  │
 │ whether a mailto: link in another app … │
 │                                         │
+│    Postal opens mailto: links       on  │
 │    terminal    a link opens Postal in…  │
 │    ghostty     in Ghostty               │
 │    kitty       in kitty                 │
@@ -102,7 +103,6 @@ expression: "shots.join(\"\\n\\n\")"
 │  ▸ own command /usr/local/bin/a-termi…  │
 │                                         │
 │                                         │
-│ ↑↓ select  tab section                  │
-│            ↵ edit   esc close           │
+│ enter edit · tab section · esc close    │
 │                                         │
 └─────────────────────────────────────────┘

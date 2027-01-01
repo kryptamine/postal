@@ -10,7 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FIRST_UID, FakeImap, FakeMessage, INBOX, Outage, Stall},
     home::Home,
-    picker::{move_rows, mover, show_until},
+    picker::{move_keys, move_rows, mover, show_until},
     postal, quit,
     screen::{hint_line, list},
     wait_for,
@@ -77,6 +77,7 @@ fn m_moves_the_selected_thread_to_the_folder_picked() {
         .snapshot_after(|s| move_rows(s).iter().any(|r| r.contains("Work")))
         .unwrap();
     // The Folder the Messages are in is no place to move them.
+    assert_eq!(move_keys(&screen), "enter move here · esc cancel");
     assert!(
         !move_rows(&screen).iter().any(|r| r.contains("Inbox")),
         "{screen}"

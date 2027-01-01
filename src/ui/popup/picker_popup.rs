@@ -15,6 +15,7 @@ use crate::{
     ui::frame::theme::Theme,
     ui::popup::folder_picker::{FolderPicker, Purpose, Row},
     ui::popup::hit::Hit,
+    ui::popup::key_row::{self, KeyHint},
     ui::popup::query_box::{self, QueryBox, Shape},
     ui::widgets::centred::centred,
     ui::widgets::truncate,
@@ -24,12 +25,12 @@ const TITLE: &str = " Folders ";
 const MOVING: &str = " Move to ";
 const SHAPE: Shape = Shape {
     width: 48,
-    footer: 0,
+    footer: 2,
 };
 
 /// The Folder Picker centred over `area`: the Query, a rule, then a row per
-/// Folder, counts right-aligned, scrolled to keep the selected row in view.
-/// Its state is where the terminal's cursor goes: after the Query.
+/// Folder, counts right-aligned, scrolled to keep the selected row in view,
+/// and the keys. Its state is where the terminal's cursor goes: after the Query.
 pub struct PickerPopup<'a> {
     pub theme: &'a Theme,
     pub picker: &'a FolderPicker,
@@ -47,6 +48,9 @@ impl StatefulWidget for PickerPopup<'_> {
         };
 
         *cursor = shared.draw(buf, title(self.picker), self.picker.list.query());
+        if let Some(row) = query_box::footer(popup, SHAPE) {
+            key_row::draw(buf, row, self.theme, &keys(self.picker));
+        }
 
         if self.picker.list.hits().is_empty() {
             return centred("no matches", query_box::list(popup, SHAPE), buf);
@@ -107,6 +111,19 @@ fn after_icon(buf: &mut Buffer, label: Rect, icon: &str, style: Style) -> Rect {
         width: label.right() - x,
         ..label
     }
+}
+
+/// What the keys do now; `Enter` nothing while no Folder matches.
+fn keys(picker: &FolderPicker) -> [KeyHint<'static>; 2] {
+    let (enter, esc) = match picker.purpose() {
+        Purpose::Show => ("open", "close"),
+        Purpose::MoveTo(_) => ("move here", "cancel"),
+    };
+
+    [
+        ("enter", picker.chosen().map(|_| enter)),
+        ("esc", Some(esc)),
+    ]
 }
 
 const fn title(picker: &FolderPicker) -> &'static str {

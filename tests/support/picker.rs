@@ -70,8 +70,6 @@ pub fn move_rows(screen: &Screen) -> Vec<String> {
 /// As `picked`, each Label after its tick, the dot of its colour left out.
 pub fn label_rows(screen: &Screen) -> Vec<String> {
     let rows = rows(labeller(screen)).into_iter();
-    // The last row is the popup's keys.
-    let rows = rows.filter(|row| !row.ends_with("esc cancel"));
     rows.map(|row| row.replacen("● ", "", 1)).collect()
 }
 
@@ -80,11 +78,18 @@ fn rows(popup: Vec<String>) -> Vec<String> {
         .into_iter()
         .skip(2)
         .filter(|row| !row.is_empty() && row != "no matches")
+        // The last row is the popup's keys.
+        .filter(|row| !row.ends_with("esc cancel") && !row.ends_with("esc close"))
         .map(|row| {
             let row = row.trim_end_matches('▐');
             row.split_whitespace().collect::<Vec<_>>().join(" ")
         })
         .collect()
+}
+
+/// The keys on the last row of the popup that moves Messages.
+pub fn move_keys(screen: &Screen) -> String {
+    mover(screen).pop().unwrap_or_default()
 }
 
 /// The keys on the last row of the popup that picks Labels.
