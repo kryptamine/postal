@@ -1,29 +1,19 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
-use crate::domain::folder_name::FolderName;
+use crate::{domain::folder_name::FolderName, mail::poll::Poll};
 
 /// How often `STATUS` asks after the Inbox while IDLE watches another
 /// Folder (ADR 0025).
 const EVERY: Duration = Duration::from_mins(2);
 
 /// When the Inbox is next due a `STATUS`, while another Folder is shown.
-pub struct InboxPoll {
-    last: Instant,
-    every: Duration,
-}
+pub struct InboxPoll(Poll);
 
 impl InboxPoll {
-    /// Tests set `POSTAL_INBOX_POLL` in seconds: two minutes is too slow
-    /// to wait for.
     pub fn new() -> Self {
-        let every = std::env::var("POSTAL_INBOX_POLL")
-            .ok()
-            .and_then(|secs| secs.parse().ok())
-            .map_or(EVERY, Duration::from_secs);
-        Self {
-            last: Instant::now(),
-            every,
-        }
+        let mut poll = Poll::set_by("POSTAL_INBOX_POLL", EVERY);
+        poll.restart();
+        Self(poll)
     }
 
     /// How long IDLE on `shown` may last, at most `idle`, before the Inbox
@@ -31,15 +21,15 @@ impl InboxPoll {
     /// time. Showing the Inbox starts it too: IDLE watches it then.
     pub fn wait(&mut self, shown: &FolderName, idle: Duration) -> Option<Duration> {
         if *shown == *FolderName::inbox() {
-            self.last = Instant::now();
+            self.0.restart();
             return Some(idle);
         }
 
-        if self.last.elapsed() >= self.every {
-            self.last = Instant::now();
+        if self.0.due() {
+            self.0.restart();
             return None;
         }
 
-        Some(idle.min(self.every.saturating_sub(self.last.elapsed())))
+        Some(idle.min(self.0.left()))
     }
 }
