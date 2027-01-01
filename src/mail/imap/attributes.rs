@@ -11,6 +11,13 @@ pub fn uid(attributes: &[AttributeValue<'_>]) -> Option<Uid> {
     })
 }
 
+pub fn gmail_id(attributes: &[AttributeValue<'_>]) -> Option<u64> {
+    attributes.iter().find_map(|a| match a {
+        AttributeValue::GmailMsgId(id) => Some(*id),
+        _ => None,
+    })
+}
+
 pub fn flags(attributes: &[AttributeValue<'_>]) -> Option<MessageFlags> {
     attributes.iter().find_map(|a| match a {
         AttributeValue::Flags(flags) => Some(MessageFlags::from_names(flags.iter().map(|f| &**f))),
