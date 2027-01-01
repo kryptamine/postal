@@ -1,6 +1,6 @@
 use rusqlite::{Connection, params};
 
-use crate::domain::message::Message;
+use crate::domain::{body_key::BodyKey, labels::Labels, message::Message};
 
 /// The Labels of the Message whose Account and body key the columns name,
 /// one a line. A literal, so a window allocates nothing.
@@ -25,18 +25,41 @@ pub(super) fn write(
     account: &str,
     message: &Message<()>,
 ) -> rusqlite::Result<()> {
-    if message.thread.is_none() {
-        return Ok(());
+    if message.thread.is_some() {
+        replace(connection, account, message.body_key, &message.labels)?;
+    }
+
+    Ok(())
+}
+
+/// Puts `labels` in place of those cached under `key`; false, with nothing
+/// written, when they are the same.
+pub(super) fn replace(
+    connection: &Connection,
+    account: &str,
+    key: BodyKey,
+    labels: &Labels,
+) -> rusqlite::Result<bool> {
+    let mut cached = Labels::default();
+    let mut names =
+        connection.prepare_cached("SELECT name FROM label WHERE account = ?1 AND key = ?2")?;
+    let mut rows = names.query(params![account, key])?;
+    while let Some(row) = rows.next()? {
+        cached.add(row.get_ref(0)?.as_str()?);
+    }
+
+    if cached == *labels {
+        return Ok(false);
     }
 
     connection
         .prepare_cached("DELETE FROM label WHERE account = ?1 AND key = ?2")?
-        .execute(params![account, message.body_key])?;
+        .execute(params![account, key])?;
     let mut insert =
         connection.prepare_cached("INSERT INTO label (account, key, name) VALUES (?1, ?2, ?3)")?;
-    for name in message.labels.iter() {
-        insert.execute(params![account, message.body_key, name])?;
+    for name in labels.iter() {
+        insert.execute(params![account, key, name])?;
     }
 
-    Ok(())
+    Ok(true)
 }

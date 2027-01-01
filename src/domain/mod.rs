@@ -17,6 +17,7 @@ pub mod left_out;
 pub mod listing;
 pub mod message;
 pub mod message_flags;
+pub mod message_labels;
 pub mod message_ref;
 pub mod modified_utf7;
 pub mod new_message;

@@ -44,6 +44,9 @@ pub enum Stall {
     /// As `Fetch`, but only for a `UID FETCH` up to `*`, as new mail is asked
     /// for.
     Since,
+    /// As `Fetch`, but only for a `UID FETCH` of a list of UIDs with this one
+    /// in it.
+    Listing(u32),
     /// After a `UID SEARCH UID` is recorded, before its answer.
     Search,
     /// After a `UID MOVE` is recorded, before it is made.
@@ -86,6 +89,12 @@ pub(super) async fn wait_unless_command_stalled(
 
             if *uid && open_ended(sequence_set) {
                 wait_unless_stalled(inbox, Stall::Since, Some(cut)).await;
+            }
+
+            if let Some(named) =
+                listing_stall(inbox).filter(|&named| *uid && names(sequence_set, named))
+            {
+                wait_unless_stalled(inbox, Stall::Listing(named), Some(cut)).await;
             }
 
             if !uid && !writable {
@@ -132,6 +141,20 @@ pub(super) async fn wait_unless_fetch_stalled(
     if whole_body(items) || header {
         wait_unless_stalled(inbox, Stall::Body, Some(cut)).await;
     }
+}
+
+fn listing_stall(inbox: &Mutex<Inbox>) -> Option<u32> {
+    let inbox = inbox.lock().unwrap();
+    inbox.stalls.iter().find_map(|stall| match stall {
+        Stall::Listing(uid) => Some(*uid),
+        _ => None,
+    })
+}
+
+fn names(set: &SequenceSet, uid: u32) -> bool {
+    let named = Sequence::Single(SeqOrUid::Value(uid.try_into().unwrap()));
+    let listed = set.0.as_ref();
+    listed.len() > 1 && listed.contains(&named)
 }
 
 fn open_ended(set: &SequenceSet) -> bool {

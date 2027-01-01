@@ -1,7 +1,7 @@
-//! Gmail's items of a `FETCH`, `X-GM-LABELS` told from the Folders that hold
-//! a Message, as on Gmail.
+//! Gmail's labels put on and taken off, and its items of a `FETCH`,
+//! `X-GM-LABELS` told from the Folders that hold a Message, as on Gmail.
 
-use super::{super::relay::GmailItems, INBOX, Inbox, Stored};
+use super::{super::relay::GmailItems, FakeImap, INBOX, Inbox, Stored};
 
 /// Gmail's own labels, by the special use `LIST` gives their Folders.
 const OWN: [(&str, &str); 4] = [
@@ -10,6 +10,43 @@ const OWN: [(&str, &str); 4] = [
     ("\\Flagged", "\\Starred"),
     ("\\Important", "\\Important"),
 ];
+
+impl FakeImap {
+    /// Puts the label `folder`, listed already, on the Inbox's Message `uid`.
+    pub fn label(&self, uid: u32, folder: &str) {
+        let mut state = self.inbox.lock().unwrap();
+        let stored = state.inbox().stored(uid);
+        let (msgid, message) = (stored.msgid, stored.message.clone());
+        state.raise(msgid);
+        state.folder_mut(folder).push(msgid, message);
+    }
+
+    /// Takes the label `folder` off the Inbox's Message `uid`.
+    pub fn unlabel(&self, uid: u32, folder: &str) {
+        let mut state = self.inbox.lock().unwrap();
+        let msgid = state.inbox().stored(uid).msgid;
+        let labelled = state.folder_mut(folder);
+        labelled.bump();
+        labelled.messages.retain(|m| m.msgid != msgid);
+        state.raise(msgid);
+    }
+}
+
+impl Inbox {
+    /// Raises the mod-sequence of each copy of `msgid`, as Gmail does once
+    /// its labels change; no idling client hears of it.
+    pub(super) fn raise(&mut self, msgid: u64) {
+        for folder in &mut self.folders {
+            let copy = folder.messages.iter().find(|m| m.msgid == msgid);
+            let Some(uid) = copy.map(|m| m.uid) else {
+                continue;
+            };
+
+            let modseq = folder.bump();
+            folder.stored(uid).modseq = modseq;
+        }
+    }
+}
 
 pub(super) fn items(inbox: &Inbox, open: &str, uid: u32) -> Option<GmailItems> {
     let message = inbox.folder(open)?.messages.iter().find(|m| m.uid == uid)?;

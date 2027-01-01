@@ -68,11 +68,22 @@ pub(super) fn transfer(
             server.enqueue_status(Status::ok(None, Some(code), "moved").unwrap());
         }
 
+        relabelled(inbox, &picked);
         view.announce(server, inbox.folder(&opened.folder).unwrap());
         return Status::ok(tag, None, "completed").unwrap();
     }
 
+    relabelled(inbox, &picked);
     Status::ok(tag, copyuid, "completed").unwrap()
+}
+
+/// On Gmail a Folder gained or left is a label changed.
+fn relabelled(inbox: &mut Inbox, picked: &[(u32, u64, FakeMessage, bool)]) {
+    if inbox.gmail {
+        for &(_, msgid, ..) in picked {
+            inbox.raise(msgid);
+        }
+    }
 }
 
 /// The source and destination sets of a `COPYUID`; `None` for no Message.

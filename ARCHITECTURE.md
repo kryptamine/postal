@@ -35,7 +35,8 @@ Lowest first:
 - `mail/`: IMAP and SMTP. At its root what the screen is told and asks
   (`Update`, `Status`, `Steering`, `Routes`), resyncing a Folder (`sync`),
   the pages below a Folder's oldest cached row (`edge_pager`), a Folder
-  opened for UIDs the Cache holds (`cached_uids`),
+  opened for UIDs the Cache holds (`cached_uids`), what is due every so
+  often (`poll`),
   one sync on demand (`folder_sync`), the sign-in check (`login`) and the
   servers a domain publishes (`discover`: autoconfig, DNS SRV); then `imap/`
   (the IMAP boundary: an opened Folder is an `OpenFolder`, which alone
@@ -45,7 +46,7 @@ Lowest first:
   and moves queued for the server), `fetch/` (what the screen asks of the
   fetch connection: bodies, parts, Threads, older pages), `passes/` (what
   the fetch connection does while idle: envelopes, whole Folders, Sent,
-  Snippets, the search index), `outbox/` (the Outbox flush over SMTP) and
+  Snippets, the search index, Gmail's Labels), `outbox/` (the Outbox flush over SMTP) and
   `takeover/` (the lock a TUI shares with a folder sync, what a takeover
   from another terminal waits on and sends).
 - `ui/`: the TUI. At its root the event loop (`run`) and what it hands

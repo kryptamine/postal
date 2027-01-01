@@ -3,8 +3,8 @@ use std::collections::HashSet;
 use async_imap::imap_proto::{AttributeValue, MailboxDatum, Response, SectionPath};
 
 use super::{
-    Error, Moved, Pushed, attachments, attributes, bodies, body_plan, inline_parts, moved_uids,
-    new_messages,
+    Error, Moved, Pushed, attachments, attributes, bodies, body_plan, gmail_labels, inline_parts,
+    moved_uids, new_messages,
     opening::Opening,
     origin::Origin,
     session::{Examined, ImapSession},
@@ -12,8 +12,9 @@ use super::{
     uid_set::uid_set,
 };
 use crate::{
-    domain::correspondence::Correspondence, domain::flag, domain::folder_name::FolderName,
-    domain::inline_image::InlineImage, domain::message_flags::MessageFlags,
+    domain::body_key::BodyKey, domain::correspondence::Correspondence, domain::flag,
+    domain::folder_name::FolderName, domain::inline_image::InlineImage,
+    domain::message_flags::MessageFlags, domain::message_labels::MessageLabels,
     domain::new_message::NewMessage, domain::sync_state::SyncState, domain::thread_id::ThreadId,
     domain::uid::Uid,
 };
@@ -195,6 +196,37 @@ impl<'a> OpenFolder<'a> {
         let command = format!("UID FETCH {first}:* {ENVELOPE_ITEMS}");
         // `first:*` always matches the last Message, even below `first`.
         Ok(addressed(self.rows(command, |_| {}).await?, first))
+    }
+
+    /// The Labels of these UIDs; a UID gone is left out. Gmail alone tells
+    /// them.
+    pub async fn labels(&mut self, uids: &[Uid]) -> Result<Vec<MessageLabels>, Error> {
+        let command = format!("UID FETCH {} (UID X-GM-MSGID X-GM-LABELS)", uid_set(uids));
+        let folder = self.opening.folder().clone();
+        let mut messages = Vec::new();
+        self.answered(command, |_, answer| {
+            messages.extend(attributes::gmail_id(answer).map(|id| MessageLabels {
+                body_key: BodyKey::of_gmail(id),
+                labels: gmail_labels::read(answer, &folder),
+            }));
+        })
+        .await?;
+        tracing::info!("fetched Labels of {} Messages", messages.len());
+        Ok(messages)
+    }
+
+    /// The UIDs of the Messages changed after this CONDSTORE mod-sequence,
+    /// ascending.
+    pub async fn changed_since(&mut self, modseq: u64) -> Result<Vec<Uid>, Error> {
+        let mut changed = Vec::new();
+        let command = format!("UID FETCH 1:* (UID) (CHANGEDSINCE {modseq})");
+        self.answered(command, |_, answer| {
+            changed.extend(attributes::uid(answer));
+        })
+        .await?;
+        changed.sort_unstable();
+        changed.dedup();
+        Ok(changed)
     }
 
     /// The Messages with these UIDs; a UID gone is left out.
