@@ -12,16 +12,24 @@ pub fn per_account<'a, I>(
 where
     I: Iterator<Item = &'a Message>,
 {
+    by_account(listing.threads().iter().flat_map(each))
+}
+
+/// `messages` that are on the server, grouped by Account.
+pub fn by_account<'a>(
+    messages: impl Iterator<Item = &'a Message>,
+) -> Vec<(AccountId, Vec<MessageRef>)> {
     let mut accounts: Vec<(AccountId, Vec<MessageRef>)> = Vec::new();
-    for thread in listing.threads() {
-        let account = *thread.key.account();
-        let messages = each(thread).filter_map(Message::on_server);
-        match accounts.iter_mut().find(|(of, _)| *of == account) {
-            Some((_, held)) => held.extend(messages),
-            None => accounts.push((account, messages.collect())),
+    for message in messages {
+        let Some(at) = message.on_server() else {
+            continue;
+        };
+
+        match accounts.iter_mut().find(|(of, _)| *of == message.account) {
+            Some((_, held)) => held.push(at),
+            None => accounts.push((message.account, vec![at])),
         }
     }
 
-    accounts.retain(|(_, messages)| !messages.is_empty());
     accounts
 }

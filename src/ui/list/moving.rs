@@ -2,17 +2,16 @@ use tokio::time::Instant;
 
 use crate::{
     cache::{Cache, Goal},
-    domain::body_key::BodyKey,
     domain::folder::{Folder, Role},
     domain::folder_name::FolderName,
-    domain::message::Message,
     domain::message_ref::MessageRef,
     domain::per_account::{AccountId, PerAccount},
     domain::thread::Key,
     mail::steering::Ask,
     ui::error::Error,
+    ui::list::acted_on::acted_on,
     ui::list::folder_show::{folders, relist, show},
-    ui::list::per_account::per_account,
+    ui::list::per_account::by_account,
     ui::popup::folder_picker::FolderPicker,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
@@ -162,23 +161,20 @@ fn take(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal, done: &str) -> Re
 fn taken(ui: &mut Ui, world: World) -> Result<Option<Taken>, Error> {
     let picked = ui.view.picked_listing(world.caches)?;
     let Ui { view, screen } = &mut *ui;
-    if let Some(listing) = &picked {
-        let each = |thread| listing.stack(thread);
-        return Ok(Some(Taken {
-            taken: per_account(listing, each),
-            threads: Some(listing.threads().len()),
-        }));
-    }
-
     let cursor = screen.showing.cursor();
-    let taken = shown(view.stack(), cursor);
-    if taken.is_none() && cursor.is_some() {
-        screen.toast = Some(Toast::new("only in another Folder"));
+    let messages = acted_on(view, picked.as_ref(), cursor);
+    let taken = by_account(messages.into_iter());
+    if taken.is_empty() && picked.is_none() {
+        if cursor.is_some() {
+            screen.toast = Some(Toast::new("only in another Folder"));
+        }
+
+        return Ok(None);
     }
 
-    Ok(taken.map(|taken| Taken {
-        taken: vec![taken],
-        threads: None,
+    Ok(Some(Taken {
+        taken,
+        threads: picked.map(|listing| listing.threads().len()),
     }))
 }
 
@@ -212,21 +208,6 @@ fn sent(ui: &mut Ui, world: World, taken: &Taken, goal: &Goal) -> Result<Option<
     }
 
     Ok(Some(Undo::Move(batches, thread)))
-}
-
-/// The Messages of `stack` on the server, or only the one at `cursor`,
-/// with their Account; `None` when there are none.
-fn shown<'a>(
-    stack: impl Iterator<Item = &'a Message> + Clone,
-    cursor: Option<BodyKey>,
-) -> Option<(AccountId, Vec<MessageRef>)> {
-    // A Thread never spans Accounts.
-    let account = stack.clone().next()?.account;
-    let messages: Vec<_> = stack
-        .filter(|m| cursor.is_none_or(|cursor| m.body_key == cursor))
-        .filter_map(Message::on_server)
-        .collect();
-    (!messages.is_empty()).then_some((account, messages))
 }
 
 /// Undo of a move: each Account's `batches` back where they were, the
