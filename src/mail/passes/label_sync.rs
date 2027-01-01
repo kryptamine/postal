@@ -1,7 +1,7 @@
 use std::time::Duration;
 
 use crate::{
-    cache::{Cache, KnownLabels},
+    cache::{Cache, KnownLabels, LabelsWritten},
     domain::folder::Role,
     domain::folder_name::FolderName,
     domain::uid::Uid,
@@ -23,6 +23,8 @@ const EVERY: Duration = Duration::from_mins(2);
 pub struct LabelSync {
     poll: Poll,
     round: Option<Round>,
+    /// Whether the Cache said how far the Labels are known, when last looked.
+    known: bool,
 }
 
 /// The Messages whose Labels are still to read.
@@ -41,6 +43,7 @@ impl LabelSync {
         Self {
             poll: Poll::set_by("POSTAL_LABEL_POLL", EVERY),
             round: None,
+            known: false,
         }
     }
 
@@ -55,6 +58,18 @@ impl LabelSync {
 
     pub fn due(&self) -> bool {
         self.left().is_zero()
+    }
+
+    /// Makes it due once the Cache has forgotten a Label, as either connection
+    /// listed the Folders: the Messages are without its new name until then.
+    pub fn look(&mut self, cache: &Cache) -> Result<(), Error> {
+        let known = cache.known_labels()?.is_some();
+        if self.known && !known {
+            self.poll.expire();
+        }
+
+        self.known = known;
+        Ok(())
     }
 
     pub fn reconnected(&mut self) {
@@ -148,8 +163,10 @@ impl LabelSync {
             below: page.first().copied().filter(|_| round.first && !done),
         };
 
-        if cache.write_known_labels(&reached, &read)? {
-            send(Update::Inbox);
+        match cache.write_known_labels(&reached, &read)? {
+            LabelsWritten::Changed => send(Update::Inbox),
+            LabelsWritten::Same => {}
+            LabelsWritten::Stale => return Ok(()),
         }
 
         if !done {

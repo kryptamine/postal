@@ -345,6 +345,50 @@ fn a_label_deleted_elsewhere_leaves_the_list_of_a_small_mailbox() {
     quit(t);
 }
 
+// The next round is two minutes off, and only the Folder Picker lists the
+// Folders meanwhile.
+#[test]
+fn a_label_the_folder_picker_finds_renamed_is_read_anew_at_once() {
+    let server = gmail(vec![message("Ada", "Invoice 12", 1)]);
+    server.label(FIRST_UID, "Bills");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 1);
+    let mut t = unpolled(&home);
+    wait_for(|| asked(&server, EXAMINE) >= 1);
+
+    server.rename_label("Bills", Some("Invoices"), ALL_MAIL);
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("Invoices")).unwrap();
+    wait_for(|| labels(&home, "Invoice 12") == json!(["Invoices"]));
+    t.send(Key::Esc).unwrap();
+    quit(t);
+}
+
+// As above, with the Labels changed offline being read under the old name.
+#[test]
+fn a_label_renamed_as_changes_are_read_is_read_anew_at_once() {
+    let server = gmail(vec![
+        message("Ada", "Invoice 12", 1),
+        message("Bob", "Receipt 7", 2),
+    ]);
+    server.label(FIRST_UID, "Bills");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 2);
+
+    server.label(FIRST_UID, "Trips");
+    server.label(FIRST_UID + 1, "Trips");
+    server.stall(Stall::Listing(FIRST_UID));
+    let mut t = unpolled(&home);
+    wait_for(|| pages(&server, FIRST_UID) == 1);
+    server.rename_label("Bills", Some("Invoices"), ALL_MAIL);
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("Invoices")).unwrap();
+    server.release();
+    wait_for(|| labels(&home, "Invoice 12") == json!(["Invoices", "Trips"]));
+    t.send(Key::Esc).unwrap();
+    quit(t);
+}
+
 // The first page read names the old Label, as the rest still waits.
 #[test]
 fn a_label_renamed_during_a_first_read_is_read_anew() {

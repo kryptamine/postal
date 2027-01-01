@@ -13,6 +13,14 @@ pub struct KnownLabels {
     pub below: Option<Uid>,
 }
 
+pub enum LabelsWritten {
+    Changed,
+    Same,
+    /// Nothing is written: a Label left the server since the round began, and
+    /// what was read may name it.
+    Stale,
+}
+
 impl Cache {
     pub fn known_labels(&self) -> Result<Option<KnownLabels>, Error> {
         let known = self
@@ -54,13 +62,12 @@ impl Cache {
     }
 
     /// Writes the Labels `read` and how far they are `known`, in one
-    /// transaction; returns whether a Message has others than before. Writes
-    /// nothing once a Label left the server since: `read` may name it.
+    /// transaction.
     pub fn write_known_labels(
         &self,
         known: &KnownLabels,
         read: &[MessageLabels],
-    ) -> Result<bool, Error> {
+    ) -> Result<LabelsWritten, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let begun = transaction.execute(
@@ -68,7 +75,7 @@ impl Cache {
                 params![self.email(), known.modseq, known.below],
             )?;
             if begun == 0 {
-                return Ok(false);
+                return Ok(LabelsWritten::Stale);
             }
 
             let mut changed = false;
@@ -78,7 +85,11 @@ impl Cache {
             }
 
             transaction.commit()?;
-            Ok(changed)
+            Ok(if changed {
+                LabelsWritten::Changed
+            } else {
+                LabelsWritten::Same
+            })
         })
     }
 }
