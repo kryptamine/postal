@@ -18,6 +18,7 @@ mod folders;
 mod folders_read;
 mod forget;
 mod known_labels;
+mod label_hues;
 mod label_queue;
 mod labels;
 mod listed;

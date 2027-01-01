@@ -323,6 +323,7 @@ impl Model<'_> {
 
     fn draw(&mut self) -> Result<(), Error> {
         self.ui.screen.notice_write_failure(self.world.caches);
+        self.read_label_hues()?;
         let accounts = self.world.accounts;
         draw::draw(
             self.tty.terminal,
@@ -331,6 +332,17 @@ impl Model<'_> {
             &mut self.ui,
             self.previews,
         )?;
+        Ok(())
+    }
+
+    fn read_label_hues(&mut self) -> Result<(), Error> {
+        let caches = self.world.caches;
+        // One flag for every Account, which share the Cache.
+        if caches.values().next().is_some_and(Cache::take_new_hues) {
+            let hues: Result<_, _> = caches.values().map(Cache::label_hues).collect();
+            self.theme.label_hues = hues?;
+        }
+
         Ok(())
     }
 

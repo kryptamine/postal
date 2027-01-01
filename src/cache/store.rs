@@ -31,6 +31,7 @@ struct Shared {
     rebuilt: bool,
     in_memory: Cell<bool>,
     unreported_failure: Cell<bool>,
+    new_hues: Cell<bool>,
     first_fetches: FirstFetches,
     refetched: Refetched,
 }
@@ -45,6 +46,7 @@ impl Cache {
             rebuilt,
             in_memory: Cell::new(false),
             unreported_failure: Cell::new(false),
+            new_hues: Cell::new(true),
             first_fetches: FirstFetches::default(),
             refetched: Refetched::default(),
         });
@@ -80,6 +82,10 @@ impl Cache {
 
     pub(super) fn refetched(&self) -> &Refetched {
         &self.shared.refetched
+    }
+
+    pub(super) fn new_hues(&self) -> &Cell<bool> {
+        &self.shared.new_hues
     }
 
     pub(super) const fn account(&self) -> AccountId {

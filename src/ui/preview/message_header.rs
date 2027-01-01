@@ -209,7 +209,7 @@ fn labels(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message) {
     buf.set_stringn(row.x, row.y, "Labels  ", width, theme.field);
     let (area, names) = (value_area(row), message.labels.iter());
     let chips = Fitted::of(names.clone(), Names::Full, area.width);
-    chips.draw(theme, buf, names, (area, false));
+    chips.draw(theme, buf, (message.account, names), (area, false));
 }
 
 /// The icon in the label column, and the attachments where values go.

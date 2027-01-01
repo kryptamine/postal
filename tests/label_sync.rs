@@ -125,6 +125,7 @@ fn forget_labels(home: &Home) {
              DROP TABLE label_sync;
              DROP TABLE label_change;
              ALTER TABLE moved DROP COLUMN by_label;
+             DROP TABLE label_hue;
              PRAGMA user_version = 38;",
         )
         .unwrap();

@@ -48,7 +48,8 @@ impl LastRow {
 
         if !self.labels.is_empty() {
             let at = (self.labels, selected);
-            self.chips.draw(theme, buf, card.labels(), at);
+            let labels = (card.newest().account, card.labels());
+            self.chips.draw(theme, buf, labels, at);
         }
 
         if let Some(role) = card.aside.filter(|_| !self.aside.is_empty()) {
