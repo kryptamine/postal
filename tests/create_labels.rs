@@ -283,8 +283,11 @@ fn the_server_making_a_label_lists_its_folder() {
     let mut t = ready(&server, &home);
     find(&mut t, "Receipts", &["+ Create \"Receipts\""]);
     // The popup asks for the Folders itself: that is to be over.
-    wait_for(|| server.commands().iter().any(|c| c.starts_with("STATUS")));
-    wait_for(|| server.commands().last().is_some_and(|c| c == "IDLE"));
+    wait_for(|| {
+        let commands = server.commands();
+        let counted = commands.iter().rposition(|c| c.starts_with("STATUS"));
+        counted.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
     t.send(Key::Enter).unwrap();
     wait_for(|| cached(&home, LISTED) == 1);
     wait_picked(&mut t, "Receipts 1");
