@@ -10,6 +10,7 @@ pub mod date_label;
 pub mod folder_list;
 pub mod folder_show;
 pub mod inbox_view;
+mod last_row;
 mod left_out_count;
 mod left_out_tally;
 mod list_scroll;

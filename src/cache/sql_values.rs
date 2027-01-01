@@ -4,8 +4,8 @@ use rusqlite::types::{Assign, FromSql, FromSqlResult, ToSql, ValueRef};
 
 use crate::{
     domain::address::Address, domain::attachment::Attachments, domain::body_key::BodyKey,
-    domain::folder_name::FolderName, domain::root_id::RootId, domain::thread_id::ThreadId,
-    domain::uid::Uid,
+    domain::folder_name::FolderName, domain::labels::Labels, domain::root_id::RootId,
+    domain::thread_id::ThreadId, domain::uid::Uid,
 };
 
 impl ToSql for Uid {
@@ -75,6 +75,14 @@ impl FromSql for Attachments {
         let mut attachments = Self::default();
         attachments.stored_mut().push_str(value.as_str()?);
         Ok(attachments)
+    }
+}
+
+impl FromSql for Labels {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        let mut labels = Self::default();
+        labels.stored_mut().push_str(value.as_str()?);
+        Ok(labels)
     }
 }
 

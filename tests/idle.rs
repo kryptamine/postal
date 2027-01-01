@@ -15,7 +15,7 @@ use support::{
 };
 use termlens::{Key, Screen, Terminal};
 
-const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
+const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID X-GM-LABELS BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
 
 fn idles(server: &FakeImap) -> usize {
     server.commands().iter().filter(|c| *c == "IDLE").count()

@@ -6,7 +6,7 @@ use super::{Error, schema};
 
 /// Every table that names an Account in `account`. The passes go with the
 /// Correspondents they learnt, so a relinked Account reads them again.
-const TABLES: [&str; 9] = [
+const TABLES: [&str; 10] = [
     "mailbox",
     "message",
     "thread_message",
@@ -16,6 +16,7 @@ const TABLES: [&str; 9] = [
     "correspondence",
     "sent_pass",
     "envelope_pass",
+    "label",
 ];
 
 pub fn forget(dir: &Path, email: &Address) -> Result<(), Error> {

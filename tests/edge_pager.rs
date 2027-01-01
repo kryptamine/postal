@@ -10,7 +10,7 @@ use support::{
 };
 use termlens::{Key, Terminal};
 
-const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
+const ITEMS: &str = "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID X-GM-LABELS BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])";
 
 /// Message 1 is the oldest, by sequence number and by date alike.
 fn messages(count: i64) -> Vec<FakeMessage> {

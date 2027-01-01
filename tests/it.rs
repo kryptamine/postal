@@ -42,6 +42,7 @@ mod icloud;
 mod icons;
 mod idle;
 mod inbox;
+mod labels;
 mod layout_text;
 mod links;
 mod log;

@@ -136,6 +136,11 @@ impl Theme {
         (own(edge), own(face))
     }
 
+    /// A Label in `hue`, on a card `selected` or not, as an avatar's initials.
+    pub fn chip(&self, hue: Rgb, selected: bool) -> Style {
+        self.avatar(hue, selected).1
+    }
+
     pub const fn sender_of(&self, message: &Message) -> Style {
         if message.from_me {
             self.muted

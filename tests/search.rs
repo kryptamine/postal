@@ -805,7 +805,7 @@ fn a_long_snippet_stops_a_blank_before_the_folder_of_its_card() {
     let server = FakeImap::start(messages());
     let body = "x".repeat(200);
     let long = message("Eve", "Flight refund", "2023-09-01T09:00:00Z", &body);
-    server.add_folder("Trash", &["\\Trash"], vec![long]);
+    server.add_folder("[Gmail]/Trash", &["\\Trash"], vec![long]);
     let home = Home::for_server(&server);
     let mut t = ready(&server, &home);
 

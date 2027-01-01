@@ -4,8 +4,8 @@ use chrono::{DateTime, FixedOffset};
 use serde::{Serialize, Serializer};
 
 use crate::{
-    cache::Listed, cli::ids, domain::body_key::BodyKey, domain::modified_utf7, domain::thread::Key,
-    render::header_date,
+    cache::Listed, cli::ids, domain::body_key::BodyKey, domain::labels::Labels,
+    domain::modified_utf7, domain::thread::Key, render::header_date,
 };
 
 /// One Thread of `--json`, as a row of the Message List shows it; its
@@ -29,6 +29,8 @@ pub struct Row {
     date: DateTime<FixedOffset>,
     unread: bool,
     messages: usize,
+    /// Of all its Messages, by name.
+    labels: Labels,
 }
 
 /// The first `limit` Threads of Messages read newest first, each Message
@@ -68,6 +70,7 @@ impl ThreadRows {
                     date: listed.received,
                     unread: false,
                     messages: 0,
+                    labels: Labels::default(),
                 });
 
                 self.at.insert(key, self.rows.len() - 1);
@@ -80,6 +83,7 @@ impl ThreadRows {
             row.messages += 1;
             row.unread |= listed.unread;
             row.subject = listed.subject;
+            row.labels.merge(&listed.labels);
             row.senders.retain(|from| *from != listed.from);
             row.senders.insert(0, listed.from);
         }
@@ -97,7 +101,7 @@ fn rfc3339<S: Serializer>(date: &DateTime<FixedOffset>, to: S) -> Result<S::Ok, 
 }
 
 /// A line each: Unread as `*`, the date, the senders, the subject with the
-/// count of Messages past one, and the Thread's ID.
+/// count of Messages past one, the Labels if any, and the Thread's ID.
 pub fn table(rows: &[Row]) -> String {
     let mut text = String::new();
     for row in rows {
@@ -108,9 +112,15 @@ pub fn table(rows: &[Row]) -> String {
             String::new()
         };
 
+        let labels = if row.labels.is_empty() {
+            String::new()
+        } else {
+            format!("  [{}]", row.labels.joined())
+        };
+
         writeln!(
             text,
-            "{unread} {}  {}  {}{count}  {}",
+            "{unread} {}  {}  {}{count}{labels}  {}",
             header_date::date(&row.date).as_str(),
             row.senders.join(", "),
             row.subject,

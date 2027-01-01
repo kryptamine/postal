@@ -2,8 +2,8 @@ use chrono::{DateTime, FixedOffset};
 
 use crate::{
     domain::attachment::Attachments, domain::body_key::BodyKey, domain::folder_name::FolderName,
-    domain::message_ref::MessageRef, domain::per_account::AccountId, domain::root_id::RootId,
-    domain::thread_id::ThreadId, domain::uid::Uid,
+    domain::labels::Labels, domain::message_ref::MessageRef, domain::per_account::AccountId,
+    domain::root_id::RootId, domain::thread_id::ThreadId, domain::uid::Uid,
 };
 
 #[derive(Clone)]
@@ -26,6 +26,8 @@ pub struct Message<A = AccountId> {
     /// when it has no text part.
     pub snippet: String,
     pub attachments: Attachments,
+    /// None outside Gmail.
+    pub labels: Labels,
     /// Gmail's `X-GM-THRID`; `None` elsewhere.
     pub thread: Option<ThreadId>,
     /// Elsewhere, its Thread by `References`. `None` on Gmail, and when it
@@ -68,6 +70,7 @@ impl Message {
             subject: String::new(),
             snippet: String::new(),
             attachments: Attachments::default(),
+            labels: Labels::default(),
             thread: None,
             root: None,
             from_me: false,

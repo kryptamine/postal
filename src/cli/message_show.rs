@@ -11,6 +11,7 @@ use crate::{
     cli::attachment_rows::{self, AttachmentRow},
     cli::ids,
     cli::plain_body::{self, MISSING},
+    domain::labels::Labels,
     domain::modified_utf7,
     domain::thread::Key,
     render::header_date,
@@ -30,6 +31,8 @@ struct Row<'a> {
     subject: &'a str,
     /// RFC 3339.
     date: String,
+    /// In the order of their names; empty outside Gmail.
+    labels: &'a Labels,
     attachments: Vec<AttachmentRow<'a>>,
     /// `null` for a body not in the Cache.
     body: Option<String>,
@@ -54,6 +57,7 @@ impl Answers for MessageShow {
             recipients: &kept.to,
             subject: &kept.subject,
             date: kept.received.to_rfc3339(),
+            labels: &kept.labels,
             attachments: attachment_rows::rows(&kept.attachments),
             body: kept.raw.as_deref().map(plain_body::plain),
         };
@@ -66,6 +70,10 @@ impl Answers for MessageShow {
             row.subject,
             row.thread
         );
+        if !row.labels.is_empty() {
+            writeln!(text, "Labels: {}", row.labels.joined()).ok();
+        }
+
         text.push_str(&attachment_rows::text(&self.id, &row.attachments));
         writeln!(text, "\n{}", row.body.as_deref().unwrap_or(MISSING)).ok();
         Ok(Answer::new(&[&row], text)?)
