@@ -480,6 +480,24 @@ fn a_folder_named_in_modified_utf7_shows_decoded_and_opens_by_its_server_name() 
     quit(t);
 }
 
+#[test]
+fn a_folder_is_found_by_a_name_with_a_backslash() {
+    let server = gmail();
+    server.add_folder("&BBQEPgQ8-\\&BCEEMAQ0-", &[], Vec::new());
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    t.send(Key::Char('f')).unwrap();
+    t.send_str("Дом\\Сад").unwrap();
+    t.wait_until(|s| {
+        picker(s)
+            .first()
+            .is_some_and(|query| query.ends_with("Дом\\Сад"))
+            && picked(s).iter().any(|f| f.starts_with("Дом\\Сад"))
+    })
+    .unwrap();
+    quit(t);
+}
+
 /// A Folder for each case a picker row draws: a special-use one named
 /// apart from its role, names whose case and byte orders differ, and one
 /// too long for the box beside its counts.
