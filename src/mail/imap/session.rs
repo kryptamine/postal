@@ -14,6 +14,7 @@ use super::{
     open_folder::OpenFolder,
     opening::{Mode, Opening},
     pushed::Pushed,
+    quoted::unescaped,
     traced::Traced,
     wire_trace,
 };
@@ -226,7 +227,7 @@ impl ImapSession {
         let mut folders: Vec<_> = names
             .iter()
             .filter(|name| !name.attributes().contains(&NameAttribute::NoSelect))
-            .map(|name| Folder::new((), name.name(), role(name.attributes())))
+            .map(|name| Folder::new((), &unescaped(name.name()), role(name.attributes())))
             .collect();
         // A `LIST` cut short by a dropped connection ends as if complete,
         // and every server lists INBOX (RFC 3501 5.1).

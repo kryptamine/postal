@@ -357,6 +357,27 @@ fn a_name_reads_as_typed() {
     );
 }
 
+// `LIST` escapes a quoted name as well: unescaped once, the Folder opens by
+// its real name, and the card knows its own Label.
+#[test]
+fn a_folder_named_with_quotes_opens_and_is_left_off_its_cards() {
+    let name = "The \"new\" \\ flat";
+    let server = gmail(vec![message("Alice", "Rent", 1)], &[name, "Bills"]);
+    server.label(FIRST_UID, name);
+    server.label(FIRST_UID, "Bills");
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, WIDE);
+    t.wait_until(|s| s.contains("Body of Rent")).unwrap();
+    show_until(&mut t, "flat", name, "Body of Rent");
+    let full = format!("Bills   {name}");
+    let screen = t
+        .snapshot_after(|s| header(s).as_deref() == Some(&full))
+        .unwrap();
+    quit(t);
+    let row = last_row(&screen, "Alice");
+    assert!(row.ends_with(" Bills"), "{row}\n{screen}");
+}
+
 #[test]
 fn the_commands_name_the_labels() {
     let server = gmail(
