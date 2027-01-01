@@ -1,5 +1,5 @@
 use crate::{
-    ui::input::keymap::{Binding, Hint, Key, Keys, listed},
+    ui::input::keymap::{Binding, Key, Keys, listed},
     ui::state::mode::Mode,
 };
 
@@ -26,10 +26,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Char("j"), Key::Char("k")],
             aliases: &[Key::Down, Key::Up],
             description: "next / previous",
-            hint: Some(Hint {
-                keys: "j/k",
-                description: "move",
-            }),
+            hint: None,
         },
         &[SettingsKey::Down, SettingsKey::Up],
     ),
@@ -41,10 +38,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Tab, Key::BackTab],
             aliases: &[Key::Char("l"), Key::Char("h")],
             description: "next / previous section",
-            hint: Some(Hint {
-                keys: "tab",
-                description: "section",
-            }),
+            hint: None,
         },
         &[SettingsKey::NextTab, SettingsKey::PreviousTab],
     ),
@@ -70,10 +64,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Enter],
             aliases: &[],
             description: "change",
-            hint: Some(Hint {
-                keys: "Enter",
-                description: "change",
-            }),
+            hint: None,
         },
         &[SettingsKey::Change],
     ),
@@ -85,7 +76,6 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Char("d")],
             aliases: &[Key::Backspace],
             description: "unlink account",
-            // Only the Accounts tab unlinks: the popup's own footer says so there.
             hint: None,
         },
         &[SettingsKey::Unlink],
@@ -98,7 +88,6 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Char("L")],
             aliases: &[],
             description: "sign in again",
-            // Only the Accounts tab signs in: the popup's own footer says so there.
             hint: None,
         },
         &[SettingsKey::SignIn],
@@ -111,10 +100,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             keys: &[Key::Char("q")],
             aliases: &[Key::Esc, Key::Char(",")],
             description: "close settings",
-            hint: Some(Hint {
-                keys: "q",
-                description: "back",
-            }),
+            hint: None,
         },
         &[SettingsKey::Close],
     ),

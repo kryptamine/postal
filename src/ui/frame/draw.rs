@@ -3,27 +3,14 @@ use tokio::time::Instant;
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    compose::accounts::Accounts,
-    ui::error::Error,
-    ui::frame::hint_line::{HintLine, Hints},
-    ui::frame::layout,
-    ui::frame::theme::Theme,
-    ui::highlight::paint::paint,
-    ui::list::completion_menu::CompletionMenu,
-    ui::list::inbox_view::InboxView,
-    ui::list::message_list::MessageList,
-    ui::list::search::Search,
-    ui::popup::help_popup::HelpPopup,
-    ui::popup::layer::Layer,
-    ui::preview::attachment_hints::AttachmentHints,
-    ui::preview::link_hints::LinkHints,
-    ui::preview::preview_pane::PreviewPane,
-    ui::preview::previews::Previews,
-    ui::preview::thread_pane::ThreadPane,
-    ui::scene::Scene,
-    ui::state::mode::Mode,
-    ui::state::screen::Screen,
-    ui::state::ui::Ui,
+    compose::accounts::Accounts, ui::error::Error, ui::frame::hint_line::HintLine,
+    ui::frame::layout, ui::frame::theme::Theme, ui::highlight::paint::paint,
+    ui::list::completion_menu::CompletionMenu, ui::list::inbox_view::InboxView,
+    ui::list::message_list::MessageList, ui::list::search::Search,
+    ui::popup::help_popup::HelpPopup, ui::preview::attachment_hints::AttachmentHints,
+    ui::preview::link_hints::LinkHints, ui::preview::preview_pane::PreviewPane,
+    ui::preview::previews::Previews, ui::preview::thread_pane::ThreadPane, ui::scene::Scene,
+    ui::state::mode::Mode, ui::state::screen::Screen, ui::state::ui::Ui,
     ui::terminal::terminal_backend::TerminalBackend,
 };
 
@@ -79,7 +66,7 @@ pub fn draw(
 
             paint(frame.buffer_mut(), &scene);
             let keys = screen.keys();
-            let hint_line = hint_line(theme, accounts, view, screen, keys);
+            let hint_line = hint_line(theme, accounts, view, screen);
             let mut cursor = None;
             frame.render_stateful_widget(hint_line, panes.hint, &mut cursor);
             if let Some(cursor) = cursor {
@@ -101,10 +88,10 @@ fn hint_line<'a>(
     accounts: Accounts<'a>,
     view: &'a InboxView,
     screen: &'a Screen,
-    keys: Mode,
 ) -> HintLine<'a> {
     let (status, account) = screen.status();
     let now = Instant::now();
+    let keys = screen.keys_under_popups();
     HintLine {
         theme,
         toast: screen.toast.as_ref(),
@@ -112,7 +99,8 @@ fn hint_line<'a>(
         account: account.map(|account| accounts.email(account).as_str()),
         fresh: screen.fresh(now),
         outbox: screen.outbox(),
-        hints: hints(screen, keys),
+        mode: keys,
+        dimmed: screen.in_popup(),
         query: view
             .search()
             .map(Search::query)
@@ -127,20 +115,6 @@ fn hint_line<'a>(
         },
         now,
     }
-}
-
-/// The hint line's keys: none under `?`, whose popup names its own, else
-/// those of the layer on top or of the mode.
-fn hints(screen: &Screen, keys: Mode) -> Hints {
-    if screen.help.is_some() {
-        return Hints::Fixed(&[]);
-    }
-
-    screen
-        .over
-        .top()
-        .and_then(Layer::hints)
-        .map_or(Hints::Keys(keys), Hints::Fixed)
 }
 
 /// The Search's suggestions over the hint line `hint`, from the word they

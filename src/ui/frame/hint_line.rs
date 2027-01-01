@@ -41,7 +41,9 @@ pub struct HintLine<'a> {
     pub fresh: bool,
     /// The Messages in the Outbox not yet accepted.
     pub outbox: usize,
-    pub hints: Hints,
+    pub mode: Mode,
+    /// A popup takes the keys: they stay in place, muted.
+    pub dimmed: bool,
     pub query: Option<&'a str>,
     /// The Query's terms, whose operators it highlights.
     pub parsed: Option<&'a Query>,
@@ -52,15 +54,6 @@ pub struct HintLine<'a> {
     pub picks: usize,
     /// What the Status's countdown counts from.
     pub now: Instant,
-}
-
-/// Where the hint line's keys come from.
-#[derive(Clone, Copy)]
-pub enum Hints {
-    /// The keymap's for the mode, after the Query and the picks.
-    Keys(Mode),
-    /// A layer's own, while it takes every key.
-    Fixed(&'static [Hint]),
 }
 
 impl StatefulWidget for HintLine<'_> {
@@ -94,18 +87,20 @@ impl StatefulWidget for HintLine<'_> {
         };
 
         let room = usize::from(row.width).saturating_sub(reserved);
-        let end = match (self.hints, self.query) {
-            // The last hint needs no gap after it.
-            (Hints::Fixed(hints), _) => self
-                .fitting(buf, (row.x, row), room + usize::from(GAP), hints.iter())
-                .min(row.right()),
-            (Hints::Keys(_), Some(query)) if self.typing() => {
+        let end = match self.query {
+            Some(query) if self.typing() => {
                 let (end, at) = self.query(buf, row.x, row, query);
                 *cursor = at;
                 end
             }
-            (Hints::Keys(mode), _) => self.hints(buf, row, room, mode),
+            _ => self.hints(buf, row, room),
         };
+
+        if self.dimmed {
+            // Reset first: muted alone would leave the keys bold and coloured.
+            let hints = Rect::new(row.x, row.y, end.saturating_sub(row.x), 1);
+            buf.set_style(hints, Style::reset().patch(self.theme.muted));
+        }
 
         let room = usize::from(row.right().saturating_sub(end.saturating_add(GAP)));
         let fresh = (self.fresh && self.toast.is_none() && !self.typing())
@@ -149,7 +144,7 @@ impl HintLine<'_> {
     }
 
     const fn typing(&self) -> bool {
-        matches!(self.hints, Hints::Keys(mode) if mode.typing())
+        !self.dimmed && self.mode.typing()
     }
 
     /// Draws from `x` on `row` each of `hints` that fits `left` columns with
@@ -176,7 +171,7 @@ impl HintLine<'_> {
 
     /// The Query, if any, then the hints that fit `room` and `?: help`;
     /// returns where they end.
-    fn hints(&self, buf: &mut Buffer, row: Rect, room: usize, mode: Mode) -> u16 {
+    fn hints(&self, buf: &mut Buffer, row: Rect, room: usize) -> u16 {
         let mut x = row.x;
         if let Some(query) = self.query {
             x = self.query(buf, x, row, query).0.saturating_add(GAP);
@@ -194,7 +189,7 @@ impl HintLine<'_> {
         let used = usize::from(x - row.x);
         let left = room.saturating_sub(used + width(&HELP_HINT));
         let signed_out = self.status.needs_sign_in();
-        let hints = layer::bindings(mode, signed_out).filter_map(|b| b.hint.as_ref());
+        let hints = layer::bindings(self.mode, signed_out).filter_map(|b| b.hint.as_ref());
         x = self.fitting(buf, (x, row), left, hints);
         self.hint(buf, x.min(row.right()), row, &HELP_HINT)
     }

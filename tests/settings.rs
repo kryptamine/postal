@@ -697,7 +697,7 @@ fn narrow_settings_lays_out_each_tab() {
     t.send(Key::Char('n')).unwrap();
     t.wait_until(|s| !s.contains("Unlink me")).unwrap();
     t.send(Key::Tab).unwrap();
-    shot(&mut t, "apply");
+    shot(&mut t, "Nerd Font glyphs or");
     for _ in 0..4 {
         t.send(Key::Tab).unwrap();
     }
@@ -723,13 +723,58 @@ fn narrow_settings_lays_out_each_tab() {
     insta::assert_snapshot!(shots.join("\n\n"));
 }
 
+// The keys change with what is asked: `Esc` closes Settings only while
+// nothing is, and `Enter` is not named where it does nothing.
+#[test]
+fn settings_says_what_its_keys_do_as_it_stands() {
+    let server = inbox();
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, false);
+    settings(&mut t);
+    let rest = "↑↓ select · ? help · esc close";
+    let mut says = |key: Key, keys: &str| {
+        t.send(key).unwrap();
+        t.wait_until(|s| s.contains(&format!("│ {keys}  ")))
+            .unwrap();
+    };
+
+    says(Key::Char('d'), "y unlink · esc cancel");
+    says(
+        Key::Esc,
+        &format!("tab section · L sign in · d unlink · {rest}"),
+    );
+    says(Key::Down, &format!("enter edit · tab section · {rest}"));
+    // The value in effect is selected on a tab of values.
+    says(Key::Tab, &format!("tab section · {rest}"));
+    says(Key::Down, &format!("enter use this · tab section · {rest}"));
+    for _ in 0..3 {
+        t.send(Key::Tab).unwrap();
+    }
+
+    t.send_str("jjjj").unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("│ enter save · esc cancel  "))
+        .unwrap();
+    t.send_str("x").unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("the delay is whole seconds"))
+        .unwrap();
+    // What to type takes the place of what was wrong before.
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| s.contains("type whole seconds") && !s.contains("the delay is whole seconds"))
+        .unwrap();
+    escape(&mut t, |s| s.contains("esc close"));
+    escape(&mut t, |s| !s.contains(" Settings "));
+    quit(t);
+}
+
 // A box only just wide or tall enough draws its tabs; one row shorter it
 // says the terminal is too small.
 #[test]
 fn settings_draws_down_to_its_least_size() {
     let server = inbox();
     let home = Home::for_server(&server);
-    for (size, fits) in [((24, 30), true), ((80, 16), true), ((80, 15), false)] {
+    for (size, fits) in [((24, 30), true), ((80, 15), true), ((80, 14), false)] {
         let mut t = home
             .terminal()
             .size(size.0, size.1)

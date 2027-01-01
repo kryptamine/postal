@@ -344,7 +344,8 @@ fn l_in_settings_signs_a_live_account_in_again() {
     let mut t = spawn(&home, &browser, &[]);
     t.wait_until(|s| s.contains("Hello")).unwrap();
     t.send(Key::Char(',')).unwrap();
-    t.wait_until(|s| s.contains("L sign in  d unlink")).unwrap();
+    t.wait_until(|s| s.contains("L sign in · d unlink"))
+        .unwrap();
     t.send(Key::Char('L')).unwrap();
     assert_eq!(consent(&browser)["login_hint"], EMAIL);
     t.send(Key::Ctrl('c')).unwrap();
@@ -358,7 +359,8 @@ fn l_in_settings_signs_a_live_account_in_again() {
     assert!(!t.screen().contains("signed out"), "{}", t.screen());
 
     t.send(Key::Char(',')).unwrap();
-    t.wait_until(|s| s.contains("L sign in  d unlink")).unwrap();
+    t.wait_until(|s| s.contains("L sign in · d unlink"))
+        .unwrap();
     t.send(Key::Char('L')).unwrap();
     wait_for(|| browser.opened().len() == 2);
     grant(&consent(&browser));

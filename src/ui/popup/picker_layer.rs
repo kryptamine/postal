@@ -4,7 +4,6 @@ use ratatui::{Frame, layout::Rect};
 use crate::{
     domain::shown::Shown,
     ui::frame::theme::Theme,
-    ui::input::keymap::Hint,
     ui::input::step::Steer,
     ui::input::step::Step,
     ui::popup::folder_picker::{FolderPicker, Purpose},
@@ -12,20 +11,8 @@ use crate::{
     ui::popup::layer_act::Act,
     ui::popup::picker_popup::{self, PickerPopup},
     ui::popup::query_box,
-    ui::popup::query_list::{Pressed, SELECT},
+    ui::popup::query_list::Pressed,
 };
-
-pub const HINTS: &[Hint] = &[
-    SELECT,
-    Hint {
-        keys: "enter",
-        description: "open",
-    },
-    Hint {
-        keys: "esc",
-        description: "close",
-    },
-];
 
 pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
     match picker.list.key(key) {

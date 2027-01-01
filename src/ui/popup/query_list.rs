@@ -6,18 +6,12 @@ use nucleo_matcher::{Config, Matcher, Utf32String, pattern::CaseMatching};
 use crate::{
     ui::exit::Exit,
     ui::input::field::{self, Stroke},
-    ui::input::keymap::{Hint, Key},
+    ui::input::keymap::Key,
     ui::input::step::Step,
     ui::input::travel::Travel,
     ui::list::selection::Selection,
     ui::list::words_pattern::pattern,
     ui::popup::layer_act::Act,
-};
-
-/// The hint of the keys that `QueryList::key` selects with.
-pub const SELECT: Hint = Hint {
-    keys: "↑↓ ^n/^p",
-    description: "select",
 };
 
 /// What a popup's rows are narrowed by.

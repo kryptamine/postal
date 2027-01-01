@@ -167,15 +167,17 @@ understands**: `open in pager`, not `open the Message in $PAGER`.
 ## Key hints rule (mandatory)
 
 **A popup says on its own last row what its keys do right now**, where the eye
-already is: `enter add · tab select · esc cancel`. `label_footer.rs` is the
-example.
+already is: `enter add · tab select · esc cancel`. Every popup does it the same
+way, through `key_row.rs`; `label_footer.rs` is the example.
 
 - The words name the result, not the key's role: `save 2 changes`, not `apply`.
 - They change with the state: `enter` says `add`, `create and add` or `close`,
   whichever it would do if pressed now.
 - A key that does nothing now is left out.
-- The hint line at the bottom of the screen does not repeat them, and never
-  lists keys that the popup or mode on top does not take.
+- The hint line at the bottom of the screen belongs to what is under the popup:
+  while one is open it stays as it was, muted, and repeats none of its keys.
+- What has no box of its own, such as a Search being typed, names its keys in
+  the hint line.
 - The words follow the help text rule above.
 
 ## Rendering rule (mandatory)

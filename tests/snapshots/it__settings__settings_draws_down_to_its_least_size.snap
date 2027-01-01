@@ -19,7 +19,6 @@ expression: popup_rows(&screen)
 │                      │
 │                      │
 │                      │
-│ ↑↓ select  tab sect… │
-│      esc close       │
+│ esc close            │
 │                      │
 └──────────────────────┘

@@ -123,7 +123,7 @@ fn settings_gives_the_mouse_back_at_once() {
         t.send(Key::Tab).unwrap();
     }
 
-    t.wait_until(|s| s.contains("Postal takes the mouse") && s.contains("give back"))
+    t.wait_until(|s| s.contains("Postal takes the mouse") && s.contains("enter turn off"))
         .unwrap();
     let switch = |s: &Screen| {
         let mut rows = (0..s.rows()).map(|row| s.row_text(row));
