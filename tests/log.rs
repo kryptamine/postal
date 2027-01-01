@@ -80,6 +80,19 @@ fn a_full_log_ends_with_one_truncation_line() {
     assert!(log.len() <= 4000 + "log truncated\n".len(), "{}", log.len());
 }
 
+// No event is the one over the cap, yet all that follow are dropped.
+#[test]
+fn a_log_filled_to_the_byte_still_says_it_is_truncated() {
+    let server = FakeImap::start(messages());
+    let home = Home::for_server(&server);
+    // The first event's length does not depend on the run.
+    let first = run(&server, &home, &["-vv"], &[], &[]).find('\n').unwrap() + 1;
+    let cap = first.to_string();
+    let log = run(&server, &home, &["-vv"], &[("POSTAL_LOG_CAP", &cap)], &[]);
+    assert_eq!(log.matches("log truncated").count(), 1, "{log}");
+    assert_eq!(log.len(), first + "log truncated\n".len(), "{log}");
+}
+
 // The wire trace must stay useful (commands, elided literals) without ever
 // carrying a token or a header body.
 #[test]
