@@ -16,7 +16,7 @@ use imap_next::{
 };
 
 use super::{
-    Folder, Inbox, Opened, Refusal,
+    Folder, Inbox, Opened, Refusal, Stored,
     auth::capabilities,
     code,
     fetch::{answer_fetch, contains},
@@ -33,7 +33,8 @@ pub(super) fn respond(
     view: &mut View,
 ) {
     if let CommandBody::Store { .. } = command.body {
-        server.enqueue_status(refused_or_stored(inbox, command, opened));
+        let status = refused_or_stored(server, inbox, command, opened);
+        server.enqueue_status(status);
         return;
     }
 
@@ -223,23 +224,32 @@ fn search(criteria: &[SearchKey<'_>], inbox: &Folder) -> Option<Vec<u32>> {
     let max = inbox.messages.last().map_or(0, |m| m.uid);
     let mut uids = Vec::new();
     for stored in &inbox.messages {
-        let matches = match criteria {
-            [SearchKey::Unseen] => !stored.message.seen,
-            [SearchKey::Uid(set)] => contains(set, stored.uid, max),
-            [SearchKey::Uid(set), SearchKey::Undeleted] => {
-                contains(set, stored.uid, max) && !stored.deleted
-            }
-            // The relay's stand-in for `X-GM-THRID n`.
-            [SearchKey::Header(field, value)] if field.as_ref() == b"X-GM-THRID" => {
-                value.as_ref() == stored.thrid().to_string().as_bytes()
-            }
-            _ => return None,
-        };
-
-        if matches {
+        if matches(criteria, stored, max)? {
             uids.push(stored.uid);
         }
     }
 
     Some(uids)
+}
+
+fn matches(criteria: &[SearchKey<'_>], stored: &Stored, max: u32) -> Option<bool> {
+    Some(match criteria {
+        [SearchKey::Unseen] => !stored.message.seen,
+        [SearchKey::Uid(set)] => contains(set, stored.uid, max),
+        [SearchKey::Uid(set), SearchKey::Undeleted] => {
+            contains(set, stored.uid, max) && !stored.deleted
+        }
+        [SearchKey::Or(left, right)] => {
+            let either = [left, right].map(|key| matches(std::slice::from_ref(key), stored, max));
+            either[0]? || either[1]?
+        }
+        // The relay's stand-ins for `X-GM-THRID n` and `X-GM-MSGID n`.
+        [SearchKey::Header(field, value)] if field.as_ref() == b"X-GM-THRID" => {
+            value.as_ref() == stored.thrid().to_string().as_bytes()
+        }
+        [SearchKey::Header(field, value)] if field.as_ref() == b"X-GM-MSGID" => {
+            value.as_ref() == stored.msgid.to_string().as_bytes()
+        }
+        _ => return None,
+    })
 }

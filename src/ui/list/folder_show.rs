@@ -2,7 +2,8 @@ use crate::{
     account::config::ContactsChoice, cache::Cache, domain::folder::Folder,
     domain::per_account::PerAccount, domain::shown::Shown, ui::error::Error, ui::list::all_inboxes,
     ui::list::inbox_view::InboxView, ui::list::search::Search,
-    ui::popup::folder_picker::FolderPicker, ui::state::showing::Showing, ui::state::ui::Ui,
+    ui::popup::folder_picker::FolderPicker, ui::popup::label_picker::LabelPicker,
+    ui::state::showing::Showing, ui::state::ui::Ui,
 };
 
 /// Reads the shown Folder from the Cache into `view`, at most `limit`
@@ -70,6 +71,10 @@ pub fn folders(caches: &PerAccount<Cache>) -> Result<Vec<Folder>, Error> {
 pub fn relist(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     if let Some(picker) = ui.screen.over.get_mut::<FolderPicker>() {
         picker.reload(folders(caches)?, ui.view.folder());
+    }
+
+    if let Some(picker) = ui.screen.over.get_mut::<LabelPicker>() {
+        picker.reload(&folders(caches)?);
     }
 
     Ok(())

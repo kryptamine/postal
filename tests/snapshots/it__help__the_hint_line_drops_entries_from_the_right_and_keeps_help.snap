@@ -2,9 +2,9 @@
 source: tests/help.rs
 expression: lines
 ---
-100 | j/k move  ^d/^u scroll  enter read  F forward  o links  q quit  / search  f folders  ?: help       |
- 62 | j/k move  ^d/^u scroll  enter read  F forward  ?: help       |
- 61 | j/k move  ^d/^u scroll  enter read  F forward  ?: help      |
+100 | j/k move  ^d/^u scroll  enter read  t label  F forward  o links  q quit  / search  ?: help         |
+ 62 | j/k move  ^d/^u scroll  enter read  t label  ?: help         |
+ 61 | j/k move  ^d/^u scroll  enter read  t label  ?: help        |
  40 | j/k move  ^d/^u scroll  ?: help        |
  20 | j/k move  ?: help  |
   9 | ?: help |

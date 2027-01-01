@@ -27,4 +27,4 @@ size: 80x25  cursor: hidden
 │                                                                              │
 │                                                                              │
 └──────────────────────────────────────────────────────────────────────────────┘
- j/k move  ^d/^u scroll  enter read  F forward  o links  q quit  ?: help
+ j/k move  ^d/^u scroll  enter read  t label  F forward  o links  ?: help

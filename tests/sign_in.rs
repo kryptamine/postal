@@ -21,7 +21,7 @@ use termlens::{Key, Signal, Terminal};
 fn spawn(home: &Home, browser: &Browser, args: &[&str]) -> Terminal {
     // Tall enough for the `?` popup to reach the App group, which lists `L`.
     home.terminal()
-        .size(100, 36)
+        .size(110, 36)
         .env("PATH", browser.path())
         .args(args)
         .spawn(env!("CARGO_BIN_EXE_postal"))

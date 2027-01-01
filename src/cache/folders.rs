@@ -92,7 +92,7 @@ impl Cache {
 
 fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
-    for table in ["message", "flag_change", "moved"] {
+    for table in ["message", "flag_change", "label_change", "moved"] {
         connection.execute(
             &format!("DELETE FROM {table} WHERE account = ?2 AND mailbox = ?1"),
             params![folder, account],

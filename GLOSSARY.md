@@ -13,7 +13,7 @@ One mailbox on the server, holding Messages; on Gmail, a Label or one of Gmail's
 _Avoid_: mailbox, directory
 
 **Label**:
-A name the user puts on a Message of a Gmail Account, which may have several at once; `/` in it makes a sub-label. Each is also a Folder, showing the Messages it is on. Gmail's own, such as the Inbox, Starred or Important, are none. It is shown on a tint its top-level name picks, the same on every run. Taken off in its own Folder, the Message leaves that Folder and stays in All Mail.
+A name the user puts on a Message of a Gmail Account, which may have several at once; `/` in it makes a sub-label. Each is also a Folder, showing the Messages it is on. Gmail's own, such as the Inbox, Starred or Important, are none. It is shown on a tint its top-level name picks, the same on every run. `t` lists the Account's Labels for the Messages a Delete would take, or in Reading for the one under the cursor: `[x]` is on all of them, `[-]` on some. Typing narrows the list, `Tab` ticks, and `Enter` puts the ticked on and takes the others off, or with no tick changed puts on the selected one. It shows at once and reaches the server once connected. Taken off in its own Folder, the Message leaves that Folder and stays in All Mail. Not in Trash or Spam.
 _Avoid_: tag, category, keyword
 
 **Inbox**:
@@ -61,7 +61,7 @@ The mark a user puts on a Message to come back to it, `\Flagged` on the server, 
 _Avoid_: flag, favourite, pin, important
 
 **Pick**:
-A Thread of the Message List or a Search held for the next Delete, Archive, Move, `U` or `*` to act on with the others at once: `J` and `K` move the selection down and up, picking every Thread from where the first was pressed to the selection. Each picked card is marked at its left edge, and the hint line counts them. `Esc`, any other move, another Folder, a new Search or Reading drops them, as does the action. A Move takes only one Account's Picks; `U` makes them all Read while any is Unread, else Unread as a Mark Unread does. One Undo takes back the whole action.
+A Thread of the Message List or a Search held for the next Delete, Archive, Move, `t`, `U` or `*` to act on with the others at once: `J` and `K` move the selection down and up, picking every Thread from where the first was pressed to the selection. Each picked card is marked at its left edge, and the hint line counts them. `Esc`, any other move, another Folder, a new Search or Reading drops them, as does the action. A Move and `t` take only one Account's Picks; `U` makes them all Read while any is Unread, else Unread as a Mark Unread does. One Undo takes back the whole action.
 _Avoid_: selection (the selection is the cursor), mark, tag
 
 **Trash**:
@@ -85,7 +85,7 @@ Moving Messages, as a Delete takes them, with `m` to the Folder the Folder Picke
 _Avoid_: file, label (as a verb)
 
 **Undo**:
-Taking back the latest Delete, Archive, Move, Draft discard or held Send not yet taken back, with `u`, as many times as this run has made one: the Messages moved return to the Folder they left, and a discarded Draft or a held Send returns to its preview. A Send SMTP has is never taken back: its Undo is gone, and `u` takes the one before.
+Taking back the latest Delete, Archive, Move, change of Labels, Draft discard or held Send not yet taken back, with `u`, as many times as this run has made one: the Messages moved return to the Folder they left, the Labels changed are as before, and a discarded Draft or a held Send returns to its preview. A Send SMTP has is never taken back: its Undo is gone, and `u` takes the one before.
 _Avoid_: restore, revert
 
 **Preview**:

@@ -7,6 +7,7 @@ use crate::{
     ui::list::folder_show::{
         accept, complete, folders, list_left_out, start_search, switch, type_query,
     },
+    ui::list::labelling,
     ui::list::marking::{mark_read, mark_unread},
     ui::list::moving,
     ui::list::starring::star,
@@ -17,8 +18,8 @@ use crate::{
 };
 
 /// Opens the Folder Picker as the Cache last saw the Folders, starts or
-/// edits a Search, shows the Folder picked, or marks, moves or restores Messages,
-/// asking the sync connection to follow.
+/// edits a Search, shows the Folder picked, or marks, moves, labels or
+/// restores Messages, asking the sync connection to follow.
 pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
     let (caches, asks) = (world.caches, world.asks);
     // Signed out, nothing syncs and the ask is dropped.
@@ -53,6 +54,8 @@ pub fn steer(steer: Steer, ui: &mut Ui, world: World) -> Result<(), Error> {
         Steer::Archive => moving::archive(ui, world)?,
         Steer::Pick => moving::pick(ui, world)?,
         Steer::MoveTo(folder) => moving::move_to(ui, world, &folder)?,
+        Steer::PickLabels => labelling::pick(ui, world)?,
+        Steer::Label(account, changes) => labelling::label(ui, world, account, &changes)?,
         Steer::Undo => undoing::undo(ui, world)?,
         Steer::Refresh => {
             for account in caches.ids() {

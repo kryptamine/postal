@@ -5,6 +5,7 @@ use crate::{
     compose::recipients::Recipients,
     domain::address::Address,
     domain::folder::Folder,
+    domain::label_change::LabelChange,
     domain::per_account::AccountId,
     domain::shown::Shown,
     domain::thread_id::ThreadId,
@@ -65,6 +66,8 @@ pub enum Steer {
     /// The Folder Picker opened to move Messages to the Folder picked.
     Pick,
     MoveTo(Folder),
+    PickLabels,
+    Label(AccountId, Vec<LabelChange>),
     Undo,
     Refresh,
 }

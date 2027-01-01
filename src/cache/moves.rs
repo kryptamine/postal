@@ -1,9 +1,13 @@
 use rusqlite::{Connection, OptionalExtension, params};
 
-use super::{Cache, Error, copies::COPIES, folder_key::FolderKey, schema::MOVED_ROW};
+use super::{Cache, Error, copies::COPIES, folder_key::FolderKey, off_label, schema::MOVED_ROW};
 use crate::{
-    domain::body_key::BodyKey, domain::folder::Role, domain::folder_name::FolderName,
-    domain::message_ref::MessageRef, domain::thread_id::ThreadId, domain::uid::Uid,
+    domain::body_key::BodyKey,
+    domain::folder::{Folder, Role},
+    domain::folder_name::FolderName,
+    domain::message_ref::MessageRef,
+    domain::thread_id::ThreadId,
+    domain::uid::Uid,
 };
 
 /// One Message the server is to move, from the Folder to select.
@@ -31,6 +35,21 @@ pub enum Destination {
     Goal(Goal),
     /// For an Undo: the Folder the Message was moved from.
     Back(FolderName),
+}
+
+impl Destination {
+    /// Whether the Message is not in Gmail's All Mail once moved.
+    pub fn outside_all_mail(&self, folders: &[Folder]) -> bool {
+        let outside = |role: Option<Role>| role.is_some_and(Role::outside_all_mail);
+        match self {
+            Self::Goal(Goal::Erase) => true,
+            Self::Goal(Goal::Role(role)) => outside(Some(*role)),
+            Self::Goal(Goal::Folder(name)) | Self::Back(name) => {
+                let folder = folders.iter().find(|folder| folder.name == *name);
+                outside(folder.and_then(|folder| folder.role))
+            }
+        }
+    }
 }
 
 impl Cache {
@@ -122,7 +141,7 @@ impl Cache {
         let mut statement = connection.prepare_cached(
             "SELECT id, want_away, mailbox, away, at_uid, to_role, to_folder, at_uid_validity
              FROM moved
-             WHERE account = ?1 AND want_away != at_away AND at_uid IS NOT NULL
+             WHERE account = ?1 AND want_away != at_away AND at_uid IS NOT NULL AND NOT by_label
              ORDER BY want_away,
                  CASE WHEN want_away THEN mailbox ELSE away END,
                  CASE WHEN want_away THEN coalesce('r' || to_role, 'f' || to_folder)
@@ -249,7 +268,7 @@ pub(super) fn settle(connection: &Connection, key: FolderKey<'_>) -> rusqlite::R
         ),
         params![folder, account],
     )?;
-    Ok(())
+    off_label::settle(connection, key)
 }
 
 /// `moved.uid` of a Message whose Folder was renumbered after it left: no
@@ -349,7 +368,7 @@ impl<'a> Target<'a> {
         Ok(Self {
             role: folder.is_none().then_some(role).flatten(),
             folder,
-            drops_copies: matches!(role, Some(Role::Trash | Role::Spam)),
+            drops_copies: role.is_some_and(Role::outside_all_mail),
             erases: false,
         })
     }
@@ -440,7 +459,8 @@ fn queue(
         Some(true) => return Ok(false),
         Some(false) => connection
             .prepare_cached(
-                "UPDATE moved SET want_away = 1, batch = ?3, to_role = ?4, to_folder = ?5
+                "UPDATE moved SET want_away = 1, batch = ?3, to_role = ?4, to_folder = ?5,
+                     by_label = 0
                  WHERE account = ?6 AND mailbox = ?1 AND uid = ?2 AND NOT want_away",
             )?
             .execute(params![
@@ -501,7 +521,7 @@ fn wanted_back(connection: &Connection, id: i64) -> rusqlite::Result<bool> {
 }
 
 /// Forgets `id` for good, with the row an Undo showed for it.
-fn lose(connection: &Connection, id: i64) -> rusqlite::Result<()> {
+pub(super) fn lose(connection: &Connection, id: i64) -> rusqlite::Result<()> {
     let shown: Option<(String, String, Uid)> = connection
         .prepare_cached("SELECT account, mailbox, uid FROM moved WHERE id = ?1 AND NOT want_away")?
         .query_row([id], |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)))
@@ -523,7 +543,7 @@ fn lose(connection: &Connection, id: i64) -> rusqlite::Result<()> {
 
 /// Writes the row `moved` kept for `id` back into its Folder, unless that
 /// was renumbered since.
-fn restore(connection: &Connection, id: i64) -> rusqlite::Result<()> {
+pub(super) fn restore(connection: &Connection, id: i64) -> rusqlite::Result<()> {
     let written = connection
         .prepare_cached(&format!(
             "INSERT OR REPLACE INTO message (mailbox, uid, {MOVED_ROW})
@@ -544,7 +564,11 @@ fn restore(connection: &Connection, id: i64) -> rusqlite::Result<()> {
     Ok(())
 }
 
-fn drop_row(connection: &Connection, key: FolderKey<'_>, uid: Uid) -> rusqlite::Result<()> {
+pub(super) fn drop_row(
+    connection: &Connection,
+    key: FolderKey<'_>,
+    uid: Uid,
+) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
     drop_rows(
         connection,

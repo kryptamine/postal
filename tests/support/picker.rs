@@ -14,6 +14,11 @@ pub fn mover(screen: &Screen) -> Vec<String> {
     titled(screen, "Move to")
 }
 
+/// As `picker`, while it picks Labels.
+pub fn labeller(screen: &Screen) -> Vec<String> {
+    titled(screen, "Labels")
+}
+
 fn titled(screen: &Screen, title: &str) -> Vec<String> {
     let title = format!("┌ {title}");
     let chars = |row: u16| screen.row_text(row).chars().collect::<Vec<_>>();
@@ -60,6 +65,12 @@ pub fn picked(screen: &Screen) -> Vec<String> {
 /// As `picked`, while the picker picks the Folder to move Messages to.
 pub fn move_rows(screen: &Screen) -> Vec<String> {
     rows(mover(screen))
+}
+
+/// As `picked`, each Label after its tick, the dot of its colour left out.
+pub fn label_rows(screen: &Screen) -> Vec<String> {
+    let rows = rows(labeller(screen)).into_iter();
+    rows.map(|row| row.replacen("● ", "", 1)).collect()
 }
 
 fn rows(popup: Vec<String>) -> Vec<String> {

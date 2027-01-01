@@ -1,8 +1,11 @@
 //! The bytes between the client and the fake server. imap-codec knows no
-//! Gmail extension, so its items leave each command here and join each
-//! `FETCH` answer; a search by `X-GM-THRID` becomes one by header.
+//! Gmail extension, so its items join each `FETCH` answer here, a search by
+//! a Gmail ID becomes one by header, and a label stored a keyword.
 
-use std::sync::{Arc, Mutex};
+use std::{
+    fmt::Write,
+    sync::{Arc, Mutex},
+};
 
 use tokio::{
     io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader},
@@ -15,6 +18,9 @@ use tokio::{
 const MSGID: &str = "X-GM-MSGID";
 const THRID: &str = "X-GM-THRID";
 const LABELS: &str = "X-GM-LABELS";
+
+/// Starts the keyword a label stands as, its bytes in hex after it.
+pub const LABEL_KEYWORD: &str = "GmailLabel-";
 
 /// What Gmail alone tells of a Message, the labels as the list it sends.
 pub struct GmailItems {
@@ -62,10 +68,11 @@ async fn commands(
         }
 
         record(untagged.to_owned());
-        let thread_search = format!("UID SEARCH {THRID} ");
-        let forwarded = if gmail && untagged.starts_with(&thread_search) {
-            // Passed on as a header search the fake knows how to answer.
-            line.replacen(&thread_search, &format!("UID SEARCH HEADER {THRID} "), 1)
+        let forwarded = if gmail && untagged.starts_with("UID SEARCH ") {
+            // Passed on as header searches the fake knows how to answer.
+            line.replace("X-GM-", "HEADER X-GM-")
+        } else if let Some(store) = label_store(&line).filter(|_| gmail) {
+            store
         } else if gmail {
             [MSGID, THRID, LABELS]
                 .iter()
@@ -87,6 +94,23 @@ async fn commands(
     }
 
     to.shutdown().await.ok();
+}
+
+/// A `UID STORE` of one quoted label, as one of the keyword it stands as.
+fn label_store(line: &str) -> Option<String> {
+    let (command, label) = line.split_once(LABELS)?;
+    let label = label.trim().strip_prefix('(')?.strip_suffix(')')?;
+    if !command.contains("UID STORE ") {
+        return None;
+    }
+
+    let mut store = format!("{command}FLAGS ({LABEL_KEYWORD}");
+    for byte in unquoted(label).bytes() {
+        write!(store, "{byte:02x}").unwrap();
+    }
+
+    store.push_str(")\r\n");
+    Some(store)
 }
 
 /// Passes on a command's literal of `len` bytes, as an `APPEND` sends, and

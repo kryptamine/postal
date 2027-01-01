@@ -34,4 +34,4 @@ size: 100x32  cursor: hidden
 │                                 ││                                                               │
 │                                 ││                                                               │
 └─────────────────────────────────┘└───────────────────────────────────────────────────────────────┘
- j/k move  ^d/^u scroll  enter read  F forward  o links  q quit  / search  f folders  ?: help
+ j/k move  ^d/^u scroll  enter read  t label  F forward  o links  q quit  / search  ?: help

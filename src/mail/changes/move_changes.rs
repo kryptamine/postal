@@ -10,14 +10,31 @@ use crate::{
     mail::update::Update,
 };
 
-/// Makes every move the Cache queues for the server, selecting the Folder
-/// each starts from.
+/// The moves sent together: a Label is stored through Gmail's All Mail, so
+/// a Message must be back in it by then, and not yet gone from it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Leg {
+    /// To Trash or Spam, or off the server.
+    OutOfAllMail,
+    Within,
+}
+
+/// Makes every move of `leg` the Cache queues for the server, selecting the
+/// Folder each starts from.
 pub async fn send(
     server: &mut ImapSession,
     cache: &Cache,
+    leg: Leg,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let pending = cache.pending_moves()?;
+    let mut pending = cache.pending_moves()?;
+    if pending.is_empty() {
+        return Ok(());
+    }
+
+    let folders = cache.folders()?;
+    let last = leg == Leg::OutOfAllMail;
+    pending.retain(|m| m.to.outside_all_mail(&folders) == last);
     if pending.is_empty() {
         return Ok(());
     }
@@ -142,7 +159,11 @@ async fn erase(
 
 /// Brings a cached Folder moved into up to the server, so the Messages
 /// show there before it is opened; one never synced waits for its opening.
-async fn resync(server: &mut ImapSession, cache: &Cache, folder: &FolderName) -> Result<(), Error> {
+pub(super) async fn resync(
+    server: &mut ImapSession,
+    cache: &Cache,
+    folder: &FolderName,
+) -> Result<(), Error> {
     if cache.state(folder)?.is_none() {
         return Ok(());
     }
@@ -172,12 +193,13 @@ impl Copies {
             Vec::new()
         };
 
-        let named = |role| folders.iter().find(|f| f.role == Some(role));
+        let all_mail = folders.iter().find(|f| f.role == Some(Role::All));
         Ok(Self {
-            all_mail: named(Role::All).map(|f| f.name.clone()),
-            apart: [Role::Trash, Role::Spam]
-                .into_iter()
-                .filter_map(|role| named(role).map(|f| f.name.clone()))
+            all_mail: all_mail.map(|f| f.name.clone()),
+            apart: folders
+                .iter()
+                .filter(|f| f.role.is_some_and(Role::outside_all_mail))
+                .map(|f| f.name.clone())
                 .collect(),
         })
     }

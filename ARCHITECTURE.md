@@ -42,8 +42,8 @@ Lowest first:
   (the IMAP boundary: an opened Folder is an `OpenFolder`, which alone
   carries the commands on its Messages), `connection/` (one Account's two
   connections, `serve`, reconnecting after a backoff, waking from sleep), `watch/` (the sync connection's IDLE, the
-  Folder counts, the new mail worth a notification), `changes/` (the flags
-  and moves queued for the server), `fetch/` (what the screen asks of the
+  Folder counts, the new mail worth a notification), `changes/` (the flags,
+  Labels and moves queued for the server), `fetch/` (what the screen asks of the
   fetch connection: bodies, parts, Threads, older pages), `passes/` (what
   the fetch connection does while idle: envelopes, whole Folders, Sent,
   Snippets, the search index, Gmail's Labels), `outbox/` (the Outbox flush over SMTP) and
@@ -55,13 +55,13 @@ Lowest first:
   text field every typed line shares), `react/`
   (what a `Step`, a `Steer`, an `Update`, the mouse or a timer does), `frame/` (the
   draw, the layout, the Theme), `terminal/` (the backend, input, the tty),
-  `list/` (the Message List, Search, marking, and moving Messages out
-  of a Folder), `preview/` (the
+  `list/` (the Message List, Search, marking, labelling, and moving
+  Messages out of a Folder), `preview/` (the
   Preview, the Thread, link hints), `scene/` (the mail on screen, to find
   what is under the pointer), `highlight/` (what of its text the mouse marks),
   `drafts/` (composing, the Draft and
   Local Drafts panes), `popup/` (the layers over the screen: help, the
-  Folder Picker, Settings), `takeover/` (asking a TUI in another terminal
+  Folder Picker, the Labels, Settings), `takeover/` (asking a TUI in another terminal
   to move here, and leaving for one), `widgets/` (small drawing pieces), `outside/`
   (the pager, opening a Message elsewhere, attachments opened or saved, the
   clipboard, the Releases found, installed and restarted on), `onboarding/`

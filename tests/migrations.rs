@@ -155,6 +155,11 @@ fn a_cache_of_schema_39_survives() {
     survives(39);
 }
 
+#[test]
+fn a_cache_of_schema_40_survives() {
+    survives(40);
+}
+
 // CONDSTORE reports only the flags changed since the Cache was written,
 // which leaves out every star set before Postal kept them.
 #[test]
@@ -177,6 +182,8 @@ fn a_star_set_before_the_cache_kept_them_is_shown() {
              ALTER TABLE moved DROP COLUMN starred;
              DROP TABLE label;
              DROP TABLE label_sync;
+             DROP TABLE label_change;
+             ALTER TABLE moved DROP COLUMN by_label;
              PRAGMA user_version = 36;",
         )
         .unwrap();
@@ -223,6 +230,8 @@ fn a_body_two_folders_shared_is_fetched_for_each() {
              ALTER TABLE moved DROP COLUMN starred;
              DROP TABLE label;
              DROP TABLE label_sync;
+             DROP TABLE label_change;
+             ALTER TABLE moved DROP COLUMN by_label;
              PRAGMA user_version = 34;",
         )
         .unwrap();

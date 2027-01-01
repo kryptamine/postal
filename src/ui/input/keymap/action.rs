@@ -43,7 +43,10 @@ pub enum Action {
     Archive,
     /// Move, as Delete, to a Folder the Folder Picker picks.
     MoveTo,
-    /// Undo of the latest move, Draft discard or held Send not yet taken back.
+    /// Labels put on the Messages a Delete would take, or taken off.
+    Label,
+    /// Undo of the latest move, Label change, Draft discard or held Send not
+    /// yet taken back.
     Undo,
     /// A new Draft in `$EDITOR`.
     Compose,

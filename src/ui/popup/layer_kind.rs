@@ -1,6 +1,7 @@
 use crate::{
     ui::drafts::draft_preview::DraftPreview, ui::drafts::local_drafts::LocalDrafts,
-    ui::popup::folder_picker::FolderPicker, ui::popup::layer::Layer, ui::popup::settings::Settings,
+    ui::popup::folder_picker::FolderPicker, ui::popup::label_picker::LabelPicker,
+    ui::popup::layer::Layer, ui::popup::settings::Settings,
     ui::preview::attachment_hints::AttachmentHints, ui::preview::link_hints::LinkHints,
 };
 
@@ -49,6 +50,7 @@ kinds!(
     Draft(DraftPreview),
     LocalDrafts(LocalDrafts),
     Picker(FolderPicker),
+    Labels(LabelPicker),
     Hints(LinkHints),
     AttachmentHints(AttachmentHints),
 );

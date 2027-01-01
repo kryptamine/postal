@@ -69,6 +69,22 @@ impl<'a> OpenFolder<'a> {
         Ok(())
     }
 
+    /// Puts Gmail's Label of the Folder named `label` on `uids`, or takes it
+    /// off. In that Folder itself Gmail says `OK` and does nothing.
+    pub async fn store_label(
+        &mut self,
+        uids: &[Uid],
+        label: &FolderName,
+        added: bool,
+    ) -> Result<(), Error> {
+        let sign = if added { '+' } else { '-' };
+        let (set, name) = (uid_set(uids), quoted(label.as_str()));
+        let command = format!("UID STORE {set} {sign}X-GM-LABELS ({name})");
+        self.run(command, |_| false).await?;
+        tracing::info!("stored {sign}{label} on {} Messages", uids.len());
+        Ok(())
+    }
+
     /// Moves `uids` of this Folder to the Folder named `to`, and
     /// returns each move the server named.
     pub async fn move_to(&mut self, uids: &[Uid], to: &FolderName) -> Result<Vec<Moved>, Error> {
@@ -240,6 +256,29 @@ impl<'a> OpenFolder<'a> {
     /// The UIDs of this Folder's Messages in Gmail's Thread `id`.
     pub async fn thread(&mut self, id: ThreadId) -> Result<Vec<Uid>, Error> {
         self.search(&format!("X-GM-THRID {id}")).await
+    }
+
+    /// Gmail's Messages `keys` with their UIDs in this Folder; one that it
+    /// does not hold is left out.
+    pub async fn uids_of(&mut self, keys: &[BodyKey]) -> Result<Vec<(BodyKey, Uid)>, Error> {
+        let Some(criteria) = any_of(keys) else {
+            return Ok(Vec::new());
+        };
+
+        let uids = self.search(&criteria).await?;
+        let mut found = Vec::new();
+        if uids.is_empty() {
+            return Ok(found);
+        }
+
+        // A search tells which UIDs match, not which Message each is.
+        let command = format!("UID FETCH {} (UID X-GM-MSGID)", uid_set(&uids));
+        self.answered(command, |_, answer| {
+            let named = attributes::gmail_id(answer).zip(attributes::uid(answer));
+            found.extend(named.map(|(id, uid)| (BodyKey::of_gmail(id), uid)));
+        })
+        .await?;
+        Ok(found)
     }
 
     /// `None` when no Message has this UID any more.
@@ -491,6 +530,17 @@ impl<'a> OpenFolder<'a> {
         found.sort_unstable();
         Ok(found)
     }
+}
+
+/// The search for any of Gmail's Messages `keys`; `None` for none. IMAP's
+/// `OR` takes two, so it halves them, to nest no deeper than it must.
+fn any_of(keys: &[BodyKey]) -> Option<String> {
+    if let [key] = keys {
+        return Some(format!("X-GM-MSGID {}", key.get().cast_unsigned()));
+    }
+
+    let (left, right) = keys.split_at(keys.len() / 2);
+    Some(format!("OR {} {}", any_of(left)?, any_of(right)?))
 }
 
 fn quoted(name: &str) -> String {

@@ -1,6 +1,6 @@
 use rusqlite::params;
 
-use super::{Cache, Error, bodies, correspondence, labels};
+use super::{Cache, Error, bodies, correspondence, told_labels};
 use crate::{
     domain::body_key::BodyKey, domain::correspondence::Correspondence, domain::message::Message,
     domain::thread_id::ThreadId,
@@ -54,7 +54,7 @@ impl Cache {
                     m.attachments.stored(),
                     m.starred,
                 ])?;
-                labels::write(&transaction, self.email().as_str(), m)?;
+                told_labels::write_row(&transaction, self.email().as_str(), m)?;
             }
 
             drop(insert);

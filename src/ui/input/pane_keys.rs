@@ -4,6 +4,7 @@ use crate::{
     ui::exit::Exit,
     ui::input::keymap::Action,
     ui::input::step::{Drafting, Steer, Step},
+    ui::input::travel::Travel,
     ui::list::inbox_view::InboxView,
     ui::popup::help::Help,
     ui::preview::reading::Reading,
@@ -27,6 +28,7 @@ pub fn act(
         Some(Action::Delete) => Step::Steer(Steer::Delete),
         Some(Action::Archive) => Step::Steer(Steer::Archive),
         Some(Action::MoveTo) => Step::Steer(Steer::Pick),
+        Some(Action::Label) => Step::Steer(Steer::PickLabels),
         Some(Action::Undo) => Step::Steer(Steer::Undo),
         Some(Action::Compose) => Step::Draft(Drafting::Compose),
         Some(Action::Reply(to)) => Step::Reply(to),
@@ -68,15 +70,17 @@ pub fn act(
             Step::Stay
         }
         Some(Action::Scroll(scroll)) => {
-            let travel = scroll.travel(half_page);
-            match screen.showing.reading_mut() {
-                Some(reading) => reading.scroll(travel),
-                None => view.scroll(travel),
-            }
-
+            self::scroll(scroll.travel(half_page), view, screen);
             Step::Stay
         }
         None => Step::Stay,
+    }
+}
+
+const fn scroll(travel: Travel, view: &mut InboxView, screen: &mut Screen) {
+    match screen.showing.reading_mut() {
+        Some(reading) => reading.scroll(travel),
+        None => view.scroll(travel),
     }
 }
 
