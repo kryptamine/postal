@@ -1,22 +1,32 @@
-//! `UID STORE` of the flags the fake keeps.
+//! `UID STORE` of the flags the fake keeps, and of Gmail's labels.
 
-use imap_next::imap_types::{
-    command::{Command, CommandBody},
-    flag::Flag,
-    flag::{StoreResponse, StoreType},
-    response::Status,
+use imap_next::{
+    imap_types::{
+        command::{Command, CommandBody},
+        flag::Flag,
+        flag::{StoreResponse, StoreType},
+        response::Status,
+    },
+    server::Server,
 };
 
-use super::{Inbox, Opened, Refusal, Stored, fetch::fetched, message::FakeMessage};
+use super::{Inbox, Opened, Refusal, Stored, fetch::fetched, labels, message::FakeMessage};
 
 /// A plain `NO` while `FakeImap::refuse` refuses every `STORE`, else `store`.
 pub(super) fn refused_or_stored(
+    server: &mut Server,
     inbox: &mut Inbox,
     command: Command<'static>,
     opened: &Opened,
 ) -> Status<'static> {
     if inbox.refusals.contains(&Refusal::Store) {
         return Status::no(Some(command.tag), None, "Internal error").unwrap();
+    }
+
+    if let CommandBody::Store { flags, .. } = &command.body
+        && let Some(label) = flags.first().and_then(labels::stands_for)
+    {
+        return labels::store(server, inbox, command, opened, &label);
     }
 
     store(inbox, command, opened)

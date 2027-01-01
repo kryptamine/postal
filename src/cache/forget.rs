@@ -6,7 +6,7 @@ use super::{Error, schema};
 
 /// Every table that names an Account in `account`. The passes go with the
 /// Correspondents they learnt, so a relinked Account reads them again.
-const TABLES: [&str; 11] = [
+const TABLES: [&str; 12] = [
     "mailbox",
     "message",
     "thread_message",
@@ -17,6 +17,7 @@ const TABLES: [&str; 11] = [
     "sent_pass",
     "envelope_pass",
     "label",
+    "label_change",
     "label_sync",
 ];
 

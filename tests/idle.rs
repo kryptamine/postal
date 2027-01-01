@@ -431,7 +431,7 @@ fn updated_just_now_goes_after_a_while() {
     let home = Home::for_server(&server);
     let mut t = home
         .terminal()
-        .size(120, 30)
+        .size(140, 30)
         // Past the first sync's background work, so only the fade redraws.
         .env("POSTAL_FRESH", "6")
         .timeout(Duration::from_secs(15))

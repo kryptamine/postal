@@ -1,6 +1,6 @@
 use rusqlite::{OptionalExtension, params};
 
-use super::{Cache, Error, labels};
+use super::{Cache, Error, told_labels};
 use crate::{domain::message_labels::MessageLabels, domain::uid::Uid};
 
 /// How far the Labels of the Messages in one Folder are known.
@@ -45,8 +45,7 @@ impl Cache {
             let mut changed = false;
             for message in read {
                 let account = self.email().as_str();
-                changed |=
-                    labels::replace(&transaction, account, message.body_key, &message.labels)?;
+                changed |= told_labels::write(&transaction, account, message)?;
             }
 
             transaction.execute(

@@ -17,6 +17,9 @@ use crate::{
     ui::popup::folder_picker::FolderPicker,
     ui::popup::hints_layer,
     ui::popup::hit::Hit,
+    ui::popup::label_layer,
+    ui::popup::label_picker::LabelPicker,
+    ui::popup::label_popup,
     ui::popup::layer_act::Act,
     ui::popup::picker_layer,
     ui::popup::picker_popup,
@@ -37,6 +40,7 @@ pub enum Layer {
     Draft(DraftPreview),
     LocalDrafts(LocalDrafts),
     Picker(FolderPicker),
+    Labels(LabelPicker),
     Hints(LinkHints),
     AttachmentHints(AttachmentHints),
 }
@@ -48,6 +52,7 @@ impl Layer {
             Self::Draft(preview) => draft_layer::key(preview, key),
             Self::LocalDrafts(local) => local_drafts_layer::key(local, key),
             Self::Picker(picker) => picker_layer::key(picker, key),
+            Self::Labels(picker) => label_layer::key(picker, key),
             Self::Hints(hints) => hints_layer::key(hints, key),
             Self::AttachmentHints(hints) => hints_layer::attachment_key(hints, key),
         }
@@ -59,6 +64,7 @@ impl Layer {
             Self::LocalDrafts(local) => local.wheel(travel),
             Self::Settings(settings) => settings.wheel(travel),
             Self::Picker(picker) => picker.list.wheel(travel),
+            Self::Labels(picker) => picker.list.wheel(travel),
             Self::Hints(_) | Self::AttachmentHints(_) => {}
         }
     }
@@ -69,6 +75,7 @@ impl Layer {
         match self {
             Self::Settings(settings) => Some(settings_popup::popup(body, settings)),
             Self::Picker(picker) => Some(picker_popup::popup(body, picker)),
+            Self::Labels(picker) => Some(label_popup::popup(body, picker)),
             Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
                 None
             }
@@ -80,6 +87,7 @@ impl Layer {
         match self {
             Self::Settings(settings) => settings_popup::hit(body, settings, at),
             Self::Picker(picker) => picker_popup::hit(body, picker, at),
+            Self::Labels(picker) => label_popup::hit(body, picker, at),
             Self::LocalDrafts(local) => local_drafts_layer::hit(local, body, at),
             Self::Draft(_) | Self::Hints(_) | Self::AttachmentHints(_) => None,
         }
@@ -91,6 +99,7 @@ impl Layer {
         match self {
             Self::Settings(settings) => settings.click(hit),
             Self::Picker(picker) => picker_layer::click(picker, hit),
+            Self::Labels(picker) => label_layer::click(picker, hit),
             Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
                 Act::Stay
             }
@@ -103,6 +112,7 @@ impl Layer {
             Self::Draft(_)
             | Self::LocalDrafts(_)
             | Self::Picker(_)
+            | Self::Labels(_)
             | Self::Hints(_)
             | Self::AttachmentHints(_) => Act::Close(Step::Stay),
         }
@@ -116,6 +126,7 @@ impl Layer {
                 local_drafts_layer::draw(local, frame, theme, accounts, body);
             }
             Self::Picker(picker) => picker_layer::draw(picker, frame, theme, body),
+            Self::Labels(picker) => label_layer::draw(picker, frame, theme, body),
             // The panes draw their own labels.
             Self::Hints(_) | Self::AttachmentHints(_) => {}
         }
@@ -128,7 +139,7 @@ impl Layer {
             Self::Settings(_) => Some(Mode::Settings),
             Self::Draft(preview) => Some(draft_layer::mode(preview)),
             Self::LocalDrafts(_) => Some(Mode::LocalDrafts),
-            Self::Picker(_) | Self::Hints(_) | Self::AttachmentHints(_) => None,
+            Self::Picker(_) | Self::Labels(_) | Self::Hints(_) | Self::AttachmentHints(_) => None,
         }
     }
 
@@ -137,6 +148,7 @@ impl Layer {
     pub const fn hints(&self) -> Option<&'static [Hint]> {
         match self {
             Self::Picker(_) => Some(picker_layer::HINTS),
+            Self::Labels(_) => Some(label_layer::HINTS),
             Self::Settings(settings) => settings_layer::hints(settings),
             Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
                 None
@@ -154,14 +166,18 @@ impl Layer {
         match self {
             Self::Hints(hints) => Some(&hints.hinted_on),
             Self::AttachmentHints(hints) => Some(&hints.hinted_on),
-            Self::Settings(_) | Self::Draft(_) | Self::LocalDrafts(_) | Self::Picker(_) => None,
+            Self::Settings(_)
+            | Self::Draft(_)
+            | Self::LocalDrafts(_)
+            | Self::Picker(_)
+            | Self::Labels(_) => None,
         }
     }
 
     /// Whether it keeps the selected Thread's Dwell from running.
     pub(super) const fn holds_dwell(&self) -> bool {
         match self {
-            Self::Picker(_) | Self::LocalDrafts(_) | Self::Draft(_) => true,
+            Self::Picker(_) | Self::Labels(_) | Self::LocalDrafts(_) | Self::Draft(_) => true,
             Self::Settings(_) | Self::Hints(_) | Self::AttachmentHints(_) => false,
         }
     }
@@ -170,7 +186,7 @@ impl Layer {
     pub(super) const fn rank(&self) -> u8 {
         match self {
             Self::Hints(_) | Self::AttachmentHints(_) => 0,
-            Self::Picker(_) => 1,
+            Self::Picker(_) | Self::Labels(_) => 1,
             Self::LocalDrafts(_) => 2,
             Self::Draft(_) => 3,
             Self::Settings(_) => 4,

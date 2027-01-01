@@ -2,8 +2,8 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
-    Cache, Changes, Error, Reported, Written, correspondence, flags, folder_key::FolderKey, labels,
-    moves,
+    Cache, Changes, Error, Reported, Written, correspondence, flags, folder_key::FolderKey, moves,
+    told_labels,
 };
 use crate::{
     domain::flag::Flag, domain::folder_name::FolderName, domain::new_message::NewMessage,
@@ -234,8 +234,8 @@ fn write_state(
     Ok(())
 }
 
-/// A row whose move the server has yet to see stays out: the server
-/// still lists it in `folder`.
+/// A row whose move the server has yet to see stays out, and one whose Label
+/// it has yet to take off: the server still lists it in `folder`.
 pub(super) fn insert(
     connection: &Connection,
     key: FolderKey<'_>,
@@ -250,7 +250,9 @@ pub(super) fn insert(
          SELECT ?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12, ?13, ?14, ?15, ?16, ?17,
                 ?18, ?19, ?20, ?21, ?22
          WHERE NOT EXISTS (SELECT 1 FROM leaving WHERE account = ?17 AND mailbox = ?13
-                             AND uid = ?1)",
+                             AND uid = ?1)
+           AND NOT EXISTS (SELECT 1 FROM label_change WHERE account = ?17 AND key = ?2
+                             AND mailbox = ?13 AND NOT added)",
     )?;
     for new in rows {
         let (m, part) = (&new.row, new.text_part.as_ref());
@@ -278,7 +280,7 @@ pub(super) fn insert(
             m.root,
             m.starred,
         ])?;
-        labels::write(connection, account, m)?;
+        told_labels::write_row(connection, account, m)?;
     }
 
     drop(insert);

@@ -1,11 +1,11 @@
 //! The domain's ids as `SQLite` values, so `rusqlite` is named only in the Cache.
 
-use rusqlite::types::{Assign, FromSql, FromSqlResult, ToSql, ValueRef};
+use rusqlite::types::{Assign, FromSql, FromSqlError, FromSqlResult, ToSql, ValueRef};
 
 use crate::{
     domain::address::Address, domain::attachment::Attachments, domain::body_key::BodyKey,
-    domain::folder_name::FolderName, domain::labels::Labels, domain::root_id::RootId,
-    domain::thread_id::ThreadId, domain::uid::Uid,
+    domain::folder_name::FolderName, domain::label_folder::LabelFolder, domain::labels::Labels,
+    domain::root_id::RootId, domain::thread_id::ThreadId, domain::uid::Uid,
 };
 
 impl ToSql for Uid {
@@ -67,6 +67,19 @@ impl ToSql for FolderName {
 impl FromSql for FolderName {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         String::column_result(value).map(Self::from)
+    }
+}
+
+impl ToSql for LabelFolder {
+    fn to_sql(&self, to: Assign<'_>) -> rusqlite::Result<()> {
+        self.folder().to_sql(to)
+    }
+}
+
+/// Only a Label's Folder is ever written, so another is a broken row.
+impl FromSql for LabelFolder {
+    fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
+        Self::of(FolderName::column_result(value)?).ok_or(FromSqlError::InvalidType)
     }
 }
 

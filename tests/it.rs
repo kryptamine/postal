@@ -66,6 +66,7 @@ mod pager;
 mod picks;
 mod preview;
 mod private_dirs;
+mod put_labels;
 mod quotes;
 mod reading;
 mod reconnect;

@@ -258,7 +258,7 @@ impl Settings {
                 Act::Stay
             }
             Hit::Setting(row) => self.click_row(*row),
-            Hit::Folder(_) | Hit::Draft(_) => Act::Stay,
+            Hit::Folder(_) | Hit::Label(_) | Hit::Draft(_) => Act::Stay,
         }
     }
 

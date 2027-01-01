@@ -39,7 +39,7 @@ pub fn key(picker: &mut FolderPicker, key: KeyEvent) -> Act {
 pub fn click(picker: &mut FolderPicker, hit: &Hit) -> Act {
     let listed = match hit {
         Hit::Folder(folder) => picker.select(folder),
-        Hit::Tab(_) | Hit::Setting(_) | Hit::Draft(_) => false,
+        Hit::Label(_) | Hit::Tab(_) | Hit::Setting(_) | Hit::Draft(_) => false,
     };
 
     match picker.purpose() {

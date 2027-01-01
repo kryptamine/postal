@@ -21,8 +21,8 @@ than delete what the step could not carry.
   alters the tables in place, and adds a fixture under `tests/fixtures/cache/`
   of the schema before it, written by the ignored test in
   `tests/migrations.rs`, with a test that opens it.
-- **Pending state is always carried over**: every row of `flag_change` and
-  `moved`. A step may clear derived rows (bodies, Snippets, a Folder's sync
+- **Pending state is always carried over**: every row of `flag_change`,
+  `label_change` and `moved`. A step may clear derived rows (bodies, Snippets, a Folder's sync
   state, `correspondence`, `sent_pass`, `envelope_pass`, `label_sync`) and
   let the sync refill them.
 - **Rebuild is the fallback**, for a Cache that fails `quick_check` and one

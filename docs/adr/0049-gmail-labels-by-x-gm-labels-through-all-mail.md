@@ -12,8 +12,23 @@ The Cache keeps them by `X-GM-MSGID`, once for every copy of a Message.
 **Every change is a `UID STORE ±X-GM-LABELS` in All Mail**, on the UID a
 search by `X-GM-MSGID` finds. A change waits in a queue of its own, as a
 flag's does (ADR 0011), and names a Message by that ID, so no UIDVALIDITY
-can strand it. Its Undo is the opposite change. All Mail holds nothing of
-Trash and Spam, so Labels are not changed there.
+can strand it. The Messages are looked up 50 to a search, joined by `OR`.
+Its Undo is the opposite change. All Mail holds nothing of Trash and Spam,
+so Labels are not changed there.
+
+**What the server tells yields to the queue.** Until a change is sent, a
+sync of Labels writes it over what it read. A refused one is dropped, and
+the Labels of its Message are read again in the same open of All Mail.
+
+**Labels are sent between the moves.** Those to Trash and Spam go after
+them, as they take the Message out of All Mail. The rest go before: an Undo
+of a Delete brings the Message back into it, and a Move out of a Label's
+Folder needs the UID there, which goes with the Label.
+
+**A Label taken off takes the row out of its Folder**, into `moved` as a
+Move would, marked `by_label` so that no `UID MOVE` is sent for it. An Undo
+or a refusal puts the row back. Put back on once the server took it off, the
+Message gets a new UID there, and the old row gives way to the new one.
 
 **One background sync of All Mail keeps them current.** It remembers the
 mod-sequence up to which the Labels are known, and asks for those changed

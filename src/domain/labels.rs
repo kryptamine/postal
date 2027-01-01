@@ -26,6 +26,21 @@ impl Labels {
         self.stored.insert_str(at, name);
     }
 
+    pub fn contains(&self, name: &str) -> bool {
+        self.iter().any(|held| held == name)
+    }
+
+    pub fn set(&mut self, name: &str, on: bool) {
+        if on {
+            self.add(name);
+        } else {
+            let kept = self.stored.split_inclusive('\n');
+            self.stored = kept
+                .filter(|line| line.trim_end_matches('\n') != name)
+                .collect();
+        }
+    }
+
     pub fn merge(&mut self, other: &Self) {
         for name in other.iter() {
             self.add(name);

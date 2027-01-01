@@ -44,6 +44,11 @@ impl Role {
         }
     }
 
+    /// Gmail's All Mail holds every Message but those of these Folders.
+    pub const fn outside_all_mail(self) -> bool {
+        matches!(self, Self::Trash | Self::Spam)
+    }
+
     pub fn from_label(label: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|role| role.label() == label)
     }

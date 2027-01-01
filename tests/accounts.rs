@@ -485,6 +485,9 @@ fn picks_across_accounts_go_to_each_trash_and_back_in_one_undo() {
     t.send(Key::Char('m')).unwrap();
     t.wait_until(|s| s.contains("pick one Account's Threads to move"))
         .unwrap();
+    t.send(Key::Char('t')).unwrap();
+    t.wait_until(|s| s.contains("pick one Account's Threads to label"))
+        .unwrap();
 
     t.send(Key::Backspace).unwrap();
     t.wait_until(|s| s.contains("2 deleted · u to undo"))
@@ -685,7 +688,7 @@ fn a_sync_names_no_account_and_ends_in_updated_just_now() {
     let mut t = two
         .home
         .terminal()
-        .size(120, 30)
+        .size(140, 30)
         .env("POSTAL_FRESH", "10")
         .spawn(env!("CARGO_BIN_EXE_postal"))
         .unwrap();

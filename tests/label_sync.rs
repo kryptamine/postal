@@ -123,6 +123,8 @@ fn forget_labels(home: &Home) {
         .execute_batch(
             "DROP TABLE label;
              DROP TABLE label_sync;
+             DROP TABLE label_change;
+             ALTER TABLE moved DROP COLUMN by_label;
              PRAGMA user_version = 38;",
         )
         .unwrap();

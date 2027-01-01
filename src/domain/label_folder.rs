@@ -6,8 +6,10 @@ use crate::domain::{
 /// Under which Gmail lists its own Folders, by the language of the Account.
 const OWN: [&str; 2] = ["[Gmail]", "[Google Mail]"];
 
-/// The Folder of a Label on Gmail.
+/// The Folder of a Label on Gmail, which the server names as the Label.
+#[derive(Clone, PartialEq, Eq)]
 pub struct LabelFolder {
+    folder: FolderName,
     name: String,
 }
 
@@ -21,7 +23,11 @@ impl LabelFolder {
         }
 
         let name = modified_utf7::decode(listed).replace(char::is_control, " ");
-        Some(Self { name })
+        Some(Self { folder, name })
+    }
+
+    pub const fn folder(&self) -> &FolderName {
+        &self.folder
     }
 
     /// The Label as people read it, a control character a space.

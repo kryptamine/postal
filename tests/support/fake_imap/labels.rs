@@ -1,7 +1,25 @@
-//! Gmail's labels put on and taken off, and its items of a `FETCH`,
-//! `X-GM-LABELS` told from the Folders that hold a Message, as on Gmail.
+//! Gmail's labels put on and taken off, by a test or a `STORE`, and its
+//! items of a `FETCH`, `X-GM-LABELS` told from the Folders that hold a
+//! Message, as on Gmail.
 
-use super::{super::relay::GmailItems, FakeImap, INBOX, Inbox, Stored};
+use std::num::NonZeroU32;
+
+use imap_next::{
+    imap_types::{
+        command::{Command, CommandBody},
+        core::Vec1,
+        fetch::MessageDataItem,
+        flag::{Flag, StoreType},
+        response::{Data, Status},
+    },
+    server::Server,
+};
+
+use super::{
+    super::relay::{GmailItems, LABEL_KEYWORD},
+    FakeImap, Folder, INBOX, Inbox, Opened, Stored,
+    fetch::fetched,
+};
 
 /// Gmail's own labels, by the special use `LIST` gives their Folders.
 const OWN: [(&str, &str); 4] = [
@@ -46,6 +64,77 @@ impl Inbox {
             folder.stored(uid).modseq = modseq;
         }
     }
+}
+
+/// The label the relay had `flag` stand for.
+pub(super) fn stands_for(flag: &Flag<'_>) -> Option<String> {
+    let keyword = flag.to_string();
+    let hex = keyword.strip_prefix(LABEL_KEYWORD)?.as_bytes();
+    let bytes = hex
+        .chunks(2)
+        .map(|digits| u8::from_str_radix(std::str::from_utf8(digits).unwrap(), 16).unwrap());
+    Some(String::from_utf8(bytes.collect()).unwrap())
+}
+
+/// A `UID STORE ±X-GM-LABELS` of `label` in the Folder `opened`, as Gmail
+/// does it: `OK` with nothing done for that Folder's own label, and a label
+/// put on that is not listed yet is made.
+pub(super) fn store(
+    server: &mut Server,
+    inbox: &mut Inbox,
+    command: Command<'static>,
+    opened: &Opened,
+    label: &str,
+) -> Status<'static> {
+    let tag = Some(command.tag);
+    let CommandBody::Store {
+        sequence_set,
+        kind,
+        uid: true,
+        ..
+    } = command.body
+    else {
+        return Status::bad(tag, None, "not faked").unwrap();
+    };
+
+    let Some(folder) = inbox.folder(&opened.folder).filter(|_| opened.writable) else {
+        return Status::no(tag, None, "STORE needs a Folder selected read-write").unwrap();
+    };
+
+    let named: Vec<_> = fetched(folder, &sequence_set, true, None)
+        .map(|(seq, stored)| (seq, stored.uid, stored.msgid, stored.message.clone()))
+        .collect();
+    if label != opened.folder {
+        if inbox.folder(label).is_none() {
+            inbox.folders.push(Folder::new(label, &[]));
+        }
+
+        for (_, _, msgid, message) in &named {
+            let labelled = inbox.folder_mut(label);
+            let held = labelled.messages.iter().any(|m| m.msgid == *msgid);
+            match kind {
+                StoreType::Add if !held => drop(labelled.push(*msgid, message.clone())),
+                StoreType::Remove if held => {
+                    labelled.bump();
+                    labelled.messages.retain(|m| m.msgid != *msgid);
+                }
+                _ => continue,
+            }
+
+            inbox.raise(*msgid);
+        }
+    }
+
+    // The relay adds the labels each has now.
+    for (seq, uid, ..) in named {
+        let uid = MessageDataItem::Uid(NonZeroU32::new(uid).unwrap());
+        server.enqueue_data(Data::Fetch {
+            seq: NonZeroU32::new(seq).unwrap(),
+            items: Vec1::from(uid),
+        });
+    }
+
+    Status::ok(tag, None, "STORE completed").unwrap()
 }
 
 pub(super) fn items(inbox: &Inbox, open: &str, uid: u32) -> Option<GmailItems> {

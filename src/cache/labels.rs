@@ -1,6 +1,6 @@
 use rusqlite::{Connection, params};
 
-use crate::domain::{body_key::BodyKey, labels::Labels, message::Message};
+use crate::domain::{body_key::BodyKey, labels::Labels};
 
 /// The Labels of the Message whose Account and body key the columns name,
 /// one a line. A literal, so a window allocates nothing.
@@ -18,20 +18,6 @@ macro_rules! labels_of {
 
 pub(super) use labels_of;
 
-/// Keeps the Labels the server just gave `message`, in place of those it had;
-/// nothing for a Message of another server than Gmail.
-pub(super) fn write(
-    connection: &Connection,
-    account: &str,
-    message: &Message<()>,
-) -> rusqlite::Result<()> {
-    if message.thread.is_some() {
-        replace(connection, account, message.body_key, &message.labels)?;
-    }
-
-    Ok(())
-}
-
 /// Puts `labels` in place of those cached under `key`; false, with nothing
 /// written, when they are the same.
 pub(super) fn replace(
@@ -40,15 +26,7 @@ pub(super) fn replace(
     key: BodyKey,
     labels: &Labels,
 ) -> rusqlite::Result<bool> {
-    let mut cached = Labels::default();
-    let mut names =
-        connection.prepare_cached("SELECT name FROM label WHERE account = ?1 AND key = ?2")?;
-    let mut rows = names.query(params![account, key])?;
-    while let Some(row) = rows.next()? {
-        cached.add(row.get_ref(0)?.as_str()?);
-    }
-
-    if cached == *labels {
+    if cached(connection, account, key)? == *labels {
         return Ok(false);
     }
 
@@ -62,4 +40,20 @@ pub(super) fn replace(
     }
 
     Ok(true)
+}
+
+pub(super) fn cached(
+    connection: &Connection,
+    account: &str,
+    key: BodyKey,
+) -> rusqlite::Result<Labels> {
+    let mut cached = Labels::default();
+    let mut names =
+        connection.prepare_cached("SELECT name FROM label WHERE account = ?1 AND key = ?2")?;
+    let mut rows = names.query(params![account, key])?;
+    while let Some(row) = rows.next()? {
+        cached.add(row.get_ref(0)?.as_str()?);
+    }
+
+    Ok(cached)
 }

@@ -1,7 +1,8 @@
 use crate::{
     cache::Cache,
     mail::changes::flag_changes,
-    mail::changes::move_changes,
+    mail::changes::label_changes,
+    mail::changes::move_changes::{self, Leg},
     mail::fetch::thread_fetch,
     mail::imap::ImapSession,
     mail::outbox::outbox_flush::{self, Sender},
@@ -9,15 +10,18 @@ use crate::{
     mail::update::Update,
 };
 
-/// Sends the flag changes and the moves the Cache queues, flags first, as
-/// a move would leave them behind.
+/// Sends the flag changes, the moves and the Labels the Cache queues. Flags
+/// go first, as a move would leave them behind, and a move out of a Label's
+/// Folder before the Label goes, which would take the Message from there.
 pub async fn send_changes(
     server: &mut ImapSession,
     cache: &Cache,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
     flag_changes::send(server, cache).await?;
-    move_changes::send(server, cache, send).await
+    move_changes::send(server, cache, Leg::Within, send).await?;
+    label_changes::send(server, cache, send).await?;
+    move_changes::send(server, cache, Leg::OutOfAllMail, send).await
 }
 
 /// Sends the Outbox; true when SMTP accepted a Message. After one: its

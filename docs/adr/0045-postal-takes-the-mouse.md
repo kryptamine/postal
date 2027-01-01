@@ -79,6 +79,7 @@ need no text of their own. Only the breaks Postal added go.
   the pointer by then. In a Search the Query is typed on after a click, as
   after an arrow key.
 - **In the Folder Picker and Settings** one click does what `Enter` does.
+  Among the Labels `t` lists it ticks, as `Tab` does, for several at once.
   While Settings asks before an unlink, a click on a row or a tab only takes
   the question back. A click outside closes the popup, as `q` or `Esc` does,
   and what is being typed there is lost.
