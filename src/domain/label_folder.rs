@@ -26,6 +26,25 @@ impl LabelFolder {
         Some(Self { folder, name })
     }
 
+    /// The Label to make of a typed `name`; `None` when it cannot be one.
+    pub fn typed(name: &str) -> Option<Self> {
+        let name = name.trim();
+        // `\Inbox` stands for Gmail's own Label, and a part left empty is
+        // a sub-label still being typed.
+        if name.starts_with('\\')
+            || name.contains(char::is_control)
+            || name.split('/').any(|part| part.trim().is_empty())
+        {
+            return None;
+        }
+
+        Self::of(modified_utf7::encode(name).into())
+    }
+
+    pub fn same_but_case(&self, other: &Self) -> bool {
+        self.name.to_lowercase() == other.name.to_lowercase()
+    }
+
     pub const fn folder(&self) -> &FolderName {
         &self.folder
     }

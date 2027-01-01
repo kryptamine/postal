@@ -26,6 +26,11 @@ pub(super) fn refused_or_stored(
     if let CommandBody::Store { flags, .. } = &command.body
         && let Some(label) = flags.first().and_then(labels::stands_for)
     {
+        let refused = |r: &Refusal| matches!(r, Refusal::Label(name) if *name == label);
+        if inbox.refusals.iter().any(refused) {
+            return Status::no(Some(command.tag), None, "Invalid label name").unwrap();
+        }
+
         return labels::store(server, inbox, command, opened, &label);
     }
 

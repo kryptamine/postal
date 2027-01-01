@@ -93,6 +93,9 @@ pub enum Refusal {
     Append,
     /// Every `UID STORE`, of a flag or of `\Deleted` ahead of an expunge.
     Store,
+    /// Every `STORE` of the label of this name, as Gmail does for a name it
+    /// keeps to itself.
+    Label(&'static str),
     /// Every `STATUS` of the Folder of this name.
     Status(&'static str),
     /// Every `EXAMINE` or `SELECT` of the Folder of this name, answered as
@@ -379,6 +382,10 @@ impl FakeImap {
 
         inbox.folders.push(all);
         drop(inbox);
+    }
+
+    pub fn lists(&self, folder: &str) -> bool {
+        self.inbox.lock().unwrap().folder(folder).is_some()
     }
 
     /// Deletes the Folder, as another client may.

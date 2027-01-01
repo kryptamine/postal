@@ -26,6 +26,7 @@ mod compose_from;
 mod config;
 mod contacts;
 mod correspondent_list;
+mod create_labels;
 mod delete;
 mod drafts;
 mod edge_pager;

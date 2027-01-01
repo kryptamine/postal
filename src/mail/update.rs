@@ -31,6 +31,7 @@ pub enum Update {
     Indexing(Indexing),
     /// No Folder has this role: the moves queued to it were taken back.
     NoFolder(Role),
+    LabelRefused(String),
     /// An Undo found its Messages gone from where they were moved.
     Unrestored,
     /// The server could not erase: the Delete Forever was taken back.

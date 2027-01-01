@@ -15,7 +15,8 @@ use crate::{
 const AT_ONCE: usize = 50;
 
 /// Stores every Label change the Cache queues for the server, through All
-/// Mail (ADR 0049). A refused one is dropped, and the Labels read again.
+/// Mail (ADR 0049); Gmail makes a new Label. A refused change is dropped,
+/// and the Labels read again.
 pub async fn send(
     server: &mut ImapSession,
     cache: &Cache,
@@ -34,38 +35,37 @@ pub async fn send(
     };
 
     let Some(mut open) = open else {
-        tracing::warn!("no All Mail: {} Label changes taken back", pending.len());
-        cache.labels_refused(&pending, &[])?;
-        send(Update::NoFolder(Role::All));
-        send(Update::Inbox);
-        return Ok(());
+        return without_all_mail(cache, &pending, send);
     };
 
     let uids = uids(&mut open, &pending).await?;
     let uid = |key| uids.iter().find(|(of, _)| *of == key).map(|&(_, uid)| uid);
-    let (mut refused, mut landed) = (Vec::new(), Vec::new());
+    let listed: Vec<_> = cache.folders()?.into_iter().map(|f| f.name).collect();
+    let new = |c: &LabelChange| c.added && !listed.contains(c.label.folder());
+    let (mut refused, mut stored) = (Vec::new(), Vec::new());
     for group in pending.chunk_by(|a, b| (&a.label, a.added) == (&b.label, b.added)) {
         let (found, gone): (Vec<_>, Vec<_>) =
             group.iter().cloned().partition(|c| uid(c.key).is_some());
         refused.extend(gone);
-        let Some(LabelChange { label, added, .. }) = found.first() else {
+        let Some(first) = found.first() else {
             continue;
         };
 
-        let folder = label.folder();
+        let folder = first.label.folder();
         let on: Vec<Uid> = found.iter().filter_map(|c| uid(c.key)).collect();
-        match open.store_label(&on, folder, *added).await {
+        match open.store_label(&on, folder, first.added).await {
             Err(error) if error.refusal().is_some() => {
                 tracing::warn!("storing {folder} was refused: {error}");
-                refused.extend(found);
-                continue;
-            }
-            stored => stored?,
-        }
+                if new(first) {
+                    send(Update::LabelRefused(first.label.name().to_owned()));
+                }
 
-        cache.labels_sent(&found)?;
-        if *added {
-            landed.push(folder.clone());
+                refused.extend(found);
+            }
+            done => {
+                done?;
+                stored.extend(found);
+            }
         }
     }
 
@@ -74,10 +74,32 @@ pub async fn send(
         take_back(&mut open, cache, &refused, &named).await?;
     }
 
-    for folder in &landed {
-        resync(server, cache, folder).await?;
+    // Listed before its change leaves the queue, or a Label Gmail just made
+    // would be in neither for a moment.
+    if stored.iter().any(new) {
+        cache.list_folders(&server.folders().await?)?;
+        send(Update::Folders);
     }
 
+    cache.labels_sent(&stored)?;
+    let mut landed: Vec<_> = stored.iter().filter(|c| c.added).collect();
+    landed.dedup_by(|a, b| a.label == b.label);
+    for change in landed {
+        resync(server, cache, change.label.folder()).await?;
+    }
+
+    send(Update::Inbox);
+    Ok(())
+}
+
+fn without_all_mail(
+    cache: &Cache,
+    pending: &[LabelChange],
+    send: &impl Fn(Update),
+) -> Result<(), Error> {
+    tracing::warn!("no All Mail: {} Label changes taken back", pending.len());
+    cache.labels_refused(pending, &[])?;
+    send(Update::NoFolder(Role::All));
     send(Update::Inbox);
     Ok(())
 }

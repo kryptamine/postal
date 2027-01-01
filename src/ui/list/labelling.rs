@@ -55,7 +55,7 @@ pub fn pick(ui: &mut Ui, world: World) -> Result<(), Error> {
         body_key: m.body_key,
         labels: m.labels.clone(),
     });
-    let labels = LabelPicker::new(account, messages.collect(), &folders);
+    let labels = LabelPicker::new(account, messages.collect(), world.caches[account].labels()?);
     screen.over.open(labels);
     world.asks.send(account, Ask::ListFolders);
     Ok(())
