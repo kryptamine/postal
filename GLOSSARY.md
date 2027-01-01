@@ -9,8 +9,12 @@ One mailbox identity Postal reads: an email address at a Provider and its creden
 _Avoid_: user, profile, login
 
 **Folder**:
-One mailbox on the server, holding Messages; on Gmail, a label. Postal shows one Folder at a time.
-_Avoid_: mailbox, label, directory
+One mailbox on the server, holding Messages; on Gmail, a Label or one of Gmail's own. Postal shows one Folder at a time.
+_Avoid_: mailbox, directory
+
+**Label**:
+A name the user puts on a Message of a Gmail Account, which may have several at once; `/` in it makes a sub-label. Each is also a Folder, showing the Messages it is on. Gmail's own, such as the Inbox, Starred or Important, are none. Taken off in its own Folder, the Message leaves that Folder and stays in All Mail.
+_Avoid_: tag, category, keyword
 
 **Inbox**:
 The Folder named `INBOX` of an Account; with one Account, the one every run starts in.
