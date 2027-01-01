@@ -44,9 +44,18 @@ impl Labels {
         self.iter().collect::<Vec<_>>().join(", ")
     }
 
-    /// The lines in order, to be overwritten with their buffer reused.
-    pub const fn stored_mut(&mut self) -> &mut String {
-        &mut self.stored
+    /// Empties it, its buffer kept.
+    pub fn clear(&mut self) {
+        self.stored.clear();
+    }
+
+    /// Takes the names of `lines`, one each, in place of its own, its buffer
+    /// reused.
+    pub fn refill(&mut self, lines: &str) {
+        self.clear();
+        for name in lines.lines() {
+            self.add(name);
+        }
     }
 }
 
@@ -56,7 +65,6 @@ impl Serialize for Labels {
     }
 }
 
-/// As the Cache sorts them too.
 fn order(a: &str, b: &str) -> Ordering {
     lowercase(a).cmp(lowercase(b)).then_with(|| a.cmp(b))
 }

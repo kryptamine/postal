@@ -3,12 +3,11 @@ use rusqlite::{Connection, params};
 use crate::domain::message::Message;
 
 /// The Labels of the Message whose Account and body key the columns name,
-/// as `Labels` stores them. A literal, so a window allocates nothing.
+/// one a line. A literal, so a window allocates nothing.
 macro_rules! labels_of {
     ($account:literal, $key:literal) => {
         concat!(
-            "coalesce((SELECT group_concat(name || char(10), '' ORDER BY name COLLATE NOCASE, name)
-                       FROM label WHERE label.account = ",
+            "coalesce((SELECT group_concat(name, char(10)) FROM label WHERE label.account = ",
             $account,
             " AND label.key = ",
             $key,

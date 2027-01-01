@@ -3,14 +3,14 @@
 
 use std::{collections::HashSet, fmt::Write, ops::ControlFlow};
 
-use rusqlite::{Row, params, types::Type};
+use rusqlite::params;
 
 use super::{
     Cache, Error,
     labels::labels_of,
     query_sql::Select,
     scope::{self, Scope},
-    window,
+    window::{self, elsewhere_row, here_row, text_at},
 };
 use crate::{
     domain::body_key::BodyKey,
@@ -21,45 +21,27 @@ use crate::{
     domain::thread::Key,
 };
 
-/// The columns `window::read` takes, of a `message` row, at the local
-/// offset: the cards show local dates. Literals, so a window allocates
-/// nothing.
-macro_rules! message_row {
-    () => {
-        concat!(
-            "uid, body_key, received,
-             unixepoch(received, 'unixepoch', 'localtime') - received, unread, sender, subject,
-             coalesce(snippet, ''), thread, from_me, answered, from_line, to_line, attachments,
-             root, starred, ",
-            labels_of!("message.account", "message.body_key")
-        )
-    };
-}
-
 /// The rows of one Message's Threads, `?1`, of Gmail Threads, `?3`, and of
 /// Threads by `References`, `?4`, as JSON arrays. Without the indexes
 /// named, the planner scans the Account.
 const HERE: &str = concat!(
     "SELECT ",
-    message_row!(),
+    here_row!(),
     ", mailbox FROM message WHERE rowid IN (SELECT value FROM json_each(?1))
      UNION ALL SELECT ",
-    message_row!(),
+    here_row!(),
     ", mailbox FROM message INDEXED BY message_by_thread
      WHERE account = ?2 AND thread IN (SELECT value FROM json_each(?3))
      UNION ALL SELECT ",
-    message_row!(),
+    here_row!(),
     ", mailbox FROM message INDEXED BY message_by_root
      WHERE account = ?2 AND root IN (SELECT value FROM json_each(?4))"
 );
 
 /// The Messages of the Gmail Threads `?2` whose body is cached, by key.
 const ELSEWHERE: &str = concat!(
-    "SELECT 0, t.key, t.received,
-     unixepoch(t.received, 'unixepoch', 'localtime') - t.received, t.unread, t.sender,
-     t.subject, t.snippet, t.thread, t.from_me, t.answered, t.from_line, t.to_line,
-     t.attachments, NULL, t.starred, ",
-    labels_of!("t.account", "t.key"),
+    "SELECT ",
+    elsewhere_row!(),
     "
      FROM thread_message t JOIN body ON body.account = t.account AND body.key = t.key
      WHERE t.account = ?1 AND t.thread IN (SELECT value FROM json_each(?2))"
@@ -119,14 +101,14 @@ pub fn candidates(
     let select = Select::new(CANDIDATE, query, &scope.places(caches), kept);
     let mut seen: HashSet<(AccountId, BodyKey)> = HashSet::new();
     select.rows(&cache.connection(), |row| {
-        let email = text(row, 0)?;
+        let email = text_at(row, 0)?;
         let Some((account, folders)) =
             (scope.accounts.iter()).find(|(account, _)| caches[*account].email().as_str() == email)
         else {
             return Ok(ControlFlow::Continue(()));
         };
 
-        if scope::rank(folders, text(row, 1)?).is_none() {
+        if scope::rank(folders, text_at(row, 1)?).is_none() {
             return Ok(ControlFlow::Continue(()));
         }
 
@@ -143,7 +125,7 @@ pub fn candidates(
         found.found.push(Candidate {
             key: Key::new(account, row.get(3)?, row.get(6)?, body),
             row: row.get(4)?,
-            text: text(row, 5)?.to_owned(),
+            text: text_at(row, 5)?.to_owned(),
         });
         Ok(ControlFlow::Continue(()))
     })?;
@@ -198,7 +180,7 @@ impl Cache {
             scope.roots
         ])?;
         while let Some(row) = rows.next()? {
-            let Some(rank) = scope::rank(folders, text(row, 17)?) else {
+            let Some(rank) = scope::rank(folders, text_at(row, window::COLUMNS)?) else {
                 continue;
             };
 
@@ -276,10 +258,4 @@ fn lists(account: AccountId, wanted: &[(Key, i64)], scope: &mut Scope) -> bool {
     }
 
     any
-}
-
-fn text<'r>(row: &'r Row<'_>, index: usize) -> rusqlite::Result<&'r str> {
-    row.get_ref(index)?.as_str().map_err(|error| {
-        rusqlite::Error::FromSqlConversionFailure(index, Type::Text, Box::new(error))
-    })
 }
