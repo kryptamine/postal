@@ -25,4 +25,4 @@ pub mod search;
 pub mod selection;
 mod senders;
 pub mod starring;
-mod words_pattern;
+pub mod words_pattern;

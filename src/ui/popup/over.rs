@@ -57,6 +57,10 @@ impl Over {
             .retain(|layer| layer.hinted_on().is_none_or(|on| on.holds(view, showing)));
     }
 
+    pub fn holds_dwell(&self) -> bool {
+        self.0.iter().any(Layer::holds_dwell)
+    }
+
     pub fn get<K: Kind>(&self) -> Option<&K> {
         self.0.iter().find_map(K::of)
     }

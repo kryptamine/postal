@@ -4,9 +4,8 @@ use ratatui::layout::Rect;
 use tokio::time::Instant;
 
 use crate::{
-    domain::body_key::BodyKey, domain::thread::Key, ui::drafts::draft_preview::DraftPreview,
-    ui::drafts::local_drafts::LocalDrafts, ui::drafts::local_list::relist_local, ui::error::Error,
-    ui::list::marking::mark_read, ui::popup::folder_picker::FolderPicker,
+    domain::body_key::BodyKey, domain::thread::Key, ui::drafts::local_drafts::LocalDrafts,
+    ui::drafts::local_list::relist_local, ui::error::Error, ui::list::marking::mark_read,
     ui::preview::previews::Previews, ui::state::mode::Mode, ui::state::ui::Ui, ui::world::World,
 };
 
@@ -42,9 +41,7 @@ fn relist_at(ui: &Ui) -> Option<Instant> {
 fn dwelling(ui: &Ui, previews: &Previews, text: Option<Rect>) -> Option<(Key, BodyKey)> {
     let Ui { view, screen } = ui;
     let listed = (screen.showing.mode() == Mode::List || screen.showing.mode().typing())
-        && !screen.over.is_open::<FolderPicker>()
-        && !screen.over.is_open::<LocalDrafts>()
-        && !screen.over.is_open::<DraftPreview>();
+        && !screen.over.holds_dwell();
     let text = text.filter(|_| listed && screen.help.is_none() && view.selected_unread())?;
     previews.get(view, text.width)?;
     Some((view.selected_key()?, view.selected_body()?))

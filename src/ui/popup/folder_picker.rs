@@ -1,18 +1,13 @@
 use std::{cmp::Ordering, sync::Arc};
 
-use nucleo_matcher::{
-    Config, Matcher, Utf32String,
-    pattern::{AtomKind, CaseMatching, Normalization, Pattern},
-};
+use nucleo_matcher::Utf32String;
 
 use crate::{
     domain::counts::Counts,
     domain::folder::{Folder, Role},
     domain::per_account::{AccountId, PerAccount},
     domain::shown::Shown,
-    ui::input::field::Change,
-    ui::input::travel::Travel,
-    ui::list::selection::Selection,
+    ui::popup::query_list::{Entry, QueryList},
 };
 
 #[derive(Clone, Copy)]
@@ -28,22 +23,14 @@ pub enum Purpose {
 pub struct FolderPicker {
     purpose: Purpose,
     folders: Vec<Shown>,
-    /// The section each Folder is listed in: All Inboxes', each Account's,
-    /// then Local Drafts'; one section with one Account.
-    sections: Vec<usize>,
     /// Each Account's address, when there are several.
     headings: Vec<Arc<str>>,
-    /// The label and full path of each Folder, as the Query matches them.
-    haystacks: Vec<Utf32String>,
-    query: String,
-    /// Indices into `folders`, by section, then best match first; all of
-    /// them, in order, for an empty Query.
-    hits: Vec<usize>,
-    /// Index into `hits`.
-    selection: Selection,
-    matcher: Matcher,
+    /// Over `folders`, in the section each is listed in: All Inboxes', each
+    /// Account's, then Local Drafts'; one section with one Account.
+    pub list: QueryList,
 }
 
+#[derive(Clone, Copy)]
 pub enum Row<'a> {
     /// The address heading an Account's section.
     Heading(&'a str),
@@ -72,13 +59,8 @@ impl FolderPicker {
         Self {
             purpose,
             folders: Vec::new(),
-            sections: Vec::new(),
             headings,
-            haystacks: Vec::new(),
-            query: String::new(),
-            hits: Vec::new(),
-            selection: Selection::default(),
-            matcher: Matcher::new(Config::DEFAULT),
+            list: QueryList::empty(),
         }
     }
 
@@ -103,8 +85,8 @@ impl FolderPicker {
                 .map(Shown::Folder)
                 .collect();
             folders.sort_by(order);
-            self.sections = vec![0; folders.len()];
-            self.list(folders, &selected);
+            let sections = vec![0; folders.len()];
+            self.fill(folders, sections, &selected);
             return;
         }
 
@@ -123,96 +105,59 @@ impl FolderPicker {
         };
 
         folders.sort_by(|a, b| section(a).cmp(&section(b)).then_with(|| order(a, b)));
-        self.sections = folders.iter().map(section).collect();
-        self.list(folders, &selected);
+        let sections = folders.iter().map(section).collect();
+        self.fill(folders, sections, &selected);
     }
 
-    /// Lists `folders`, sorted into their sections, with `selected` kept.
-    fn list(&mut self, folders: Vec<Shown>, selected: &Shown) {
-        self.haystacks = folders.iter().map(haystack).collect();
+    /// Lists `folders`, sorted into their `sections`, with `selected` kept.
+    fn fill(&mut self, folders: Vec<Shown>, sections: Vec<usize>, selected: &Shown) {
+        let entries = folders.iter().map(haystack).zip(sections);
+        let entries = entries.map(|(haystack, section)| Entry { haystack, section });
+        let selected = folders.iter().position(|folder| folder.same(selected));
+        self.list.list(entries.collect(), selected);
         self.folders = folders;
-        self.rematch();
-        let row = self
-            .hits
-            .iter()
-            .position(|&i| self.folders[i].same(selected))
-            .unwrap_or(0);
-        self.selection.moved(row);
-    }
-
-    pub fn query(&self) -> &str {
-        &self.query
-    }
-
-    /// Changes the Query, matching the Folders anew when it is not what it was.
-    pub fn edit(&mut self, change: Change) {
-        if change.apply(&mut self.query) {
-            self.rematch();
-            self.selection.go_to(0);
-        }
-    }
-
-    pub fn down(&mut self) {
-        self.selection.down(self.hits.len());
-    }
-
-    pub const fn up(&mut self) {
-        self.selection.up();
     }
 
     /// Selects `folder`; false when it is not listed.
     pub fn select(&mut self, folder: &Shown) -> bool {
-        let row = self.hits.iter().position(|&i| self.folders[i].same(folder));
-        if let Some(row) = row {
-            self.selection.go_to(row);
-        }
-
-        row.is_some()
-    }
-
-    pub const fn wheel(&mut self, travel: Travel) {
-        self.selection.wheel(travel);
+        let at = self.folders.iter().position(|f| f.same(folder));
+        at.is_some_and(|at| self.list.select(at))
     }
 
     /// The selected Folder; `None` while the Query matches none.
     pub fn chosen(&self) -> Option<&Shown> {
-        self.folders.get(*self.hits.get(self.selection.row())?)
+        self.folders.get(self.list.chosen()?)
     }
 
     /// The selected row, counting the headings above it.
     pub fn selected(&self) -> usize {
         let headings = self
             .heading_at()
-            .take(self.selection.row() + 1)
+            .take(self.list.row() + 1)
             .filter(|&heading| heading)
             .count();
-        self.selection.row() + headings
+        self.list.row() + headings
     }
 
     /// Brings the window, `fitting` rows tall, in range of the rows, with
     /// the heading right above the selected one.
     pub fn settle(&mut self, fitting: usize) {
         let (row, all) = (self.selected(), self.rows().count());
-        let headed = self.heading_at().nth(self.selection.row()) == Some(true);
+        let headed = self.heading_at().nth(self.list.row()) == Some(true);
         let first = row - usize::from(headed);
-        self.selection.settle(first..row + 1, all, fitting);
-    }
-
-    pub const fn top(&self) -> usize {
-        self.selection.top()
-    }
-
-    pub const fn is_empty(&self) -> bool {
-        self.hits.is_empty()
+        self.list.settle(first..row + 1, all, fitting);
     }
 
     /// The rows shown, each section headed when there are several.
-    pub fn rows(&self) -> impl Iterator<Item = Row<'_>> {
-        self.hits
+    pub fn rows(&self) -> impl Iterator<Item = Row<'_>> + Clone {
+        self.list
+            .hits()
             .iter()
             .zip(self.heading_at())
             .flat_map(|(&i, heading)| {
-                let heading = heading.then(|| self.heading(self.sections[i])).flatten();
+                let heading = heading
+                    .then(|| self.heading(self.list.section(i)))
+                    .flatten();
                 heading
                     .map(|address| Row::Heading(address))
                     .into_iter()
@@ -226,39 +171,13 @@ impl FolderPicker {
     }
 
     /// For each hit, whether it opens an Account's section.
-    fn heading_at(&self) -> impl Iterator<Item = bool> + '_ {
-        self.hits.iter().enumerate().map(move |(at, &i)| {
-            let section = self.sections[i];
-            let opens = at == 0 || self.sections[self.hits[at - 1]] != section;
+    fn heading_at(&self) -> impl Iterator<Item = bool> + Clone + '_ {
+        let hits = self.list.hits();
+        hits.iter().enumerate().map(move |(at, &i)| {
+            let section = self.list.section(i);
+            let opens = at == 0 || self.list.section(hits[at - 1]) != section;
             opens && self.heading(section).is_some()
         })
-    }
-
-    fn rematch(&mut self) {
-        let pattern = Pattern::new(
-            &self.query,
-            CaseMatching::Smart,
-            Normalization::Smart,
-            AtomKind::Fuzzy,
-        );
-
-        let mut scored: Vec<_> = self
-            .haystacks
-            .iter()
-            .enumerate()
-            .filter_map(|(i, haystack)| {
-                Some((pattern.score(haystack.slice(..), &mut self.matcher)?, i))
-            })
-            .collect();
-        // A tie keeps the listed order.
-        let sections = &self.sections;
-        scored.sort_by(|a, b| {
-            sections[a.1]
-                .cmp(&sections[b.1])
-                .then(b.0.cmp(&a.0))
-                .then(a.1.cmp(&b.1))
-        });
-        self.hits = scored.into_iter().map(|(_, i)| i).collect();
     }
 }
 
