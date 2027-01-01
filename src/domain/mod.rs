@@ -14,6 +14,7 @@ pub mod indexing;
 pub mod inline_image;
 pub mod label_change;
 pub mod label_folder;
+pub mod label_hues;
 pub mod labels;
 pub mod left_out;
 pub mod listing;

@@ -17,7 +17,7 @@ impl LabelFolder {
     /// `None` for Gmail's own Folders, which are no Labels.
     pub fn of(folder: FolderName) -> Option<Self> {
         let listed = folder.as_str();
-        let root = listed.split('/').next().unwrap_or(listed);
+        let root = family(listed);
         if listed.eq_ignore_ascii_case(INBOX) || OWN.contains(&root) {
             return None;
         }
@@ -42,7 +42,7 @@ impl LabelFolder {
     }
 
     pub fn same_but_case(&self, other: &Self) -> bool {
-        self.name.to_lowercase() == other.name.to_lowercase()
+        same_but_case(&self.name, &other.name)
     }
 
     pub const fn folder(&self) -> &FolderName {
@@ -63,4 +63,15 @@ pub fn is_under(name: &str, wanted: &str) -> bool {
     let lower = name.to_lowercase();
     let rest = lower.strip_prefix(&wanted);
     rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
+
+/// The top-level name of the Label `name`.
+pub fn family(name: &str) -> &str {
+    name.split('/').next().unwrap_or(name)
+}
+
+/// Without allocating, as every frame asks it.
+pub fn same_but_case(a: &str, b: &str) -> bool {
+    let lower = |name| str::chars(name).flat_map(char::to_lowercase);
+    lower(a).eq(lower(b))
 }

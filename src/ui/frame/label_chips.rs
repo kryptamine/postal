@@ -4,8 +4,7 @@ use ratatui::{buffer::Buffer, layout::Rect};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    render::stack_str::StackStr,
-    ui::frame::{hues, theme::Theme},
+    domain::per_account::AccountId, render::stack_str::StackStr, ui::frame::theme::Theme,
     ui::widgets::truncate,
 };
 
@@ -80,13 +79,13 @@ impl Fitted {
         }
     }
 
-    /// Draws them from the left of `area`, of the `labels` fitted, each on the
-    /// tint of its top-level name, then `+N`; `selected` is a card's selection.
+    /// Draws them from the left of `area`, of the `labels` fitted, each on its
+    /// tint, then `+N`; `selected` is a card's selection.
     pub fn draw<'a>(
         &self,
         theme: &Theme,
         buf: &mut Buffer,
-        labels: impl Iterator<Item = &'a str>,
+        (account, labels): (AccountId, impl Iterator<Item = &'a str>),
         (area, selected): (Rect, bool),
     ) {
         let end = area.x + self.width - count_width(self.rest);
@@ -96,7 +95,7 @@ impl Fitted {
             let name = self.names.chip(label);
             let width = width(name).saturating_add(2 * PADDING).min(end - x);
             let chip = Rect { x, width, ..area };
-            let style = theme.chip(hues::of(label.split('/').next().unwrap_or(label)), selected);
+            let style = theme.chip((account, label), selected);
             buf.set_style(chip, style);
             let inner = Rect {
                 x: x + PADDING,

@@ -185,7 +185,13 @@ fn the_colour_comes_from_the_top_level_name() {
     let tints = || {
         let mut t = postal(&home, WIDE);
         let screen = t
-            .snapshot_after(|s| s.contains("Body of Lunch") && styles(s, "Trips").len() == 1)
+            .snapshot_after(|s| {
+                let tint = |name| styles(s, name).first().map(|style| style.bg);
+                // Both are grey until the server lists them.
+                s.contains("Body of Lunch")
+                    && styles(s, "Trips").len() == 1
+                    && tint("Trips") != tint(" Payments ")
+            })
             .unwrap();
         quit(t);
         // Bob's card is the selected one, and his header names the Label.

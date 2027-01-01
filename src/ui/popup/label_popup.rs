@@ -8,7 +8,7 @@ use ratatui::{
 };
 
 use crate::{
-    ui::frame::{hues, theme::Theme},
+    ui::frame::theme::Theme,
     ui::popup::hit::Hit,
     ui::popup::label_picker::{LabelPicker, Origin, Row, Tick},
     ui::popup::query_box::{self, QueryBox},
@@ -70,8 +70,7 @@ impl LabelPopup<'_> {
         // The selected row keeps to its own colours.
         let tone = |own: Style| if style == Style::new() { own } else { style };
         let label = row.label.name();
-        let family = label.split('/').next().unwrap_or(label);
-        let hue = self.theme.chip(hues::of(family), false).fg;
+        let hue = self.theme.chip((self.picker.account, label), false).fg;
         let ink = hue.map_or_else(Style::new, |fg| Style::new().fg(fg));
         let room = usize::from(place.width);
         buf.set_stringn(place.x, place.y, mark, room, tone(look));

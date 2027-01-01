@@ -65,6 +65,7 @@ impl Cache {
             }
 
             drop(upsert);
+            self.give_hues(&transaction)?;
             transaction.commit()
         })
     }
@@ -85,6 +86,7 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             forget(&transaction, self.key(folder))?;
+            self.give_hues(&transaction)?;
             transaction.commit()
         })
     }

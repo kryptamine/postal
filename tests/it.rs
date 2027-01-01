@@ -43,6 +43,7 @@ mod icloud;
 mod icons;
 mod idle;
 mod inbox;
+mod label_colours;
 mod label_search;
 mod label_sync;
 mod labels;

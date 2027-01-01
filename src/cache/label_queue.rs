@@ -40,6 +40,7 @@ impl Cache {
                 made.push(change.clone());
             }
 
+            self.give_hues(&transaction)?;
             transaction.commit()?;
             Ok(made)
         })
@@ -48,18 +49,7 @@ impl Cache {
     /// Every Label of the Account, one the server has yet to make too; none
     /// off Gmail, which alone names a Message's Thread.
     pub fn labels(&self) -> Result<Vec<LabelFolder>, Error> {
-        let connection = self.connection();
-        // Read at once: the sync takes a change off the queue as soon as
-        // its Folder is listed.
-        let mut statement = connection.prepare_cached(
-            "SELECT name FROM mailbox WHERE account = ?1
-             AND EXISTS (SELECT 1 FROM message WHERE account = ?1 AND thread IS NOT NULL)
-             UNION SELECT mailbox FROM label_change WHERE account = ?1 AND added",
-        )?;
-        let folders: Vec<FolderName> = statement
-            .query_map([self.email()], |row| row.get(0))?
-            .collect::<Result<_, _>>()?;
-        Ok(folders.into_iter().filter_map(LabelFolder::of).collect())
+        Ok(all(&self.connection(), self.email().as_str())?)
     }
 
     /// Every change the server has yet to take, those of one Label and one
@@ -137,4 +127,20 @@ fn unqueue(connection: &Connection, account: &str, change: &LabelChange) -> rusq
         )?
         .execute(params![account, change.key, change.label, change.added])?;
     Ok(dropped > 0)
+}
+
+pub(super) fn all(connection: &Connection, account: &str) -> rusqlite::Result<Vec<LabelFolder>> {
+    // Read at once: the sync takes a change off the queue as soon as
+    // its Folder is listed.
+    let mut statement = connection.prepare_cached(
+        "SELECT name FROM (
+             SELECT name FROM mailbox WHERE account = ?1
+             UNION SELECT mailbox FROM label_change WHERE account = ?1 AND added)
+         WHERE EXISTS (SELECT 1 FROM message WHERE account = ?1 AND thread IS NOT NULL)
+         ORDER BY name",
+    )?;
+    let folders: Vec<FolderName> = statement
+        .query_map([account], |row| row.get(0))?
+        .collect::<Result<_, _>>()?;
+    Ok(folders.into_iter().filter_map(LabelFolder::of).collect())
 }
