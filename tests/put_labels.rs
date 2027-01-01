@@ -337,6 +337,43 @@ fn taking_off_the_shown_label_takes_the_message_out_and_undo_brings_it_back() {
     assert_eq!(cached(&home, held), 2);
 }
 
+// The resync finds the Folder empty after the Undo put the row back, and
+// before the server has the Label on again.
+#[test]
+fn the_only_message_of_a_label_stays_once_undo_brings_it_back() {
+    let server = gmail();
+    server.label(FIRST_UID + 2, "Bills");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.clear_commands();
+    show_until(&mut t, "bills", " Bills · ", "Body of Newest");
+    // The resync that opening it makes is to be over: the stall is for the next.
+    wait_for(|| {
+        let commands = server.commands();
+        let counted = commands.iter().position(|c| c == "UID SEARCH UNSEEN");
+        counted.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
+    server.stall(Stall::Unseen);
+    server.clear_commands();
+    tick(&mut t, "bil", "[x] Bills");
+    t.wait_until(|s| !listed(s, "Newest")).unwrap();
+    wait_for(|| server.subjects("Bills").is_empty());
+    wait_for(|| server.commands().iter().any(|c| c == "UID SEARCH UNSEEN"));
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| listed(s, "Newest")).unwrap();
+
+    server.stall(Stall::Store);
+    wait_for(|| stores(&server).len() == 2);
+    let held = "SELECT count(*) FROM message WHERE mailbox = 'Bills'";
+    assert_eq!(cached(&home, held), 1);
+
+    server.release();
+    wait_for(|| server.subjects("Bills") == ["Newest"]);
+    wait_for(|| cached(&home, "SELECT count(*) FROM moved") == 0);
+    assert_eq!(cached(&home, held), 1);
+    quit(t);
+}
+
 #[test]
 fn the_shown_label_taken_off_is_back_by_undo_before_the_server_has_it() {
     let server = gmail();

@@ -127,7 +127,19 @@ impl Cache {
         let renumbered = self.renumbered(folder, uid_validity)?;
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
-            clear(&transaction, key, uid_validity)?;
+            uproot(&transaction, key, uid_validity)?;
+            // With none to take their place, what an Undo put back stays.
+            let kept = if newest.is_empty() {
+                "NOT EXISTS (SELECT 1 FROM undone u WHERE u.account = ?2 AND u.mailbox = ?1
+                               AND u.uid = message.uid)"
+            } else {
+                "TRUE"
+            };
+
+            transaction.execute(
+                &format!("DELETE FROM message WHERE account = ?2 AND mailbox = ?1 AND {kept}"),
+                params![folder, key.account],
+            )?;
             insert(&transaction, key, newest)?;
             moves::settle(&transaction, key)?;
             write_state(&transaction, key, reported)?;
@@ -141,16 +153,14 @@ impl Cache {
     }
 }
 
-/// Drops the rows of a Folder now under `uid_validity`, and the changes
-/// queued for them.
-fn clear(connection: &Connection, key: FolderKey<'_>, uid_validity: u32) -> rusqlite::Result<()> {
+/// Drops the changes queued for the rows of a Folder now under
+/// `uid_validity`, and the moves it strands.
+fn uproot(connection: &Connection, key: FolderKey<'_>, uid_validity: u32) -> rusqlite::Result<()> {
     let FolderKey { account, folder } = key;
-    for table in ["message", "flag_change"] {
-        connection.execute(
-            &format!("DELETE FROM {table} WHERE account = ?2 AND mailbox = ?1"),
-            params![folder, account],
-        )?;
-    }
+    connection.execute(
+        "DELETE FROM flag_change WHERE account = ?2 AND mailbox = ?1",
+        params![folder, account],
+    )?;
 
     // Moves outlive a refetch while UIDVALIDITY holds: their UIDs still
     // name the same Messages, and an Undo still needs them.

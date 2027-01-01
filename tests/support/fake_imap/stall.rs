@@ -49,6 +49,9 @@ pub enum Stall {
     Listing(u32),
     /// After a `UID SEARCH UID` is recorded, before its answer.
     Search,
+    /// After a `UID SEARCH UNSEEN` is recorded, before its answer: a resync
+    /// has opened its Folder and written nothing yet.
+    Unseen,
     /// After a `UID MOVE` is recorded, before it is made.
     Move,
     /// After a `UID STORE` is recorded, before it is made.
@@ -64,7 +67,7 @@ pub(super) async fn wait_unless_stalled(inbox: &Mutex<Inbox>, stall: Stall, cut:
     }
 }
 
-/// Holds a `FETCH`, a `UID SEARCH UID`, a `UID MOVE` or a `UID STORE` while a stall covers it;
+/// Holds a `FETCH`, a `UID SEARCH`, a `UID MOVE` or a `UID STORE` while a stall covers it;
 /// `writable` when the connection's Folder was `SELECT`ed. Returns false
 /// when `fail` cut the connection while it waited.
 pub(super) async fn wait_unless_command_stalled(
@@ -107,6 +110,11 @@ pub(super) async fn wait_unless_command_stalled(
             if matches!(criteria.as_ref(), [SearchKey::Uid(_)]) =>
         {
             wait_unless_stalled(inbox, Stall::Search, Some(cut)).await;
+        }
+        CommandBody::Search { criteria, .. }
+            if matches!(criteria.as_ref(), [SearchKey::Unseen]) =>
+        {
+            wait_unless_stalled(inbox, Stall::Unseen, Some(cut)).await;
         }
         CommandBody::Move { .. } => wait_unless_stalled(inbox, Stall::Move, Some(cut)).await,
         CommandBody::Store { .. } => wait_unless_stalled(inbox, Stall::Store, Some(cut)).await,
