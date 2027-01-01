@@ -48,8 +48,14 @@ It takes turns with the long passes of the fetch connection (ADR 0032), 200
 Messages a step, so a Preview waits on one page. A round is one `EXAMINE`,
 whose `HIGHESTMODSEQ` says whether anything changed. If so, the UIDs come
 first and their Labels a page at a time, as a flag raises the mod-sequence
-too and one Label renamed may name every Message. The new mod-sequence is
+too and one search on the web may label every Message. The new mod-sequence is
 kept after the last page; cut short, the round starts over.
+
+**A Label renamed or deleted elsewhere is read anew.** Gmail raises the
+mod-sequence of All Mail for it but of no Message, so `CHANGEDSINCE` names
+none. A round that finds the mod-sequence raised lists the Folders first. A
+Label gone from the list goes from every Message in the Cache, and if any
+had it, the first read starts over and brings the new name.
 
 The first read is the same round with every UID in it, listed by one
 `UID SEARCH`, again after a restart. It keeps the mod-sequence from before
@@ -59,6 +65,11 @@ what changed meanwhile is asked for once it ends.
 ## Measured on Gmail, 2027-01-01
 
 - `STORE +X-GM-LABELS` with an unknown name makes the Label.
+- With a name Gmail keeps to itself, such as `Chats` or `Unread`, or one of
+  266 characters, `STORE` with `+` or `-` answers `BAD Invalid Arguments:
+  Label name is not allowed`. The connection stays usable.
+- A Label renamed on the web raised `HIGHESTMODSEQ` of All Mail. Its Message
+  kept its `MODSEQ`, and `CHANGEDSINCE` did not name it 90 seconds later.
 - A changed Label raises the Message's `MODSEQ`, in the Inbox and in All
   Mail, and `CHANGEDSINCE` names the Message in both.
 - IDLE on the Inbox said nothing of it in 25 seconds.

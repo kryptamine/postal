@@ -4,6 +4,7 @@ use super::{Cache, Error, folder_key::FolderKey};
 use crate::domain::counts::Counts;
 use crate::domain::folder::{Folder, Role};
 use crate::domain::folder_name::FolderName;
+use crate::domain::label_folder::LabelFolder;
 
 impl Cache {
     /// Every Folder listed or shown so far, in the Folder Picker's order.
@@ -105,6 +106,20 @@ fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
         "DELETE FROM mailbox WHERE account = ?2 AND name = ?1",
         params![folder, account],
     )?;
+    let Some(label) = LabelFolder::of(folder.into()) else {
+        return Ok(());
+    };
+
+    // Renamed or deleted, and Gmail says on which Messages for neither: with
+    // `label_sync` gone, the Labels are read anew.
+    let named = connection.execute(
+        "DELETE FROM label WHERE account = ?2 AND name = ?1",
+        params![label.name(), account],
+    )?;
+    if named > 0 {
+        connection.execute("DELETE FROM label_sync WHERE account = ?1", [account])?;
+    }
+
     Ok(())
 }
 

@@ -282,7 +282,7 @@ fn a_preview_waits_on_one_page_at_most() {
     quit(t);
 }
 
-// As after a Label renamed on the web: the answer may name every Message.
+// As after a Label put on a whole search on the web.
 #[test]
 fn many_changes_are_read_a_page_at_a_time() {
     let server = gmail(two_pages());
@@ -304,6 +304,70 @@ fn many_changes_are_read_a_page_at_a_time() {
         .map(|c| c.split(',').count())
         .collect();
     assert_eq!(sizes, [200, 50]);
+}
+
+// Gmail names no Message as changed for either.
+#[test]
+fn a_label_renamed_or_deleted_elsewhere_shows_on_every_message() {
+    let server = gmail(two_pages());
+    server.label(FIRST_UID, "Bills");
+    server.label(FIRST_UID + TWO_PAGES - 1, "Bills");
+    server.label(FIRST_UID, "Trips");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, TWO_PAGES);
+    let mut t = postal(&home);
+    t.wait_until(|s| labelled(s, "Ada", " Bills")).unwrap();
+
+    server.rename_label("Bills", Some("Invoices"), ALL_MAIL);
+    t.wait_until(|s| labelled(s, "Ada", " Invoices")).unwrap();
+    wait_for(|| labels(&home, "Note 0") == json!(["Invoices", "Trips"]));
+
+    server.rename_label("Invoices", None, ALL_MAIL);
+    t.wait_until(|s| !s.contains("Invoices")).unwrap();
+    wait_for(|| labels(&home, "Note 0") == json!(["Trips"]));
+    quit(t);
+}
+
+// Read anew, the Message has no other Labels than the Cache has by then.
+#[test]
+fn a_label_deleted_elsewhere_leaves_the_list_of_a_small_mailbox() {
+    let server = gmail(vec![message("Ada", "Invoice 12", 1)]);
+    server.label(FIRST_UID, "Bills");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 1);
+    let mut t = postal(&home);
+    t.wait_until(|s| labelled(s, "Ada", " Bills")).unwrap();
+    // By the third poll no other pass is left to redraw the list.
+    wait_for(|| asked(&server, EXAMINE) >= 3);
+
+    server.rename_label("Bills", None, ALL_MAIL);
+    t.wait_until(|s| !s.contains("Bills")).unwrap();
+    quit(t);
+}
+
+// The first page read names the old Label, as the rest still waits.
+#[test]
+fn a_label_renamed_during_a_first_read_is_read_anew() {
+    let server = gmail(two_pages());
+    server.label(FIRST_UID, "Bills");
+    server.label(FIRST_UID + TWO_PAGES - 1, "Bills");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, TWO_PAGES);
+    forget_labels(&home);
+
+    server.stall(Stall::Listing(OLDER));
+    let mut t = postal(&home);
+    wait_for(|| pages(&server, OLDER) == 1);
+    server.rename_label("Bills", Some("Invoices"), ALL_MAIL);
+    // Opening the Folder Picker lists the Folders.
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("Invoices")).unwrap();
+    server.release();
+    wait_for(|| labels(&home, "Note 249") == json!(["Invoices"]));
+    wait_for(|| labels(&home, "Note 0") == json!(["Invoices"]));
+    t.send(Key::Esc).unwrap();
+    t.wait_until(|s| labelled(s, "Ada", " Invoices")).unwrap();
+    quit(t);
 }
 
 // The mod-sequence moves on with the last page alone: sooner, the Labels on
