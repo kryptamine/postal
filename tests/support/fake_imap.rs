@@ -346,18 +346,6 @@ impl FakeImap {
         self.inbox.lock().unwrap().deliver(folder, message)
     }
 
-    /// Puts the label `folder`, listed already, on the Inbox's Message `uid`,
-    /// whose mod-sequence it raises.
-    pub fn label(&self, uid: u32, folder: &str) {
-        let mut state = self.inbox.lock().unwrap();
-        let inbox = state.inbox();
-        let modseq = inbox.bump();
-        let stored = inbox.stored(uid);
-        stored.modseq = modseq;
-        let (msgid, message) = (stored.msgid, stored.message.clone());
-        state.folder_mut(folder).push(msgid, message);
-    }
-
     /// Lists a new Folder after the others, holding `messages` in sequence
     /// order; `attributes` as `LIST` sends them, such as `\\Sent`.
     pub fn add_folder(&self, name: &str, attributes: &[&'static str], messages: Vec<FakeMessage>) {
@@ -628,6 +616,21 @@ impl FakeImap {
         for message in messages {
             state.deliver(folder, message);
         }
+    }
+
+    /// Puts `folder` under a new UIDVALIDITY with the Messages it has, their
+    /// UIDs and mod-sequences counted from 1 again.
+    pub fn renumber_in_place(&self, folder: &str) {
+        let mut state = self.inbox.lock().unwrap();
+        let renumbered = state.folder_mut(folder);
+        renumbered.uid_validity += 1;
+        renumbered.uid_next = 1;
+        renumbered.highest_modseq = Some(1);
+        for stored in std::mem::take(&mut renumbered.messages) {
+            renumbered.push(stored.msgid, stored.message);
+        }
+
+        drop(state);
     }
 
     /// Stalls as `stall` says, in place of any stall in force.

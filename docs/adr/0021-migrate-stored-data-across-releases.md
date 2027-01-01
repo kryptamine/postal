@@ -23,8 +23,8 @@ than delete what the step could not carry.
   `tests/migrations.rs`, with a test that opens it.
 - **Pending state is always carried over**: every row of `flag_change` and
   `moved`. A step may clear derived rows (bodies, Snippets, a Folder's sync
-  state, `correspondence`, `sent_pass`, `envelope_pass`) and let the sync
-  refill them.
+  state, `correspondence`, `sent_pass`, `envelope_pass`, `label_sync`) and
+  let the sync refill them.
 - **Rebuild is the fallback**, for a Cache that fails `quick_check` and one
   at `PRE_RELEASE` or under, from before migrations. `quick_check` reads the
   whole file, 0.8 s at 80 MB, so it runs only after a session that did not

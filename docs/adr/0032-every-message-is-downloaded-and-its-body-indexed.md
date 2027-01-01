@@ -7,12 +7,13 @@ Thunderbird, Apple Mail, download the mailbox and index it themselves;
 Postal does the same, so a Search stays in process (ADR 0007), matches
 bodies, and works offline. Issue #157.
 
-## Three passes in turn
+## The long passes in turn
 
 Once the pass over Sent is done, the fetch connection's `SpareWork` runs
-three long passes, a step each in turn, so none waits on another to end:
-every Folder whole into the Cache, the bodies the index lacks, and the
-envelopes the Correspondents are learnt from (ADR 0031).
+the long passes, a step each in turn, so none waits on another to end:
+every Folder whole into the Cache, the bodies the index lacks, the
+envelopes the Correspondents are learnt from (ADR 0031), and on Gmail the
+Labels (ADR 0049).
 
 ## The Folder pass
 
@@ -151,7 +152,7 @@ Spam's pages join the body pass as anything cached does: at most 100
 envelopes a Folder, against a wait on every first open. Past its newest page
 a Folder is walked whole only as the Folder pass says above.
 
-These pages go before the three passes take turns: in turn with them each
+These pages go before the long passes take turns: in turn with them each
 waited on a body batch and an envelope step, one Folder every 3.7 s on
 Gmail, a minute for 17. Back to back, one comes about every second.
 

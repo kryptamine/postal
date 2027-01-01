@@ -4,8 +4,8 @@ use crate::{
     cache::Cache, domain::folder_name::FolderName, domain::uid::Uid, mail::cached_uids,
     mail::imap::ImapSession, mail::passes::body_index::BodyPass, mail::passes::envelope_pass,
     mail::passes::folder_pass::FolderPass, mail::passes::index_progress::IndexProgress,
-    mail::passes::refetch::Refetch, mail::passes::sent_pass, mail::passes::snippets,
-    mail::sync::Error, mail::update::Update,
+    mail::passes::label_sync::LabelSync, mail::passes::refetch::Refetch, mail::passes::sent_pass,
+    mail::passes::snippets, mail::poll::Poll, mail::sync::Error, mail::update::Update,
 };
 
 /// How long the fetch connection goes without a request before the pass
@@ -24,12 +24,14 @@ pub struct SpareWork {
     /// The pass over Sent, once per connection.
     sent_due: bool,
     refetch: Refetch,
-    /// The three long passes, after Sent's, take turns a step each: every
-    /// Folder whole into the Cache, the bodies the index lacks, and every
-    /// envelope for the Correspondents.
+    /// The long passes, after Sent's, take turns a step each: every Folder
+    /// whole into the Cache, the bodies the index lacks, every envelope for
+    /// the Correspondents, and the Labels changed on the server.
     folders: FolderPass,
     bodies: BodyPass,
     envelopes_due: bool,
+    labels: LabelSync,
+    recheck: Poll,
     turn: Turn,
     progress: IndexProgress,
 }
@@ -39,14 +41,22 @@ enum Turn {
     Folders,
     Bodies,
     Envelopes,
+    Labels,
 }
 
 impl Turn {
+    /// Every turn once, this one first.
+    const fn in_order(self) -> [Self; 4] {
+        let (second, third) = (self.after(), self.after().after());
+        [self, second, third, third.after()]
+    }
+
     const fn after(self) -> Self {
         match self {
             Self::Folders => Self::Bodies,
             Self::Bodies => Self::Envelopes,
-            Self::Envelopes => Self::Folders,
+            Self::Envelopes => Self::Labels,
+            Self::Labels => Self::Folders,
         }
     }
 }
@@ -62,7 +72,7 @@ enum Work {
 }
 
 impl SpareWork {
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
             snippets_below: None,
             sent_due: true,
@@ -70,6 +80,8 @@ impl SpareWork {
             folders: FolderPass::new(),
             bodies: BodyPass::new(),
             envelopes_due: true,
+            labels: LabelSync::new(),
+            recheck: Poll::new(RECHECK),
             turn: Turn::Folders,
             progress: IndexProgress::new(),
         }
@@ -98,16 +110,17 @@ impl SpareWork {
     pub fn reconnected(&mut self) {
         self.refetch.reconnected();
         self.bodies.reconnected();
+        self.labels.reconnected();
     }
 
     /// How long to wait for a request before the next step.
     pub fn patience(&self, cache: &Cache) -> Duration {
         match self.next(cache) {
-            Work::Snippets | Work::Refetch | Work::Long(Turn::Folders | Turn::Bodies) => {
-                Duration::ZERO
-            }
+            Work::Snippets
+            | Work::Refetch
+            | Work::Long(Turn::Folders | Turn::Bodies | Turn::Labels) => Duration::ZERO,
             Work::Sent | Work::Long(Turn::Envelopes) => QUIET,
-            Work::Recheck => RECHECK,
+            Work::Recheck => self.recheck.left().min(self.labels.left()),
         }
     }
 
@@ -147,10 +160,11 @@ impl SpareWork {
             Turn::Folders => self.folders.due(),
             Turn::Bodies => self.bodies.due(),
             Turn::Envelopes => self.envelopes_due,
+            Turn::Labels => self.labels.due(),
         };
 
-        let turns = [self.turn, self.turn.after(), self.turn.after().after()];
-        turns
+        self.turn
+            .in_order()
             .into_iter()
             .find(|&turn| due(turn))
             .map_or(Work::Recheck, Work::Long)
@@ -200,9 +214,11 @@ impl SpareWork {
                     Turn::Envelopes => {
                         self.envelopes_due = envelope_pass::step(server, cache, send).await?;
                     }
+                    Turn::Labels => self.labels.step(server, cache, send).await?,
                 }
             }
             Work::Recheck => {
+                self.recheck.restart();
                 self.bodies.wake();
                 self.bodies.step(server, cache, send).await?;
             }

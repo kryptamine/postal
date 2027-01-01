@@ -4,7 +4,7 @@ use serde::{Serialize, Serializer};
 
 /// The Labels of a Gmail Message or Thread, each once, by name without
 /// case: decoded for people to read, nested ones in full.
-#[derive(Clone, Default)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Labels {
     /// One name a line.
     stored: String,

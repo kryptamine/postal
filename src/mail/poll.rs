@@ -32,4 +32,9 @@ impl Poll {
     pub fn restart(&mut self) {
         self.last = Some(Instant::now());
     }
+
+    /// Makes it due at once.
+    pub const fn expire(&mut self) {
+        self.last = None;
+    }
 }

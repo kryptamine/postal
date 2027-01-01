@@ -21,6 +21,18 @@ since, on connecting and every two minutes. With nothing remembered, after
 an upgrade or a new UIDVALIDITY, it reads all of them, a page at a time.
 New rows bring theirs along.
 
+It takes turns with the long passes of the fetch connection (ADR 0032), 200
+Messages a step, so a Preview waits on one page. A round is one `EXAMINE`,
+whose `HIGHESTMODSEQ` says whether anything changed. If so, the UIDs come
+first and their Labels a page at a time, as a flag raises the mod-sequence
+too and one Label renamed may name every Message. The new mod-sequence is
+kept after the last page; cut short, the round starts over.
+
+The first read is the same round with every UID in it, listed by one
+`UID SEARCH`, again after a restart. It keeps the mod-sequence from before
+its first page and the UID it got down to, so it goes on from there, and
+what changed meanwhile is asked for once it ends.
+
 ## Measured on Gmail, 2027-01-01
 
 - `STORE +X-GM-LABELS` with an unknown name makes the Label.
