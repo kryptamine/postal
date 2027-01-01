@@ -33,8 +33,29 @@ impl Cache {
         Ok(known)
     }
 
+    /// Notes that the Labels of every Message are to be read, as `known` says.
+    pub fn begin_labels(&self, known: &KnownLabels) -> Result<(), Error> {
+        self.write(|connection| {
+            connection
+                .execute(
+                    "INSERT OR REPLACE INTO label_sync
+                     (account, mailbox, uid_validity, modseq, below)
+                     VALUES (?1, ?2, ?3, ?4, ?5)",
+                    params![
+                        self.email(),
+                        known.folder,
+                        known.uid_validity,
+                        known.modseq,
+                        known.below
+                    ],
+                )
+                .map(drop)
+        })
+    }
+
     /// Writes the Labels `read` and how far they are `known`, in one
-    /// transaction; returns whether a Message has others than before.
+    /// transaction; returns whether a Message has others than before. Writes
+    /// nothing once a Label left the server since: `read` may name it.
     pub fn write_known_labels(
         &self,
         known: &KnownLabels,
@@ -42,24 +63,20 @@ impl Cache {
     ) -> Result<bool, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
+            let begun = transaction.execute(
+                "UPDATE label_sync SET modseq = ?2, below = ?3 WHERE account = ?1",
+                params![self.email(), known.modseq, known.below],
+            )?;
+            if begun == 0 {
+                return Ok(false);
+            }
+
             let mut changed = false;
             for message in read {
                 let account = self.email().as_str();
                 changed |= told_labels::write(&transaction, account, message)?;
             }
 
-            transaction.execute(
-                "INSERT OR REPLACE INTO label_sync
-                 (account, mailbox, uid_validity, modseq, below)
-                 VALUES (?1, ?2, ?3, ?4, ?5)",
-                params![
-                    self.email(),
-                    known.folder,
-                    known.uid_validity,
-                    known.modseq,
-                    known.below
-                ],
-            )?;
             transaction.commit()?;
             Ok(changed)
         })

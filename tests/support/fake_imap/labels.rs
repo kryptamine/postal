@@ -48,6 +48,18 @@ impl FakeImap {
         labelled.messages.retain(|m| m.msgid != msgid);
         state.raise(msgid);
     }
+
+    /// Renames the label `from`, or deletes it for `None`, as on Gmail's web:
+    /// `all_mail` has a higher mod-sequence, and none of its Messages has.
+    pub fn rename_label(&self, from: &str, to: Option<&str>, all_mail: &str) {
+        let mut state = self.inbox.lock().unwrap();
+        match to {
+            Some(to) => to.clone_into(&mut state.folder_mut(from).name),
+            None => state.folders.retain(|f| f.name != from),
+        }
+
+        state.folder_mut(all_mail).bump();
+    }
 }
 
 impl Inbox {
