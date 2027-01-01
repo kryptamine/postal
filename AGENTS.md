@@ -150,6 +150,20 @@ paragraph goes in `docs/adr/`, with one line in the code pointing at it.
 Before writing or editing a comment, read
 [.claude/rules/comments.md](.claude/rules/comments.md).
 
+## Help text rule (mandatory)
+
+**A key's description in the `?` popup is one to four plain words a newcomer
+understands**: `open in pager`, not `open the Message in $PAGER`.
+
+- A verb and its object, or one word where that is clear: `send draft`, `undo`.
+- Lowercase, no articles; only names keep their capitals: `Local Drafts`, `HTML`.
+- No glossary terms a user has not met (Pick, Query, Toast), and none of the
+  words `GLOSSARY.md` says to avoid.
+- Two opposite keys share a row: `next / previous message`.
+- No explanations, except a warning that an action cannot be undone:
+  `delete (in Trash: forever)`.
+- Only keys are listed: what the mouse does is left out.
+
 ## Rendering rule (mandatory)
 
 **A fix to the rendered View holds for every mail.** A mail a report names is

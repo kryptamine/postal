@@ -3,26 +3,26 @@ source: tests/help.rs
 expression: screen
 ---
 size: 80x24  cursor: hidden
-┌─ 2024┌ Help ──────────────────────────────────────────────────────────┐──────┐
-│   ▄▄▄│                                                                │11-18 │
-│    BO│ / to filter by key or description                              │      │
-│   ▀▀▀│                                                                │      │
-│   ▄▄▄│ Navigate                                                     ▐ │11-17 │
-│    AD│ j / k        ↓ / ↑        next / previous Message            ▐ │      │
-│   ▀▀▀│ g / G        Home / End   first / last Message               ▐ │      │
-│      │                                                                │      │
-│      │ Message                                                        │      │
-└──────│ ^d / ^u      PgDn / PgUp  scroll the Preview half a page       │──────┘
-┌ Inbox│ Enter        l            read the Message full screen         │──────┐
-│ From │ |                         open the Message in $PAGER           │09:00 │
-│ To   │ E                         open the Message in $EDITOR          │      │
-│ Subje│ B                         open the Message in the browser      │      │
-├──────│ J / K                     pick Threads down / up               │──────┤
-│ Newer│ U                         mark Unread, or toggle the Picks     │      │
-│      │ *                         star, or take the star off           │      │
-│      │ Backspace                 delete; in Trash, forever            │      │
-│      │ e                         archive                              │      │
-│      │                                                                │      │
-│      │ / filter · j/k scroll · esc close                              │      │
-│      │                                                                │      │
-└──────└────────────────────────────────────────────────────────────────┘──────┘
+┌─ 2024 ───┌ Help ─────────────────────────────────────────────────┐───────────┐
+│   ▄▄▄▄ Bo│                                                       │2024-11-18 │
+│    BO  Ne│ / to filter by key or description                     │           │
+│   ▀▀▀▀ Ne│                                                       │           │
+│   ▄▄▄▄ Ad│ Navigate                                            ▐ │2024-11-17 │
+│    AD  Ol│ j / k        ↓ / ↑        next / previous message   ▐ │           │
+│   ▀▀▀▀ Ol│ g / G        Home / End   first / last message      ▐ │           │
+│          │                                                     ▐ │           │
+│          │ Message                                               │           │
+└──────────│ ^d / ^u      PgDn / PgUp  scroll preview              │───────────┘
+┌ Inbox · 1│ Enter        l            read full screen            │───────────┐
+│ From    B│ |                         open in pager               │2024 09:00 │
+│ To       │ E                         open in editor              │           │
+│ Subject N│ B                         open in browser             │           │
+├──────────│ J / K                     select several              │───────────┤
+│ Newer bod│ U                         mark unread                 │           │
+│          │ *                         star / unstar               │           │
+│          │ Backspace                 delete (in Trash: forever)  │           │
+│          │ e                         archive                     │           │
+│          │                                                       │           │
+│          │ / filter · j/k scroll · esc close                     │           │
+│          │                                                       │           │
+└──────────└───────────────────────────────────────────────────────┘───────────┘

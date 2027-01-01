@@ -39,7 +39,7 @@ pub const KEYS: Keys<DraftKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("y")],
             aliases: &[],
-            description: "send the Draft",
+            description: "send draft",
             hint: Some(Hint {
                 keys: "y",
                 description: "send",
@@ -54,7 +54,7 @@ pub const KEYS: Keys<DraftKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("e")],
             aliases: &[],
-            description: "edit it again",
+            description: "edit draft",
             hint: Some(Hint {
                 keys: "e",
                 description: "edit",
@@ -69,7 +69,7 @@ pub const KEYS: Keys<DraftKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("q")],
             aliases: &[Key::Esc],
-            description: "keep it in Local Drafts",
+            description: "keep in Local Drafts",
             hint: Some(Hint {
                 keys: "q",
                 description: "keep",
@@ -84,7 +84,7 @@ pub const KEYS: Keys<DraftKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("d")],
             aliases: &[],
-            description: "discard it; u brings it back",
+            description: "discard draft",
             hint: Some(Hint {
                 keys: "d",
                 description: "discard",
@@ -99,7 +99,7 @@ pub const KEYS: Keys<DraftKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("v")],
             aliases: &[],
-            description: "a Markdown Draft's HTML as sent / its text",
+            description: "switch HTML / text view",
             hint: None,
         },
         &[DraftKey::SwitchView],

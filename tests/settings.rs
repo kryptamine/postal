@@ -716,7 +716,7 @@ fn narrow_settings_lays_out_each_tab() {
     shot(&mut t, "own command /usr/local/bin/a");
     // `?` lists the keys of Settings over it.
     t.send(Key::Char('?')).unwrap();
-    t.wait_until(|s| s.contains(" Help ") && s.contains("unlink the Acc"))
+    t.wait_until(|s| s.contains(" Help ") && s.contains("unlink account"))
         .unwrap();
     escape(&mut t, |s| !s.contains(" Help "));
     quit(t);

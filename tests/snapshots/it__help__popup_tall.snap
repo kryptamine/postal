@@ -15,36 +15,36 @@ size: 80x56  cursor: hidden
 │                                                                              │
 │                                                                              │
 │                                                                              │
-│      ┌ Help ──────────────────────────────────────────────────────────┐      │
-│      │                                                                │      │
-│      │ / to filter by key or description                              │      │
-│      │                                                                │      │
-│      │ Navigate                                                     ▐ │      │
-│      │ j / k        ↓ / ↑        next / previous Message            ▐ │      │
-│      │ g / G        Home / End   first / last Message               ▐ │      │
-│      │                                                              ▐ │      │
-│      │ Message                                                      ▐ │      │
-│      │ ^d / ^u      PgDn / PgUp  scroll the Preview half a page     ▐ │      │
-│      │ Enter        l            read the Message full screen       ▐ │      │
-└──────│ |                         open the Message in $PAGER         ▐ │──────┘
-┌ Inbox│ E                         open the Message in $EDITOR          │──────┐
-│ From │ B                         open the Message in the browser      │09:00 │
-│ To   │ J / K                     pick Threads down / up               │      │
-│ Subje│ U                         mark Unread, or toggle the Picks     │      │
-├──────│ *                         star, or take the star off           │──────┤
-│ Newer│ Backspace                 delete; in Trash, forever            │      │
-│      │ e                         archive                              │      │
-│      │ m                         move to a Folder                     │      │
-│      │ t                         put Labels on or take them off       │      │
-│      │ u                         undo a move, Label, discard or Send  │      │
-│      │ c                         compose a new Message                │      │
-│      │ r                         reply to the sender                  │      │
-│      │ R                         reply to all                         │      │
-│      │ F                         forward                              │      │
-│      │                                                                │      │
-│      │ / filter · j/k scroll · esc close                              │      │
-│      │                                                                │      │
-│      └────────────────────────────────────────────────────────────────┘      │
+│          ┌ Help ─────────────────────────────────────────────────┐           │
+│          │                                                       │           │
+│          │ / to filter by key or description                     │           │
+│          │                                                       │           │
+│          │ Navigate                                            ▐ │           │
+│          │ j / k        ↓ / ↑        next / previous message   ▐ │           │
+│          │ g / G        Home / End   first / last message      ▐ │           │
+│          │                                                     ▐ │           │
+│          │ Message                                             ▐ │           │
+│          │ ^d / ^u      PgDn / PgUp  scroll preview            ▐ │           │
+│          │ Enter        l            read full screen          ▐ │           │
+└──────────│ |                         open in pager             ▐ │───────────┘
+┌ Inbox · 1│ E                         open in editor            ▐ │───────────┐
+│ From    B│ B                         open in browser             │2024 09:00 │
+│ To       │ J / K                     select several              │           │
+│ Subject N│ U                         mark unread                 │           │
+├──────────│ *                         star / unstar               │───────────┤
+│ Newer bod│ Backspace                 delete (in Trash: forever)  │           │
+│          │ e                         archive                     │           │
+│          │ m                         move to folder              │           │
+│          │ t                         add / remove labels         │           │
+│          │ u                         undo                        │           │
+│          │ c                         new message                 │           │
+│          │ r                         reply                       │           │
+│          │ R                         reply to all                │           │
+│          │ F                         forward                     │           │
+│          │                                                       │           │
+│          │ / filter · j/k scroll · esc close                     │           │
+│          │                                                       │           │
+│          └───────────────────────────────────────────────────────┘           │
 │                                                                              │
 │                                                                              │
 │                                                                              │
