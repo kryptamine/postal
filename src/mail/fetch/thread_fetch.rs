@@ -3,13 +3,13 @@ use std::collections::HashMap;
 use crate::{
     cache::Cache,
     domain::body_key::BodyKey,
-    domain::folder::{Folder, Role},
-    domain::folder_name::FolderName,
+    domain::folder::Role,
     domain::thread_id::ThreadId,
     domain::uid::Uid,
     mail::fetch::one_by_one,
     mail::imap::{ImapSession, Mode},
     mail::passes::snippets,
+    mail::role_folder,
     mail::sync::Error,
     mail::update::Update,
 };
@@ -38,7 +38,7 @@ async fn fetched(
     id: ThreadId,
     send: &impl Fn(Update),
 ) -> Result<(), Error> {
-    let Some(all) = all_mail(server, cache, send).await? else {
+    let Some(all) = role_folder::find(server, cache, Role::All, send).await? else {
         tracing::warn!("the server lists no All Mail: Thread {id} not fetched");
         return Ok(());
     };
@@ -91,28 +91,4 @@ async fn fetched(
     tracing::info!("Thread {id} holds {} Messages in All Mail", rows.len());
     send(Update::Inbox);
     Ok(())
-}
-
-/// The name of the Folder that holds every Message but those in Trash and
-/// Spam, listing the Folders first when the Cache knows none.
-async fn all_mail(
-    server: &mut ImapSession,
-    cache: &Cache,
-    send: &impl Fn(Update),
-) -> Result<Option<FolderName>, Error> {
-    if let Some(name) = all(cache.folders()?) {
-        return Ok(Some(name));
-    }
-
-    let listed = server.folders().await?;
-    cache.list_folders(&listed)?;
-    send(Update::Folders);
-    Ok(all(listed))
-}
-
-fn all<A>(folders: Vec<Folder<A>>) -> Option<FolderName> {
-    folders
-        .into_iter()
-        .find(|f| f.role == Some(Role::All))
-        .map(|f| f.name)
 }

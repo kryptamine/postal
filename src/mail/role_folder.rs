@@ -1,6 +1,10 @@
 use crate::{
-    cache::Cache, domain::folder::Role, domain::folder_name::FolderName, mail::imap::ImapSession,
-    mail::sync::Error, mail::update::Update,
+    cache::Cache,
+    domain::folder::{Folder, Role},
+    domain::folder_name::FolderName,
+    mail::imap::ImapSession,
+    mail::sync::Error,
+    mail::update::Update,
 };
 
 /// The Folder with `role`, listing the Folders first when the Cache knows
@@ -23,7 +27,22 @@ pub async fn find(
         return Ok(Some(found));
     }
 
-    cache.list_folders(&server.folders().await?)?;
-    send(Update::Folders);
+    list(server, cache, send).await?;
     with_role(cache)
+}
+
+/// Lists the Folders into the Cache, and tells of any Label gone with one.
+pub async fn list(
+    server: &mut ImapSession,
+    cache: &Cache,
+    send: &impl Fn(Update),
+) -> Result<Vec<Folder<()>>, Error> {
+    let listed = server.folders().await?;
+    let forgotten = cache.list_folders(&listed)?;
+    send(Update::Folders);
+    if forgotten {
+        send(Update::Inbox);
+    }
+
+    Ok(listed)
 }

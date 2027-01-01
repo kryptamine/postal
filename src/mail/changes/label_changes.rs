@@ -77,8 +77,7 @@ pub async fn send(
     // Listed before its change leaves the queue, or a Label Gmail just made
     // would be in neither for a moment.
     if stored.iter().any(new) {
-        cache.list_folders(&server.folders().await?)?;
-        send(Update::Folders);
+        role_folder::list(server, cache, send).await?;
     }
 
     cache.labels_sent(&stored)?;

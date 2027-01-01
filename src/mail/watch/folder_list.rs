@@ -1,6 +1,6 @@
 use crate::{
-    cache::Cache, domain::folder_name::FolderName, mail::imap::ImapSession, mail::sync::Error,
-    mail::update::Update,
+    cache::Cache, domain::folder_name::FolderName, mail::imap::ImapSession, mail::role_folder,
+    mail::sync::Error, mail::update::Update,
 };
 
 /// Lists the Folders into the Cache, then counts the Messages of each but
@@ -12,9 +12,7 @@ pub async fn refresh(
     shown: &FolderName,
     send: &impl Fn(Update),
 ) -> Result<bool, Error> {
-    let listed = server.folders().await?;
-    cache.list_folders(&listed)?;
-    send(Update::Folders);
+    let listed = role_folder::list(server, cache, send).await?;
     // RFC 3501 advises against `STATUS` on the selected Folder: ADR 0008.
     for folder in listed.iter().filter(|f| f.name != *shown) {
         match server.counts_in(&folder.name).await {

@@ -9,6 +9,7 @@ use crate::{
     domain::folder_name::FolderName,
     mail::edge_pager,
     mail::imap::{ImapSession, Mode},
+    mail::role_folder,
     mail::sync::{self, Error, ResyncMode},
     mail::update::Update,
 };
@@ -88,8 +89,7 @@ impl FolderPass {
         send: &impl Fn(Update),
     ) -> Result<(), Error> {
         if self.left.is_none() {
-            cache.list_folders(&server.folders().await?)?;
-            send(Update::Folders);
+            role_folder::list(server, cache, send).await?;
             let folders = cache.folders()?;
             let names = folders.iter().map(|folder| folder.name.clone());
             self.unopened = names.filter(|name| name != FolderName::inbox()).collect();
