@@ -13,7 +13,7 @@ One mailbox on the server, holding Messages; on Gmail, a Label or one of Gmail's
 _Avoid_: mailbox, directory
 
 **Label**:
-A name the user puts on a Message of a Gmail Account, which may have several at once; `/` in it makes a sub-label. Each is also a Folder, showing the Messages it is on. Gmail's own, such as the Inbox, Starred or Important, are none. Taken off in its own Folder, the Message leaves that Folder and stays in All Mail.
+A name the user puts on a Message of a Gmail Account, which may have several at once; `/` in it makes a sub-label. Each is also a Folder, showing the Messages it is on. Gmail's own, such as the Inbox, Starred or Important, are none. It is shown on a tint its top-level name picks, the same on every run. Taken off in its own Folder, the Message leaves that Folder and stays in All Mail.
 _Avoid_: tag, category, keyword
 
 **Inbox**:
@@ -29,7 +29,7 @@ One email as stored on the server.
 _Avoid_: mail, letter, email
 
 **Message List**:
-The ordered rows of the shown Folder, one row per Thread, by its newest arrival first. A row names the senders in order of first appearance (the Account as `me`), counts the Messages when more than one, and shows the oldest subject with the newest Snippet and date. The wheel over it moves its window alone: the selection and the Preview stay, and the next move of the selection brings the window back to it.
+The ordered rows of the shown Folder, one row per Thread, by its newest arrival first. A row names the senders in order of first appearance (the Account as `me`), counts the Messages when more than one, and shows the oldest subject with the newest Snippet and date. Beside the Snippet stand up to two Labels of the Thread's Messages in that Folder, by the last part of their names, then `+N` for the rest; the shown Folder's own is left out. The wheel over it moves its window alone: the selection and the Preview stay, and the next move of the selection brings the window back to it.
 _Avoid_: index, table, thread list
 
 **Date Group**:
@@ -89,7 +89,7 @@ Taking back the latest Delete, Archive, Move, Draft discard or held Send not yet
 _Avoid_: restore, revert
 
 **Preview**:
-The body of the newest Message of the selected Thread as Postal shows it: plain text wrapped, HTML in the rendered or the text View, without its Quote. Its header names the sender, muted when it is the Account, and every `To` and `Cc` address with their names, the date at the right, and the subject. Each unfolded Message in Reading has the same header but the subject.
+The body of the newest Message of the selected Thread as Postal shows it: plain text wrapped, HTML in the rendered or the text View, without its Quote. Its header names the sender, muted when it is the Account, and every `To` and `Cc` address with their names, the date at the right, the subject, and its Labels in full, as many as fit on one line, then `+N`. Each unfolded Message in Reading has the same header but the subject.
 _Avoid_: reader, viewer, body pane
 
 **Quote**:

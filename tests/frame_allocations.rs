@@ -14,7 +14,7 @@ use std::{fs, time::Duration};
 
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage},
     home::Home,
     wait_for,
 };
@@ -62,6 +62,34 @@ fn messages() -> Vec<FakeMessage> {
             }
         })
         .collect()
+}
+
+/// A server of `messages`, each with Labels: too many for its card, one of
+/// them too long for it, or a lone one.
+fn labelled() -> FakeImap {
+    let server = FakeImap::start(messages());
+    let labels = [
+        "Payments/Hosting",
+        "A Label too long for any card here to show whole",
+        "Trips",
+    ];
+    for label in labels {
+        server.add_folder(label, &[], Vec::new());
+    }
+
+    for i in 0..u32::try_from(MESSAGES).unwrap() {
+        let shown = match i % 3 {
+            0 => &labels[..],
+            1 => &labels[1..2],
+            _ => &labels[2..],
+        };
+
+        for label in shown {
+            server.label(FIRST_UID + i, label);
+        }
+    }
+
+    server
 }
 
 /// Allocations per frame logged so far.
@@ -163,7 +191,7 @@ fn wheel(t: &mut Terminal) -> usize {
 
 #[test]
 fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
-    let server = FakeImap::start(messages());
+    let server = labelled();
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     t.wait_until(|s| s.contains(" · 1/")).unwrap();
@@ -229,7 +257,7 @@ fn scrolling_the_whole_list_from_the_cache_allocates_nothing_per_frame() {
 // the highlights are drawn from buffers kept between frames.
 #[test]
 fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
-    let server = FakeImap::start(messages());
+    let server = labelled();
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
@@ -243,7 +271,9 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
     let rows = usize::try_from(MESSAGES).unwrap();
     let down = vec![Key::Char('j'); rows];
     let up = vec![Key::Char('k'); rows];
-    for keys in [&down, &up] {
+    // Twice: the windows of cards begin elsewhere the second time, and the
+    // buffers they reuse grow once to the longest Labels they meet.
+    for keys in [&down, &up, &down, &up] {
         for &key in keys {
             step(&mut t, key);
         }
@@ -267,7 +297,7 @@ fn scrolling_a_narrowed_list_allocates_nothing_per_frame() {
 // Reading what a Highlight covers off the cells drawn, not off a copy.
 #[test]
 fn a_highlight_allocates_nothing_per_frame() {
-    let server = FakeImap::start(messages());
+    let server = labelled();
     let home = Home::for_server(&server);
     let mut t = postal(&home);
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));

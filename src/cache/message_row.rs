@@ -1,11 +1,11 @@
 use chrono::{DateTime, FixedOffset};
 use rusqlite::{OptionalExtension, params};
 
-use super::{Error, OnServer, Reader, received::received};
+use super::{Error, OnServer, Reader, labels::labels_of, received::received};
 use crate::{
     domain::attachment::Attachments, domain::body_key::BodyKey, domain::folder::Role,
-    domain::folder_name::FolderName, domain::message_ref::MessageRef, domain::root_id::RootId,
-    domain::thread_id::ThreadId,
+    domain::folder_name::FolderName, domain::labels::Labels, domain::message_ref::MessageRef,
+    domain::root_id::RootId, domain::thread_id::ThreadId,
 };
 
 /// One Message as the Cache holds it, with its body when cached.
@@ -20,6 +20,7 @@ pub struct MessageRow {
     pub subject: String,
     pub received: DateTime<FixedOffset>,
     pub attachments: Attachments,
+    pub labels: Labels,
     pub raw: Option<Vec<u8>>,
 }
 
@@ -30,7 +31,10 @@ impl Reader {
         let found = self
             .connection
             .query_row(
-                "SELECT *, (SELECT uid_validity FROM mailbox WHERE account = ?1 AND name = mailbox)
+                concat!(
+                "SELECT *, (SELECT uid_validity FROM mailbox WHERE account = ?1 AND name = mailbox), ",
+                labels_of!("?1", "?2"),
+                "
                  FROM (
                      SELECT thread, root, received, received_offset, from_line, to_line,
                             subject, attachments, mailbox, uid
@@ -42,7 +46,7 @@ impl Reader {
                  ORDER BY mailbox IS NULL,
                           mailbox IN (SELECT name FROM mailbox
                                       WHERE account = ?1 AND role IN (?3, ?4))
-                 LIMIT 1",
+                 LIMIT 1"),
                 params![account, key, Role::Trash.label(), Role::Spam.label()],
                 |row| {
                     let place: Option<FolderName> = row.get(8)?;
@@ -66,6 +70,7 @@ impl Reader {
                         to: row.get(5)?,
                         subject: row.get(6)?,
                         attachments: row.get(7)?,
+                        labels: row.get(11)?,
                         raw: None,
                     })
                 },

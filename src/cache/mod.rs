@@ -17,6 +17,7 @@ mod folder_key;
 mod folders;
 mod folders_read;
 mod forget;
+mod labels;
 mod listed;
 mod message_row;
 mod migrations;

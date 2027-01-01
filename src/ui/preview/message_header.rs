@@ -2,19 +2,20 @@ use ratatui::{buffer::Buffer, layout::Rect, style::Style};
 use unicode_width::UnicodeWidthStr;
 
 use crate::{
-    domain::attachment::Attachment, domain::message::Message, render::header_date,
-    render::icons::STAR, ui::frame::theme::Theme, ui::preview::attachment_line,
-    ui::preview::hint_keys::HintKeys, ui::widgets::truncate,
+    domain::attachment::Attachment,
+    domain::message::Message,
+    render::header_date,
+    render::icons::STAR,
+    ui::frame::label_chips::{Fitted, Names},
+    ui::frame::theme::Theme,
+    ui::preview::attachment_line,
+    ui::preview::hint_keys::HintKeys,
+    ui::widgets::truncate,
 };
 
-/// The labels, padded so the values line up; the Subject last, which a
-/// stack leaves out for its border's.
-const LABELS: [&str; 3] = ["From    ", "To      ", "Subject "];
-const STACKED: usize = LABELS.len() - 1;
-/// The row of the attachments, in the Preview and in a stack.
-pub const ATTACHMENTS: usize = LABELS.len();
-pub const STACKED_ATTACHMENTS: usize = STACKED;
 pub const LABEL_WIDTH: u16 = 8;
+/// From, To and Subject, which the Preview always has.
+const FIELDS: usize = 3;
 /// Columns between the `From` value and the date at the row's right.
 const DATE_GAP: u16 = 2;
 /// Left of the date on a Message that joined the open Thread.
@@ -23,19 +24,50 @@ const NEW_WIDTH: u16 = 3;
 /// The Star left of the date, and the blank after it.
 pub const STAR_WIDTH: u16 = 2;
 
-/// The header rows over a body in the Preview, with the rule under them;
-/// a Message with attachments lists them in one more.
+/// A row of a header, in the order they stand.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum HeaderRow {
+    From,
+    To,
+    /// In the Preview alone: a stack has it on its border.
+    Subject,
+    Attachments,
+    Labels,
+}
+
+impl HeaderRow {
+    const ALL: [Self; 5] = [
+        Self::From,
+        Self::To,
+        Self::Subject,
+        Self::Attachments,
+        Self::Labels,
+    ];
+
+    /// The rows of `message`'s header; drawing, heights and clicks all go by it.
+    fn of(message: &Message, stacked: bool) -> impl Iterator<Item = Self> {
+        Self::ALL.into_iter().filter(move |row| match row {
+            Self::From | Self::To => true,
+            Self::Subject => !stacked,
+            Self::Attachments => !message.attachments.is_empty(),
+            Self::Labels => !message.labels.is_empty(),
+        })
+    }
+
+    /// The one at `index`; `None` past the last.
+    pub fn at(message: &Message, stacked: bool, index: usize) -> Option<Self> {
+        Self::of(message, stacked).nth(index)
+    }
+}
+
+/// The header rows over a body in the Preview, with the rule under them.
 pub fn rows(message: Option<&Message>) -> usize {
-    LABELS.len() + attachment_rows(message) + 1
+    message.map_or(FIELDS, |message| HeaderRow::of(message, false).count()) + 1
 }
 
 /// A stack's header rows, ending in a blank one.
 pub fn stack_rows(message: &Message) -> usize {
-    STACKED + attachment_rows(Some(message)) + 1
-}
-
-fn attachment_rows(message: Option<&Message>) -> usize {
-    usize::from(message.is_some_and(|m| !m.attachments.is_empty()))
+    HeaderRow::of(message, true).count() + 1
 }
 
 /// Where a header row `row` has its value, right of the label.
@@ -55,37 +87,38 @@ pub fn attachment_at(message: &Message, row: Rect, x: u16) -> Option<(usize, Att
     attachment_line::at(&message.attachments, usize::from(area.width), column)
 }
 
-/// Each header row of `message`: its label, its value and the value's style.
+/// The fields of `message`'s header: each one's label, padded so the values
+/// line up, its value and the value's style.
 pub fn fields<'a>(theme: &Theme, message: &'a Message) -> [(&'static str, &'a str, Style); 3] {
-    let [from, to, subject] = LABELS;
     [
-        (from, &message.from, theme.sender_of(message)),
-        (to, &message.to, theme.sender),
-        (subject, &message.subject, theme.subject),
+        ("From    ", &message.from, theme.sender_of(message)),
+        ("To      ", &message.to, theme.sender),
+        ("Subject ", &message.subject, theme.subject),
     ]
 }
 
-/// Draws header row `field` of `message` in `row`, the date at the right
-/// of the first. A row too narrow for both leaves the date out. `labels`
-/// go on the attachment line in hint mode.
+/// Draws the header row `index` of `message` in `row`, the date at the right
+/// of the first unless it is too narrow for both. `stacked` is `new` or not
+/// in a stack, `None` in the Preview; `hints` go on the attachments.
 pub fn draw(
     theme: &Theme,
     buf: &mut Buffer,
     row: Rect,
-    (message, field): (&Message, usize),
-    labels: Option<&HintKeys>,
+    (message, index): (&Message, usize),
+    (stacked, hints): (Option<bool>, Option<&HintKeys>),
 ) {
-    let Some(&(label, value, style)) = fields(theme, message).get(field) else {
-        return attachments(theme, buf, row, message, labels);
-    };
-
-    let row = if field == 0 {
-        dated(theme, buf, row, message, false)
-    } else {
-        row
-    };
-
-    labelled(theme, buf, row, label, (value, style));
+    let [from, to, subject] = fields(theme, message);
+    match HeaderRow::at(message, stacked.is_some(), index) {
+        Some(HeaderRow::From) => {
+            let row = dated(theme, buf, row, message, stacked == Some(true));
+            labelled(theme, buf, row, from);
+        }
+        Some(HeaderRow::To) => labelled(theme, buf, row, to),
+        Some(HeaderRow::Subject) => labelled(theme, buf, row, subject),
+        Some(HeaderRow::Attachments) => attachments(theme, buf, row, message, hints),
+        Some(HeaderRow::Labels) => labels(theme, buf, row, message),
+        None => {}
+    }
 }
 
 /// Where a header's first row has what stands in it.
@@ -165,11 +198,18 @@ fn labelled(
     theme: &Theme,
     buf: &mut Buffer,
     row: Rect,
-    label: &str,
-    (value, style): (&str, Style),
+    (label, value, style): (&str, &str, Style),
 ) {
     buf.set_stringn(row.x, row.y, label, usize::from(row.width), theme.field);
     truncate::draw(buf, value_area(row), value, style);
+}
+
+fn labels(theme: &Theme, buf: &mut Buffer, row: Rect, message: &Message) {
+    let width = usize::from(row.width);
+    buf.set_stringn(row.x, row.y, "Labels  ", width, theme.field);
+    let (area, names) = (value_area(row), message.labels.iter());
+    let chips = Fitted::of(names.clone(), Names::Full, area.width);
+    chips.draw(theme, buf, names, (area, false));
 }
 
 /// The icon in the label column, and the attachments where values go.
@@ -178,32 +218,12 @@ fn attachments(
     buf: &mut Buffer,
     row: Rect,
     message: &Message,
-    labels: Option<&HintKeys>,
+    hints: Option<&HintKeys>,
 ) {
-    if message.attachments.is_empty() || row.is_empty() {
+    if row.is_empty() {
         return;
     }
 
     buf.set_stringn(row.x, row.y, theme.icons.attachment(), 1, theme.field);
-    attachment_line::draw(theme, buf, value_area(row), &message.attachments, labels);
-}
-
-/// Draws row `field` of `message`'s header in a stack, which has no Subject;
-/// `fresh` marks a Message that joined the open Thread.
-pub fn draw_stacked(
-    theme: &Theme,
-    buf: &mut Buffer,
-    row: Rect,
-    (message, field): (&Message, usize),
-    (labels, fresh): (Option<&HintKeys>, bool),
-) {
-    if field == 0 {
-        let [(label, value, style), ..] = fields(theme, message);
-        let row = dated(theme, buf, row, message, fresh);
-        labelled(theme, buf, row, label, (value, style));
-    } else if field < STACKED {
-        draw(theme, buf, row, (message, field), None);
-    } else if field == STACKED_ATTACHMENTS {
-        attachments(theme, buf, row, message, labels);
-    }
+    attachment_line::draw(theme, buf, value_area(row), &message.attachments, hints);
 }

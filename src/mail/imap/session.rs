@@ -34,10 +34,11 @@ use crate::{
 const ITEMS: &str =
     "(UID FLAGS INTERNALDATE ENVELOPE BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM REFERENCES)])";
 
-/// `ITEMS` with the Gmail IDs a body is cached under and a Thread is grouped
-/// by, for a server that lists `X-GM-EXT-1`: anywhere else they are `BAD`.
+/// `ITEMS` with the Labels, and the Gmail IDs a body is cached under and a
+/// Thread is grouped by, for a server that lists `X-GM-EXT-1`: anywhere else
+/// they are `BAD`.
 const GMAIL_ITEMS: &str = concat!(
-    "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID ",
+    "(UID FLAGS INTERNALDATE ENVELOPE X-GM-MSGID X-GM-THRID X-GM-LABELS ",
     "BODYSTRUCTURE BODY.PEEK[HEADER.FIELDS (FROM)])"
 );
 

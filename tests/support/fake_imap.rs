@@ -28,6 +28,7 @@ use super::relay::relay;
 mod appends;
 mod auth;
 mod fetch;
+mod labels;
 mod message;
 mod moves;
 mod respond;
@@ -196,7 +197,7 @@ struct Inbox {
     /// The Inbox first.
     folders: Vec<Folder>,
     next_msgid: u64,
-    /// Advertises `X-GM-EXT-1` and answers `X-GM-MSGID` and `X-GM-THRID`.
+    /// Advertises `X-GM-EXT-1` and answers Gmail's items of a `FETCH`.
     gmail: bool,
     listed: Listed,
     /// The user name `LOGIN` takes with `APP_PASSWORD`.
@@ -343,6 +344,18 @@ impl FakeImap {
     /// listed, unless `folder` is Trash or Spam.
     pub fn deliver_to(&self, folder: &str, message: FakeMessage) -> u32 {
         self.inbox.lock().unwrap().deliver(folder, message)
+    }
+
+    /// Puts the label `folder`, listed already, on the Inbox's Message `uid`,
+    /// whose mod-sequence it raises.
+    pub fn label(&self, uid: u32, folder: &str) {
+        let mut state = self.inbox.lock().unwrap();
+        let inbox = state.inbox();
+        let modseq = inbox.bump();
+        let stored = inbox.stored(uid);
+        stored.modseq = modseq;
+        let (msgid, message) = (stored.msgid, stored.message.clone());
+        state.folder_mut(folder).push(msgid, message);
     }
 
     /// Lists a new Folder after the others, holding `messages` in sequence
@@ -713,17 +726,9 @@ async fn accept(
         let inbox = Arc::clone(&inbox);
         let gmail = inbox.lock().unwrap().gmail;
         let record = move |command| commands.lock().unwrap().push(command);
-        let msgid = move |folder: &str, uid| {
-            let inbox = inbox.lock().unwrap();
-            inbox
-                .folder(folder)?
-                .messages
-                .iter()
-                .find(|m| m.uid == uid)
-                .map(|m| (m.msgid, m.thrid()))
-        };
+        let items = move |folder: &str, uid| labels::items(&inbox.lock().unwrap(), folder, uid);
 
-        tokio::spawn(relay(client, to_fake, record, gmail.then_some(msgid)));
+        tokio::spawn(relay(client, to_fake, record, gmail.then_some(items)));
     }
 }
 

@@ -12,7 +12,7 @@ use std::{
 use serde_json::{Value, json};
 use support::{
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage},
     home::Home,
     wait_for,
 };
@@ -252,6 +252,26 @@ fn text_of(result: &Value, field: &str) -> Vec<String> {
         .iter()
         .map(|item| item[field].as_str().unwrap().to_owned())
         .collect()
+}
+
+#[test]
+fn the_tools_name_the_labels_of_a_message() {
+    let server = FakeImap::start(inbox());
+    server.add_folder("Work/Ada", &[], Vec::new());
+    server.label(FIRST_UID, "Work/Ada");
+    let home = Home::for_server(&server);
+    let mut client = Client::start(&home);
+    client.call("folder_sync", &json!({}));
+    let listed = client.call("message_list", &json!({}));
+    let listed = &listed["structuredContent"]["items"][0];
+    assert_eq!(listed["labels"], json!(["Work/Ada"]));
+    let found = client.call("message_search", &json!({ "query": "weekly" }));
+    let found = &found["structuredContent"]["items"][0];
+    assert_eq!(found["labels"], json!(["Work/Ada"]));
+    let shown = client.call("message_show", &json!({ "id": listed["message"] }));
+    let shown = &shown["structuredContent"]["items"][0];
+    assert_eq!(shown["labels"], json!(["Work/Ada"]));
+    client.close();
 }
 
 #[test]

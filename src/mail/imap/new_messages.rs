@@ -5,7 +5,8 @@ use async_imap::{
 use chrono::{DateTime, FixedOffset};
 
 use super::{
-    Error, Pushed, attachments, attributes, connect::Transport, origin::Origin, tagged, text_part,
+    Error, Pushed, attachments, attributes, connect::Transport, gmail_labels, origin::Origin,
+    tagged, text_part,
 };
 use crate::{
     domain::address,
@@ -93,6 +94,7 @@ fn message(attributes: &[AttributeValue<'_>], origin: Origin<'_>) -> Option<NewM
         subject: subject(envelope),
         snippet: String::new(),
         attachments: structure.map_or_default(attachments::find),
+        labels: gmail_labels::read(attributes, origin.folder),
         root: thread.is_none().then(|| root(header, envelope)).flatten(),
         thread,
         from_me: envelope.is_some_and(|e| from(e, origin.email)),

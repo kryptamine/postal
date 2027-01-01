@@ -1,8 +1,9 @@
 use std::{cmp::Reverse, collections::HashMap};
 
 use crate::{
-    domain::body_key::BodyKey, domain::message::Message, domain::per_account::AccountId,
-    domain::pool::Pool, domain::root_id::RootId, domain::thread_id::ThreadId,
+    domain::body_key::BodyKey, domain::labels::Labels, domain::message::Message,
+    domain::per_account::AccountId, domain::pool::Pool, domain::root_id::RootId,
+    domain::thread_id::ThreadId,
 };
 
 /// What tells one Thread from another across reloads of the Message List.
@@ -77,6 +78,8 @@ pub struct Thread {
     pub starred: bool,
     /// Any Message of it has an attachment, here or elsewhere.
     pub attachments: bool,
+    /// Of its Messages in the shown Folder, as `starred`.
+    pub labels: Labels,
 }
 
 impl Thread {
@@ -118,6 +121,7 @@ pub fn group(
         thread.starred |= message.starred;
         thread.answered |= message.answered;
         thread.attachments |= !message.attachments.is_empty();
+        thread.labels.merge(&message.labels);
     }
 
     for (index, message) in elsewhere.iter().enumerate() {
@@ -162,6 +166,7 @@ fn open(threads: &mut Pool<Thread>, key: Key) -> usize {
         answered: false,
         starred: false,
         attachments: false,
+        labels: Labels::default(),
     });
 
     thread.key = key;
@@ -172,5 +177,6 @@ fn open(threads: &mut Pool<Thread>, key: Key) -> usize {
     thread.answered = false;
     thread.starred = false;
     thread.attachments = false;
+    thread.labels.stored_mut().clear();
     threads.as_slice().len() - 1
 }

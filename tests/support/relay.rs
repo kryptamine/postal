@@ -1,7 +1,6 @@
 //! The bytes between the client and the fake server. imap-codec knows no
-//! Gmail extension, so `X-GM-MSGID` and `X-GM-THRID` are taken out of each
-//! command here, a search by `X-GM-THRID` passed on as a header search, and
-//! both added to each `FETCH` answer. Commands are recorded as sent.
+//! Gmail extension, so its items leave each command here and join each
+//! `FETCH` answer; a search by `X-GM-THRID` becomes one by header.
 
 use std::sync::{Arc, Mutex};
 
@@ -15,23 +14,31 @@ use tokio::{
 
 const MSGID: &str = "X-GM-MSGID";
 const THRID: &str = "X-GM-THRID";
+const LABELS: &str = "X-GM-LABELS";
 
-/// `record` gets each command line without its tag; `ids` maps a Folder and
-/// UID to its `X-GM-MSGID` and `X-GM-THRID`, and is `None` for a server
+/// What Gmail alone tells of a Message, the labels as the list it sends.
+pub struct GmailItems {
+    pub msgid: u64,
+    pub thrid: u64,
+    pub labels: String,
+}
+
+/// `record` gets each command line without its tag; `items` maps a
+/// Folder and UID to what Gmail tells of it, and is `None` for a server
 /// without Gmail's extensions.
 pub async fn relay(
     client: TcpStream,
     server: TcpStream,
     record: impl Fn(String) + Send,
-    ids: Option<impl Fn(&str, u32) -> Option<(u64, u64)> + Send>,
+    items: Option<impl Fn(&str, u32) -> Option<GmailItems> + Send>,
 ) {
     let (client_read, client_write) = client.into_split();
     let (server_read, server_write) = server.into_split();
-    let gmail = ids.is_some();
+    let gmail = items.is_some();
     let examined = Arc::new(Mutex::new(String::from("INBOX")));
     tokio::join!(
         commands(client_read, server_write, record, &examined, gmail),
-        responses(server_read, client_write, ids, &examined),
+        responses(server_read, client_write, items, &examined),
     );
 }
 
@@ -60,10 +67,12 @@ async fn commands(
             // Passed on as a header search the fake knows how to answer.
             line.replacen(&thread_search, &format!("UID SEARCH HEADER {THRID} "), 1)
         } else if gmail {
-            [MSGID, THRID].iter().fold(line.clone(), |line, item| {
-                line.replace(&format!("{item} "), "")
-                    .replace(&format!(" {item}"), "")
-            })
+            [MSGID, THRID, LABELS]
+                .iter()
+                .fold(line.clone(), |line, item| {
+                    line.replace(&format!("{item} "), "")
+                        .replace(&format!(" {item}"), "")
+                })
         } else {
             line.clone()
         };
@@ -107,7 +116,7 @@ async fn pass_literals(
 async fn responses(
     from: OwnedReadHalf,
     mut to: OwnedWriteHalf,
-    ids: Option<impl Fn(&str, u32) -> Option<(u64, u64)>>,
+    items: Option<impl Fn(&str, u32) -> Option<GmailItems>>,
     examined: &Mutex<String>,
 ) {
     let mut reader = BufReader::new(from);
@@ -117,14 +126,19 @@ async fn responses(
         .await
         .is_ok_and(|n| n > 0)
     {
-        let found = ids
+        let found = items
             .as_ref()
-            .and_then(|ids| ids(&examined.lock().unwrap(), fetched_uid(&line)?));
-        if let Some((msgid, thrid)) = found {
+            .and_then(|items| items(&examined.lock().unwrap(), fetched_uid(&line)?));
+        if let Some(GmailItems {
+            msgid,
+            thrid,
+            labels,
+        }) = found
+        {
             let at = line.windows(7).position(|w| w == b"FETCH (").unwrap() + 7;
             line.splice(
                 at..at,
-                format!("{MSGID} {msgid} {THRID} {thrid} ").into_bytes(),
+                format!("{MSGID} {msgid} {THRID} {thrid} {LABELS} {labels} ").into_bytes(),
             );
         }
 

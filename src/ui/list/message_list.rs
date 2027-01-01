@@ -11,7 +11,6 @@ use unicode_width::UnicodeWidthStr;
 
 use crate::{
     account::config::AvatarChoice,
-    domain::folder::Role,
     domain::left_out::LeftOut,
     domain::message::Message,
     domain::thread::{self, Thread},
@@ -20,10 +19,12 @@ use crate::{
     ui::frame::layout::MIN_LIST_WIDTH,
     ui::frame::theme::Theme,
     ui::list::avatar,
+    ui::list::card::Card,
     ui::list::card_layout::CardLayout,
     ui::list::date_group::DateGroup,
     ui::list::date_label::DateLabel,
     ui::list::inbox_view::InboxView,
+    ui::list::last_row::LastRow,
     ui::list::matched::Matched,
     ui::list::search::SENDER_GAP,
     ui::list::senders::Senders,
@@ -119,7 +120,7 @@ fn draw_rows(
 
         let selected = row == view.selected();
         let picked = view.picked(row);
-        let Some(found) = view.card(row) else {
+        let Some(shown) = view.card(row) else {
             if let Some(left_out) = view.left_out(row) {
                 cards.left_out(left_out, selected, card, buf);
             }
@@ -128,17 +129,12 @@ fn draw_rows(
         };
 
         let shown = Shown {
-            messages: found.messages,
-            thread: found.thread,
+            card: shown,
             selected,
             picked,
-            aside: found.aside,
         };
 
         cards.draw(&shown, card, buf);
-        if let Some(matched) = &found.matched {
-            cards.highlight(&shown, matched, card, buf);
-        }
     }
 }
 
@@ -255,23 +251,10 @@ fn first_fitting(
 }
 
 struct Shown<'a> {
-    messages: &'a [Message],
-    thread: &'a Thread,
+    card: Card<'a>,
     selected: bool,
     /// Held for the next action, as `J` or `K` picked it.
     picked: bool,
-    /// The Trash or Spam a Search found it in, named on the card.
-    aside: Option<Role>,
-}
-
-impl Shown<'_> {
-    fn newest(&self) -> &Message {
-        &self.messages[self.thread.newest()]
-    }
-
-    fn oldest(&self) -> &Message {
-        &self.messages[self.thread.oldest()]
-    }
 }
 
 /// Draws cards; `now` is `None` when the terminal is too narrow for the date.
@@ -281,13 +264,6 @@ struct Cards<'a> {
 }
 
 impl Cards<'_> {
-    fn layout(&self, card: Rect, shown: &Shown<'_>) -> CardLayout {
-        let avatars = self.theme.avatars == AvatarChoice::Show;
-        let (dated, attached) = (self.now.is_some(), shown.thread.attachments);
-        let folder = shown.aside.map_or(0, |role| width(role.label()));
-        CardLayout::of(card, avatars, dated, attached, folder)
-    }
-
     /// The last row of a Search: what Trash and Spam hold of its matches,
     /// on the row a card has its subject on.
     fn left_out(&self, left_out: &LeftOut, selected: bool, card: Rect, buf: &mut Buffer) {
@@ -298,7 +274,7 @@ impl Cards<'_> {
         };
 
         buf.set_style(card, if selected { style } else { Style::new() });
-        let row = CardLayout::of(card, false, false, false, 0).subject;
+        let row = CardLayout::of(card, false, false, false).subject;
         let mut text = StackStr::<64>::new();
         if !row.is_empty() && write!(text, "{left_out}").is_ok() {
             truncate::draw(buf, row, text.as_str(), style);
@@ -306,7 +282,7 @@ impl Cards<'_> {
     }
 
     fn draw(&self, shown: &Shown<'_>, card: Rect, buf: &mut Buffer) {
-        let (thread, newest) = (shown.thread, shown.newest());
+        let (thread, newest) = (shown.card.thread, shown.card.newest());
         let base = if shown.selected {
             self.theme.selected
         } else {
@@ -336,7 +312,8 @@ impl Cards<'_> {
             }
         }
 
-        let layout = self.layout(card, shown);
+        let avatars = self.theme.avatars == AvatarChoice::Show;
+        let layout = CardLayout::of(card, avatars, self.now.is_some(), thread.attachments);
         if let Some(tile) = layout.avatar {
             avatar::draw(buf, tile, newest, shown.selected, self.theme);
         }
@@ -347,14 +324,12 @@ impl Cards<'_> {
         let CardLayout {
             senders,
             subject,
-            snippet,
-            folder,
             right,
             ..
         } = layout;
         let count = count(thread);
         let style = strong.patch(tone(self.theme.sender));
-        let end = place(shown, names(senders, &count), |area, name, gap| {
+        let end = place(&shown.card, names(senders, &count), |area, name, gap| {
             if let Some((area, gap)) = gap {
                 truncate::draw(buf, area, gap, base);
             }
@@ -366,15 +341,13 @@ impl Cards<'_> {
         buf.set_stringn(end, senders.y, count.as_str(), room, tone(self.theme.muted));
         self.date(newest, (right, senders.y), tone(self.theme.date), buf);
         if !subject.is_empty() {
-            truncate::draw(buf, subject, &shown.oldest().subject, strong);
+            truncate::draw(buf, subject, &shown.card.oldest().subject, strong);
         }
 
-        if !snippet.is_empty() {
-            truncate::draw(buf, snippet, &newest.snippet, tone(self.theme.muted));
-        }
-
-        if let Some(role) = shown.aside.filter(|_| !folder.is_empty()) {
-            buf.set_string(folder.x, folder.y, role.label(), tone(self.theme.date));
+        let last = LastRow::of(layout.last, &shown.card);
+        last.draw(self.theme, buf, &shown.card, shown.selected);
+        if let Some(matched) = &shown.card.matched {
+            self.highlight(shown, matched, (&layout, &last), buf);
         }
     }
 
@@ -414,37 +387,37 @@ impl Cards<'_> {
 
     /// Restyles the characters a Query matched on a drawn card, whose
     /// haystack `Search` joins as the card shows it.
-    fn highlight(&self, shown: &Shown<'_>, matched: &Matched<'_>, card: Rect, buf: &mut Buffer) {
+    fn highlight(
+        &self,
+        shown: &Shown<'_>,
+        matched: &Matched<'_>,
+        (layout, last): (&CardLayout, &LastRow),
+        buf: &mut Buffer,
+    ) {
         let style = if shown.selected {
             self.theme.selected.add_modifier(Modifier::UNDERLINED)
         } else {
             self.theme.matched
         };
 
-        let thread = shown.thread;
-        let CardLayout {
-            senders,
-            subject: subject_area,
-            snippet: snippet_area,
-            ..
-        } = self.layout(card, shown);
+        let (card, thread) = (&shown.card, shown.card.thread);
         let gap = matched.len(SENDER_GAP);
         let start = |n: usize| -> u32 {
-            let name = |i: usize| thread::sender(&shown.messages[thread.senders[i]]);
+            let name = |i: usize| thread::sender(&card.messages[thread.senders[i]]);
             (0..n).map(|i| matched.len(name(i)) + gap).sum()
         };
 
         let count = count(thread);
-        place(shown, names(senders, &count), |area, (n, name), _| {
+        place(card, names(layout.senders, &count), |area, (n, name), _| {
             for cell in matched.cells(area, name, start(n)) {
                 buf.set_style(cell, style);
             }
         });
 
         let after = start(thread.senders.len()).saturating_sub(gap) + 1;
-        let (subject, snippet) = (&*shown.oldest().subject, &*shown.newest().snippet);
+        let (subject, snippet) = (&*card.oldest().subject, &*card.newest().snippet);
         let starts = matched.starts([subject, snippet]);
-        for ((area, text), start) in [(subject_area, subject), (snippet_area, snippet)]
+        for ((area, text), start) in [(layout.subject, subject), (last.snippet, snippet)]
             .into_iter()
             .zip(starts)
         {
@@ -480,11 +453,11 @@ fn names(senders: Rect, count: &StackStr<24>) -> Rect {
 /// name's area, its place among the senders and the gap drawn before it.
 /// Returns the column where they end.
 fn place<'a>(
-    shown: &Shown<'a>,
+    card: &Card<'a>,
     area: Rect,
     mut each: impl FnMut(Rect, (usize, &'a str), Option<(Rect, &'static str)>),
 ) -> u16 {
-    let senders = Senders::fit(shown.messages, shown.thread, usize::from(area.width));
+    let senders = Senders::fit(card.messages, card.thread, usize::from(area.width));
     let gap = senders.gap();
     let mut x = area.x;
     for (n, name) in senders.shown() {

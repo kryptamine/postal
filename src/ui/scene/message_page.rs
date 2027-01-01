@@ -3,10 +3,18 @@ use std::{ops::Range, sync::Arc};
 use ratatui::{buffer::Buffer, layout::Rect};
 
 use crate::{
-    account::browser, domain::message::Message, render::preview::Preview,
-    render::styled_line::StyledLine, ui::frame::theme::Theme, ui::input::step::Step,
-    ui::input::wanted::Purpose, ui::input::wanted::Wanted, ui::preview::message_header,
-    ui::preview::preview_lines::PreviewLines, ui::scene::place::Place, ui::scene::row::Row,
+    account::browser,
+    domain::message::Message,
+    render::preview::Preview,
+    render::styled_line::StyledLine,
+    ui::frame::theme::Theme,
+    ui::input::step::Step,
+    ui::input::wanted::Purpose,
+    ui::input::wanted::Wanted,
+    ui::preview::message_header::{self, HeaderRow},
+    ui::preview::preview_lines::PreviewLines,
+    ui::scene::place::Place,
+    ui::scene::row::Row,
     ui::state::toast::Toast,
 };
 
@@ -67,12 +75,7 @@ impl MessagePage<'_> {
         let header = self.header();
         if row < header {
             let field = (self.message, row);
-            match self.stacked {
-                Some(fresh) => {
-                    message_header::draw_stacked(self.theme, buf, area, field, (None, fresh));
-                }
-                None => message_header::draw(self.theme, buf, area, field, None),
-            }
+            message_header::draw(self.theme, buf, area, field, (self.stacked, None));
         } else if let (Some(preview), Some(index)) = (self.body, row.checked_sub(header)) {
             let lines = PreviewLines {
                 theme: self.theme,
@@ -93,13 +96,8 @@ impl MessagePage<'_> {
             return browser::safe(url).then(|| Ok(Step::Browse(Arc::clone(url))));
         }
 
-        let attachments = if self.stacked.is_some() {
-            message_header::STACKED_ATTACHMENTS
-        } else {
-            message_header::ATTACHMENTS
-        };
-
-        if at.row != attachments {
+        let row = HeaderRow::at(self.message, self.stacked.is_some(), at.row);
+        if row != Some(HeaderRow::Attachments) {
             return None;
         }
 

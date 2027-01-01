@@ -3,10 +3,12 @@ use std::ops::ControlFlow;
 use chrono::{DateTime, FixedOffset};
 use rusqlite::{Row, params};
 
-use super::{Error, Reader, query_sql::Select, received::received, search::ranked_text};
+use super::{
+    Error, Reader, labels::labels_of, query_sql::Select, received::received, search::ranked_text,
+};
 use crate::{
-    domain::body_key::BodyKey, domain::folder::Role, domain::query::Query, domain::root_id::RootId,
-    domain::thread_id::ThreadId,
+    domain::body_key::BodyKey, domain::folder::Role, domain::labels::Labels, domain::query::Query,
+    domain::root_id::RootId, domain::thread_id::ThreadId,
 };
 
 /// One Message as a row of a listing, without its body.
@@ -24,6 +26,7 @@ pub struct Listed {
     pub subject: String,
     /// Empty until the second fetch phase writes it.
     pub snippet: String,
+    pub labels: Labels,
     /// What a Search ranks it by, as a candidate's.
     pub ranked: String,
 }
@@ -31,7 +34,9 @@ pub struct Listed {
 const COLUMNS: &str = concat!(
     "m.account, m.mailbox, m.body_key, m.thread, m.root, m.received,
      m.received_offset, m.unread, m.from_line, m.subject, coalesce(m.snippet, ''), ",
-    ranked_text!()
+    ranked_text!(),
+    ", ",
+    labels_of!("m.account", "m.body_key")
 );
 
 impl Reader {
@@ -117,5 +122,6 @@ fn listed(row: &Row<'_>) -> rusqlite::Result<Listed> {
         subject: row.get(9)?,
         snippet: row.get(10)?,
         ranked: row.get(11)?,
+        labels: row.get(12)?,
     })
 }

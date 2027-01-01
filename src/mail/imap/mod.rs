@@ -8,6 +8,7 @@ mod connect;
 mod encoding;
 mod error;
 mod file_name;
+mod gmail_labels;
 mod header;
 mod inline_parts;
 mod login;

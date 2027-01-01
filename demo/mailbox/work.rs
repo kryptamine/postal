@@ -14,6 +14,10 @@ pub fn work(server: &FakeImap) {
     server.add_folder(SENT, &["\\Sent"], Vec::new());
     server.add_folder("[Gmail]/Trash", &["\\Trash"], Vec::new());
     server.add_all_mail("[Gmail]/All Mail");
+    for label in ["Payments", "Payments/Kestrel Coffee", "Team", "Travel"] {
+        server.add_folder(label, &[], Vec::new());
+    }
+
     older(server);
     porto(server);
     recent(server);
@@ -21,7 +25,7 @@ pub fn work(server: &FakeImap) {
 }
 
 fn older(server: &FakeImap) {
-    server.deliver(WORK.mail(
+    let itinerary = server.deliver(WORK.mail(
         ("Ines Duarte", "ines@ferro-travel.example"),
         "Your Lisbon itinerary",
         at(9, "08:12"),
@@ -30,6 +34,7 @@ fn older(server: &FakeImap) {
          Check-in opens 24 hours before departure. Reply here if anything changes.\n\n\
          Ines\nFerro Travel",
     ));
+    server.label(itinerary, "Travel");
     server.deliver(WORK.mail(
         JONAS,
         "Code review: the parser rewrite",
@@ -61,7 +66,8 @@ fn older(server: &FakeImap) {
          answer slowly for a few minutes; nothing else should notice.\n\n\
          Status page: https://status.example.com\n\nOps",
     ));
-    server.deliver(html(include_str!("../mail/receipt.eml"), at(5, "09:47")));
+    let receipt = server.deliver(html(include_str!("../mail/receipt.eml"), at(5, "09:47")));
+    server.label(receipt, "Payments/Kestrel Coffee");
 }
 
 /// Six Messages in one Thread, two of them Sam's from Sent Mail.
@@ -69,7 +75,7 @@ fn older(server: &FakeImap) {
 fn porto(server: &FakeImap) {
     let subject = "Offsite in Porto: the plan";
     let reply = format!("Re: {subject}");
-    server.deliver(
+    let plan = server.deliver(
         WORK.mail(
             MAYA,
             subject,
@@ -82,6 +88,8 @@ fn porto(server: &FakeImap) {
         )
         .in_thread(0),
     );
+    server.label(plan, "Team");
+    server.label(plan, "Travel");
     server.deliver_to(
         SENT,
         WORK.sent(

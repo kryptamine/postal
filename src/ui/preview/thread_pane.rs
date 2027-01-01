@@ -167,12 +167,12 @@ impl ThreadPane<'_> {
             let message = placed.message;
             let labels = self.attachment_hints.and_then(|h| h.labels(message));
             let fresh = reading.fresh(message.body_key);
-            return message_header::draw_stacked(
+            return message_header::draw(
                 self.theme,
                 buf,
                 row,
                 (message, offset),
-                (labels, fresh),
+                (Some(fresh), labels),
             );
         };
 

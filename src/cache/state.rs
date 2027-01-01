@@ -2,7 +2,8 @@ use chrono::{DateTime, Utc};
 use rusqlite::{Connection, OptionalExtension, params};
 
 use super::{
-    Cache, Changes, Error, Reported, Written, correspondence, flags, folder_key::FolderKey, moves,
+    Cache, Changes, Error, Reported, Written, correspondence, flags, folder_key::FolderKey, labels,
+    moves,
 };
 use crate::{
     domain::flag::Flag, domain::folder_name::FolderName, domain::new_message::NewMessage,
@@ -277,6 +278,7 @@ pub(super) fn insert(
             m.root,
             m.starred,
         ])?;
+        labels::write(connection, account, m)?;
     }
 
     drop(insert);

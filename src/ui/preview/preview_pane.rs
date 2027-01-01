@@ -86,7 +86,7 @@ impl StatefulWidget for PreviewPane<'_> {
             let rows = (text.y..text.bottom()).zip(0..header - 1);
             for (y, field) in rows {
                 let row = Rect::new(text.x, y, text.width, 1);
-                message_header::draw(self.theme, buf, row, (message, field), labels);
+                message_header::draw(self.theme, buf, row, (message, field), (None, labels));
             }
         }
 

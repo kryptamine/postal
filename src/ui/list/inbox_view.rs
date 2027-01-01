@@ -569,6 +569,7 @@ impl InboxView {
                 thread,
                 matched: Some(matched),
                 aside,
+                folder: None,
             });
         }
 
@@ -578,6 +579,7 @@ impl InboxView {
             thread,
             matched: None,
             aside: None,
+            folder: self.folder.folder().map(|folder| &*folder.path),
         })
     }
 
