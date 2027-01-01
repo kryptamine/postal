@@ -80,10 +80,8 @@ impl Reader {
             .filter(|folder| query.reads(&folder.account, folder))
             .map(|folder| (folder.account.as_str(), folder.name.as_str()))
             .collect();
-        Select::new(COLUMNS, query, &places, None)
-            .rows(&self.connection, |row| Ok(visit(listed(row)?)))?;
-
-        Ok(())
+        Select::new(&self.connection, COLUMNS, (query, None), &places)?
+            .rows(&self.connection, |row| Ok(visit(listed(row)?)))
     }
 
     /// The Messages matching `query` in the Trash and Spam it leaves out,
@@ -99,7 +97,8 @@ impl Reader {
         let places: Vec<_> = (folders.iter())
             .map(|folder| (folder.account.as_str(), folder.name.as_str()))
             .collect();
-        Select::new(COLUMNS, query, &places, None).rows(&self.connection, |row| {
+        let select = Select::new(&self.connection, COLUMNS, (query, None), &places)?;
+        select.rows(&self.connection, |row| {
             let listed = listed(row)?;
             let held = (folders.iter())
                 .find(|f| f.account == listed.account && f.name.as_str() == listed.folder);

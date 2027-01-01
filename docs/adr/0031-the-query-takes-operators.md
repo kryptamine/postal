@@ -18,6 +18,7 @@ what the word being typed can become. Issue #156.
 | `is:starred` | the Star, `\Flagged` |
 | `has:attachment` | one or more attachments |
 | `in:x` | the Folder whose path or role label is `x`, in any case; Trash and Spam too |
+| `label:x` | the Messages under the Gmail Label `x`, named in full in any case, or a sub-label of it |
 | `account:x` | the Accounts whose address holds `x` |
 | `before:YYYY-MM-DD`, `after:` | arrival before that local midnight, or at it and after; `/` also parts the date |
 | `older:7d`, `newer:7d` | arrival over, or within, so many days, weeks, months or years (`d`, `w`, `m`, `y`) |
@@ -32,6 +33,12 @@ what the word being typed can become. Issue #156.
 - `in:` and `account:` pick the Folders read; more than one of a kind is
   either. Only an `in:` naming them reads Trash and Spam; without any
   `in:`, their matches are counted on the last row (ADR 0044).
+- `label:` is a filter and no Folder: it finds the Messages by the Labels
+  the Cache keeps for each (ADR 0049), whether or not the Label's Folder is
+  cached that far back. A Message has several Labels, so two `label:` ask
+  for both. A `/` at the end is no part of the name, so `label:payments/`,
+  on the way to a sub-label, finds what `label:payments` does. Matches in
+  Trash and Spam are counted, as any Query's.
 - `postal message search` and the MCP `message_search` parse the same
   Query; one starting with `-` is no flag there.
 
@@ -50,6 +57,9 @@ so a narrow Query is cut by `N` only after it narrows:
 - Flags and attachments are `WHERE` clauses on `message`; dates are on the
   rowid, the arrival second shifted left 24 bits, so FTS5 reads only that
   range.
+- `label:` is a list of rowids, read from the Label's side by the index
+  `label_by_name`. SQLite folds the case of ASCII alone, so Rust first picks
+  the names that match, from a seek per name.
 
 `to:` on received mail needed recipients in the index, which held them
 only for sent mail, and `from:` an address the `sender` column lacks. FTS5
@@ -77,6 +87,7 @@ shell or Neovim completes:
 | a bare word | the operators whose name it starts |
 | `from:`, `to:`, `cc:` | Correspondents whose address or a word of whose name it starts, those written to first, then by how much mail names them |
 | `in:` | Folders whose label holds it |
+| `label:` | Labels whose name holds it, on Gmail |
 | `account:` | Accounts whose address starts with it |
 | `is:`, `has:` | their values |
 
@@ -114,6 +125,21 @@ A Query of no words held reads `message` by rowid, `NOT INDEXED`: by the
 primary key the planner sorted every row of the Folders read. The cost is
 a filter matching under `N` Messages of all, which scans the whole table:
 100 ms at 500,000. Ranking and the window are as ADR 0023 measured them.
+
+`label:`, with 103 Labels put on 420,000 times in all, the Messages without
+bodies, alone and beside a word found in one Message of 17, or in all:
+
+| Messages under the Label | `label:x` | `-label:x` | word in one of 17 | word in all |
+| --- | --- | --- | --- | --- |
+| none, a name half typed | 0.1 ms | 0.2 ms | 0.1 ms | 0.1 ms |
+| 10 | 0.1 ms | 0.2 ms | 11 ms | 167 ms |
+| 1,667 | 2.6 ms | 2.2 ms | 13 ms | 56 ms |
+| 5,000 | 6.4 ms | 6.7 ms | 16 ms | 23 ms |
+| 250,000 | 115 ms | 117 ms | 113 ms | 114 ms |
+
+Without the index, a `label:` on 10 Messages took 180 ms at best. It adds
+14 MB and is built in 0.25 s. Reading the words row by row for the Label's
+Messages took over 3 s, so the words are read once and the rest dropped.
 
 The two columns grow the index from 512 MB to 640 MB on that Cache, a
 quarter more: every received Message names the Account in `to_line`, and

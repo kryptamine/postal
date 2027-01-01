@@ -45,13 +45,15 @@ impl Cache {
         })
     }
 
-    /// Every Label of the Account, one the server has yet to make too.
+    /// Every Label of the Account, one the server has yet to make too; none
+    /// off Gmail, which alone names a Message's Thread.
     pub fn labels(&self) -> Result<Vec<LabelFolder>, Error> {
         let connection = self.connection();
         // Read at once: the sync takes a change off the queue as soon as
         // its Folder is listed.
         let mut statement = connection.prepare_cached(
             "SELECT name FROM mailbox WHERE account = ?1
+             AND EXISTS (SELECT 1 FROM message WHERE account = ?1 AND thread IS NOT NULL)
              UNION SELECT mailbox FROM label_change WHERE account = ?1 AND added",
         )?;
         let folders: Vec<FolderName> = statement

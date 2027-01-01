@@ -160,6 +160,11 @@ fn a_cache_of_schema_40_survives() {
     survives(40);
 }
 
+#[test]
+fn a_cache_of_schema_41_survives() {
+    survives(41);
+}
+
 // CONDSTORE reports only the flags changed since the Cache was written,
 // which leaves out every star set before Postal kept them.
 #[test]

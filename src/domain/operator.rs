@@ -8,6 +8,7 @@ pub enum Operator {
     Is,
     Has,
     In,
+    Label,
     Account,
     Before,
     After,
@@ -16,7 +17,7 @@ pub enum Operator {
 }
 
 impl Operator {
-    pub const ALL: [Self; 12] = [
+    pub const ALL: [Self; 13] = [
         Self::From,
         Self::To,
         Self::Cc,
@@ -24,6 +25,7 @@ impl Operator {
         Self::Is,
         Self::Has,
         Self::In,
+        Self::Label,
         Self::Account,
         Self::Before,
         Self::After,
@@ -40,6 +42,7 @@ impl Operator {
             Self::Is => "is",
             Self::Has => "has",
             Self::In => "in",
+            Self::Label => "label",
             Self::Account => "account",
             Self::Before => "before",
             Self::After => "after",

@@ -36,6 +36,8 @@ pub enum Kind {
     Attachment,
     /// A Folder, by its path or its role's label.
     Folder(String),
+    /// A Label in full, its sub-labels too.
+    Label(String),
     /// Part of an Account's address.
     Account(String),
     /// Arrived before this second.
@@ -52,6 +54,7 @@ impl Kind {
             Self::Words { .. }
             | Self::Attachment
             | Self::Folder(_)
+            | Self::Label(_)
             | Self::Account(_)
             | Self::Before(_)
             | Self::After(_) => false,
@@ -180,6 +183,7 @@ fn value(operator: Operator, token: &Token<'_>, now: DateTime<Local>) -> Option<
         Operator::Is if value.eq_ignore_ascii_case("starred") => Some(Kind::Starred),
         Operator::Has if value.eq_ignore_ascii_case("attachment") => Some(Kind::Attachment),
         Operator::In if !value.is_empty() => Some(Kind::Folder(value.to_owned())),
+        Operator::Label if !value.is_empty() => Some(Kind::Label(value.to_owned())),
         Operator::Account if !value.is_empty() => Some(Kind::Account(value.to_owned())),
         Operator::Before => midnight(value).map(Kind::Before),
         Operator::After => midnight(value).map(Kind::After),

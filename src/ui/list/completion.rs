@@ -4,12 +4,14 @@ use crate::{
     account::config::ContactsChoice,
     account::contacts,
     cache::{self, Cache, Correspondent, Correspondents},
+    domain::folder::Folder,
+    domain::label_folder::LabelFolder,
     domain::operator::Operator,
-    domain::per_account::PerAccount,
+    domain::per_account::{AccountId, PerAccount},
     domain::query_token::{Head, tokens},
 };
 
-/// The most suggestions the menu shows of Correspondents and Folders.
+/// The most suggestions the menu shows of Correspondents, Folders and Labels.
 const MOST: usize = 8;
 
 /// The menu over the Query line: what the Query's last word can become.
@@ -107,6 +109,7 @@ impl Completion {
             Head::Bare => self.operators(&value),
             Head::Operator(Operator::From | Operator::To | Operator::Cc) => self.people(&value),
             Head::Operator(Operator::In) => self.folders(&value, caches)?,
+            Head::Operator(Operator::Label) => self.labels(&value, caches)?,
             Head::Operator(Operator::Account) => {
                 let emails: Vec<_> = (self.accounts.values())
                     .map(|email| (email.to_string(), ""))
@@ -206,30 +209,52 @@ impl Completion {
 
     /// Folders, by their label, whose label holds `part`.
     fn folders(&mut self, part: &str, caches: &PerAccount<Cache>) -> Result<(), cache::Error> {
-        let several = caches.values().nth(1).is_some();
         for (account, cache) in caches.iter() {
-            for folder in cache.folders()? {
-                let label = folder.label();
-                if self.suggestions.len() == MOST
-                    || !label.to_lowercase().contains(part)
-                    || self.suggestions.iter().any(|s| s.text == label)
-                {
-                    continue;
-                }
-
-                let detail = if several {
-                    &*self.accounts[account]
-                } else {
-                    ""
-                };
-                self.suggestions.push(Suggestion {
-                    text: label.to_owned(),
-                    detail: detail.to_owned(),
-                });
-            }
+            let folders = cache.folders()?;
+            self.holding(part, account, folders.iter().map(Folder::label));
         }
 
         Ok(())
+    }
+
+    fn labels(&mut self, part: &str, caches: &PerAccount<Cache>) -> Result<(), cache::Error> {
+        for (account, cache) in caches.iter() {
+            let mut labels = cache.labels()?;
+            labels.sort_by_cached_key(|label| label.name().to_lowercase());
+            self.holding(part, account, labels.iter().map(LabelFolder::name));
+        }
+
+        Ok(())
+    }
+
+    /// Those of `account`'s `names` that hold `part`, each name once whatever
+    /// the Accounts that have it.
+    fn holding<'a>(
+        &mut self,
+        part: &str,
+        account: AccountId,
+        names: impl Iterator<Item = &'a str>,
+    ) {
+        let several = self.accounts.values().nth(1).is_some();
+        for name in names {
+            if self.suggestions.len() == MOST
+                || !name.to_lowercase().contains(part)
+                || self.suggestions.iter().any(|s| s.text == name)
+            {
+                continue;
+            }
+
+            let detail = if several {
+                &*self.accounts[account]
+            } else {
+                ""
+            };
+
+            self.suggestions.push(Suggestion {
+                text: name.to_owned(),
+                detail: detail.to_owned(),
+            });
+        }
     }
 
     /// Those of `offered`, each a text and its detail, whose text starts
@@ -255,6 +280,7 @@ const fn detail(operator: Operator) -> &'static str {
         Operator::Is => "unread, read or starred",
         Operator::Has => "attachment",
         Operator::In => "one Folder, Trash and Spam too",
+        Operator::Label => "one Label and its sub-labels",
         Operator::Account => "one Account",
         Operator::Before => "arrived before YYYY-MM-DD",
         Operator::After => "arrived on YYYY-MM-DD or later",

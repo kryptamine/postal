@@ -193,7 +193,7 @@ pub struct AttachmentSave {
 pub struct MessageSearch {
     /// Words each matching the start of a word of the sender, subject,
     /// Snippet or body, and operators: from:, to:, subject:, is:unread, is:starred,
-    /// has:attachment, in:, account:, before:, after:, older:, newer:, -word
+    /// has:attachment, in:, label:, account:, before:, after:, older:, newer:, -word
     #[arg(allow_hyphen_values = true)]
     pub query: String,
     /// At most this many Threads, 50 when not given

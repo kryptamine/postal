@@ -1,6 +1,6 @@
 use rusqlite::{Connection, params};
 
-use crate::domain::{body_key::BodyKey, labels::Labels};
+use crate::domain::{body_key::BodyKey, label_folder, labels::Labels};
 
 /// The Labels of the Message whose Account and body key the columns name,
 /// one a line. A literal, so a window allocates nothing.
@@ -40,6 +40,30 @@ pub(super) fn replace(
     }
 
     Ok(true)
+}
+
+/// Every name on a cached Message that `label:` finds by `wanted`. Judged here
+/// and not in SQL: `SQLite` folds the case of ASCII alone.
+pub(super) fn under(connection: &Connection, wanted: &str) -> rusqlite::Result<Vec<String>> {
+    // `DISTINCT` reads every row, 14 ms at 500,000; this seeks name to name.
+    let mut statement = connection.prepare_cached(
+        "WITH RECURSIVE held (name) AS (
+             SELECT min(name) FROM label
+             UNION ALL
+             SELECT (SELECT min(name) FROM label WHERE name > held.name) FROM held
+             WHERE held.name IS NOT NULL)
+         SELECT name FROM held WHERE name IS NOT NULL",
+    )?;
+    let mut rows = statement.query([])?;
+    let mut under = Vec::new();
+    while let Some(row) = rows.next()? {
+        let name: String = row.get(0)?;
+        if label_folder::is_under(&name, wanted) {
+            under.push(name);
+        }
+    }
+
+    Ok(under)
 }
 
 pub(super) fn cached(

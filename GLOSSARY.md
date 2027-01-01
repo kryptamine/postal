@@ -157,7 +157,7 @@ The Message List narrowed to the Threads holding a Message that matches a typed 
 _Avoid_: filter, find, fzf, lookup
 
 **Query**:
-The text typed into a Search: free words, and operators in Gmail's syntax, as `from:ada`, `is:unread`, `in:Trash`, `before:2024-01-31` or `-word` (ADR 0031). An unknown operator is searched as words.
+The text typed into a Search: free words, and operators in Gmail's syntax, as `from:ada`, `is:unread`, `in:Trash`, `label:Payments`, `before:2024-01-31` or `-word` (ADR 0031). An unknown operator is searched as words.
 _Avoid_: pattern, search string
 
 **Compose**:

@@ -10,7 +10,7 @@ use support::{
     picker::wait_picked,
     postal,
     screen::{hint_line, list},
-    search::{message, messages, quit, ready, selected_subject, show, wait_selected},
+    search::{ends, message, messages, quit, ready, selected_subject, show, wait_selected},
     wait_for,
 };
 use termlens::{Key, Screen, Terminal};
@@ -230,10 +230,6 @@ fn a_narrow_query_is_not_cut_by_the_newest_matches() {
     }
 
     quit(t);
-}
-
-fn ends(screen: &Screen, end: &str) -> bool {
-    hint_line(screen).trim_end().ends_with(end)
 }
 
 #[test]

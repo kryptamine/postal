@@ -54,3 +54,13 @@ impl LabelFolder {
         &self.name
     }
 }
+
+/// Whether the Label `name` is `wanted`, named in full in any case, or a
+/// sub-label of it.
+pub fn is_under(name: &str, wanted: &str) -> bool {
+    // `Payments/` is on its way to a sub-label.
+    let wanted = wanted.trim_end_matches('/').to_lowercase();
+    let lower = name.to_lowercase();
+    let rest = lower.strip_prefix(&wanted);
+    rest.is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+}
