@@ -11,8 +11,9 @@ use unicode_width::UnicodeWidthStr;
 use crate::{
     render::stack_str::StackStr,
     ui::frame::{theme::Theme, titled_box::titled_box},
+    ui::input::keymap::{Binding, Key},
     ui::popup::help::Help,
-    ui::popup::help_row::{self, HelpRow},
+    ui::popup::layer,
     ui::state::mode::Mode,
     ui::widgets::{
         centred::centred, input, popup_area::popup_area, scrollbar::scrollbar, truncate,
@@ -31,7 +32,7 @@ const PLACEHOLDER: &str = " to filter by key or description";
 const KEYS: &str = "/ filter · j/k scroll · esc close";
 const FILTERING: &str = "type to filter · ↑/↓ scroll · enter keep · esc clear";
 
-/// The keymap of `mode`, grouped as `help_row::rows` lists it, centred over
+/// The keymap of `mode`, grouped as `layer::bindings` lists it, centred over
 /// `area`: a filter line, a heading per group then key, aliases and
 /// description per row, scrolled, and the popup's own keys at the bottom.
 pub struct HelpPopup<'a> {
@@ -44,20 +45,20 @@ impl StatefulWidget for HelpPopup<'_> {
     type State = Help;
 
     fn render(self, area: Rect, buf: &mut Buffer, help: &mut Help) {
-        let rows = help_row::rows(self.mode, self.signed_out);
+        let rows = layer::bindings(self.mode, self.signed_out);
         let keys = column(rows.clone(), |row| {
             let mut width = 0;
-            row.spell(|part| width += part.width());
+            Key::spell(row.keys, |part| width += part.width());
             width
         });
 
         let aliases = column(rows.clone(), |row| {
             let mut width = 0;
-            row.spell_aliases(|part| width += part.width());
+            Key::spell(row.aliases, |part| width += part.width());
             width
         });
 
-        let descriptions = column(rows.clone(), |row| row.description().width());
+        let descriptions = column(rows.clone(), |row| row.description.width());
         let footer = u16::try_from(FILTERING.width()).unwrap_or(u16::MAX);
         let width = (keys + GAP + aliases + GAP + descriptions).max(footer) + FRAME + BAR;
         // The whole keymap's height, so that filtering never resizes it.
@@ -149,11 +150,13 @@ impl HelpPopup<'_> {
             Line::Row(row) => {
                 let style = self.theme.key;
                 let mut x = at(0).0;
-                row.spell(|part| x = cell(buf, (x, y), right, part, style));
+                Key::spell(row.keys, |part| x = cell(buf, (x, y), right, part, style));
                 let mut x = at(keys + GAP).0;
-                row.spell_aliases(|part| x = cell(buf, (x, y), right, part, style));
+                Key::spell(row.aliases, |part| {
+                    x = cell(buf, (x, y), right, part, style);
+                });
                 let description = at(keys + GAP + aliases + GAP);
-                cell(buf, description, right, row.description(), self.theme.muted);
+                cell(buf, description, right, row.description, self.theme.muted);
             }
         }
     }
@@ -162,7 +165,7 @@ impl HelpPopup<'_> {
 #[derive(Clone, Copy)]
 enum Line {
     Group(&'static str),
-    Row(HelpRow),
+    Row(&'static Binding),
     /// The blank row between groups.
     Gap,
 }
@@ -170,19 +173,19 @@ enum Line {
 /// The body's lines for the `rows` that `query` keeps: a heading over each
 /// group, a blank row between them.
 fn lines<'q>(
-    rows: impl Iterator<Item = HelpRow> + 'q,
+    rows: impl Iterator<Item = &'static Binding> + 'q,
     query: &'q str,
 ) -> impl Iterator<Item = Line> + 'q {
     let kept = rows.filter(move |&row| matches(row, query));
     let headed = kept.scan("", |group, row| {
-        let starts = (row.group() != *group).then_some(group.is_empty());
-        *group = row.group();
+        let starts = (row.group != *group).then_some(group.is_empty());
+        *group = row.group;
         Some((starts, row))
     });
 
     headed.flat_map(|(starts, row)| {
         let gap = (starts == Some(false)).then_some(Line::Gap);
-        let head = starts.map(|_| Line::Group(row.group()));
+        let head = starts.map(|_| Line::Group(row.group));
         gap.into_iter()
             .chain(head)
             .chain(iter::once(Line::Row(row)))
@@ -190,17 +193,17 @@ fn lines<'q>(
 }
 
 /// Whether `query` is in the row's keys, aliases or description, in any case.
-fn matches(row: HelpRow, query: &str) -> bool {
+fn matches(row: &Binding, query: &str) -> bool {
     let (mut keys, mut aliases) = (StackStr::<64>::new(), StackStr::<64>::new());
     // A key's name too long for the buffer is left out of the match.
-    row.spell(|part| {
+    Key::spell(row.keys, |part| {
         keys.write_str(part).ok();
     });
-    row.spell_aliases(|part| {
+    Key::spell(row.aliases, |part| {
         aliases.write_str(part).ok();
     });
 
-    let named = [row.description(), keys.as_str(), aliases.as_str()];
+    let named = [row.description, keys.as_str(), aliases.as_str()];
     query.is_empty() || named.iter().any(|name| contains(name, query))
 }
 
@@ -220,7 +223,10 @@ fn contains(haystack: &str, needle: &str) -> bool {
 }
 
 /// The widest of one column over `rows`.
-fn column(rows: impl Iterator<Item = HelpRow>, width: impl Fn(HelpRow) -> usize) -> u16 {
+fn column(
+    rows: impl Iterator<Item = &'static Binding>,
+    width: impl Fn(&'static Binding) -> usize,
+) -> u16 {
     rows.map(|row| u16::try_from(width(row)).unwrap_or(u16::MAX))
         .max()
         .unwrap_or(0)

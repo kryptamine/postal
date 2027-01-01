@@ -3,26 +3,26 @@ source: tests/reading.rs
 expression: screen
 ---
 size: 80x24  cursor: hidden
-┌ Newer┌ Help ──────────────────────────────────────────────────────────┐─ 1/1 ┐
-│ From │                                                                │09:00 │
-│ To   │ / to filter by key or description                              │      │
-│      │                                                                │      │
-│ Line │ Read                                                         ▐ │      │
-│ Line │ j / k        ↓ / ↑        scroll a line                      ▐ │      │
-│ Line │ g / G        Home / End   top / bottom of the Thread         ▐ │      │
-│ Line │ ^d / ^u      PgDn / PgUp  scroll half a page                 ▐ │      │
-│ Line │ n / p                     next / previous Message              │      │
-│ Line │ Enter        Space        fold / unfold the Message            │      │
-│ Line │ |                         open the Message in $PAGER           │      │
-│ Line │ q / Esc      h / ←        back to the list                     │      │
-│ Line │                                                                │      │
-│ Line │ Message                                                        │      │
-│ Line │ E                         open the Message in $EDITOR          │      │
-│ Line │ B                         open the Message in the browser      │      │
-│ Line │ U                         mark the Message Unread              │      │
-│ Line │ *                         star, or take the star off           │      │
-│ Line │ Backspace                 delete; in Trash, forever            │      │
-│ Line │                                                                │      │
-│ Line │ / filter · j/k scroll · esc close                              │      │
-│ Line │                                                                │      │
-└──────└────────────────────────────────────────────────────────────────┘──────┘
+┌ Newer · B┌ Help ─────────────────────────────────────────────────┐────── 1/1 ┐
+│ From    B│                                                       │2024 09:00 │
+│ To       │ / to filter by key or description                     │           │
+│          │                                                       │           │
+│ Line 01  │ Read                                                ▐ │           │
+│ Line 02  │ j / k      ↓ / ↑        scroll                      ▐ │           │
+│ Line 03  │ g / G      Home / End   top / bottom                ▐ │           │
+│ Line 04  │ ^d / ^u    PgDn / PgUp  scroll half a page          ▐ │           │
+│ Line 05  │ n / p                   next / previous message     ▐ │           │
+│ Line 06  │ Enter      Space        fold / unfold message         │           │
+│ Line 07  │ |                       open in pager                 │           │
+│ Line 08  │ q / Esc    h / ←        back to list                  │           │
+│ Line 09  │                                                       │           │
+│ Line 10  │ Message                                               │           │
+│ Line 11  │ E                       open in editor                │           │
+│ Line 12  │ B                       open in browser               │           │
+│ Line 13  │ U                       mark unread                   │           │
+│ Line 14  │ *                       star / unstar                 │           │
+│ Line 15  │ Backspace               delete (in Trash: forever)    │           │
+│ Line 16  │                                                       │           │
+│ Line 17  │ / filter · j/k scroll · esc close                     │           │
+│ Line 18  │                                                       │           │
+└──────────└───────────────────────────────────────────────────────┘───────────┘

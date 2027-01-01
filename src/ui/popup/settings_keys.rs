@@ -69,7 +69,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Enter],
             aliases: &[],
-            description: "apply the value, edit a Signature, the Name or a command, add an Account",
+            description: "change",
             hint: Some(Hint {
                 keys: "Enter",
                 description: "change",
@@ -84,7 +84,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("d")],
             aliases: &[Key::Backspace],
-            description: "unlink the Account",
+            description: "unlink account",
             // Only the Accounts tab unlinks: the popup's own footer says so there.
             hint: None,
         },
@@ -97,7 +97,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("L")],
             aliases: &[],
-            description: "sign the Account in again",
+            description: "sign in again",
             // Only the Accounts tab signs in: the popup's own footer says so there.
             hint: None,
         },
@@ -110,7 +110,7 @@ pub const KEYS: Keys<SettingsKey> = Keys::new(&[
             signed_out: false,
             keys: &[Key::Char("q")],
             aliases: &[Key::Esc, Key::Char(",")],
-            description: "back to the Message List",
+            description: "close settings",
             hint: Some(Hint {
                 keys: "q",
                 description: "back",

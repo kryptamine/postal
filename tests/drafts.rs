@@ -513,8 +513,8 @@ fn a_draft_preview_wraps_inside_its_padding_and_has_help() {
     insta::assert_snapshot!(screen);
 
     t.send(Key::Char('?')).unwrap();
-    t.wait_until(|s| s.contains("send the Draft")).unwrap();
-    escape(&mut t, |s| !s.contains("send the Draft"));
+    t.wait_until(|s| s.contains("send draft")).unwrap();
+    escape(&mut t, |s| !s.contains("send draft"));
     quit(t);
 }
 

@@ -130,18 +130,16 @@ fn the_help_popup_scrolls_to_its_last_group() {
     t.wait_until(loaded).unwrap();
     t.send(Key::Char('?')).unwrap();
     let screen = t.snapshot_after(popup_open).unwrap();
-    assert!(!screen.contains("open a link or an attachment"), "{screen}");
+    assert!(!screen.contains("switch folder"), "{screen}");
 
     t.send(Key::Char('G')).unwrap();
-    let screen = t
-        .snapshot_after(|s| s.contains("open a link or an attachment"))
-        .unwrap();
-    assert!(!screen.contains("next / previous Message"), "{screen}");
+    let screen = t.snapshot_after(|s| s.contains("switch folder")).unwrap();
+    assert!(!screen.contains("next / previous message"), "{screen}");
     // At the bottom the thumb ends on the body's last row.
     let thumb = |row: u16| screen.row_text(row).contains('▐');
     assert!(thumb(18) && !thumb(4), "{screen}");
     t.send(Key::Char('g')).unwrap();
-    t.wait_until(|s| s.contains("next / previous Message"))
+    t.wait_until(|s| s.contains("next / previous message"))
         .unwrap();
     t.send_str("jjj").unwrap();
     t.wait_until(|s| !s.contains("Navigate") && popup_open(s))
@@ -210,7 +208,7 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
         .snapshot_after(|s| s.contains("/ARCHIVE") && !s.contains("Navigate"))
         .unwrap();
     assert!(screen.contains("archive"), "{screen}");
-    assert!(!screen.contains("move to a Folder"), "{screen}");
+    assert!(!screen.contains("move to folder"), "{screen}");
     assert!(screen.contains("esc clear"), "{screen}");
 
     t.send_str("q").unwrap();
@@ -220,7 +218,7 @@ fn slash_filters_the_help_popup_and_esc_clears_the_filter() {
         .unwrap();
     // `^u` empties the filter, as in every field, rather than scrolling.
     t.send(Key::Ctrl('u')).unwrap();
-    t.wait_until(|s| s.contains("delete; in Trash") && s.contains("esc clear"))
+    t.wait_until(|s| s.contains("delete (in Trash") && s.contains("esc clear"))
         .unwrap();
 
     escape(&mut t, |s| {

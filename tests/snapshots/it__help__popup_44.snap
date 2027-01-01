@@ -12,10 +12,10 @@ size: 44x18  cursor: hidden
 │ g / G        Home / End   first / last   │
 │                                          │
 │ Message                                  │
-│ ^d / ^u      PgDn / PgUp  scroll the Pr  │
-│ Enter        l            read the Mess  │
-│ |                         open the Mess  │
-│ E                         open the Mess  │
+│ ^d / ^u      PgDn / PgUp  scroll previe  │
+│ Enter        l            read full scr  │
+│ |                         open in pager  │
+│ E                         open in edito  │
 │                                          │
 │ / filter · j/k scroll · esc close        │
 │                                          │
