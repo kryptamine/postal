@@ -20,6 +20,7 @@ mod open_folder;
 mod opening;
 mod origin;
 mod pushed;
+mod quoted;
 mod session;
 mod tagged;
 mod text_part;
