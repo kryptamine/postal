@@ -79,6 +79,9 @@ pub fn apply(
         Update::NoFolder(role) => {
             ui.screen.toast = Some(Toast::error(format!("no {} Folder", role.label())));
         }
+        Update::LabelRefused(name) => {
+            ui.screen.toast = Some(Toast::error(format!("Gmail refused the Label {name}")));
+        }
         Update::Unrestored => ui.screen.toast = Some(Toast::error("nothing to undo")),
         Update::Unerased => {
             ui.screen.toast = Some(Toast::error("the server cannot delete forever"));

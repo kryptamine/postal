@@ -1,7 +1,10 @@
 use rusqlite::{Connection, params};
 
 use super::{Cache, Error, labels, off_label, told_labels};
-use crate::domain::{label_change::LabelChange, message_labels::MessageLabels};
+use crate::domain::{
+    folder_name::FolderName, label_change::LabelChange, label_folder::LabelFolder,
+    message_labels::MessageLabels,
+};
 
 impl Cache {
     /// Makes each of `changes` and queues it for the server; a Message whose
@@ -40,6 +43,21 @@ impl Cache {
             transaction.commit()?;
             Ok(made)
         })
+    }
+
+    /// Every Label of the Account, one the server has yet to make too.
+    pub fn labels(&self) -> Result<Vec<LabelFolder>, Error> {
+        let connection = self.connection();
+        // Read at once: the sync takes a change off the queue as soon as
+        // its Folder is listed.
+        let mut statement = connection.prepare_cached(
+            "SELECT name FROM mailbox WHERE account = ?1
+             UNION SELECT mailbox FROM label_change WHERE account = ?1 AND added",
+        )?;
+        let folders: Vec<FolderName> = statement
+            .query_map([self.email()], |row| row.get(0))?
+            .collect::<Result<_, _>>()?;
+        Ok(folders.into_iter().filter_map(LabelFolder::of).collect())
     }
 
     /// Every change the server has yet to take, those of one Label and one

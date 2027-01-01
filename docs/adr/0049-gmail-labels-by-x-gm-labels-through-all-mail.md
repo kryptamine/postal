@@ -20,6 +20,14 @@ so Labels are not changed there.
 sync of Labels writes it over what it read. A refused one is dropped, and
 the Labels of its Message are read again in the same open of All Mail.
 
+**A new Label is a change like any other.** Gmail makes it on the first
+`STORE` that names it, in modified UTF-7, so nothing creates it apart. Until
+then its queued change lists it in the popup; after the `STORE` the Folders
+are listed, and only then does the change leave the queue. A name Gmail
+refuses is dropped as any refused change, and a Toast says so. An Undo takes
+the Label off the Messages and leaves it in Gmail, where another client may
+use it by now.
+
 **Labels are sent between the moves.** Those to Trash and Spam go after
 them, as they take the Message out of All Mail. The rest go before: an Undo
 of a Delete brings the Message back into it, and a Move out of a Label's

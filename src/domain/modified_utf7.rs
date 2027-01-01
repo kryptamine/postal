@@ -27,6 +27,39 @@ pub fn decode(name: &str) -> Cow<'_, str> {
     try_decode(name).map_or(Cow::Borrowed(name), Cow::Owned)
 }
 
+/// `name` as the server takes it, which `decode` reads back.
+pub fn encode(name: &str) -> String {
+    let mut encoded = String::with_capacity(name.len());
+    let mut shifted = Vec::new();
+    for c in name.chars() {
+        if !matches!(c, ' '..='~') {
+            for unit in c.encode_utf16(&mut [0; 2]) {
+                shifted.extend(unit.to_be_bytes());
+            }
+
+            continue;
+        }
+
+        shift(&mut encoded, &mut shifted);
+        encoded.push(c);
+        if c == '&' {
+            encoded.push('-');
+        }
+    }
+
+    shift(&mut encoded, &mut shifted);
+    encoded
+}
+
+fn shift(encoded: &mut String, shifted: &mut Vec<u8>) {
+    if !shifted.is_empty() {
+        encoded.push('&');
+        BASE64.encode_string(&*shifted, encoded);
+        encoded.push('-');
+        shifted.clear();
+    }
+}
+
 fn try_decode(name: &str) -> Option<String> {
     let mut decoded = String::with_capacity(name.len());
     let mut rest = name;

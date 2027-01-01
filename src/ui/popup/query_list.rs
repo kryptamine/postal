@@ -39,6 +39,7 @@ pub struct QueryList {
     /// Index into `hits`.
     selection: Selection,
     matcher: Matcher,
+    case: CaseMatching,
 }
 
 /// What a key left to the popup.
@@ -48,13 +49,14 @@ pub enum Pressed {
 }
 
 impl QueryList {
-    pub fn empty() -> Self {
+    pub fn empty(case: CaseMatching) -> Self {
         Self {
             entries: Vec::new(),
             query: String::new(),
             hits: Vec::new(),
             selection: Selection::default(),
             matcher: Matcher::new(Config::DEFAULT),
+            case,
         }
     }
 
@@ -154,7 +156,7 @@ impl QueryList {
     }
 
     fn rematch(&mut self) {
-        let pattern = pattern(&self.query, CaseMatching::Smart);
+        let pattern = pattern(&self.query, self.case);
         let mut scored: Vec<(usize, Reverse<u32>, usize)> = Vec::new();
         for (i, entry) in self.entries.iter().enumerate() {
             let score = pattern.score(entry.haystack.slice(..), &mut self.matcher);

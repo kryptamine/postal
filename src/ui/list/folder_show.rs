@@ -74,7 +74,7 @@ pub fn relist(ui: &mut Ui, caches: &PerAccount<Cache>) -> Result<(), Error> {
     }
 
     if let Some(picker) = ui.screen.over.get_mut::<LabelPicker>() {
-        picker.reload(&folders(caches)?);
+        picker.reload(caches[picker.account].labels()?);
     }
 
     Ok(())

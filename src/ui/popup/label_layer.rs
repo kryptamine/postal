@@ -35,7 +35,7 @@ pub fn key(picker: &mut LabelPicker, key: KeyEvent) -> Act {
         return Act::Stay;
     }
 
-    match picker.list.key(key) {
+    match picker.key(key) {
         Pressed::Enter => apply(picker),
         Pressed::Done(act) => act,
     }

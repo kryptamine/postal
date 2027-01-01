@@ -1,6 +1,6 @@
 use std::{cmp::Ordering, sync::Arc};
 
-use nucleo_matcher::Utf32String;
+use nucleo_matcher::{Utf32String, pattern::CaseMatching};
 
 use crate::{
     domain::counts::Counts,
@@ -60,7 +60,7 @@ impl FolderPicker {
             purpose,
             folders: Vec::new(),
             headings,
-            list: QueryList::empty(),
+            list: QueryList::empty(CaseMatching::Smart),
         }
     }
 

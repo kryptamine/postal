@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use ratatui::{
     buffer::Buffer,
     layout::{Position, Rect},
@@ -8,7 +10,7 @@ use ratatui::{
 use crate::{
     ui::frame::{hues, theme::Theme},
     ui::popup::hit::Hit,
-    ui::popup::label_picker::{LabelPicker, Row, Tick},
+    ui::popup::label_picker::{LabelPicker, Origin, Row, Tick},
     ui::popup::query_box::{self, QueryBox},
     ui::widgets::{centred::centred, truncate},
 };
@@ -57,9 +59,11 @@ impl StatefulWidget for LabelPopup<'_> {
 
 impl LabelPopup<'_> {
     fn label(&self, buf: &mut Buffer, place: Rect, style: Style, row: &Row) {
+        let offered = row.origin == Origin::Offered;
         let (mark, look) = match row.tick {
             Tick::All => ("[x]", self.theme.key),
             Tick::Some => ("[-]", self.theme.key),
+            Tick::None if offered => (" + ", self.theme.key),
             Tick::None => ("[ ]", self.theme.muted),
         };
 
@@ -79,7 +83,13 @@ impl LabelPopup<'_> {
             ..place
         };
 
-        truncate::draw(buf, name, label, style);
+        let text = if offered {
+            Cow::Owned(format!("Create \"{label}\""))
+        } else {
+            Cow::Borrowed(label)
+        };
+
+        truncate::draw(buf, name, &text, style);
     }
 }
 
