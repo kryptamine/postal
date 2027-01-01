@@ -93,8 +93,8 @@ pub enum Refusal {
     Append,
     /// Every `UID STORE`, of a flag or of `\Deleted` ahead of an expunge.
     Store,
-    /// Every `STORE` of the label of this name, as Gmail does for a name it
-    /// keeps to itself.
+    /// Every `STORE` of the label of this name, with `BAD` as Gmail does for
+    /// a name it keeps to itself.
     Label(&'static str),
     /// Every `STATUS` of the Folder of this name.
     Status(&'static str),

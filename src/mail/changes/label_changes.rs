@@ -54,7 +54,7 @@ pub async fn send(
         let folder = first.label.folder();
         let on: Vec<Uid> = found.iter().filter_map(|c| uid(c.key)).collect();
         match open.store_label(&on, folder, first.added).await {
-            Err(error) if error.refusal().is_some() => {
+            Err(error) if error.refusal().is_some() || error.label_not_allowed() => {
                 tracing::warn!("storing {folder} was refused: {error}");
                 if new(first) {
                     send(Update::LabelRefused(first.label.name().to_owned()));

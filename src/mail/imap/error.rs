@@ -68,6 +68,12 @@ impl Error {
         self.bad_credentials() || matches!(self, Self::Token(token) if token.signed_out())
     }
 
+    /// Gmail takes no Label of this name: it says so with `BAD`, not `NO`.
+    pub fn label_not_allowed(&self) -> bool {
+        matches!(self, Self::Imap(async_imap::error::Error::Bad(text))
+            if text.contains("Label name is not allowed"))
+    }
+
     /// The server's own words when it answered `NO` to this command alone,
     /// leaving the connection usable; `None` for any other error.
     pub fn refusal(&self) -> Option<&str> {
