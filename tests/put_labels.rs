@@ -374,6 +374,41 @@ fn the_only_message_of_a_label_stays_once_undo_brings_it_back() {
     quit(t);
 }
 
+// As above, with another Message come to the Folder meanwhile.
+#[test]
+fn a_message_of_a_label_stays_once_undo_brings_it_back_among_others() {
+    let server = gmail();
+    server.label(FIRST_UID + 2, "Bills");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.clear_commands();
+    show_until(&mut t, "bills", " Bills · ", "Body of Newest");
+    // The resync that opening it makes is to be over: the stall is for the next.
+    wait_for(|| {
+        let commands = server.commands();
+        let counted = commands.iter().position(|c| c == "UID SEARCH UNSEEN");
+        counted.is_some_and(|at| commands[at..].iter().any(|c| c == "IDLE"))
+    });
+    server.stall(Stall::Store);
+    server.clear_commands();
+    tick(&mut t, "bil", "[x] Bills");
+    t.wait_until(|s| !listed(s, "Newest")).unwrap();
+    wait_for(|| stores(&server).len() == 1);
+    server.label(FIRST_UID, "Bills");
+    server.stall(Stall::Unseen);
+    wait_for(|| server.subjects("Bills") == ["Oldest"]);
+    wait_for(|| server.commands().iter().any(|c| c == "UID SEARCH UNSEEN"));
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| listed(s, "Newest")).unwrap();
+
+    server.stall(Stall::Store);
+    wait_for(|| stores(&server).len() == 2);
+    let held = "SELECT count(*) FROM message WHERE mailbox = 'Bills'";
+    assert_eq!(cached(&home, held), 2);
+    server.release();
+    quit(t);
+}
+
 #[test]
 fn the_shown_label_taken_off_is_back_by_undo_before_the_server_has_it() {
     let server = gmail();

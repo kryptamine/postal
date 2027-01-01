@@ -44,7 +44,10 @@ fn edge(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<Option<
     let FolderKey { account, folder } = key;
     let (oldest, uid_validity): (Option<Uid>, Option<u32>) = connection
         .prepare_cached(
-            "SELECT (SELECT min(uid) FROM message WHERE account = ?2 AND mailbox = ?1),
+            "SELECT (SELECT min(uid) FROM message WHERE account = ?2 AND mailbox = ?1
+                       AND NOT EXISTS (SELECT 1 FROM undone u WHERE u.account = ?2
+                             AND u.mailbox = ?1 AND u.uid = message.uid
+                             AND (u.at_away OR u.at_uid != u.uid))),
                     (SELECT uid_validity FROM mailbox WHERE account = ?2 AND name = ?1)",
         )?
         .query_row(params![folder, account], |row| {
