@@ -10,6 +10,8 @@ mod layer_kind;
 pub mod over;
 mod picker_layer;
 mod picker_popup;
+mod query_box;
+mod query_list;
 pub mod settings;
 mod settings_keys;
 mod settings_layer;

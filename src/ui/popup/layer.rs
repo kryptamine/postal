@@ -58,7 +58,7 @@ impl Layer {
             Self::Draft(preview) => preview.scroll = travel.from(preview.scroll),
             Self::LocalDrafts(local) => local.wheel(travel),
             Self::Settings(settings) => settings.wheel(travel),
-            Self::Picker(picker) => picker.wheel(travel),
+            Self::Picker(picker) => picker.list.wheel(travel),
             Self::Hints(_) | Self::AttachmentHints(_) => {}
         }
     }
@@ -155,6 +155,14 @@ impl Layer {
             Self::Hints(hints) => Some(&hints.hinted_on),
             Self::AttachmentHints(hints) => Some(&hints.hinted_on),
             Self::Settings(_) | Self::Draft(_) | Self::LocalDrafts(_) | Self::Picker(_) => None,
+        }
+    }
+
+    /// Whether it keeps the selected Thread's Dwell from running.
+    pub(super) const fn holds_dwell(&self) -> bool {
+        match self {
+            Self::Picker(_) | Self::LocalDrafts(_) | Self::Draft(_) => true,
+            Self::Settings(_) | Self::Hints(_) | Self::AttachmentHints(_) => false,
         }
     }
 
