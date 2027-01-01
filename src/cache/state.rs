@@ -128,16 +128,11 @@ impl Cache {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             uproot(&transaction, key, uid_validity)?;
-            // With none to take their place, what an Undo put back stays.
-            let kept = if newest.is_empty() {
-                "NOT EXISTS (SELECT 1 FROM undone u WHERE u.account = ?2 AND u.mailbox = ?1
-                               AND u.uid = message.uid)"
-            } else {
-                "TRUE"
-            };
-
+            // What an Undo put back stays: the server may not have it yet.
             transaction.execute(
-                &format!("DELETE FROM message WHERE account = ?2 AND mailbox = ?1 AND {kept}"),
+                "DELETE FROM message WHERE account = ?2 AND mailbox = ?1
+                   AND NOT EXISTS (SELECT 1 FROM undone u WHERE u.account = ?2
+                                     AND u.mailbox = ?1 AND u.uid = message.uid)",
                 params![folder, key.account],
             )?;
             insert(&transaction, key, newest)?;
