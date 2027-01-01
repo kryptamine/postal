@@ -164,6 +164,20 @@ understands**: `open in pager`, not `open the Message in $PAGER`.
   `delete (in Trash: forever)`.
 - Only keys are listed: what the mouse does is left out.
 
+## Key hints rule (mandatory)
+
+**A popup says on its own last row what its keys do right now**, where the eye
+already is: `enter add · tab select · esc cancel`. `label_footer.rs` is the
+example.
+
+- The words name the result, not the key's role: `save 2 changes`, not `apply`.
+- They change with the state: `enter` says `add`, `create and add` or `close`,
+  whichever it would do if pressed now.
+- A key that does nothing now is left out.
+- The hint line at the bottom of the screen does not repeat them, and never
+  lists keys that the popup or mode on top does not take.
+- The words follow the help text rule above.
+
 ## Rendering rule (mandatory)
 
 **A fix to the rendered View holds for every mail.** A mail a report names is

@@ -70,6 +70,8 @@ pub fn move_rows(screen: &Screen) -> Vec<String> {
 /// As `picked`, each Label after its tick, the dot of its colour left out.
 pub fn label_rows(screen: &Screen) -> Vec<String> {
     let rows = rows(labeller(screen)).into_iter();
+    // The last row is the popup's keys.
+    let rows = rows.filter(|row| !row.ends_with("esc cancel"));
     rows.map(|row| row.replacen("● ", "", 1)).collect()
 }
 
@@ -83,6 +85,11 @@ fn rows(popup: Vec<String>) -> Vec<String> {
             row.split_whitespace().collect::<Vec<_>>().join(" ")
         })
         .collect()
+}
+
+/// The keys on the last row of the popup that picks Labels.
+pub fn label_keys(screen: &Screen) -> String {
+    labeller(screen).pop().unwrap_or_default()
 }
 
 /// Whether the first picker row starting with `text` is drawn in reverse.

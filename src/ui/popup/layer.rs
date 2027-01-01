@@ -148,7 +148,8 @@ impl Layer {
     pub const fn hints(&self) -> Option<&'static [Hint]> {
         match self {
             Self::Picker(_) => Some(picker_layer::HINTS),
-            Self::Labels(_) => Some(label_layer::HINTS),
+            // Its popup says what its keys do, which its ticks change.
+            Self::Labels(_) => Some(&[]),
             Self::Settings(settings) => settings_layer::hints(settings),
             Self::Draft(_) | Self::LocalDrafts(_) | Self::Hints(_) | Self::AttachmentHints(_) => {
                 None

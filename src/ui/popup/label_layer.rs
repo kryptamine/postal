@@ -3,31 +3,15 @@ use ratatui::{Frame, layout::Rect};
 
 use crate::{
     ui::frame::theme::Theme,
-    ui::input::keymap::{Hint, Key},
+    ui::input::keymap::Key,
     ui::input::step::{Steer, Step},
     ui::popup::hit::Hit,
     ui::popup::label_picker::LabelPicker,
     ui::popup::label_popup::{self, LabelPopup},
     ui::popup::layer_act::Act,
     ui::popup::query_box,
-    ui::popup::query_list::{Pressed, SELECT},
+    ui::popup::query_list::Pressed,
 };
-
-pub const HINTS: &[Hint] = &[
-    SELECT,
-    Hint {
-        keys: "tab",
-        description: "tick",
-    },
-    Hint {
-        keys: "enter",
-        description: "apply",
-    },
-    Hint {
-        keys: "esc",
-        description: "cancel",
-    },
-];
 
 pub fn key(picker: &mut LabelPicker, key: KeyEvent) -> Act {
     if Key::Tab.matches(key) {
