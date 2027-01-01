@@ -217,6 +217,10 @@ impl<'a> OpenFolder<'a> {
     /// The Labels of these UIDs; a UID gone is left out. Gmail alone tells
     /// them.
     pub async fn labels(&mut self, uids: &[Uid]) -> Result<Vec<MessageLabels>, Error> {
+        if uids.is_empty() {
+            return Ok(Vec::new());
+        }
+
         let command = format!("UID FETCH {} (UID X-GM-MSGID X-GM-LABELS)", uid_set(uids));
         let folder = self.opening.folder().clone();
         let mut messages = Vec::new();

@@ -38,8 +38,9 @@ impl Cache {
     }
 
     /// Writes what `LIST` answered: a Folder not in `listed` leaves the
-    /// Cache with its rows, and the rest keep what they had.
-    pub fn list_folders(&self, listed: &[Folder<()>]) -> Result<(), Error> {
+    /// Cache with its rows, and the rest keep what they had. Returns whether
+    /// a Message lost a Label with one.
+    pub fn list_folders(&self, listed: &[Folder<()>]) -> Result<bool, Error> {
         self.write(|connection| {
             let transaction = connection.unchecked_transaction()?;
             let cached: Vec<FolderName> = transaction
@@ -58,16 +59,18 @@ impl Cache {
                 ])?;
             }
 
+            let mut forgotten = false;
             for gone in cached
                 .iter()
                 .filter(|c| !listed.iter().any(|f| f.name == **c))
             {
-                forget(&transaction, self.key(gone))?;
+                forgotten |= forget(&transaction, self.key(gone))?;
             }
 
             drop(upsert);
             self.give_hues(&transaction)?;
-            transaction.commit()
+            transaction.commit()?;
+            Ok(forgotten)
         })
     }
 
@@ -93,7 +96,7 @@ impl Cache {
     }
 }
 
-fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
+fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<bool> {
     let FolderKey { account, folder } = key;
     for table in ["message", "flag_change", "label_change", "moved"] {
         connection.execute(
@@ -107,7 +110,7 @@ fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
         params![folder, account],
     )?;
     let Some(label) = LabelFolder::of(folder.into()) else {
-        return Ok(());
+        return Ok(false);
     };
 
     // Renamed or deleted, and Gmail says on which Messages for neither: with
@@ -120,7 +123,7 @@ fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<()> {
         connection.execute("DELETE FROM label_sync WHERE account = ?1", [account])?;
     }
 
-    Ok(())
+    Ok(named > 0)
 }
 
 /// A Cache from before the total was kept has the Unread count alone until
