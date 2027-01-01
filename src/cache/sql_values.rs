@@ -81,7 +81,7 @@ impl FromSql for Attachments {
 impl FromSql for Labels {
     fn column_result(value: ValueRef<'_>) -> FromSqlResult<Self> {
         let mut labels = Self::default();
-        labels.stored_mut().push_str(value.as_str()?);
+        labels.refill(value.as_str()?);
         Ok(labels)
     }
 }

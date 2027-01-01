@@ -177,6 +177,6 @@ fn open(threads: &mut Pool<Thread>, key: Key) -> usize {
     thread.answered = false;
     thread.starred = false;
     thread.attachments = false;
-    thread.labels.stored_mut().clear();
+    thread.labels.clear();
     threads.as_slice().len() - 1
 }
