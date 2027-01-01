@@ -9,6 +9,7 @@ mod imap;
 pub mod login;
 mod outbox;
 mod passes;
+mod poll;
 mod role_folder;
 pub mod routes;
 mod sequence_numbers;
