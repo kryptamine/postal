@@ -54,7 +54,7 @@ pub use envelope_pass::EnvelopePass;
 pub use error::Error;
 pub use flags::FolderFlags;
 pub use forget::forget;
-pub use known_labels::KnownLabels;
+pub use known_labels::{KnownLabels, LabelsWritten};
 pub use listed::Listed;
 pub use moves::{Destination, Goal, PendingMove};
 pub use on_server::OnServer;

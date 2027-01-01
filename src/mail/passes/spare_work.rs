@@ -88,7 +88,8 @@ impl SpareWork {
     }
 
     /// Notes whether the last work found its Folder renumbered, and tells of
-    /// each Folder cached anew since, by either connection.
+    /// each Folder cached anew since, by either connection, which may have
+    /// forgotten a Label too.
     pub fn look(
         &mut self,
         server: &ImapSession,
@@ -104,6 +105,7 @@ impl SpareWork {
             send(Update::Refetched(folder));
         }
 
+        self.labels.look(cache)?;
         self.refetch.look(server, cache)
     }
 
