@@ -7,7 +7,7 @@ use super::{
     fake_imap::{FakeImap, FakeMessage},
     home::Home,
     picker, postal,
-    screen::list,
+    screen::{hint_line, list},
     wait_for,
 };
 
@@ -55,6 +55,10 @@ pub fn ready(server: &FakeImap, home: &Home) -> Terminal {
     t.wait_until(|s| s.contains("Pages and a yearly")).unwrap();
     wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
     t
+}
+
+pub fn ends(screen: &Screen, end: &str) -> bool {
+    hint_line(screen).trim_end().ends_with(end)
 }
 
 pub fn above(screen: &Screen, a: &str, b: &str) -> bool {

@@ -98,9 +98,11 @@ pub fn candidates(
         return Ok(found);
     };
 
-    let select = Select::new(CANDIDATE, query, &scope.places(caches), kept);
+    let connection = cache.connection();
+    let places = scope.places(caches);
+    let select = Select::new(&connection, CANDIDATE, (query, kept), &places)?;
     let mut seen: HashSet<(AccountId, BodyKey)> = HashSet::new();
-    select.rows(&cache.connection(), |row| {
+    select.rows(&connection, |row| {
         let email = text_at(row, 0)?;
         let Some((account, folders)) =
             (scope.accounts.iter()).find(|(account, _)| caches[*account].email().as_str() == email)

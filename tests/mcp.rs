@@ -268,6 +268,11 @@ fn the_tools_name_the_labels_of_a_message() {
     let found = client.call("message_search", &json!({ "query": "weekly" }));
     let found = &found["structuredContent"]["items"][0];
     assert_eq!(found["labels"], json!(["Work/Ada"]));
+    let under = client.call("message_search", &json!({ "query": "label:work" }));
+    assert_eq!(
+        text_of(&under, "subject"),
+        [found["subject"].as_str().unwrap()]
+    );
     let shown = client.call("message_show", &json!({ "id": listed["message"] }));
     let shown = &shown["structuredContent"]["items"][0];
     assert_eq!(shown["labels"], json!(["Work/Ada"]));
