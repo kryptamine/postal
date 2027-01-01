@@ -2,6 +2,7 @@ use tokio::time::Instant;
 
 use crate::{
     cache::Cache,
+    compose::outbox::Outbox,
     domain::body_key::BodyKey,
     domain::folder::Folder,
     domain::folder_name::FolderName,
@@ -17,6 +18,7 @@ use crate::{
     ui::list::folder_show::{relist, show, switch},
     ui::list::inbox_view::InboxView,
     ui::preview::previews::Previews,
+    ui::state::screen::Screen,
     ui::state::showing::Showing,
     ui::state::toast::Toast,
     ui::state::ui::Ui,
@@ -81,21 +83,21 @@ pub fn apply(
         Update::Unerased => {
             ui.screen.toast = Some(Toast::error("the server cannot delete forever"));
         }
-        Update::Sent => {
-            ui.screen.undo.forget_sent();
-            relist_local(&mut ui.screen, outbox);
-            ui.screen.recount(outbox);
-            ui.screen.toast = Some(Toast::new("Sent"));
-        }
+        Update::Sent => left_outbox(&mut ui.screen, outbox, Toast::new("Sent")),
         Update::Refused => {
-            ui.screen.undo.forget_sent();
-            relist_local(&mut ui.screen, outbox);
-            ui.screen.recount(outbox);
-            ui.screen.toast = Some(Toast::error("refused · back in Drafts"));
+            let toast = Toast::error("refused · back in Drafts");
+            left_outbox(&mut ui.screen, outbox, toast);
         }
     }
 
     Ok(())
+}
+
+fn left_outbox(screen: &mut Screen, outbox: &Outbox, toast: Toast) {
+    screen.undo.forget_sent();
+    relist_local(screen, outbox);
+    screen.recount(outbox);
+    screen.toast = Some(toast);
 }
 
 /// The shown Folder again as the Cache reads it now.
