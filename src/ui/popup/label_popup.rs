@@ -10,19 +10,25 @@ use ratatui::{
 use crate::{
     ui::frame::theme::Theme,
     ui::popup::hit::Hit,
+    ui::popup::label_footer,
     ui::popup::label_picker::{LabelPicker, Origin, Row, Tick},
-    ui::popup::query_box::{self, QueryBox},
+    ui::popup::query_box::{self, QueryBox, Shape},
     ui::widgets::{centred::centred, truncate},
 };
 
 const TITLE: &str = " Labels ";
+/// Wide enough for the longest footer; its rows are a blank one and the keys.
+const SHAPE: Shape = Shape {
+    width: 54,
+    footer: 2,
+};
 /// The columns of a row's tick and of its dot, each with the gap after it.
 const TICK: u16 = 4;
 const DOT: u16 = 2;
 
 /// The Labels centred over `area`: the Query, a rule, then a row per Label,
-/// its tick and a dot of its colour before its name in full. Its state is
-/// where the terminal's cursor goes.
+/// its tick and a dot of its colour before its name in full, and the keys.
+/// Its state is where the terminal's cursor goes.
 pub struct LabelPopup<'a> {
     pub theme: &'a Theme,
     pub picker: &'a LabelPicker,
@@ -36,9 +42,14 @@ impl StatefulWidget for LabelPopup<'_> {
         let shared = QueryBox {
             theme: self.theme,
             popup,
+            shape: SHAPE,
         };
 
         *cursor = shared.draw(buf, TITLE, self.picker.list.query());
+        if let Some(row) = query_box::footer(popup, SHAPE) {
+            label_footer::draw(buf, row, self.theme, self.picker);
+        }
+
         if self.picker.rows().len() == 0 {
             let none = if self.picker.list.query().is_empty() {
                 "no Labels"
@@ -46,7 +57,7 @@ impl StatefulWidget for LabelPopup<'_> {
                 "no matches"
             };
 
-            return centred(none, query_box::list(popup), buf);
+            return centred(none, query_box::list(popup, SHAPE), buf);
         }
 
         let at = (self.picker.list.top(), self.picker.list.row());
@@ -93,15 +104,17 @@ impl LabelPopup<'_> {
 }
 
 pub fn popup(area: Rect, picker: &LabelPicker) -> Rect {
-    query_box::popup(area, picker.rows().len())
+    query_box::popup(area, SHAPE, picker.rows().len())
 }
 
 pub fn fitting(area: Rect, picker: &LabelPicker) -> usize {
-    query_box::fitting(area, picker.rows().len())
+    query_box::fitting(area, SHAPE, picker.rows().len())
 }
 
 pub fn hit(area: Rect, picker: &LabelPicker, at: Position) -> Option<Hit> {
     let rows = (picker.list.top(), picker.rows().len());
-    let row = picker.rows().nth(query_box::row_at(area, rows, at)?)?;
+    let row = picker
+        .rows()
+        .nth(query_box::row_at(area, SHAPE, rows, at)?)?;
     Some(Hit::Label(row.label.clone()))
 }

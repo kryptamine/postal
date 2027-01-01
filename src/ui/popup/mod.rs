@@ -3,6 +3,7 @@ pub mod help;
 pub mod help_popup;
 mod hints_layer;
 pub mod hit;
+mod label_footer;
 mod label_layer;
 pub mod label_picker;
 mod label_popup;

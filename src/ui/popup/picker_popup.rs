@@ -15,13 +15,17 @@ use crate::{
     ui::frame::theme::Theme,
     ui::popup::folder_picker::{FolderPicker, Purpose, Row},
     ui::popup::hit::Hit,
-    ui::popup::query_box::{self, QueryBox},
+    ui::popup::query_box::{self, QueryBox, Shape},
     ui::widgets::centred::centred,
     ui::widgets::truncate,
 };
 
 const TITLE: &str = " Folders ";
 const MOVING: &str = " Move to ";
+const SHAPE: Shape = Shape {
+    width: 48,
+    footer: 0,
+};
 
 /// The Folder Picker centred over `area`: the Query, a rule, then a row per
 /// Folder, counts right-aligned, scrolled to keep the selected row in view.
@@ -39,12 +43,13 @@ impl StatefulWidget for PickerPopup<'_> {
         let shared = QueryBox {
             theme: self.theme,
             popup,
+            shape: SHAPE,
         };
 
         *cursor = shared.draw(buf, title(self.picker), self.picker.list.query());
 
         if self.picker.list.hits().is_empty() {
-            return centred("no matches", query_box::list(popup), buf);
+            return centred("no matches", query_box::list(popup, SHAPE), buf);
         }
 
         let at = (self.picker.list.top(), self.picker.selected());
@@ -112,17 +117,17 @@ const fn title(picker: &FolderPicker) -> &'static str {
 }
 
 pub fn popup(area: Rect, picker: &FolderPicker) -> Rect {
-    query_box::popup(area, picker.rows().count())
+    query_box::popup(area, SHAPE, picker.rows().count())
 }
 
 pub fn fitting(area: Rect, picker: &FolderPicker) -> usize {
-    query_box::fitting(area, picker.rows().count())
+    query_box::fitting(area, SHAPE, picker.rows().count())
 }
 
 /// What of the popup over `area` is at `at`; `None` beside its Folders.
 pub fn hit(area: Rect, picker: &FolderPicker, at: Position) -> Option<Hit> {
     let rows = (picker.list.top(), picker.rows().count());
-    let row = query_box::row_at(area, rows, at)?;
+    let row = query_box::row_at(area, SHAPE, rows, at)?;
     match picker.rows().nth(row)? {
         Row::Folder(folder) => Some(Hit::Folder(folder.clone())),
         Row::Heading(_) => None,

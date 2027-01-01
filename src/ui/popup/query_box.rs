@@ -16,13 +16,20 @@ use crate::{
 };
 
 const PROMPT: &str = "> ";
-const WIDTH: u16 = 48;
 /// The border, the Query row and the rule under it.
 const CHROME: u16 = 4;
 /// Columns between the border and a row's text, each side.
 const PADDING: u16 = 1;
 /// The column the scrollbar takes, inside the right padding.
 const BAR: u16 = 1;
+
+/// How a popup's box differs from the others'.
+#[derive(Clone, Copy)]
+pub struct Shape {
+    pub width: u16,
+    /// The rows under the list; a box too short for a row of both has none.
+    pub footer: u16,
+}
 
 /// Draws `popup` over `body`, the terminal's cursor after its Query.
 pub fn show<W>(frame: &mut Frame, popup: W, body: Rect)
@@ -37,33 +44,60 @@ where
 }
 
 /// Tall enough for `rows`, as `popup_area` allows.
-pub fn popup(area: Rect, rows: usize) -> Rect {
+pub fn popup(area: Rect, shape: Shape, rows: usize) -> Rect {
     let rows = u16::try_from(rows.max(1)).unwrap_or(u16::MAX);
-    popup_area(area, WIDTH, rows.saturating_add(CHROME))
+    let height = rows.saturating_add(CHROME + shape.footer);
+    popup_area(area, shape.width, height)
 }
 
-pub const fn list(popup: Rect) -> Rect {
+pub const fn list(popup: Rect, shape: Shape) -> Rect {
     let inner = inner(popup);
+    let height = inner.height.saturating_sub(2);
+    let footer = if height > shape.footer {
+        shape.footer
+    } else {
+        0
+    };
+
     Rect {
         y: inner.y + 2,
-        height: inner.height.saturating_sub(2),
+        height: height - footer,
         ..inner
     }
 }
 
+/// The last row inside the box; `None` where the footer is left out.
+pub const fn footer(popup: Rect, shape: Shape) -> Option<Rect> {
+    let (inner, list) = (inner(popup), list(popup, shape));
+    if list.bottom() >= inner.bottom() {
+        return None;
+    }
+
+    Some(Rect {
+        y: inner.bottom() - 1,
+        height: 1,
+        ..inner
+    })
+}
+
 /// How many of `rows` the popup over `area` shows at once.
-pub fn fitting(area: Rect, rows: usize) -> usize {
-    usize::from(list(popup(area, rows)).height)
+pub fn fitting(area: Rect, shape: Shape, rows: usize) -> usize {
+    usize::from(list(popup(area, shape, rows), shape).height)
 }
 
 /// Which row the popup over `area` has at `at`, the first shown being `top`;
 /// `None` beside them. A row goes from border to border.
-pub fn row_at(area: Rect, (top, rows): (usize, usize), at: Position) -> Option<usize> {
-    let popup = popup(area, rows);
+pub fn row_at(
+    area: Rect,
+    shape: Shape,
+    (top, rows): (usize, usize),
+    at: Position,
+) -> Option<usize> {
+    let popup = popup(area, shape, rows);
     let list = Rect {
         x: popup.x + 1,
         width: popup.width.saturating_sub(2),
-        ..list(popup)
+        ..list(popup, shape)
     };
 
     list.contains(at).then(|| top + usize::from(at.y - list.y))
@@ -72,13 +106,14 @@ pub fn row_at(area: Rect, (top, rows): (usize, usize), at: Position) -> Option<u
 pub struct QueryBox<'a> {
     pub theme: &'a Theme,
     pub popup: Rect,
+    pub shape: Shape,
 }
 
 impl QueryBox<'_> {
     /// Draws the box titled `title` and the Query; returns where the
     /// terminal's cursor goes, `None` with no room for it.
     pub fn draw(&self, buf: &mut Buffer, title: &str, query: &str) -> Option<Position> {
-        let Self { theme, popup } = *self;
+        let Self { theme, popup, .. } = *self;
         titled_box(buf, popup, title, theme);
         if popup.height < 3 {
             return None;
@@ -108,8 +143,12 @@ impl QueryBox<'_> {
         rows: impl Iterator<Item = T> + Clone,
         mut row: impl FnMut(&mut Buffer, Rect, Style, T),
     ) {
-        let Self { theme, popup } = *self;
-        let list = list(popup);
+        let Self {
+            theme,
+            popup,
+            shape,
+        } = *self;
+        let list = list(popup, shape);
         let fitting = usize::from(list.height);
         let total = rows.clone().count();
         let bar = if total > fitting { BAR } else { 0 };

@@ -6,10 +6,10 @@ use crate::support;
 use support::{
     escape,
     fake_body::FakeBody,
-    fake_imap::{FakeImap, FakeMessage, Outage, Refusal, Stall},
+    fake_imap::{FIRST_UID, FakeImap, FakeMessage, Outage, Refusal, Stall},
     home::Home,
     log_says,
-    picker::{label_rows, labeller, picked, wait_picked},
+    picker::{label_keys, label_rows, labeller, picked, wait_picked},
     quit,
     screen::hint_line,
     wait_for,
@@ -136,7 +136,7 @@ fn a_label_is_offered_only_when_none_has_the_name_typed() {
         t.wait_until(|s| {
             let popup = labeller(s);
             popup.first().is_some_and(|query| query.ends_with(name))
-                && popup.last().is_some_and(|row| row == "no matches")
+                && popup.iter().any(|row| row == "no matches")
         })
         .unwrap();
         escape(&mut t, |s| labeller(s).is_empty());
@@ -162,6 +162,45 @@ fn tab_ticks_a_new_label_and_leaves_the_popup_open_for_more() {
         .unwrap();
     wait_for(|| made(&server, "Receipts"));
     wait_for(|| made(&server, "Kestrel"));
+    quit(t);
+}
+
+// What `Enter` does depends on the ticks: the popup says it beforehand.
+#[test]
+fn the_popup_says_what_its_keys_do_as_it_stands() {
+    let server = gmail();
+    server.label(FIRST_UID, "Trips");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    let mut says = |key: Option<Key>, typed: &str, keys: &str| {
+        if let Some(key) = key {
+            t.send(key).unwrap();
+        }
+
+        t.send_str(typed).unwrap();
+        t.wait_until(|s| label_keys(s) == keys).unwrap();
+    };
+
+    let open = Some(Key::Char('t'));
+    says(open, "", "enter close · tab remove · esc cancel");
+    says(Some(Key::Down), "", "enter add · tab select · esc cancel");
+    says(
+        None,
+        "Kestrel",
+        "enter create and add · tab select · esc cancel",
+    );
+    says(
+        Some(Key::Tab),
+        "",
+        "enter save 1 change · tab unselect · esc cancel",
+    );
+    says(
+        None,
+        "Receipts",
+        "enter save 2 changes · tab select · esc cancel",
+    );
+    says(None, "//", "enter save 1 change · esc cancel");
+    escape(&mut t, |s| labeller(s).is_empty());
     quit(t);
 }
 

@@ -28,7 +28,7 @@ pub enum Origin {
 pub struct Row {
     pub label: LabelFolder,
     /// As the Messages had it when the popup opened.
-    was: Tick,
+    pub was: Tick,
     pub tick: Tick,
     pub origin: Origin,
 }
@@ -194,6 +194,18 @@ impl LabelPicker {
             })
         });
         each.collect()
+    }
+
+    /// How many Labels `changes` puts on or takes off for their ticks; zero
+    /// while the selected one alone is meant.
+    pub fn ticked(&self) -> usize {
+        let ticked = self.rows.iter().filter(|row| row.tick != row.was).count();
+        let offered = self.chosen().is_some_and(|r| r.origin == Origin::Offered);
+        if ticked == 0 {
+            0
+        } else {
+            ticked + usize::from(offered)
+        }
     }
 
     pub fn chosen(&self) -> Option<&Row> {
