@@ -61,10 +61,7 @@ pub async fn fetch(
 /// `None` when the server left out the UID.
 fn message(attributes: &[AttributeValue<'_>], origin: Origin<'_>) -> Option<NewMessage> {
     let uid = attributes::uid(attributes)?;
-    let gmail_id = attributes.iter().find_map(|a| match a {
-        AttributeValue::GmailMsgId(id) => Some(*id),
-        _ => None,
-    });
+    let gmail_id = attributes::gmail_id(attributes);
     let thread = attributes.iter().find_map(|a| match a {
         AttributeValue::GmailThrId(id) => Some(ThreadId::new(*id)),
         _ => None,
