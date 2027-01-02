@@ -1,5 +1,32 @@
 # Changelog
 
+## [0.30.0](https://github.com/kryptamine/postal/compare/v0.29.0...v0.30.0) (2027-01-02)
+
+
+### Features
+
+* **imap:** keep Gmail labels current with the server ([e4cef95](https://github.com/kryptamine/postal/commit/e4cef957665dbb7a98cff42e7c1d1cad6874bf5d)), closes [#536](https://github.com/kryptamine/postal/issues/536)
+* **search:** find Messages by `label:` ([e4f35ff](https://github.com/kryptamine/postal/commit/e4f35ff70a2058edd9ed3b0eb05999b3a9e96075)), closes [#539](https://github.com/kryptamine/postal/issues/539)
+* **ui:** create a Gmail Label from the popup ([9732344](https://github.com/kryptamine/postal/commit/9732344e84649aaddba1bc39b5c09a32b1db7975)), closes [#538](https://github.com/kryptamine/postal/issues/538)
+* **ui:** give each Gmail Label a colour it keeps ([19c217b](https://github.com/kryptamine/postal/commit/19c217b6f8c2b7dd3ff43bcfd15b5628b2e4603c))
+* **ui:** name a popup's keys inside it, the same way in each ([81fd44e](https://github.com/kryptamine/postal/commit/81fd44eb34dc86bdea5c7e78097aa13e7997fc18))
+* **ui:** put Gmail Labels on and take them off with `t` ([b567067](https://github.com/kryptamine/postal/commit/b5670675e72437163ddb1cdcfb6b857225679503)), closes [#537](https://github.com/kryptamine/postal/issues/537)
+* **ui:** say in plain words what each key does in the help ([da1d6ad](https://github.com/kryptamine/postal/commit/da1d6ad6fe9c3dca8dab2c95adab5523e7508e4c))
+* **ui:** say in the Labels popup what its keys do now ([2c89efd](https://github.com/kryptamine/postal/commit/2c89efd083f5715cb9d343183b11e6efde9f4f1a))
+* **ui:** show a message's Gmail labels ([decb85b](https://github.com/kryptamine/postal/commit/decb85b017dcb2e071d3eb3793c595c66c550379)), closes [#535](https://github.com/kryptamine/postal/issues/535)
+
+
+### Bug Fixes
+
+* **cache:** keep the row an Undo put back beside other Messages ([5f5bbea](https://github.com/kryptamine/postal/commit/5f5bbea5d4958ed54c77f56341678684b2775144))
+* **cache:** keep the row an Undo put back in an emptied Folder ([991e09d](https://github.com/kryptamine/postal/commit/991e09de0c96e7b054f83cd67419fd05b5bf9b3e))
+* **imap:** drop a Label whose name Gmail does not allow ([640c3eb](https://github.com/kryptamine/postal/commit/640c3ebc1e78ac8d2efbefeb8c7d30524f1e47bb))
+* **imap:** open folders with a quote or backslash in the name ([38dbf53](https://github.com/kryptamine/postal/commit/38dbf530541b7f3db3def2095d695a0bdfaee264))
+* **imap:** read Labels again at once when one is found gone ([b669dc2](https://github.com/kryptamine/postal/commit/b669dc2b6be30a1a327704a51907c8477ad378dc))
+* **imap:** show a Label renamed or deleted on the web ([fdbbbf9](https://github.com/kryptamine/postal/commit/fdbbbf969f85c72646959b8409c5ec24605d4a4d))
+* say a log is truncated when it fills to the byte ([f97e3df](https://github.com/kryptamine/postal/commit/f97e3dfb41354df2cbbdd6858eb30a1061b60121))
+* **ui:** find a name with a backslash that is not ASCII ([f538944](https://github.com/kryptamine/postal/commit/f53894412cd03b72517c4f2f4f753fa41d28d0c9))
+
 ## [0.29.0](https://github.com/kryptamine/postal/compare/v0.28.1...v0.29.0) (2026-12-31)
 
 
