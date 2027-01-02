@@ -508,6 +508,13 @@ const providers = [
     color: var(--color-primary);
   }
 
+  /* A taller link to tap, without moving the lines apart. */
+  .pitch .small a {
+    display: inline-block;
+    margin-block: calc(var(--space-1) * -1);
+    padding-block: var(--space-1);
+  }
+
   .release {
     display: flex;
     flex-wrap: wrap;
@@ -595,7 +602,6 @@ const providers = [
     gap: var(--space-2) var(--space-4);
     padding: 0;
     list-style: none;
-    font-size: var(--text-caption);
   }
 
   .points li {
@@ -646,7 +652,7 @@ const providers = [
 
   .also dd {
     color: var(--color-text-muted);
-    font-size: var(--text-caption);
+    font-family: var(--font-prose);
   }
 
   .local {
@@ -722,7 +728,7 @@ const providers = [
 
   .providers li p {
     color: var(--color-text-muted);
-    font-size: var(--text-caption);
+    font-family: var(--font-prose);
   }
 
   .command {
@@ -784,16 +790,9 @@ const providers = [
   .questions,
   .start {
     display: grid;
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     padding-block: var(--space-8);
-  }
-
-  @media (min-width: 60rem) {
-    .questions,
-    .start {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
-      gap: var(--space-8);
-    }
   }
 
   .start {
@@ -802,6 +801,14 @@ const providers = [
 
   .start a {
     margin-top: var(--space-1);
+  }
+
+  @media (min-width: 60rem) {
+    .questions,
+    .start {
+      grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+      gap: var(--space-8);
+    }
   }
 
   .questions details {
@@ -822,6 +829,12 @@ const providers = [
     font: var(--weight-subheading) 1.0625rem / 1.3 var(--font-heading);
     list-style: none;
     cursor: pointer;
+    transition: color var(--motion-fast) var(--motion-ease);
+  }
+
+  .questions summary:hover,
+  .questions summary:hover::after {
+    color: var(--link-fg);
   }
 
   .questions summary::-webkit-details-marker {

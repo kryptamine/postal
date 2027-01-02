@@ -73,6 +73,14 @@ const { postal, browser } = Astro.props;
     font-weight: var(--button-weight);
   }
 
+  /* Forced colours drop the fill that marks the choice. */
+  @media (forced-colors: active) {
+    label:has(:checked) {
+      outline: 2px solid Highlight;
+      outline-offset: -2px;
+    }
+  }
+
   label:has(:focus-visible) {
     outline: var(--focus-ring);
     outline-offset: var(--focus-offset);
