@@ -14,9 +14,14 @@ const { label, title, keys = [], flip = false, ...media } = Astro.props;
 ---
 
 <section class:list={['feature', { flip }]}>
-  <div class="words">
+  <div class="head">
     <p class="eyebrow">{label}</p>
     <h2>{title}</h2>
+  </div>
+  <div class="shot">
+    <Media {...media} />
+  </div>
+  <div class="words">
     <div class="body prose-font">
       <slot />
     </div>
@@ -35,31 +40,52 @@ const { label, title, keys = [], flip = false, ...media } = Astro.props;
       </dl>
     )}
   </div>
-  <Media {...media} />
 </section>
 
 <style>
   .feature {
     display: grid;
-    gap: var(--space-4);
-    align-items: center;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
   }
 
+  /* The outer rows share the spare height, so the text stays centred beside the media. */
   @media (min-width: 60rem) {
     .feature {
-      grid-template-columns: minmax(0, 3fr) minmax(0, 5fr);
-      gap: var(--space-6);
+      grid-template:
+        '. shot' 1fr
+        'head shot' auto
+        'words shot' auto
+        '. shot' 1fr
+        / minmax(0, 3fr) minmax(0, 5fr);
+      gap: 0 var(--space-6);
     }
 
     .feature.flip {
-      grid-template-columns: minmax(0, 5fr) minmax(0, 3fr);
+      grid-template:
+        'shot .' 1fr
+        'shot head' auto
+        'shot words' auto
+        'shot .' 1fr
+        / minmax(0, 5fr) minmax(0, 3fr);
     }
 
-    .feature.flip .words {
-      order: 2;
+    .head {
+      grid-area: head;
+      margin-bottom: var(--space-2);
+    }
+
+    .shot {
+      grid-area: shot;
+      align-self: center;
+    }
+
+    .words {
+      grid-area: words;
     }
   }
 
+  .head,
   .words {
     display: grid;
     gap: var(--space-2);
