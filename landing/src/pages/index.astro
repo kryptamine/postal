@@ -8,6 +8,7 @@ import Media from '@app/components/Media.astro';
 import thread from '@app/assets/media/thread.png';
 import browser from '@app/assets/media/browser.png';
 import Airmail from '@app/components/Airmail.astro';
+import Command from '@app/components/Command.astro';
 import Compare from '@app/components/Compare.astro';
 import Feature from '@app/components/Feature.astro';
 import rendered from '@app/assets/media/rendered.png';
@@ -432,6 +433,20 @@ const providers = [
       ))}
     </div>
   </section>
+
+  <section class="start wrap ruled" aria-labelledby="start-title">
+    <div class="intro">
+      <h2 id="start-title">Install Postal</h2>
+      <p class="prose-font muted">
+        Paste the command into a terminal. Then run <code>postal</code>, pick your mail provider and
+        sign in.
+      </p>
+    </div>
+    <div class="small">
+      <Command lines={[install]} />
+      <a href="/install/">Homebrew, mise, Nix and manual install →</a>
+    </div>
+  </section>
 </Base>
 
 <style>
@@ -671,7 +686,8 @@ const providers = [
   }
 
   .local .intro a,
-  .questions .intro a {
+  .questions .intro a,
+  .start a {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
@@ -765,17 +781,27 @@ const providers = [
     white-space: nowrap;
   }
 
-  .questions {
+  .questions,
+  .start {
     display: grid;
     gap: var(--space-4);
     padding-block: var(--space-8);
   }
 
   @media (min-width: 60rem) {
-    .questions {
+    .questions,
+    .start {
       grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
       gap: var(--space-8);
     }
+  }
+
+  .start {
+    padding-bottom: 0;
+  }
+
+  .start a {
+    margin-top: var(--space-1);
   }
 
   .questions details {
