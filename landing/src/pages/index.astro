@@ -158,7 +158,7 @@ const providers = [
     <Media
       priority
       video="tour"
-      shows="An HTML newsletter, an invitation, a thread opened full screen, then a search"
+      shows="An HTML newsletter, an invitation given a label, a thread opened full screen, then a search"
     />
   </section>
 
@@ -271,6 +271,28 @@ const providers = [
     </Feature>
 
     <Feature
+      label="Gmail labels"
+      title="Put several labels on one message"
+      video="labels"
+      shows="Two labels put on a message, one of them new, then a search for all mail with a label"
+      keys={[
+        ['t', 'choose labels'],
+        ['Tab', 'select more than one'],
+        ['u', 'undo the change'],
+      ]}
+    >
+      <p>
+        Press <kbd>t</kbd> and type a few letters to find a label. If it does not exist yet, you can
+        create it there. The message stays in your inbox, and the change reaches Gmail too.
+      </p>
+      <p>
+        Labels show in the list and above the message, each in its own colour. To find everything
+        under one, search for <code>label:</code> and its name.
+      </p>
+    </Feature>
+
+    <Feature
+      flip
       label="Compose"
       title="Write in your own editor"
       video="compose"
@@ -298,7 +320,6 @@ const providers = [
     </Feature>
 
     <Feature
-      flip
       label="Neovim"
       title="An AI agent next to your draft"
       video="agent"
