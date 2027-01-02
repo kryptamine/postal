@@ -78,6 +78,7 @@ fn a_full_log_ends_with_one_truncation_line() {
     assert!(log.ends_with("\nlog truncated\n"), "{log}");
     assert_eq!(log.matches("log truncated").count(), 1);
     assert!(log.len() <= 4000 + "log truncated\n".len(), "{}", log.len());
+    assert!(log.lines().count() > 3, "{log}");
 }
 
 // No event is the one over the cap, yet all that follow are dropped.

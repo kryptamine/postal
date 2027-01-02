@@ -578,7 +578,9 @@ fn a_refused_change_is_dropped_for_what_the_server_has() {
 
     tick(&mut t, "tri", "[ ] Trips");
     wait_for(|| stores(&server).len() == 2);
-    t.wait_until(|s| !listed(s, "Trips")).unwrap();
+    let screen = t.snapshot_after(|s| !listed(s, "Trips")).unwrap();
+    // Gmail has the Label: only the change was refused.
+    assert!(!hint_line(&screen).contains("refused"), "{screen}");
     assert_eq!(
         cached(&home, "SELECT count(*) FROM label WHERE name = 'Trips'"),
         0
@@ -693,4 +695,258 @@ fn another_server_has_no_labels_to_open() {
         .unwrap();
     quit(t);
     assert!(labeller(&screen).is_empty(), "{screen}");
+}
+
+fn pick_two(t: &mut Terminal) {
+    t.send(Key::Char('J')).unwrap();
+    t.wait_until(|s| hint_line(s).contains("2 picked")).unwrap();
+}
+
+/// The Labels the Cache has on the Inbox's Messages, with their subjects.
+fn cached_labels(home: &Home) -> Vec<(String, String)> {
+    let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+    let mut statement = cache
+        .prepare(
+            "SELECT m.subject, l.name FROM message m
+             JOIN label l ON l.account = m.account AND l.key = m.body_key
+             WHERE m.mailbox = 'INBOX' ORDER BY 1, 2",
+        )
+        .unwrap();
+    let rows = statement.query_map([], |row| Ok((row.get(0)?, row.get(1)?)));
+    rows.unwrap().collect::<Result<_, _>>().unwrap()
+}
+
+// Each Message goes back to its own Labels and its own row; the stalled
+// resync is not what brings the rows back.
+#[test]
+fn a_refused_change_of_two_messages_is_dropped_for_each() {
+    let server = gmail();
+    server.label(FIRST_UID + 1, "Trips");
+    let home = Home::for_server(&server);
+    let mut t = in_bills(&server, &home);
+    let before = cached_labels(&home);
+    server.refuse(Refusal::Store);
+    server.stall(Stall::Unseen);
+    pick_two(&mut t);
+    tick(&mut t, "bil", "[x] Bills");
+    wait_for(|| stores(&server).len() == 1);
+    wait_for(|| cached(&home, "SELECT count(*) FROM label_change") == 0);
+    let held = "SELECT count(*) FROM message WHERE mailbox = 'Bills'";
+    assert_eq!(cached(&home, held), 2);
+    assert_eq!(cached_labels(&home), before);
+    t.wait_until(|s| listed(s, "Newest") && listed(s, "Middle"))
+        .unwrap();
+    server.release();
+    quit(t);
+}
+
+// The server does not say what the Messages have, so each change is undone.
+#[test]
+fn a_change_refused_with_no_word_of_the_labels_is_taken_back() {
+    let server = gmail();
+    server.label(FIRST_UID + 2, "Trips");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    // By the `STORE`, the Messages are found in All Mail.
+    server.stall(Stall::Store);
+    tick(&mut t, "bil", "[ ] Bills");
+    wait_for(|| stores(&server).len() == 1);
+    server.refuse(Refusal::Store);
+    server.also_refuse(Refusal::FetchIn(ALL_MAIL));
+    server.release();
+    wait_for(|| cached(&home, "SELECT count(*) FROM label_change") == 0);
+    t.wait_until(|s| labelled(s, "Carol", " Trips") && !listed(s, "Bills"))
+        .unwrap();
+    quit(t);
+    assert_eq!(stores(&server).len(), 1);
+}
+
+/// Whether Postal has asked for the Labels since its last `STORE` of one.
+fn asks_after_a_store(server: &FakeImap) -> bool {
+    let commands = server.commands();
+    let stored = commands.iter().rposition(|c| c.contains("X-GM-LABELS (\""));
+    stored.is_some_and(|at| commands[at..].iter().any(|c| c.ends_with("X-GM-LABELS)")))
+}
+
+// A lost connection is no answer: the change waits for the next one.
+#[test]
+fn a_change_cut_off_as_it_is_taken_back_is_sent_again() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    server.refuse(Refusal::Store);
+    server.stall(Stall::Store);
+    tick(&mut t, "bil", "[ ] Bills");
+    wait_for(|| stores(&server).len() == 1);
+    server.stall(Stall::Fetch);
+    wait_for(|| asks_after_a_store(&server));
+    server.fail(Outage::Offline);
+    server.accept();
+    server.release();
+    server.recover();
+    wait_for(|| server.subjects("Bills") == ["Newest"]);
+    t.wait_until(|s| labelled(s, "Carol", " Bills")).unwrap();
+    quit(t);
+}
+
+// Labels are stored through All Mail, which Gmail's settings can hide.
+#[test]
+fn without_all_mail_a_change_is_taken_back_and_a_toast_says_so() {
+    let server = FakeImap::start(vec![message("Carol", "Newest", 3)]);
+    server.add_folder("Bills", &[], Vec::new());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    wait_for(|| server.commands().iter().any(|c| c == "IDLE"));
+    tick(&mut t, "bil", "[ ] Bills");
+    t.wait_until(|s| hint_line(s).contains("no All Mail Folder") && !listed(s, "Bills"))
+        .unwrap();
+    assert_eq!(cached(&home, "SELECT count(*) FROM label_change"), 0);
+    quit(t);
+    assert_eq!(stores(&server), Vec::<String>::new());
+}
+
+// As with a Delete, for a Move that names Trash itself.
+#[test]
+fn a_label_put_on_before_a_move_to_trash_is_not_refused() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    quit(ready(&server, &home, "Newest"));
+    server.fail(Outage::Offline);
+    let mut t = postal(&home);
+    t.wait_until(|s| s.contains("Body of Newest")).unwrap();
+    tick(&mut t, "bil", "[ ] Bills");
+    t.send(Key::Char('m')).unwrap();
+    t.wait_until(|s| !move_rows(s).is_empty()).unwrap();
+    t.send_str("trash").unwrap();
+    t.wait_until(|s| {
+        move_rows(s)
+            .first()
+            .is_some_and(|row| row.starts_with("Trash"))
+    })
+    .unwrap();
+    t.send(Key::Enter).unwrap();
+    t.wait_until(|s| !listed(s, "Newest")).unwrap();
+    server.recover();
+    wait_for(|| server.subjects(TRASH) == ["Newest"]);
+    quit(t);
+    assert_eq!(stores(&server).len(), 1);
+}
+
+// Each Label put on shows the Message in its Folder before that is opened.
+#[test]
+fn every_label_put_on_at_once_has_its_folder_read_again() {
+    let server = gmail();
+    server.label(FIRST_UID, "Bills");
+    server.label(FIRST_UID, "Trips");
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home, "Newest");
+    for label in ["Bills", "Trips"] {
+        show_until(&mut t, label, &format!(" {label} · "), "Body of Oldest");
+    }
+
+    show_until(&mut t, "inbox", " Inbox · ", "Body of Newest");
+    open(&mut t);
+    for (query, row) in [("bil", "[ ] Bills"), ("tri", "[ ] Trips")] {
+        find(&mut t, query, row);
+        t.send(Key::Tab).unwrap();
+        t.wait_until(|s| label_rows(s).len() == 3).unwrap();
+    }
+
+    t.send(Key::Enter).unwrap();
+    for label in ["Bills", "Trips"] {
+        let held = format!("SELECT count(*) FROM message WHERE mailbox = '{label}'");
+        wait_for(|| cached(&home, &held) == 2);
+    }
+
+    quit(t);
+}
+
+// The refusal of a change undone since is no longer of any use: the row the
+// next Undo needs stays.
+#[test]
+fn a_refusal_of_a_change_taken_back_since_leaves_its_undo() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = in_bills(&server, &home);
+    tick(&mut t, "bil", "[x] Bills");
+    wait_for(|| server.subjects("Bills") == ["Middle"]);
+    wait_for(|| cached(&home, "SELECT count(*) FROM moved WHERE at_away") == 1);
+
+    server.refuse(Refusal::Store);
+    server.stall(Stall::Store);
+    t.send(Key::Char('u')).unwrap();
+    t.wait_until(|s| listed(s, "Newest")).unwrap();
+    wait_for(|| stores(&server).len() == 2);
+    tick(&mut t, "bil", "[x] Bills");
+    t.wait_until(|s| !listed(s, "Newest")).unwrap();
+    server.stall(Stall::Fetch);
+    wait_for(|| asks_after_a_store(&server));
+    server.accept();
+    server.release();
+    wait_for(|| cached(&home, "SELECT count(*) FROM label_change") == 0);
+    assert_eq!(cached(&home, "SELECT count(*) FROM moved"), 1);
+    quit(t);
+}
+
+/// Gmail with one Message and `labels`, its popup open.
+fn popup_of(labels: &[&str], size: (u16, u16)) -> (FakeImap, Home, Terminal) {
+    let server = FakeImap::start(vec![message("Carol", "Newest", 3)]);
+    for label in labels {
+        server.add_folder(label, &[], Vec::new());
+    }
+
+    server.add_all_mail(ALL_MAIL);
+    let home = Home::for_server(&server);
+    quit(ready(&server, &home, "Newest"));
+    let mut t = home
+        .terminal()
+        .size(size.0, size.1)
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Newest")).unwrap();
+    open(&mut t);
+    (server, home, t)
+}
+
+#[test]
+fn the_popup_scrolls_with_the_selected_label() {
+    let names: Vec<String> = (0..40).map(|n| format!("Label {n:02}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (_server, _home, mut t) = popup_of(&names, (100, 30));
+    let shown = label_rows(&t.screen()).len();
+    for _ in 0..shown {
+        t.send(Key::Down).unwrap();
+    }
+
+    // The first row past the box is its last one now.
+    let row = format!("[ ] Label {shown:02}");
+    t.wait_until(|s| label_rows(s).last() == Some(&row))
+        .unwrap();
+    escape(&mut t, |s| labeller(s).is_empty());
+    quit(t);
+}
+
+// The scrollbar's column and the blank before the border stay clear.
+#[test]
+fn a_label_too_long_for_the_popup_is_cut_inside_it() {
+    let name = "L".repeat(60);
+    let (_server, _home, mut t) = popup_of(&[&name], (100, 30));
+    let cut = format!("[ ] {}…", "L".repeat(42));
+    assert_eq!(label_rows(&t.screen()), [cut], "{}", t.screen());
+    escape(&mut t, |s| labeller(s).is_empty());
+    quit(t);
+}
+
+// The keys go before the last row of Labels does.
+#[test]
+fn a_popup_too_short_for_its_keys_shows_labels_instead() {
+    for (rows, keys) in [(7, false), (8, true)] {
+        let (_server, _home, mut t) = popup_of(&["Bills", "Trips"], (100, rows));
+        let screen = t.screen();
+        assert_eq!(screen.contains("esc cancel"), keys, "{screen}");
+        assert!(screen.contains("Bills"), "{screen}");
+        escape(&mut t, |s| labeller(s).is_empty());
+        quit(t);
+    }
 }

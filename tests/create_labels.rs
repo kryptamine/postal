@@ -360,3 +360,24 @@ fn a_name_gmail_refuses_is_dropped_and_a_toast_says_so() {
     );
     quit(t);
 }
+
+// Cut off is not refused: the Label is made on the next connection.
+#[test]
+fn a_connection_lost_as_a_label_is_made_refuses_nothing() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    server.stall(Stall::Store);
+    create(&mut t, "Receipts");
+    wait_for(|| stored(&server).len() == 1);
+    server.fail(Outage::Offline);
+    wait_for(|| log_says(&home, "retrying in"));
+    let screen = t
+        .snapshot_after(|s| s.contains("offline") || s.contains("refused"))
+        .unwrap();
+    assert!(!screen.contains("refused"), "{screen}");
+    server.release();
+    server.recover();
+    wait_for(|| made(&server, "Receipts"));
+    quit(t);
+}

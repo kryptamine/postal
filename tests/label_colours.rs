@@ -182,3 +182,30 @@ fn a_parent_in_another_case_shares_its_colour_in_any_script() {
     assert_eq!(ink("Работа").1, ink("работа/новый").1);
     quit(t);
 }
+
+#[test]
+fn a_new_label_takes_the_colour_a_deleted_one_left() {
+    let server = gmail();
+    let home = Home::for_server(&server);
+    let mut t = ready(&server, &home);
+    let old = colours(&mut t, LABELS.len());
+    quit(t);
+
+    server.remove_folder("Bills");
+    let mut t = postal(&home);
+    wait_none(&home, "SELECT count(*) FROM mailbox WHERE name = 'Bills'");
+    create(&mut t, "Zzz");
+    let new = colours(&mut t, LABELS.len());
+    let ink = |of: &[(String, String)], wanted: &str| {
+        let found = of.iter().find(|(name, _)| name == wanted);
+        found.unwrap().1.clone()
+    };
+    assert_eq!(ink(&new, "Zzz"), ink(&old, "Bills"));
+    quit(t);
+
+    // Nor does the next run find the colour still taken.
+    wait_none(
+        &home,
+        "SELECT count(*) FROM label_hue WHERE family = 'Bills'",
+    );
+}

@@ -98,6 +98,31 @@ fn no_dwell_runs_under_the_folder_picker() {
     quit(t);
 }
 
+// Settings covers no body: the Dwell under it goes on.
+#[test]
+fn a_dwell_runs_under_settings() {
+    let server = FakeImap::start(vec![
+        message("Alice", "Older", "2024-03-01T09:00:00Z"),
+        message("Carol", "Newest", "2024-03-02T09:00:00Z").unread(),
+    ]);
+    server.stall(Stall::Body);
+    let home = Home::for_server(&server);
+    let mut t = home
+        .terminal()
+        .size(120, 30)
+        .env("POSTAL_DWELL", "0.2")
+        .spawn(env!("CARGO_BIN_EXE_postal"))
+        .unwrap();
+    t.wait_until(|s| s.contains("Newest") && s.contains("Loading"))
+        .unwrap();
+    t.send(Key::Char(',')).unwrap();
+    t.wait_until(|s| s.contains(" Settings ")).unwrap();
+    server.release();
+    wait_for(|| server.seen(INBOX, FIRST_UID + 1));
+    t.send(Key::Esc).unwrap();
+    quit(t);
+}
+
 // Another client's change the server sends with the answer to a Mark Read
 // was dropped, and IDLE never sent it again: the row kept its old flag.
 #[test]
