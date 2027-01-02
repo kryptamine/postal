@@ -24,6 +24,11 @@ exclude_re = [
     'passes/sent_pass\.rs:.*replace match guard next <= last\.next\(\) with false in read',
     # Equivalent: `tell` in place of `tell_now` only counts the index sooner.
     'passes/spare_work\.rs:.*replace \|\| with && in SpareWork::step',
+    # Skipped: the colours are only read again on every frame.
+    'cache/label_hues\.rs:.*replace Cache::take_new_hues -> bool with true',
+    'cache/store\.rs:.*replace Cache::new_hues .*Cell::new\(true\)',
+    # Skipped: a list of exactly one page only waits for a request in between.
+    'passes/label_sync\.rs:.*replace > with >= in LabelSync::read',
     # A debug assertion of the schema: MOVED_ROW matches it, so true it is.
     'cache/schema\.rs:.*replace rows_match -> rusqlite::Result<bool> with Ok\(true\)',
     # An in-memory Cache raises no disk failure, so the next arm fails alike.
@@ -65,8 +70,12 @@ exclude_re = [
     'discover/srv\.rs:.*replace system_resolver -> Option<SocketAddr> with None',
     # Distinct modifier bits: `|` and `^` set the same ones.
     'frame/theme\.rs:.*replace \| with \^ in Theme::from_env',
-    # With a padding of 1, `2 + 2 * PADDING` and `2 * 2 * PADDING` are both 4.
-    'popup/picker_popup\.rs:\d+:45: replace \+ with \* in inner',
+    # With a padding of 1, `2 + 2 * PADDING` and `2 * 2 * PADDING` are both 4,
+    # and `2 * PADDING` and `2 / PADDING` both 2.
+    'popup/query_box\.rs:\d+:45: replace \+ with \* in inner',
+    'popup/query_box\.rs:.*replace \* with / in inner',
+    'frame/label_chips\.rs:\d+:34: replace \+ with \*$',
+    'frame/label_chips\.rs:.*replace \* with /',
     # With a padding of 2, `2 * PADDING` and `2 + PADDING` are both 4, and
     # with one of 1, `2 * (1 + PADDING)` and `2 + (1 + PADDING)` are too.
     'onboarding/page\.rs:\d+:53: replace \* with \+ in <impl Widget for Page',
