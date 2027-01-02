@@ -10,6 +10,7 @@ use support::{
     fake_body::FakeBody,
     fake_imap::{FakeImap, FakeMessage, Stall},
     home::Home,
+    picker::show,
     quit,
     screen::hint_line,
     settled, wait_for,
@@ -380,5 +381,23 @@ fn a_help_popup_that_fits_ends_under_its_last_key() {
     let left = screen.row_text(footer).find("/ filter").unwrap();
     let last: String = last.chars().skip(left - 4).take(40).collect();
     assert!(last.contains(char::is_alphabetic), "{screen}");
+    quit_from_help(t);
+}
+
+// Local Drafts has so few keys that the popup's own are the widest row.
+#[test]
+fn a_help_popup_of_few_keys_is_as_wide_as_its_own() {
+    let server = FakeImap::start(two_messages());
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, (120, 50));
+    t.wait_until(loaded).unwrap();
+    show(&mut t, "local");
+    t.wait_until(|s| s.contains(" Local Drafts ")).unwrap();
+    t.send(Key::Char('?')).unwrap();
+    t.wait_until(popup_open).unwrap();
+    t.send(Key::Char('/')).unwrap();
+    t.wait_until(|s| s.contains("enter keep · ↑/↓ scroll · esc clear"))
+        .unwrap();
+    t.send(Key::Esc).unwrap();
     quit_from_help(t);
 }

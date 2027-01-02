@@ -448,3 +448,91 @@ fn another_server_is_asked_for_nothing_and_shows_none() {
         "{commands:?}"
     );
 }
+
+#[test]
+fn labels_sort_by_letter_whatever_their_case() {
+    let names = ["Zoo", "bills", "Trips"];
+    let server = gmail(vec![message("Alice", "Rent", 1)], &names);
+    for name in names {
+        server.label(FIRST_UID, name);
+    }
+
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, WIDE);
+    t.wait_until(|s| header(s).as_deref() == Some("bills   Trips   Zoo"))
+        .unwrap();
+    quit(t);
+}
+
+// At the narrowest list, six columns of a Snippet stay beside the Labels;
+// with five left there is none.
+#[test]
+fn a_snippet_goes_once_its_labels_leave_it_five_columns() {
+    let server = gmail(
+        vec![message("Alice", "Rent", 1), message("Bob", "Lunch", 2)],
+        &["Bills", "Flight"],
+    );
+    server.label(FIRST_UID, "Bills");
+    server.label(FIRST_UID + 1, "Flight");
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, (20, 30));
+    let screen = t
+        .snapshot_after(|s| {
+            card::row_of(s, "Alice").is_some() && s.contains("Bills") && s.contains("Flight")
+        })
+        .unwrap();
+    quit(t);
+    assert_eq!(last_row(&screen, "Alice"), "Body …  Bills", "{screen}");
+    assert_eq!(last_row(&screen, "Bob"), "Flight", "{screen}");
+}
+
+// Each pair of widths is the last where the Labels stand so and the first
+// where they no longer do.
+#[test]
+fn a_narrow_header_uses_every_column_it_has() {
+    let server = gmail(
+        vec![message("Alice", "Rent", 1), message("Bob", "Lunch", 2)],
+        &["Conference", "Bills", "Trips"],
+    );
+    for (uid, label) in [(0, "Conference"), (1, "Bills"), (1, "Trips")] {
+        server.label(FIRST_UID + uid, label);
+    }
+
+    let home = Home::for_server(&server);
+    let mut t = postal(&home, WIDE);
+    t.wait_until(|s| s.contains("Body of Lunch") && header(s).is_some())
+        .unwrap();
+    let two = [
+        (27, "Bills   Trips"),
+        (26, "Bills  +1"),
+        (22, "Bills  +1"),
+        (21, "Bil…  +1"),
+        (19, "B…  +1"),
+        (18, ""),
+    ];
+    let one = [(24, "Conference"), (23, "Conferen…"), (16, "C…"), (15, "")];
+    for shown in [&two[..], &one] {
+        t.send(Key::Enter).unwrap();
+        t.wait_until(|s| s.row_text(0).contains(" 1/1 ")).unwrap();
+        for &(cols, labels) in shown {
+            t.resize(cols, 30).unwrap();
+            // The old frame, cut by the resize, has no right border.
+            t.wait_until(|s| {
+                s.cols() == cols
+                    && s.row_text(28).ends_with('┘')
+                    && header(s).as_deref() == Some(labels)
+            })
+            .unwrap();
+        }
+
+        t.resize(WIDE.0, WIDE.1).unwrap();
+        t.send(Key::Char('q')).unwrap();
+        t.wait_until(|s| s.row_text(0).contains(" Inbox · "))
+            .unwrap();
+        t.send(Key::Char('j')).unwrap();
+        t.wait_until(|s| s.contains("Body of Rent") && header(s).as_deref() == Some("Conference"))
+            .unwrap();
+    }
+
+    quit(t);
+}

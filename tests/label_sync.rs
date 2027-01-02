@@ -86,6 +86,14 @@ fn pages(server: &FakeImap, first: u32) -> usize {
     asked.count()
 }
 
+fn page_sizes(server: &FakeImap) -> Vec<usize> {
+    let commands = server.commands().into_iter();
+    commands
+        .filter(|c| c.starts_with("UID FETCH") && c.ends_with(ITEMS))
+        .map(|c| c.split(',').count())
+        .collect()
+}
+
 /// The Labels `postal message list` gives `subject`.
 fn labels(home: &Home, subject: &str) -> Value {
     let output = home
@@ -221,6 +229,8 @@ fn a_first_read_cut_short_goes_on_and_misses_no_change() {
     wait_for(|| labels(&home, "Note 249") == json!(["Trips"]));
     quit(t);
     assert_eq!(pages(&server, NEWER), 1);
+    // What is left starts under the last UID read, not at it.
+    assert_eq!(page_sizes(&server)[..4], [200, 50, 50, 50]);
 }
 
 // Its mod-sequences start over too: asked for changes since the old one,
@@ -297,13 +307,7 @@ fn many_changes_are_read_a_page_at_a_time() {
     wait_for(|| labels(&home, "Note 0") == json!(["Bills"]));
     wait_for(|| labels(&home, "Note 249") == json!(["Bills"]));
     quit(t);
-    let sizes: Vec<usize> = server
-        .commands()
-        .iter()
-        .filter(|c| c.starts_with("UID FETCH") && c.ends_with(ITEMS))
-        .map(|c| c.split(',').count())
-        .collect();
-    assert_eq!(sizes, [200, 50]);
+    assert_eq!(page_sizes(&server), [200, 50]);
 }
 
 // Gmail names no Message as changed for either.
@@ -449,6 +453,111 @@ fn a_quiet_mailbox_costs_one_examine_a_round() {
     let commands = server.commands();
     quit(t);
     assert_eq!(commands, [EXAMINE, EXAMINE]);
+}
+
+// The mod-sequence kept is the newest once all is read: an older one would
+// have the same changes asked for every round.
+#[test]
+fn changes_once_read_are_not_asked_for_again() {
+    let server = gmail(vec![message("Alice", "Rent", 1)]);
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 1);
+    server.label(FIRST_UID, "Bills");
+    let mut t = postal(&home);
+    t.wait_until(|s| labelled(s, "Alice", " Bills")).unwrap();
+    wait_for(|| asked(&server, EXAMINE) >= 4);
+    server.clear_commands();
+    wait_for(|| asked(&server, EXAMINE) == 2);
+    let commands = server.commands();
+    quit(t);
+    assert_eq!(commands, [EXAMINE, EXAMINE]);
+}
+
+// Once read to its first UID, All Mail is not listed again for the rest.
+#[test]
+fn a_first_read_lists_all_mail_once() {
+    let server = gmail(vec![message("Alice", "Rent", 1)]);
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 1);
+    forget_labels(&home);
+    let t = postal(&home);
+    wait_for(|| asked(&server, EXAMINE) >= 4);
+    quit(t);
+    assert_eq!(asked(&server, "UID SEARCH UID 1:*"), 1);
+}
+
+// No Message had it, so none needs its Labels read.
+#[test]
+fn a_label_on_no_message_deleted_elsewhere_costs_no_read() {
+    let server = gmail(vec![message("Alice", "Rent", 1)]);
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, 1);
+    server.rename_label("Trips", None, ALL_MAIL);
+    let t = postal(&home);
+    wait_for(|| {
+        let cache = rusqlite::Connection::open(home.cache_path()).unwrap();
+        let listed = "SELECT count(*) FROM mailbox WHERE name = 'Trips'";
+        cache.query_row(listed, [], |row| row.get(0)) == Ok(0)
+    });
+    wait_for(|| asked(&server, EXAMINE) >= 4);
+    quit(t);
+    assert_eq!(asked(&server, "UID SEARCH UID 1:*"), 0);
+}
+
+// Listing the UIDs is a wait of its own: a body asked for meanwhile comes
+// before the first page.
+#[test]
+fn a_preview_goes_before_the_first_page() {
+    let server = gmail(two_pages());
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, TWO_PAGES);
+    forget_labels(&home);
+
+    server.stall(Stall::Search);
+    let mut t = postal(&home);
+    wait_for(|| asked(&server, "UID SEARCH UID 1:*") == 1);
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("\"Note 120\"").unwrap();
+    wait_selected(&mut t, "Note 120");
+    t.wait_until(|s| s.contains("Loading…")).unwrap();
+    server.release();
+    wait_for(|| pages(&server, NEWER) == 1);
+    let commands = server.commands();
+    let body = commands.iter().position(|c| c.contains("BODY"));
+    let page = commands.iter().position(|c| c.ends_with(ITEMS));
+    assert!(body.is_some() && body < page, "{commands:?}");
+    quit(t);
+}
+
+// The pages left may name the old Label, so none of them is read.
+#[test]
+fn a_label_renamed_between_two_pages_begins_the_read_anew() {
+    let server = gmail(two_pages());
+    server.label(FIRST_UID, "Bills");
+    server.label(FIRST_UID + TWO_PAGES - 1, "Bills");
+    let home = Home::for_server(&server);
+    sync_whole(&server, &home, TWO_PAGES);
+    forget_labels(&home);
+
+    server.stall(Stall::Listing(NEWER));
+    let mut t = postal(&home);
+    wait_for(|| pages(&server, NEWER) == 1);
+    t.send(Key::Char('/')).unwrap();
+    t.send_str("\"Note 120\"").unwrap();
+    wait_selected(&mut t, "Note 120");
+    t.wait_until(|s| s.contains("Loading…")).unwrap();
+    // The body asked for holds the connection between the two pages.
+    server.stall(Stall::Body);
+    wait_for(|| server.commands().iter().any(|c| c.contains("BODY")));
+    server.rename_label("Bills", Some("Invoices"), ALL_MAIL);
+    t.send(Key::Esc).unwrap();
+    t.send(Key::Char('f')).unwrap();
+    t.wait_until(|s| s.contains("Invoices")).unwrap();
+    server.release();
+    wait_for(|| labels(&home, "Note 0") == json!(["Invoices"]));
+    t.send(Key::Esc).unwrap();
+    quit(t);
+    assert_eq!((pages(&server, NEWER), pages(&server, OLDER)), (2, 1));
 }
 
 #[test]

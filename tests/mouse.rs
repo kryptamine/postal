@@ -132,7 +132,8 @@ fn settings_gives_the_mouse_back_at_once() {
     };
     assert!(switch(&t.screen()), "{}", t.screen());
     t.send(Key::Enter).unwrap();
-    t.wait_until(|s| released(s) && !switch(s)).unwrap();
+    t.wait_until(|s| released(s) && !switch(s) && s.contains("enter turn on"))
+        .unwrap();
     wait_for(|| config(&home).contains("mouse = false"));
     escape(&mut t, |s| !s.contains(" Settings "));
     // The pager hands the terminal back as it was taken.

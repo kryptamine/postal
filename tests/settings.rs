@@ -393,7 +393,10 @@ fn the_terminal_of_a_mailto_link_is_chosen_or_typed() {
 
     t.wait_until(|s| s.contains("Postal opens mailto: links") && s.contains("off"))
         .unwrap();
-    // The tab opens on the terminal in effect.
+    // The tab opens on the terminal in effect, under the handler's row.
+    t.send(Key::Char('k')).unwrap();
+    t.wait_until(|s| s.contains("enter set up")).unwrap();
+    t.send(Key::Char('j')).unwrap();
     t.send(Key::Char('j')).unwrap();
     t.send(Key::Enter).unwrap();
     t.wait_until(|s| s.contains("ghostty ✓")).unwrap();
