@@ -118,12 +118,12 @@ fn forget(connection: &Connection, key: FolderKey<'_>) -> rusqlite::Result<bool>
     let named = connection.execute(
         "DELETE FROM label WHERE account = ?2 AND name = ?1",
         params![label.name(), account],
-    )?;
-    if named > 0 {
+    )? > 0;
+    if named {
         connection.execute("DELETE FROM label_sync WHERE account = ?1", [account])?;
     }
 
-    Ok(named > 0)
+    Ok(named)
 }
 
 /// A Cache from before the total was kept has the Unread count alone until

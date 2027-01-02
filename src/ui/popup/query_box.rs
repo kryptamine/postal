@@ -73,11 +73,7 @@ pub const fn footer(popup: Rect, shape: Shape) -> Option<Rect> {
         return None;
     }
 
-    Some(Rect {
-        y: inner.bottom() - 1,
-        height: 1,
-        ..inner
-    })
+    Some(Rect::new(inner.x, inner.bottom() - 1, inner.width, 1))
 }
 
 /// How many of `rows` the popup over `area` shows at once.
@@ -161,12 +157,7 @@ impl QueryBox<'_> {
 
             let whole = Rect::new(popup.x + 1, y, popup.width.saturating_sub(2 + bar), 1);
             buf.set_style(whole, style);
-            let place = Rect {
-                y,
-                height: 1,
-                ..list
-            };
-
+            let place = Rect::new(list.x, y, list.width, 1);
             row(buf, place, style, shown);
         }
 
