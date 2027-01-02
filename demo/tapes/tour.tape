@@ -1,6 +1,6 @@
 # The tour of the README and the landing page's hero: an HTML mail, whose
-# first frame is the poster, an invitation, a Thread read full screen, then
-# a Search completed from its menu.
+# first frame is the poster, an invitation given a Label, a Thread read full
+# screen, then a Search completed from its menu.
 Output landing/public/media/tour.mp4
 Output landing/public/media/tour.webm
 Set FontSize 27
@@ -14,7 +14,13 @@ Show
 Sleep 2.5s
 Set TypingSpeed 250ms
 Type "jjjj"
-Sleep 2.2s
+Sleep 1.5s
+Type "t"
+Sleep 700ms
+Type "te"
+Sleep 800ms
+Enter
+Sleep 1.5s
 Type "gj"
 Sleep 600ms
 Enter
