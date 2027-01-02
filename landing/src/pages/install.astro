@@ -43,6 +43,10 @@ const groups = [
     title: 'After you install',
     sections: [
       {
+        id: 'first-run',
+        title: 'First run',
+      },
+      {
         id: 'pin',
         title: 'Pin a version',
       },
@@ -121,20 +125,20 @@ const directories = [
       </Heading>
       <Command lines={[`curl -fsSL ${site.url}/install.sh | sh`]} />
       <p>
-        Then run <code>postal</code>, pick your mail provider and sign in. Press <kbd>?</kbd> to see
-        every key.
+        Paste it into a terminal, then run <code>postal</code>. Here is{' '}
+        <a href="#first-run">what happens next</a>.
       </p>
       <p>
         The script downloads the latest release for your system, checks its SHA-256 and puts
-        <code>postal</code> in <code>~/.local/bin</code>. To read it before you run it:
+        <code>postal</code> in <code>~/.local/bin</code>. Want to read it first?
       </p>
       <Command lines={[`curl -fsSLO ${site.url}/install.sh`, 'less install.sh']} />
       <p>
         Then run it with <code>sh install.sh</code>.
       </p>
       <p>
-        To install it somewhere else, set <code>POSTAL_BIN_DIR</code>. To get a particular release,
-        set <code>POSTAL_VERSION</code>, for example to <code>{tag}</code>.
+        Set <code>POSTAL_BIN_DIR</code> to install it somewhere else, and{' '}
+        <code>POSTAL_VERSION</code> to get a particular release, such as <code>{tag}</code>.
       </p>
 
       <Heading id="homebrew" level={3}>
@@ -257,6 +261,35 @@ const directories = [
       <Heading id="after" level={2}>
         After you install
       </Heading>
+
+      <Heading id="first-run" level={3}>
+        First run
+      </Heading>
+      <p>
+        Run <code>postal</code> and pick your mail provider. How you sign in depends on it:
+      </p>
+      <ul>
+        <li>
+          <strong>Google</strong>: your browser opens. On Google's page, tick the box that gives
+          Postal access to your mail.
+        </li>
+        <li>
+          <strong>Microsoft</strong>: your browser opens, and you sign in there.
+        </li>
+        <li>
+          <strong>iCloud</strong>: enter an app-specific password, not the one of your Apple
+          Account. You create it at <a href="https://account.apple.com">account.apple.com</a>.
+        </li>
+        <li>
+          <strong>Any other server</strong>: enter your address and password. Postal looks up the
+          servers, or you type them in.
+        </li>
+      </ul>
+      <p>
+        Your newest mail shows first, and the rest downloads in the background. Press <kbd>?</kbd>{' '}
+        for the keys and <kbd>,</kbd> for the settings. To add another account, run{' '}
+        <code>postal login</code>.
+      </p>
 
       <Heading id="pin" level={3}>
         Pin a version
