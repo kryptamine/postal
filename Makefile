@@ -34,7 +34,7 @@ media: demo-build ## record the landing page's videos from demo/tapes with VHS
 	for tape in demo/tapes/*.tape; do \
 		[ "$$tape" = demo/tapes/setup.tape ] || vhs "$$tape" || exit 1; \
 	done
-	for frame in tour:0.5 search:10 compose:12 agent:6; do \
+	for frame in tour:0.5 search:10 labels:5.6 compose:12 agent:6; do \
 		name=$${frame%:*}; \
 		ffmpeg -v error -y -ss $${frame#*:} -i landing/public/media/$$name.mp4 \
 			-frames:v 1 landing/src/assets/posters/$$name.png || exit 1; \
