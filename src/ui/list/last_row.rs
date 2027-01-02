@@ -61,11 +61,7 @@ impl LastRow {
 /// Takes the last `width` columns off `rest`, and the blank before them.
 fn take(rest: &mut Rect, width: u16) -> Rect {
     let width = width.min(rest.width);
-    let taken = Rect {
-        x: rest.right() - width,
-        width,
-        ..*rest
-    };
+    let taken = Rect::new(rest.right() - width, rest.y, width, rest.height);
     if width > 0 {
         rest.width = rest.width.saturating_sub(width + 1);
     }
