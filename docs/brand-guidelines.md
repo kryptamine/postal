@@ -62,6 +62,8 @@ their mail there without giving up HTML mail or speed.
 
 - Say a fact instead of an adjective: "Opens in 100 ms", not "lightning fast".
 - One idea per sentence. Short sentences. Active voice.
+- Speak to the reader as "you". A heading says what they get or do, and the
+  text starts from a situation they know: "Sent it too soon? Press `u`".
 - Use the words of `GLOSSARY.md` (message, thread, folder, account, draft,
   cache), lowercase on the site: a reader new to Postal does not know them
   as names. Internal names like Rendered View or Onboarding stay off it.
@@ -74,7 +76,8 @@ their mail there without giving up HTML mail or speed.
 | Context | Tone | Example |
 |---------|------|---------|
 | Landing headline | Short, factual | "Mail at terminal speed." |
-| Feature copy | What it does, then the detail | "Search every cached Folder. Results narrow as you type." |
+| Feature heading | What the reader gets | "Find it while you're still typing" |
+| Feature copy | The situation, then what Postal does | "No connection? It waits and goes out when there is one." |
 | Install docs | Instructional, imperative | "Run `postal`. Pick a Provider." |
 | Privacy | Plain, complete, no legalese where avoidable | "Your mail stays on your machine." |
 | Release notes | What changed, for whom | "Forward a Message with its attachments." |

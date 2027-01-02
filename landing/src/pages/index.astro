@@ -34,31 +34,37 @@ const limits = [
 
 // Each description is HTML, for the keys and commands it names.
 const also = [
-  ['All inboxes', 'One list for the inboxes of all your accounts, newest first.'],
   [
-    'Undo',
-    '<kbd>u</kbd> takes back a delete, an archive, a move, a label or a discarded draft. It also takes back a sent message for ten seconds.',
+    'One inbox for every account',
+    'Work and personal mail in one list, newest first. Each account keeps its own folders too.',
   ],
   [
-    'Act on several at once',
-    '<kbd>J</kbd> and <kbd>K</kbd> select several threads in a row to delete, archive, move or label together. One <kbd>u</kbd> brings them all back.',
+    'Take it back',
+    'Archived the wrong thread? <kbd>u</kbd> undoes a delete, an archive, a move, a label or a discarded draft, one after another.',
   ],
   [
-    'Meeting invitations',
-    'An invitation shows as a card with the place, the link to join, and the time in your time zone and the event’s.',
+    'Clear ten threads at once',
+    '<kbd>J</kbd> and <kbd>K</kbd> select threads as you move. Then delete, archive, move or label them together.',
   ],
   [
-    'Notifications',
-    'New mail shows a desktop notification while the terminal is in the background.',
+    'Invitations in your time zone',
+    'A card shows when the meeting is for you, where it is and the link to join.',
   ],
   [
-    'Mail links',
-    'Run <code>postal setup-mailto</code> once, and clicking an email address on a web page opens a new draft in a terminal.',
+    'Know when mail arrives',
+    'A desktop notification tells you while the terminal is in the background.',
   ],
-  ['Settings', '<kbd>,</kbd> opens the settings, with a line on what each value does.'],
   [
-    'Mail for AI agents',
-    '<code>postal mcp</code> lets an AI agent read and search the mail on your computer, and fetch new mail, over MCP. It cannot send, move or delete anything.',
+    'Email links open here',
+    'Run <code>postal setup-mailto</code> once. Click an address on a web page, and a new draft opens in a terminal.',
+  ],
+  [
+    'Settings that explain themselves',
+    '<kbd>,</kbd> opens the settings, with a line on what each value does. A change is saved at once.',
+  ],
+  [
+    'Let your agent look it up',
+    '<code>postal mcp</code> lets an AI agent search and read your mail over MCP. It can’t send, move or delete anything.',
   ],
 ];
 
@@ -89,38 +95,42 @@ const app = {
 // Each answer is HTML, for the keys and commands it names.
 const questions = [
   [
-    'Which systems and terminals does it run on?',
-    'macOS 13+ and Linux with glibc 2.35+ (Ubuntu 22.04, Debian 12), arm64 or x86_64, in any modern terminal. There is no Windows build.',
+    'Can I keep using Gmail in the browser?',
+    'Yes. Postal works on the mailbox itself, so what you read, archive or label here shows up there, and the other way round. Only drafts are separate: yours stay on your computer until you send them.',
   ],
   [
     'Is it safe to sign in with Google?',
-    'Google has reviewed Postal and approved its access to Gmail. For that, Postal passed CASA AL1, a security assessment by an independent lab, which is repeated every year. You sign in on Google’s own page, and the token stays on your computer.',
+    'You sign in on Google’s own page, so Postal never sees your password, and the token stays on your computer. Google has reviewed Postal and approved its access to Gmail. That takes CASA AL1, a security assessment by an independent lab, repeated every year.',
   ],
   [
     'Why are there no images in my mail?',
-    'Loading an image can tell the sender that you opened their mail, so Postal never downloads any. It shows the name of each image instead. To see the images, press <kbd>B</kbd> to open the mail in your browser.',
+    'Loading an image can tell the sender that you opened their mail, so Postal never downloads any. You see the name of each image instead. Want the pictures? <kbd>B</kbd> opens the mail in your browser.',
   ],
   [
     'Do I need Neovim?',
-    'No. Drafts open in whatever editor <code>$EDITOR</code> is set to. The Neovim plugin is optional: it completes addresses and adds a chat with an AI agent.',
+    'No. Drafts open in whatever <code>$EDITOR</code> is set to. The Neovim plugin adds address completion and the agent.',
+  ],
+  [
+    'Which systems does it run on?',
+    'macOS 13+ and Linux with glibc 2.35+ (Ubuntu 22.04, Debian 12), on arm64 and x86_64, in any modern terminal. There is no Windows build.',
   ],
   [
     'How do I update it?',
-    'Postal tells you when a new release is out, and <kbd>I</kbd> installs it. You can also run <code>postal update</code>.',
+    'Postal tells you when a new release is out. Press <kbd>I</kbd> to install it, or run <code>postal update</code>. If it came from Homebrew, mise or Nix, update it there.',
   ],
-  ['Is it free?', 'Yes. Postal is free and MIT-licensed, and its source is on GitHub.'],
+  ['Is it free?', 'Yes. Postal is open source under the MIT license.'],
 ];
 
 const providers = [
-  ['Google', 'Gmail. You sign in through the browser, so Postal never sees your password.'],
+  ['Google', 'Gmail. Sign in through the browser. Postal never sees your password.'],
   [
     'Microsoft',
-    'Outlook and Microsoft 365. You sign in through the browser, so Postal never sees your password.',
+    'Outlook and Microsoft 365. Sign in through the browser. Postal never sees your password.',
   ],
-  ['iCloud', 'You sign in with an app-specific password, which you create in your Apple Account.'],
+  ['iCloud', 'Sign in with an app-specific password, which you create in your Apple Account.'],
   [
     'Any IMAP server',
-    'Enter your email address, and Postal looks up the servers your domain publishes.',
+    'Enter your address and password. Postal looks up the servers, or you type them in.',
   ],
 ];
 ---
@@ -135,8 +145,8 @@ const providers = [
         <span class="accent">HTML mail included.</span>
       </h1>
       <p class="lede prose-font">
-        Postal is a keyboard-driven email client for Gmail, Outlook, iCloud and any IMAP server. It
-        opens in 100&nbsp;ms, and search works without a connection.
+        Postal is an email client you run from the keyboard. It works with Gmail, Outlook, iCloud
+        and any IMAP server, opens in 100&nbsp;ms, and searches your mail without a connection.
       </p>
       <div class="command">
         <pre><code><span class="p">$</span> {install}</code></pre>
@@ -165,11 +175,11 @@ const providers = [
 
   <section class="speed wrap ruled" aria-labelledby="speed-title">
     <div class="intro">
-      <h2 id="speed-title">The screen redraws within 16&nbsp;ms of a keypress</h2>
+      <h2 id="speed-title">Press a key, see it in 16&nbsp;ms</h2>
       <p class="prose-font">
-        That is one frame of a 60&nbsp;Hz screen, drawn below as one block. Postal is built to these
-        limits with 10,000 messages stored on your computer, and scrolling through all of them takes
-        at most 30&nbsp;MB of memory.
+        That's one frame of a 60&nbsp;Hz screen, one block below. Postal is built to these limits
+        with 10,000 messages on your computer. Scroll through all of them, and it takes at most
+        30&nbsp;MB of memory.
       </p>
     </div>
     <dl>
@@ -197,27 +207,26 @@ const providers = [
   <section id="features" class="html wrap ruled" aria-labelledby="html-title">
     <div class="intro">
       <p class="eyebrow">HTML mail</p>
-      <h2 id="html-title">Newsletters keep their layout</h2>
+      <h2 id="html-title">Newsletters still look like newsletters</h2>
       <p class="prose-font">
-        Postal lays out HTML mail with an HTML and CSS engine, then draws the result in terminal
-        cells. Columns, buttons, coloured blocks and borders stay where the sender put them. Colours
-        are adjusted to your terminal's background, so a white newsletter turns dark in a dark
-        terminal.
+        Columns, buttons and coloured blocks stay where the sender put them. Postal lays the mail
+        out with an HTML and CSS engine, then draws it in terminal cells. If your terminal is dark,
+        a white newsletter turns dark too.
       </p>
     </div>
     <Compare postal={rendered} browser={browser} />
     <ul class="points">
       <li>
-        <kbd>v</kbd> <span>switches to plain text.</span>
+        <kbd>v</kbd> <span>shows the plain text instead.</span>
       </li>
       <li>
-        <kbd>o</kbd> <span>puts a short label on every link. Type the label to open the link.</span>
+        <kbd>o</kbd> <span>puts letters on every link. Type them, and the link opens.</span>
       </li>
       <li>
         <kbd>B</kbd>
         <span>
-          opens the mail in your browser, with its images. Postal itself never downloads images, so
-          the sender cannot tell that you opened the mail.
+          opens the mail in your browser, images included. Postal itself never downloads them, so
+          the sender can't tell that you opened it.
         </span>
       </li>
     </ul>
@@ -226,7 +235,7 @@ const providers = [
   <div class="features wrap ruled">
     <Feature
       label="Threads"
-      title="Read a conversation on one page"
+      title="Read what’s new, skip the repeats"
       still={thread}
       shows="A thread on one page, its read messages folded to a line each and the newest open"
       keys={[
@@ -237,43 +246,40 @@ const providers = [
       ]}
     >
       <p>
-        A thread opens with its oldest message at the top and its newest at the bottom. The newest
-        and any unread messages are open, and the rest are folded. The earlier mail quoted at the
-        end of a reply is hidden, so you do not read it twice.
+        Open a thread, and the cursor is on the first message you haven't read. What you have read
+        is folded to a line each. The earlier mail quoted under every reply is hidden, so you read
+        it once.
       </p>
-      <p>
-        On Gmail, the thread also includes its messages from other folders, such as the replies you
-        sent.
-      </p>
+      <p>On Gmail, the replies you sent are there too, each in its place.</p>
     </Feature>
 
     <Feature
       flip
       label="Search"
-      title="Search all your mail as you type"
+      title="Find it while you’re still typing"
       video="search"
       shows="A search narrowed to unread mail with an attachment, completed from a menu"
       keys={[
         ['/', 'start a search'],
         ['Tab', 'take a suggestion from the menu'],
-        ['Esc', 'leave the search, on the selected message'],
+        ['Esc', 'go back, with the message selected'],
       ]}
     >
       <p>
-        The list narrows with every letter, best match first. Postal downloads your folders in the
-        background and indexes them on your computer, so one search covers every account, finds
-        words inside messages, and works without a connection.
+        The list narrows with every letter, best match first. One search covers every account and
+        the text inside messages. Postal keeps your mail and its index on your computer, so it works
+        on a plane too.
       </p>
       <p>
-        Gmail's operators work too: <code>from:</code>, <code>is:unread</code>,{' '}
-        <code>has:attachment</code>, <code>in:</code>, <code>before:</code> and more. A menu
-        suggests names, folders and values as you type.
+        You can search as you do in Gmail: <code>from:</code>, <code>is:unread</code>,{' '}
+        <code>has:attachment</code>, <code>before:</code>. No need to remember them: a menu suggests
+        operators, names and folders as you type.
       </p>
     </Feature>
 
     <Feature
       label="Gmail labels"
-      title="Put several labels on one message"
+      title="One message, as many labels as it needs"
       video="labels"
       shows="Two labels put on a message, one of them new, then a search for all mail with a label"
       keys={[
@@ -283,64 +289,60 @@ const providers = [
       ]}
     >
       <p>
-        Press <kbd>t</kbd> and type a few letters to find a label. If it does not exist yet, you can
-        create it there. The message stays in your inbox, and the change reaches Gmail too.
+        Is it about the budget or the trip? Both. Press <kbd>t</kbd>, type a few letters and pick.
+        If there is no such label yet, create it right there. The message stays in your inbox, and
+        Gmail gets the labels too.
       </p>
       <p>
-        Labels show in the list and above the message, each in its own colour. To find everything
-        under one, search for <code>label:</code> and its name.
+        Each label keeps its colour, so you can spot it in the list. Search for{' '}
+        <code>label:Travel</code> to see everything about the trip.
       </p>
     </Feature>
 
     <Feature
       flip
       label="Compose"
-      title="Write in your own editor"
+      title="Write in the editor you already use"
       video="compose"
       shows="A message written in Neovim with the plugin, a file attached, then sent"
       keys={[
         ['c', 'write a new message'],
         ['r', 'reply'],
-        ['u', 'take back a message for ten seconds after you send it'],
+        ['u', 'take back what you just sent'],
       ]}
     >
       <p>
-        A new message opens in <code>$EDITOR</code> as plain text: <code>To</code>, <code>Cc</code>,{' '}
-        <code>Subject</code> and <code>Attach</code> lines, then the body. Save and quit, and the
-        message waits in Local Drafts. Press <kbd>Enter</kbd> there to preview it and <kbd>y</kbd>{' '}
-        to send.
+        Press <kbd>c</kbd>, and a draft opens in <code>$EDITOR</code>: a few lines for{' '}
+        <code>To</code>, <code>Subject</code> and <code>Attach</code>, then your text. Save and
+        quit. The draft waits in Local Drafts, where <kbd>Enter</kbd> shows it and <kbd>y</kbd>{' '}
+        sends it.
       </p>
       <p>
-        If you write in Markdown, turn it on in the settings. Postal then sends a formatted version
-        along with the plain text, so your lists, links and code look right to the person reading.
+        Sent it too soon? Press <kbd>u</kbd> within ten seconds. No connection? It waits and goes
+        out when there is one.
       </p>
       <p>
-        If the server cannot be reached, the message waits in an outbox and Postal tries again until
-        it goes through. Drafts stay on your computer until you send or discard them.
+        You can write in Markdown. Turn it on in the settings, and people get your lists, links and
+        code formatted.
       </p>
     </Feature>
 
     <Feature
       label="Neovim"
-      title="An AI agent next to your draft"
+      title="Your agent edits, you approve"
       video="agent"
       shows="An agent rewrites a draft, and each change is accepted one by one"
     >
       <p>
-        The Neovim plugin completes addresses from the people you have exchanged mail with and, if
-        you turn it on, from macOS Contacts. <code>:PostalSend</code> sends the draft without
-        leaving the editor. It warns you when the recipient or subject is empty, or when the text
-        mentions an attachment and there is none.
+        Ask the AI agent you already use to make a reply shorter or friendlier. Its changes land in
+        your draft, and you accept or reject each one. It sees a message only when you ask about it.
       </p>
       <p>
-        It can also open a chat with an AI agent you already use, over the Agent Client Protocol.
-        Ask about the message you are reading, or have the agent edit your draft, then accept or
-        reject each change.
+        The Neovim plugin also completes addresses from the people you've exchanged mail with.{' '}
+        <code>:PostalSend</code> sends without leaving the editor, and a warning shows if you
+        mention an attachment and there is none.
       </p>
-      <p>
-        Postal does not include an agent. In the chat, yours sees a message only when you ask about
-        it.
-      </p>
+      <p>Postal doesn't include an agent. It talks to yours over the Agent Client Protocol.</p>
       <p>
         <a href="/install/#neovim">Install the plugin</a>
       </p>
@@ -348,7 +350,7 @@ const providers = [
   </div>
 
   <section class="also wrap ruled" aria-labelledby="also-title">
-    <h2 id="also-title">Also included</h2>
+    <h2 id="also-title">Also in Postal</h2>
     <dl>
       {also.map(([name, what]) => (
         <div>
@@ -366,8 +368,8 @@ const providers = [
         <p class="eyebrow">Privacy</p>
         <h2 id="local-title">Your mail stays on your computer</h2>
         <p class="prose-font">
-          Postal has no servers of its own. Your mail travels only between your computer and your
-          mail provider.
+          Postal has no servers, so there is no Postal account to create. Your mail goes straight
+          between your computer and your mail provider.
         </p>
         <p>
           <a href="/privacy/">Read the privacy policy</a>
@@ -375,11 +377,11 @@ const providers = [
       </div>
       <ul>
         <li>
-          <strong>Messages</strong> are stored in a SQLite database under
+          <strong>Your messages</strong> are in a SQLite database under
           <code>~/.cache/postal</code>.
         </li>
         <li>
-          <strong>Passwords and tokens</strong> go in your system keychain by default.
+          <strong>Your passwords and tokens</strong> are in your system keychain by default.
         </li>
         <li>
           <strong>Independently assessed.</strong> Postal passed
@@ -387,7 +389,8 @@ const providers = [
           assessment Google requires of apps that read Gmail.
         </li>
         <li>
-          <strong>No telemetry</strong>, analytics or crash reports. The log is a file on your disk.
+          <strong>No telemetry</strong>, no analytics, no crash reports. The log is a file on your
+          disk.
         </li>
         <li>
           <strong>No images</strong> are downloaded, so tracking pixels never load, unless you open
@@ -399,9 +402,9 @@ const providers = [
 
   <section class="providers wrap" aria-labelledby="providers-title">
     <div class="intro">
-      <h2 id="providers-title">Mail providers</h2>
+      <h2 id="providers-title">Bring the mail you have</h2>
       <p class="prose-font muted">
-        You can use several accounts at once, from the same provider or different ones.
+        Add as many accounts as you like, from the same provider or different ones.
       </p>
     </div>
     <ul>
@@ -436,10 +439,9 @@ const providers = [
 
   <section class="start wrap ruled" aria-labelledby="start-title">
     <div class="intro">
-      <h2 id="start-title">Install Postal</h2>
+      <h2 id="start-title">Read your next mail in the terminal</h2>
       <p class="prose-font muted">
-        Paste the command into a terminal. Then run <code>postal</code>, pick your mail provider and
-        sign in.
+        Paste the command, then run <code>postal</code>, pick your mail provider and sign in.
       </p>
     </div>
     <div class="small">
